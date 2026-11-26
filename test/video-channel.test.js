@@ -3,6 +3,7 @@ import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {VideoChannel,startVideoChannel} from '../lib/renderer/video-channel.js';
+import {compileDecoderModule} from '../lib/renderer/decoder-module.js';
 
 test('video channel rejects late frames and reports from stopped/replaced presentations',()=>{
   let listener,changed=0;const reports=[],sent=[];
@@ -110,6 +111,39 @@ test('closing after ready clears stale pixels and reports fallback exactly once'
     expect(reports).toHaveLength(1);
   }finally{fixture.dispose();}
 },5000);
+
+test('a shared decoder and a clone failure both deliver the same decoded frame', async () => {
+  const decoderModuleReady = compileDecoderModule();
+  const bytes = await Bun.file(new URL('./fixtures/long-video.mp4',import.meta.url)).bytes();
+  const Original = globalThis.Worker;
+  const frames = [];
+  for (const rejectClone of [false, true]) {
+    const attempted = [];
+    let starting;
+    globalThis.Worker = class extends Original {
+      postMessage(message) {
+        if (message.type === 'decoder-module') {
+          const compiled = message.decoderModule instanceof WebAssembly.Module;
+          attempted.push(compiled);
+          if (rejectClone && compiled) throw new DOMException('Module cloning unavailable', 'DataCloneError');
+        }
+        return super.postMessage(message);
+      }
+    };
+    try {
+      starting = startVideoChannel(() => {}, () => {}, {decoderModuleReady});
+    } finally { globalThis.Worker = Original; }
+    const channel = await starting;
+    try {
+      expect(attempted).toEqual(rejectClone ? [true, false] : [true]);
+      channel.open({id:1,bytes,time:0,hasAudio:false});
+      for (let i=0; i<100 && !channel.frame; i++) await Bun.sleep(10);
+      expect(channel.frame?.pixels.length).toBeGreaterThan(0);
+      frames.push(channel.frame.pixels);
+    } finally { channel.worker.terminate(); }
+  }
+  expect(frames[1]).toEqual(frames[0]);
+}, 10000);
 
 test('independent decoder waits for audio timing and resumes video after output failure',async()=>{
   const reports=[];const channel=await startVideoChannel(()=>{},r=>reports.push(r));

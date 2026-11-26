@@ -3,8 +3,8 @@
 This directory contains the JavaScript and CPU WebAssembly files from the
 `@wasmpeg/cpu` 1.0.1 npm release. The WebAssembly and `dist/cpu.js` are
 unmodified; the JavaScript loader carries the local patches recorded in
-[`patches/wasmpeg/`](../../patches/wasmpeg/README.md) (currently one line in
-`src/js/gpu.js`, so the WASM path works on Windows). It also keeps the release's LGPL
+[`patches/wasmpeg/`](../../patches/wasmpeg/README.md) for Windows file paths
+and instantiation from a shared compiled CPU module. It also keeps the release's LGPL
 license and FFmpeg notice. Buninu Browser loads only `src/js/index.js` and
 `dist/cpu.js`/`dist/cpu.wasm`; no native media bindings are used.
 

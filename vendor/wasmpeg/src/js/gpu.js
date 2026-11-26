@@ -46,24 +46,36 @@ function emitLog(type, message) {
     for (const h of _logHandlers) h({ type, message });
 }
 
-async function instantiate(path) {
+async function instantiate(path, wasmModule) {
     const isNode = typeof process !== 'undefined' && process.versions?.node;
-    let nodeOpts = {};
-    if (isNode) {
+    let factoryOpts = {};
+    if (wasmModule) {
+        factoryOpts = { instantiateWasm(imports, receive) {
+            const instance = new WebAssembly.Instance(wasmModule, imports);
+            receive(instance);
+            return instance.exports;
+        } };
+    } else if (isNode) {
         const { default: fsMod } = await import('node:fs');
         const { fileURLToPath } = await import('node:url');
-        nodeOpts = { wasmBinary: fsMod.readFileSync(fileURLToPath(path).replace(/\.js$/, '.wasm')) };
+        factoryOpts = { wasmBinary: fsMod.readFileSync(fileURLToPath(path).replace(/\.js$/, '.wasm')) };
     }
     const { default: factory } = await import(/* @vite-ignore */ path);
     return factory({
         print:    msg => emitLog('stdout', msg),
         printErr: msg => emitLog('stderr', msg),
-        ...nodeOpts,
+        ...factoryOpts,
     });
 }
 
-async function load({ wasmPath } = {}) {
+async function load({ wasmPath, wasmModule } = {}) {
     if (_mod) return;
+
+    if (wasmModule) {
+        _hasGPU = false;
+        _mod = await instantiate(wasmPath ?? new URL('../../dist/cpu.js', import.meta.url).href, wasmModule);
+        return;
+    }
 
     _hasGPU = typeof navigator !== 'undefined' && !!navigator.gpu;
 

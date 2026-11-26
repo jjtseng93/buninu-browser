@@ -88,8 +88,11 @@ export interface LoadOptions {
     wasmPath?: string;
 }
 
+/** Load the CPU backend from an already compiled module. */
+export type CpuLoadOptions = LoadOptions & { wasmModule?: WebAssembly.Module };
+
 export interface Wasmpeg {
-    load(opts?: LoadOptions): Promise<void>;
+    load(opts?: CpuLoadOptions): Promise<void>;
     scale(input: WasmpegInput, dstW: number, dstH: number, filter?: string): Promise<Uint8ClampedArray>;
     decode(input: WasmpegInput, opts?: { format?: string }): Promise<Decoder>;
     decodeAudio(input: WasmpegInput, opts?: { format?: string }): Promise<AudioDecoder>;
@@ -125,7 +128,7 @@ export declare class FFmpeg {
 }
 
 export interface Gpu {
-    load(opts?: LoadOptions): Promise<void>;
+    load(opts?: CpuLoadOptions): Promise<void>;
     onLog(handler: (e: LogEvent) => void): () => void;
     offLog(handler: (e: LogEvent) => void): void;
     scale(srcRgba: Uint8Array | Uint8ClampedArray, srcW: number, srcH: number,

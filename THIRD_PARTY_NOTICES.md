@@ -74,8 +74,8 @@ unmodified; its SHA-256 is
 
 `cpu.js` and `cpu.wasm` are copied without modification from the published CPU
 npm package. The JavaScript sources are copied from it with the local changes
-recorded in [`patches/wasmpeg/`](patches/wasmpeg/README.md): one line of
-`src/js/gpu.js`, so the WASM path also resolves on Windows. `cpu.wasm` is a separate file that users
+recorded in [`patches/wasmpeg/`](patches/wasmpeg/README.md) for Windows file
+paths and loading a shared compiled CPU module. `cpu.wasm` is a separate file that users
 can replace. The exact artifact hashes, source download, and rebuild command
 are in [`vendor/wasmpeg/VENDORING.md`](vendor/wasmpeg/VENDORING.md).
 
