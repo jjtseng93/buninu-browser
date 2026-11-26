@@ -250,6 +250,48 @@ test('blur snapshots survive tile growth only when the output fits', async () =>
   } finally { renderer.dispose(); }
 });
 
+test('a blur clipped on one tile edge keeps its snapshot when the other axis grows', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const original = kit.Surface.prototype.makeImageSnapshot;
+  let caching = true;
+  kit.Surface.prototype.makeImageSnapshot = function(crop, ...args) {
+    return !caching && crop ? null : original.call(this, crop, ...args);
+  };
+  async function frames(horizontal, scale) {
+    const events = [];
+    const renderer = await createPageRenderer({trace: message => {
+      if (message.startsWith('blur cache')) events.push(message);
+    }});
+    try {
+      const pixels = [];
+      for (let i = 0; i < 3; i++) {
+        const available = i === 2 ? 165 : 135;
+        renderer.resize(horizontal ? 90 : available, horizontal ? available : 90, scale);
+        events.length = 0;
+        await renderer.loadDocument({url:'https://blur.test/', contentType:'text/html', source:
+          `<body style="background:${['#fdc','#acf','#cad'][i]}"><i style="position:absolute;left:61px;top:61px;width:36px;height:36px;
+           background:#258a;border-radius:11px;filter:blur(5px)"></i></body>`});
+        await renderer.whenLoaded();
+        pixels.push((await renderer.screenshot({format:'rgba'})).pixels);
+        if (caching && i === 1) expect(events).toContain('blur cache miss');
+        if (caching && i === 2) {
+          expect(events).toContain('blur cache hit');
+          expect(events).not.toContain('blur cache miss');
+        }
+      }
+      return pixels;
+    } finally {renderer.dispose();}
+  }
+  try {
+    for (const horizontal of [false,true]) for (const scale of [1,1.25]) {
+      caching = false;
+      const direct = await frames(horizontal, scale);
+      caching = true;
+      expect(await frames(horizontal, scale)).toEqual(direct);
+    }
+  } finally {kit.Surface.prototype.makeImageSnapshot = original;}
+});
+
 test('a small off-origin blur captured on its first paint matches direct rasterization', async () => {
   const {CanvasKit: kit} = await loadGraphics();
   const prototype = kit.Canvas.prototype;
