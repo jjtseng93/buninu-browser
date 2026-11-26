@@ -223,8 +223,7 @@ for (const otherOpacity of [null, '0.7', '0.3']) {
       if (otherOpacity != null) other.style.opacity = otherOpacity;
       const next = f.builder.build(f.document, new StyleEngine().compute(f.document));
       const retained = repaintLayout(layout, previous, next);
-      if (otherOpacity === '0.3') expectEquivalent(f, next, retained);
-      else expect(retained).toBeNull();
+      expectEquivalent(f, next, retained);
     } finally { f.window.happyDOM.abort(); }
   });
 }

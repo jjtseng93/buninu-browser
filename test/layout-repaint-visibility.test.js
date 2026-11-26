@@ -89,6 +89,27 @@ test('visible descendants of a hidden ancestor keep text selection geometry and 
   } finally { f.window.happyDOM.abort(); }
 });
 
+test('sharing a grid style does not hide the other cell or explicitly visible descendants', () => {
+  const f = fixture(`<div style="display:grid;grid-template-columns:100px 120px;width:130px;height:28px;overflow:auto">
+    <div id="target"><a id="hide" href="#">hide</a> <a id="keep" style="visibility:visible" href="#">keep</a></div>
+    <div id="sibling"><a id="other" href="#">other</a></div>
+    </div><math><mfrac><mi>x</mi><mi>y</mi></mfrac></math>`);
+  try {
+    const find = id => [...f.first.nodesById.values()].find(node => node.domNode?.id === id);
+    expect(find('target').style).toBe(find('sibling').style);
+    f.target.style.visibility = 'hidden';
+    const next = f.build(), retained = repaintLayout(f.layout, f.first, next);
+    const painted = expectEquivalent(f, next, retained);
+    const links = interactiveRegions(next, retained).map(region => region.element.id);
+    expect(links).toContain('keep');
+    expect(links).toContain('other');
+    expect(links).not.toContain('hide');
+    expect(painted.scrollers.size).toBeGreaterThan(0);
+    // The unrelated MathML fraction still has its layout-generated rule.
+    expect(painted.items.some(item => item.op === 'drawSvg')).toBe(true);
+  } finally { f.window.happyDOM.abort(); }
+});
+
 test('showing HTML ancestors refreshes inherited SVG shapes as well as text paint', () => {
   const f = fixture(`<div id="target" style="visibility:hidden">label
     <svg width="20" height="20" viewBox="0 0 20 20"><path d="M0 0H20V20H0Z" fill="red"/></svg>
