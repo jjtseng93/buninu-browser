@@ -26,6 +26,12 @@ beforeAll(async () => {
         });
         return new Response(null, { status: 303, headers: { location: "/done" } });
       }
+      if (pathname === "/events") return html(`<title>events</title><div id="section"></div><script>
+        window.initialHistoryLength = history.length;
+        history.replaceState({started:true}, '');
+        window.navigationEvents = [];
+        addEventListener('popstate', () => navigationEvents.push('popstate'));
+      </script>`);
       if (pathname === "/done") return html(`<title>done ${request.method}</title>`);
       return new Response("missing", { status: 404 });
     },
@@ -59,4 +65,17 @@ test("a redirected document has the URL it ended on, and its POST form submits t
   // The 303 after it was followed with a GET, and the document is at its URL.
   expect(await context.evaluate("location.href")).toBe(`${origin}/done`);
   expect(await context.evaluate("document.referrer")).toBe(`${origin}/dir/form?step=1`);
+});
+
+test("a fresh document without a fragment does not synthesize a history transition", async () => {
+  const { context } = browser;
+  const url = `http://127.0.0.1:${server.port}/events`;
+  await context.navigate(url);
+  const deadline = Date.now() + 5000;
+  while (!context.lifecycleState().includes('load') && Date.now() < deadline) await Bun.sleep(5);
+  expect(await context.evaluate("[history.length - initialHistoryLength, history.state?.started, ...navigationEvents]"))
+    .toEqual([0, true]);
+  await context.navigate(url + "#section");
+  expect(await context.evaluate("[history.length - initialHistoryLength, history.state, ...navigationEvents]"))
+    .toEqual([1, null, "popstate"]);
 });
