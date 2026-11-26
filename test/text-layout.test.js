@@ -84,6 +84,23 @@ test("legacy vertical line clamping limits lines and adds an ellipsis without ch
   }
 });
 
+test("dry flex measurement and final placement keep the same clamped text", () => {
+  const { document, window } = parseHTMLDocument(`<body style="margin:0">
+    <section style="display:flex;width:160px">
+      <div id="label" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+        font-size:10px;line-height:10px;width:40px;overflow:hidden;overflow-wrap:anywhere">abcdefghijklmnop</div>
+      <div style="width:100px;height:60px"></div>
+    </section>
+  </body>`);
+  try {
+    const tree = new RenderTreeBuilder().build(document, new StyleEngine().compute(document));
+    const layout = layoutText(tree, { x: 0, y: 0, width: 200, measureText: text => text.length * 10 });
+    const label = layout.boxes.find(box => tree.nodesById.get(box.nodeId)?.domNode?.id === "label");
+    expect([label.width, label.height]).toEqual([40, 60]);
+    expect(layout.fragments.map(fragment => fragment.runs.map(run => run.text).join(""))).toEqual(["abcd", "efg…"]);
+  } finally { window.happyDOM.abort(); }
+});
+
 test("empty blocks do not add adjoining vertical margins twice", () => {
   const { document, window } = parseHTMLDocument(`<body style="margin:0"><div style="padding-top:1px">
     <div style="height:20px;margin-bottom:12px"></div>
