@@ -180,6 +180,44 @@ test("the classic-script pipeline parses once when earlier rewrites change nothi
   expect(rewriteDirectEval("eval(x); return 1;").program).toBe(null);
 });
 
+test("expression-only classic scripts combine member and lexical edits without changing the prepared source", () => {
+  const sources = [
+    `"use strict";
+    (function(bridge) {
+      bridge.invoke = function (key) {
+        bridge[globalKey[key]](this.payload)
+        return (context).value
+      };
+    }).call(globalThis, bridge);`,
+    `(function () {
+      const resource = {import(name) {return this[name]}, key: "value"};
+      output = resource.import(scope.member)
+    })();`,
+    `(function () {
+      const make = Object.getPrototypeOf(async function () {}).constructor;
+      output = [make, this.value, eval("this.value"), "import(", "<!--"];
+    })();`,
+    `root.value = (holder) /* receiver trivia */ [/* key */ ["value"][0]];
+    root.invoke = () => { return root.value }; `,
+    `(function () {
+      output = /literal/.source;
+      with(scope) output = member.value;
+    })();`,
+    // Top-level declarations still follow the declaration-hoisting path.
+    `const result = globalSource.member; output = result;`,
+  ];
+  for (const source of sources) {
+    for (const ses of [false, true]) {
+      const direct = rewriteDirectEval(source);
+      const constructors = rewriteConstructorReads(direct.code, "script", direct.program);
+      const members = rewriteMemberReads(constructors.code, "script", constructors.program);
+      const stepwise = rewriteClassicScript(members.code, members.program, ses);
+      if (ses) stepwise.code = escapeSesHtmlComments(stepwise.code);
+      expect(rewriteClassicScriptSource(source, ses)).toEqual(stepwise);
+    }
+  }
+});
+
 test("global variable reads go through the script's global binding, keeping their semantics and text", () => {
   const global = { Q: (x) => x + 1, n: 2, nothing: null };
   global.$buninu$ref = referenceHelper(global);
