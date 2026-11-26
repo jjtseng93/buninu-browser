@@ -57,3 +57,44 @@ test('opaque readback checks every alpha in a cropped row, including the tail', 
     }
   } finally { surface.dispose(); }
 });
+
+test('SIMD readback only checks the crop and follows the same growing memory', () => {
+  const width = 34, height = 18, offset = 16;
+  const wasmMemory = new WebAssembly.Memory({initial:1, maximum:2});
+  const kit = {
+    wasmMemory, HEAPU8: new Uint8Array(wasmMemory.buffer), ColorType: {}, AlphaType: {}, ColorSpace: {},
+    Malloc: () => ({byteOffset:offset}), Free() {},
+    MakeRasterDirectSurface: () => ({getCanvas: () => ({clear() {}}), delete() {}}),
+  };
+  const surface = makeRasterSurface(kit, width, height);
+  const area = {x:3, y:1, width:27, height:15};
+  const stride = width * 4;
+  const rowLength = area.width * 4;
+  const target = new Uint8Array(rowLength * area.height);
+  const expected = new Uint8Array(target.length);
+  const alphas = [];
+  try {
+    for (let y = 0; y < area.height; y++) {
+      const start = offset + (area.y + y) * stride + area.x * 4;
+      for (let x = 0; x < area.width; x++) {
+        const pixel = [y, x, y + x, 255];
+        kit.HEAPU8.set(pixel, start + x * 4);
+        expected.set(pixel, y * rowLength + x * 4);
+        alphas.push(start + x * 4 + 3);
+      }
+    }
+    expect(copyRasterSurfacePixels(surface, target, area)).toBe(true);
+    expect(target).toEqual(expected);
+    wasmMemory.grow(1);
+    kit.HEAPU8 = new Uint8Array(wasmMemory.buffer);
+    for (const alpha of alphas) {
+      kit.HEAPU8[alpha] = 254;
+      expect(copyRasterSurfacePixels(surface, target, area)).toBe(false);
+      kit.HEAPU8[alpha] = 255;
+    }
+    const rejectionPreservedTarget = target.every((value, index) => value === expected[index]);
+    expect(rejectionPreservedTarget).toBe(true);
+    expect(copyRasterSurfacePixels(surface, target, area)).toBe(true);
+    expect(target).toEqual(expected);
+  } finally { surface.dispose(); }
+});

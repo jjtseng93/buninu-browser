@@ -1,0 +1,5 @@
+--- a/canvaskit.js
++++ b/canvaskit.js
+@@ -246 +246 @@
+-nb:Xd,V:Yd,U:Zd,K:$d,n:ae,o:be,v:ce,r:de,Pa:ee,Na:fe,Oa:ge},ie=await (async function(){Ya++;var a={a:he};eb??=u.locateFile?u.locateFile("canvaskit.wasm",Ea):Ea+"canvaskit.wasm";try{return ie=(await hb(a)).instance.exports,La=ie.wd,Xa(),dc=ie.zd,Ya--,0==Ya&&bb&&(a=bb,bb=null,a()),ie}catch(b){return ha(b),Promise.reject(b)}}()),gc=ie.yd,Ad=u._malloc=ie.Ad,hc=u._free=ie.Bd,je=ie.Cd,ke=ie.Dd,le=ie.Ed;
++nb:Xd,V:Yd,U:Zd,K:$d,n:ae,o:be,v:ce,r:de,Pa:ee,Na:fe,Oa:ge},ie=await (async function(){Ya++;var a={a:he};eb??=u.locateFile?u.locateFile("canvaskit.wasm",Ea):Ea+"canvaskit.wasm";try{return ie=(await hb(a)).instance.exports,La=u.wasmMemory=ie.wd,Xa(),dc=ie.zd,Ya--,0==Ya&&bb&&(a=bb,bb=null,a()),ie}catch(b){return ha(b),Promise.reject(b)}}()),gc=ie.yd,Ad=u._malloc=ie.Ad,hc=u._free=ie.Bd,je=ie.Cd,ke=ie.Dd,le=ie.Ed;
