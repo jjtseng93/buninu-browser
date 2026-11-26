@@ -53,6 +53,22 @@ test("row alignment measures percentage heights after applying max then min", ()
   } finally { done(); }
 });
 
+test("definite row places cross-start contents without changing the aligned siblings", () => {
+  const { rect, done } = flex(
+    '<div id="root"><div id="start"><p id="text">word</p><p id="overlay"></p></div><div id="auto"></div><div id="end"></div></div>',
+    `#root { position:relative; width:300px; height:100px; display:flex; align-items:start }
+     #start,#auto,#end { width:50px; flex-shrink:0 }
+     #start { position:relative; margin-top:10px; padding:5px }
+     #text { height:20px; margin:0 }
+     #overlay { position:absolute; left:0; bottom:0; margin:0; height:5px; width:5px }
+     #auto { margin:auto 0; height:20px }
+     #end { align-self:end; height:10px }`);
+  try {
+    expect([rect("#start").top, rect("#start").height, rect("#text").top, rect("#overlay").top]).toEqual([10, 30, 15, 35]);
+    expect([rect("#auto").top, rect("#end").top]).toEqual([40, 90]);
+  } finally { done(); }
+});
+
 test("flex-basis auto falls back to the main size property (§7.2.3)", () => {
   const { rect, done } = flex(`<div id="root"><div id="a"></div></div>`,
     `${ROOT} #a { width:30px; height:10px; flex:0 0 auto }`);
