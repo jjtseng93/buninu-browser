@@ -281,3 +281,43 @@ test('a small off-origin blur captured on its first paint matches direct rasteri
     }
   } finally { prototype.getDeviceClipBounds = clipBounds; }
 });
+test('cached SVG shadows match uncached paints at fractional origins and rounded clips', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const {makeImageSnapshot} = kit.Surface.prototype;
+  let useCache = true;
+  kit.Surface.prototype.makeImageSnapshot = function (crop, ...args) {
+    if (!useCache && crop) return null;
+    return makeImageSnapshot.call(this, crop, ...args);
+  };
+  async function render(scale, x, y, radius, caching) {
+    useCache = caching;
+    const events = [];
+    const renderer = await createPageRenderer({trace: message => {
+      if (message.startsWith('blur cache')) events.push(message);
+    }});
+    try {
+      renderer.resize(960, 620, scale);
+      let pixels;
+      for (const background of ['#123', '#dcb']) {
+        await renderer.loadDocument({url:'https://shadow.test/',contentType:'text/html',source:`<style>
+          body{margin:0;background:${background}}section{position:absolute;left:${x}px;top:${y}px;width:32px;height:32px;
+          overflow:hidden;border-radius:${radius}px}svg{display:block;filter:drop-shadow(0 0 1px #555c)}</style>
+          <section><svg width="32" height="32"><path fill="#6299" d="M 0 0 L 32 23 Q 7 36 0 17 Z"/></svg></section>`});
+        await renderer.whenLoaded();
+        pixels = (await renderer.screenshot({format:'rgba'})).pixels;
+      }
+      if (caching) {
+        expect(events).toContain('blur cache miss');
+        expect(events).toContain('blur cache hit');
+      }
+      return pixels;
+    } finally {renderer.dispose();}
+  }
+  try {
+    for (const args of [[1, 757, 549, 2], [1.25, 759, 545, 2], [1.5, 757.25, 547.75, 8]]) {
+      const reference = await render(...args, false);
+      const retained = await render(...args, true);
+      expect(Bun.deepEquals(retained, reference)).toBe(true);
+    }
+  } finally {kit.Surface.prototype.makeImageSnapshot = makeImageSnapshot;}
+});
