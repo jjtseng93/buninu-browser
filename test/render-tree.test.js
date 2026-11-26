@@ -40,6 +40,23 @@ test("keeps node IDs stable across generations of the same DOM", () => {
   window.happyDOM.abort();
 });
 
+test("generated content follows a revealed subtree without changing hidden style queries", async () => {
+  const { StyleEngine } = await import("../lib/style/computed-style.js");
+  const { document, window } = parseHTMLDocument('<section style="display:none"><span>inside</span></section>');
+  try {
+    const section = document.querySelector("section");
+    const span = document.querySelector("span");
+    const sheets = ['span::before{content:"before "}span::after{content:" after"}'];
+    const styles = new StyleEngine({ deferHidden: true }).compute(document, sheets);
+    const builder = new RenderTreeBuilder();
+    expect(styles.getPseudo(span, "before")?.content).toBe("before ");
+    expect(renderTreeText(builder.build(document, styles))).toBe("");
+    section.style.display = "block";
+    styles.compute(document, sheets);
+    expect(renderTreeText(builder.build(document, styles))).toBe("before inside after");
+  } finally { window.happyDOM.abort(); }
+});
+
 test("closed details show only their first summary and update when opened", async () => {
   const { StyleEngine } = await import("../lib/style/computed-style.js");
   const { document, window } = parseHTMLDocument(`<details><p>Before summary</p><summary>Menu</summary><summary>Extra summary</summary><p>Contents</p></details>`);
