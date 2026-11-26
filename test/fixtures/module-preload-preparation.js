@@ -11,7 +11,7 @@ const changingSource = "/*" + "x".repeat(20_000) + "*/console.log('STALE_INLINE_
 const preparedInline = Promise.withResolvers();
 const styles = Promise.withResolvers();
 const preparedRoot = Promise.withResolvers();
-const fetches = [], preparations = [], messages = [], errors = [];
+const fetches = [], dualFetches = [], preparations = [], messages = [], errors = [];
 let stylesReleased = false;
 const resource = (url, source, contentType = 'text/javascript') => ({
   ok: true, url, contentType, body: new TextEncoder().encode(source),
@@ -30,8 +30,15 @@ const renderer = await createPageRenderer({
     if (source === rootSource) preparedRoot.resolve();
     return Promise.resolve(result);
   },
-  fetchResource(url) {
+  fetchResource(url, _kind, acceptsPrepared) {
     fetches.push(url);
+    if (url.endsWith('/dual.js')) {
+      dualFetches.push(acceptsPrepared);
+      const source = "console.log('DUAL_EXECUTED')";
+      return Promise.resolve(acceptsPrepared ? {
+        ok:true, url, prepared:prepareClassicScript(source),
+      } : resource(url, source));
+    }
     if (url.endsWith('/classic.js')) return Promise.resolve({
       ok:true, url, prepared:{code:"console.log('CLASSIC_EXECUTED')", parsed:true, strict:false},
       get body() { throw new Error('Prepared classic script read its original body'); },
@@ -105,6 +112,13 @@ try {
   });
   await bounded(renderer.whenLoaded(), 'Prepared classic execution');
   assert.equal(messages.at(-1), 'CLASSIC_EXECUTED');
+  await renderer.loadDocument({
+    url:'https://module.test/dual',
+    source:'<!doctype html><script src="/dual.js"></script><script type="module" src="/dual.js"></script>',
+  });
+  await bounded(renderer.whenLoaded(), 'Classic and module with the same URL');
+  assert.deepEqual(dualFetches, [true, false]);
+  assert.deepEqual(messages.slice(-2), ['DUAL_EXECUTED', 'DUAL_EXECUTED']);
   assert.deepEqual(errors, []);
   process.stdout.write('module preload preparation passed\n');
 } finally {
