@@ -321,3 +321,44 @@ test('cached SVG shadows match uncached paints at fractional origins and rounded
     }
   } finally {kit.Surface.prototype.makeImageSnapshot = makeImageSnapshot;}
 });
+
+test('fixed SVG shadows reuse exact pixels at origin and fall back after scrolling', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const original = kit.Surface.prototype.makeImageSnapshot;
+  let allowCache = false;
+  kit.Surface.prototype.makeImageSnapshot = function (crop, ...args) {
+    return !allowCache && crop ? null : original.call(this, crop, ...args);
+  };
+  async function render(scale, caching) {
+    allowCache = caching;
+    const events = [];
+    const renderer = await createPageRenderer({trace: message => {
+      if (message.startsWith('blur cache')) events.push(message);
+    }});
+    try {
+      renderer.resize(680, 470, scale);
+      const pixels = [];
+      for (const background of ['#123', '#edc']) {
+        await renderer.loadDocument({url:'https://shadow.test/',contentType:'text/html',source:
+          `<style>body{margin:0;height:850px;background:${background}}
+          section{position:fixed;left:550.25px;top:355.75px;width:32px;height:32px;overflow:hidden;border-radius:7px}
+          svg{display:block;filter:drop-shadow(0 0 1px #555c)}</style>
+          <section><svg width="32" height="32"><path fill="#6299" d="M0 0L32 23Q7 36 0 17Z"/></svg></section>`});
+        await renderer.whenLoaded();
+        pixels.push((await renderer.screenshot({format:'rgba'})).pixels);
+      }
+      if (caching) {
+        expect(events).toContain('blur cache miss');
+        expect(events).toContain('blur cache hit');
+      }
+      events.length = 0;
+      expect(renderer.scrollTo(0, 90).y).toBe(90);
+      pixels.push((await renderer.screenshot({format:'rgba'})).pixels);
+      expect(events).toEqual([]);
+      return pixels;
+    } finally {renderer.dispose();}
+  }
+  try {
+    for (const scale of [1,1.25,1.5]) expect(await render(scale, true)).toEqual(await render(scale, false));
+  } finally {kit.Surface.prototype.makeImageSnapshot = original;}
+});
