@@ -60,3 +60,26 @@ test("localhost names are loopback without a lookup (no /etc/hosts needed)", asy
     expect(isLocalhostName(name)).toBe(false);
   }
 });
+
+test("IPv4 starts while the IPv6 lookup is pending, using the same cached lookups for fallback", async () => {
+  const v6 = Promise.withResolvers(), firstCall = Promise.withResolvers();
+  let calls = 0;
+  const resolver = new HostResolver({ lookup: async (_host, {family}) => {
+    calls++;
+    return family === 4 ? [{ address: "192.0.2.1", family }] : v6.promise;
+  } });
+  const visited = [];
+  const pending = fetchResolved(async url => {
+    visited.push(url);
+    firstCall.resolve();
+    if (visited.length === 1) throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+    return new Response("fallback");
+  }, resolver, "https://a.test/");
+  await Promise.race([firstCall.promise, Bun.sleep(200).then(() => { throw new Error("IPv4 was blocked by IPv6 resolution"); })]);
+  expect(visited).toEqual(["https://192.0.2.1/"]);
+  v6.resolve([{ address: "2001:db8::1", family: 6 }]);
+  expect(await (await pending).text()).toBe("fallback");
+  expect(visited).toEqual(["https://192.0.2.1/", "https://[2001:db8::1]/"]);
+  await resolver.addresses("a.test");
+  expect(calls).toBe(2);
+});
