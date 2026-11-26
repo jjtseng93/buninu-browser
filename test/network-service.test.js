@@ -683,3 +683,22 @@ test("the last resource consumer aborts its transfer and a later consumer starts
   expect(new TextDecoder().decode(fresh.body)).toBe("fresh");
   expect([requests, aborts]).toEqual([2, 1]);
 });
+
+test("a cross-origin navigation follows redirect headers without waiting for its discarded body", async () => {
+  let canceled = false;
+  const network = new NetworkService({ fetch: async url => {
+    if (url === "https://redirect.test/") return new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array([1])); },
+      cancel() { canceled = true; },
+    }), { status: 302, headers: { location: "https://target.test/start" } });
+    expect(url).toBe("https://target.test/start");
+    expect(canceled).toBe(true);
+    return new Response("ready");
+  } });
+  const result = await Promise.race([
+    network.navigate("https://redirect.test/"),
+    Bun.sleep(200).then(() => { throw new Error("Redirect waited for the body"); }),
+  ]);
+  expect(result).toMatchObject({ url: "https://target.test/start", redirected: true, status: 200 });
+  expect(new TextDecoder().decode(result.body)).toBe("ready");
+});
