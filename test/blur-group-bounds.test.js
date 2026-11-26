@@ -404,3 +404,49 @@ test('fixed SVG shadows reuse exact pixels at origin and fall back after scrolli
     for (const scale of [1,1.25,1.5]) expect(await render(scale, true)).toEqual(await render(scale, false));
   } finally {kit.Surface.prototype.makeImageSnapshot = original;}
 });
+
+test('transformed SVG shadows cache the unmodified filter raster', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const original = kit.Surface.prototype.makeImageSnapshot;
+  let caching = true;
+  kit.Surface.prototype.makeImageSnapshot = function(crop, ...args) {
+    return !caching && crop ? null : original.call(this, crop, ...args);
+  };
+  async function frames(scale, transform) {
+    const events = [];
+    const renderer = await createPageRenderer({trace: message => {
+      if (message.startsWith('blur cache')) events.push(message);
+    }});
+    try {
+      renderer.resize(680,470,scale);
+      const pixels = [];
+      for (const background of ['#246', '#fdb9']) {
+        await renderer.loadDocument({url:'https://shadow.test/',contentType:'text/html',source:`
+          <style>body{margin:0;background:${background}}
+          section{position:absolute;left:510.25px;top:348.75px;width:80px;height:69px;
+            border-radius:14px;overflow:hidden}
+          svg{position:absolute;left:12.25px;top:7.25px;transform:${transform};
+            transform-origin:31% 77%;filter:drop-shadow(0 0 1px #555c)}</style>
+          <section><svg width="37" height="33" viewBox="0 0 32 30">
+            <path fill="#6299" d="M0 0L32 23Q7 36 0 17Z"/></svg></section>`});
+        await renderer.whenLoaded();
+        pixels.push((await renderer.screenshot({format:'rgba'})).pixels);
+      }
+      if (caching && !transform.startsWith('rotate')) {
+        expect(events).toContain('blur cache miss');
+        expect(events).toContain('blur cache hit');
+      } else expect(events).toEqual([]);
+      return pixels;
+    } finally {renderer.dispose();}
+  }
+  try {
+    for (const [scale, transform] of [[1,'translate(11px, -4px)'],
+      [1.25,'translate(-12.375px, 8.67px) scale(.77, 1.13)'],
+      [1.5,'scale(1.13, .72)'], [1.25,'rotate(8deg)']]) {
+      caching = false;
+      const direct = await frames(scale,transform);
+      caching = true;
+      expect(await frames(scale,transform)).toEqual(direct);
+    }
+  } finally {kit.Surface.prototype.makeImageSnapshot = original;}
+});
