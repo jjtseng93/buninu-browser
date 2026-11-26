@@ -26,6 +26,7 @@ test("donor admission requires an explicitly public response from the network", 
   })).toBe('["https://page.example","https://resource.example"]');
   for (const headers of [
     [["cache-control", "max-age=60"]],
+    [["cache-control", 'extension="anything, public, here"']],
     [publicHeader, ["cache-control", 'private="etag"']],
     [publicHeader, ["cache-control", "no-cache"]],
     [publicHeader, ["cache-control", "no-store"]],
