@@ -412,7 +412,7 @@ test('transformed SVG shadows cache the unmodified filter raster', async () => {
   kit.Surface.prototype.makeImageSnapshot = function(crop, ...args) {
     return !caching && crop ? null : original.call(this, crop, ...args);
   };
-  async function frames(scale, transform) {
+  async function frames(scale, transform, admitsCache) {
     const events = [];
     const renderer = await createPageRenderer({trace: message => {
       if (message.startsWith('blur cache')) events.push(message);
@@ -432,7 +432,7 @@ test('transformed SVG shadows cache the unmodified filter raster', async () => {
         await renderer.whenLoaded();
         pixels.push((await renderer.screenshot({format:'rgba'})).pixels);
       }
-      if (caching && !transform.startsWith('rotate')) {
+      if (caching && admitsCache) {
         expect(events).toContain('blur cache miss');
         expect(events).toContain('blur cache hit');
       } else expect(events).toEqual([]);
@@ -440,13 +440,15 @@ test('transformed SVG shadows cache the unmodified filter raster', async () => {
     } finally {renderer.dispose();}
   }
   try {
-    for (const [scale, transform] of [[1,'translate(11px, -4px)'],
+    for (const [scale, transform, admitsCache = true] of [[1,'translate(11px, -4px)'],
       [1.25,'translate(-12.375px, 8.67px) scale(.77, 1.13)'],
-      [1.5,'scale(1.13, .72)'], [1.25,'rotate(8deg)']]) {
+      [1.5,'scale(1.13, .72)'], [1.25,'rotate(180deg)'],
+      [1,'scale(-1.22, .88)'], [1.5,'scale(.94, -1.12)'],
+      [1.25,'rotate(8deg)', false]]) {
       caching = false;
-      const direct = await frames(scale,transform);
+      const direct = await frames(scale,transform,admitsCache);
       caching = true;
-      expect(await frames(scale,transform)).toEqual(direct);
+      expect(await frames(scale,transform,admitsCache)).toEqual(direct);
     }
   } finally {kit.Surface.prototype.makeImageSnapshot = original;}
 });
