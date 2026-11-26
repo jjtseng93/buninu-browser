@@ -218,6 +218,52 @@ test("expression-only classic scripts combine member and lexical edits without c
   }
 });
 
+test("dotted constructor reuse preserves receiver offsets and falls back on ambiguous operands", () => {
+  const sources = [
+    `"use strict"; (function (factory, object) {
+      const nonCode = "(async () => {}).constructor";
+      const direct = new object.constructor(factory().prototype);
+      const member = factory(object).constructor.x;
+      const called = object.constructor(direct);
+      return object.constructor
+    })()`,
+    `(function (object, old) {
+      const nonCode = "(async () => {}).constructor";
+      const klass = class extends old.constructor {};
+      const value = this.constructor.foo;
+      return [klass, value, object.constructor.prototype]
+    })()`,
+    // A larger new callee can be parsed differently after introducing a call.
+    `"use strict"; (function (object) {
+      const nonCode = "(async () => {}).constructor";
+      return new object.constructor.Member
+    })()`,
+    '"use strict"; (function (object) { "(async () => {}).constructor"; return new object.constructor`v` })()',
+    // These object/array pattern positions must still be syntax checked.
+    `(function (object, val) {
+      "(async () => {}).constructor";
+      ({value:object.constructor} = val)
+    })()`,
+  ];
+  for (const source of sources) {
+    for (const ses of [false, true]) {
+      const direct = rewriteDirectEval(source);
+      const constructors = rewriteConstructorReads(direct.code, "script", direct.program);
+      const members = rewriteMemberReads(constructors.code, "script", constructors.program);
+      const stepwise = rewriteClassicScript(members.code, members.program, ses);
+      if (ses) stepwise.code = escapeSesHtmlComments(stepwise.code);
+      expect(rewriteClassicScriptSource(source, ses)).toEqual(stepwise);
+    }
+  }
+});
+
+test("direct-eval scan still recognizes escaped identifiers", () => {
+  const source = String.raw`(function() { const text = "eval("; return \u0065val("1 + 1") })()`;
+  const rewritten = rewriteDirectEval(source);
+  expect(rewritten.rewritten).toBe(true);
+  expect(rewritten.code).toContain('$buninu$eval(');
+});
+
 test("global variable reads go through the script's global binding, keeping their semantics and text", () => {
   const global = { Q: (x) => x + 1, n: 2, nothing: null };
   global.$buninu$ref = referenceHelper(global);
