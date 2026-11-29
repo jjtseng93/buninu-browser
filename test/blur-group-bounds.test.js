@@ -452,3 +452,38 @@ test('transformed SVG shadows cache the unmodified filter raster', async () => {
     }
   } finally {kit.Surface.prototype.makeImageSnapshot = original;}
 });
+
+test('cropping a filtered SVG preserves its antialiased edge on a translucent background', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const original = kit.Surface.prototype.makeImageSnapshot;
+  const source = `<style>
+    body{margin:0;background:#fdb9}section{position:absolute;left:567px;top:145px;
+      width:60px;height:57px;overflow:hidden;border-radius:20px}
+    svg{position:absolute;left:5px;top:2px;filter:drop-shadow(0 0 1px #555c)}
+    </style><section><svg width="32" height="32" viewBox="0 0 24 24">
+    <path fill="white" d="M1.6546567669138312 3.7352871091570705 A4 4 0 0 0 20.2 15.3 L23.787405777722597 22.6 Q21 10 9 12.98732 L14 1Z"/></svg></section>`;
+  let snapshots = 0;
+  async function render(allowSnapshot) {
+    kit.Surface.prototype.makeImageSnapshot = function (crop, ...args) {
+      if (crop) {
+        snapshots++;
+        if (!allowSnapshot) return null;
+      }
+      return original.call(this, crop, ...args);
+    };
+    const renderer = await createPageRenderer({});
+    try {
+      renderer.resize(680, 500, 1.5);
+      await renderer.loadDocument({url:'https://shadow.test/',contentType:'text/html',source});
+      await renderer.whenLoaded();
+      return (await renderer.screenshot({format:'rgba'})).pixels;
+    } finally { renderer.dispose(); }
+  }
+  try {
+    const reference = await render(false);
+    snapshots = 0;
+    const actual = await render(true);
+    expect(snapshots).toBeGreaterThanOrEqual(2);
+    expect(Bun.deepEquals(actual, reference)).toBe(true);
+  } finally { kit.Surface.prototype.makeImageSnapshot = original; }
+});
