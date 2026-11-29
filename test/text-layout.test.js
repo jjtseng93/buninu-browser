@@ -159,6 +159,13 @@ test("uses block boundaries, collapses normal whitespace and preserves preformat
   window.happyDOM.abort();
 });
 
+test("single-text blocks retain nonbreaking and preformatted spaces", () => {
+  const { layout } = layoutOf('<div></div><div> \t\n </div><div>&nbsp;</div><div style="white-space:pre">  </div><div>x</div>');
+  expect(layout.fragments.map(({ text, y }) => [text, y])).toEqual([
+    ["\u00a0", 0], ["  ", 20], ["x", 40],
+  ]);
+});
+
 test("layout generation follows rebuilt render trees", () => {
   const { document, window } = parseHTMLDocument(`<body style="margin:0">before</body>`);
   const builder = new RenderTreeBuilder();
