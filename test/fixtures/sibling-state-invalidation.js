@@ -103,6 +103,15 @@ try {
       node.localName !== 'i' || (getComputedStyle(node).color === 'rgb(255, 0, 0)') ===
         ((i + 1) % 3 === 0 || (parent.children.length - i) % 4 === 0)));
   })()`), true);
+  await load('main:has(>.flag) .target, .lead:has(+.on) + main .target',
+    '<aside class="lead"></aside>'+body);
+  for(const [change, expected] of [
+    ["reviewLeft.innerHTML='<i class=flag></i>'",black],
+    ["reviewLeft.className='a flag'",red],
+    ["reviewLeft.className='a';reviewAncestor.classList.add('on')",red],
+    ["reviewAncestor.classList.remove('on');reviewAncestor.append(reviewLeft.firstChild)",red],
+    ["reviewAncestor.lastElementChild.remove()",black],
+  ]) assert.equal(await run(change+';'+read),expected,change);
   assert.deepEqual(errors,[]);
   process.stdout.write('sibling state invalidation passed\n');
 } finally {
