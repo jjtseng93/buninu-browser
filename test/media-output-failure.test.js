@@ -16,3 +16,6 @@ test('video worker presents and seeks through the silent tail after audio drains
 
 test('video advances when a completed media source contains only audio initialization data',
  ()=>runFixture('media-completed-without-audio.js'),20000);
+
+test('open MSE plays video after the startup wait and attaches late audio without rewinding',
+ ()=>runFixture('media-completed-without-audio.js','late'),20000);
