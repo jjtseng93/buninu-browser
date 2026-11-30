@@ -137,3 +137,42 @@ test('CSS rotation transforms painting bounds and inversely maps pointer offsets
   const hits=await c.evaluate('clicks');expect(hits.length).toBe(1);expect(hits[0][0]).toBeCloseTo(40);expect(hits[0][1]).toBeCloseTo(75);
  }finally{c.close();server.stop(true);b.close()}
 },30000);
+
+test('safe-area insets keep window drag, maximize and restore controls reachable', async () => {
+ const browser=await createBrowser({spareRenderer:false});
+ const server=CdpServer.create(browser.context).listen(0);
+ const c=new CDP(`ws://127.0.0.1:${server.port}/devtools/browser/cdp-server`);
+ try {
+  const html=`<style>
+   body{margin:0;--st:env(safe-area-inset-top,99px);--bar:30px}
+   main{position:relative;width:390px;height:400px}
+   #workspace{position:absolute;top:calc(var(--st) + var(--bar));right:env(safe-area-inset-right);bottom:0;left:env(unknown-inset,var(--st))}
+   header{position:absolute;width:140px;height:30px;background:blue}
+   header.expanded{inset:0!important;width:auto;height:auto}
+   button{position:absolute;right:0;top:0;width:28px;height:28px}
+   footer{height:55px;background:gray}
+   </style><main><div id="workspace"><header>Drag<button>+</button></header></div></main><footer></footer>
+   <script>const title=document.querySelector('header');let offset;
+   title.querySelector('button').onclick=()=>title.classList.toggle('expanded');
+   title.onpointerdown=e=>{if(e.target.closest('button'))return;offset=e.clientY-title.getBoundingClientRect().top};
+   document.onpointermove=e=>{if(e.buttons && offset!==undefined)title.style.top=(e.clientY-offset-30)+'px'};
+   document.onpointerup=()=>{offset=undefined};</script>`;
+  await browser.context.navigate('data:text/html,'+encodeURIComponent(html));
+  const bounds=await c.evaluate('document.querySelector("#workspace").getBoundingClientRect().toJSON()');
+  expect([bounds.x,bounds.y,bounds.width,bounds.height]).toEqual([0,30,390,370]);
+  for(const [type,y] of [['mousePressed',40],['mouseMoved',100],['mouseReleased',100]])
+   await c.send('Input.dispatchMouseEvent',{type,x:20,y,button:'left',buttons:type==='mouseReleased'?0:1});
+  const windowBounds=()=>c.evaluate('document.querySelector("header").getBoundingClientRect().toJSON()');
+  const moved=await windowBounds();
+  expect(moved.top).toBe(90);
+  const clickControl=async()=>{
+   const b=await c.evaluate('document.querySelector("button").getBoundingClientRect().toJSON()');
+   for(const type of ['mousePressed','mouseReleased'])
+    await c.send('Input.dispatchMouseEvent',{type,x:b.left+b.width/2,y:b.top+b.height/2,button:'left',clickCount:1});
+  };
+  await clickControl();
+  expect(await windowBounds()).toEqual(bounds);
+  await clickControl();
+  expect(await windowBounds()).toEqual(moved);
+ } finally {c.close();server.stop(true);browser.close();}
+},30000);
