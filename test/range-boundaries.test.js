@@ -1,4 +1,5 @@
-import {test, expect} from 'bun:test';
+import {test, expect, spyOn} from 'bun:test';
+import NodeUtility from '../vendor/happy-dom/packages/happy-dom/src/nodes/node/NodeUtility.ts';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {createDetachedDocument} from '../lib/renderer/document-constructor.js';
 import {RendererHost} from '../lib/renderer/host.js';
@@ -162,3 +163,28 @@ test('page Range bindings preserve IDL order, exception identities and mutable p
     })()`)).toEqual(Array(71).fill(true));
   } finally { host.close(); }
 }, 30000);
+
+test('deleting child offsets removes only the selected subtrees in document order', async () => {
+  const {document, window} = fixture();
+  try {
+    const parent = document.body;
+    parent.innerHTML = 'before<section><b>nested</b></section><!--middle--><i>after</i>';
+    const [before, section, comment, after] = parent.childNodes;
+    const range = document.createRange();
+    range.setStart(parent, 1);
+    range.setEnd(parent, 3);
+    const observer = new window.MutationObserver(() => {});
+    observer.observe(parent, {childList:true});
+    // Even a short selection used to walk through every descendant and
+    // repeatedly search the rest of the document to establish tree order.
+    const walk = spyOn(NodeUtility, 'following');
+    try {
+      range.deleteContents();
+      expect(walk).not.toHaveBeenCalled();
+    } finally { walk.mockRestore(); }
+    expect([...parent.childNodes]).toEqual([before, after]);
+    expect(observer.takeRecords().flatMap(record => [...record.removedNodes])).toEqual([section, comment]);
+    expect(points(range)).toEqual([parent, 1, parent, 1]);
+    observer.disconnect();
+  } finally { await window.happyDOM.close(); }
+});

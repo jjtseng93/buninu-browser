@@ -643,15 +643,15 @@ export default class QuerySelector {
 			selectorItems: SelectorItem[];
 			cachedItem: ICachedQuerySelectorAllItem;
 		},
-		documentPosition?: string
+		documentPosition?: string,
+		matched: DocumentPositionAndElement[] = []
 	): DocumentPositionAndElement[] {
 		const { scope, rootElement, children, selectorItems, cachedItem } = options;
 		const selectorItem = selectorItems[0];
 		const nextSelectorItem = selectorItems[1];
-		let matched: DocumentPositionAndElement[] = [];
 
 		if (!selectorItem) {
-			return [];
+			return matched;
 		}
 
 		for (let i = 0, max = children.length; i < max; i++) {
@@ -674,51 +674,48 @@ export default class QuerySelector {
 						case SelectorCombinatorEnum.adjacentSibling:
 							const nextElementSibling = child.nextElementSibling;
 							if (nextElementSibling) {
-								matched = matched.concat(
-									this.findAll(
-										{
-											scope,
-											rootElement,
-											children: [nextElementSibling],
-											selectorItems: selectorItems.slice(1),
-											cachedItem: cachedItem
-										},
-										position
-									)
+								this.findAll(
+									{
+										scope,
+										rootElement,
+										children: [nextElementSibling],
+										selectorItems: selectorItems.slice(1),
+										cachedItem: cachedItem
+									},
+									position,
+									matched
 								);
 							}
 							break;
 						case SelectorCombinatorEnum.none:
 						case SelectorCombinatorEnum.descendant:
 						case SelectorCombinatorEnum.child:
-							matched = matched.concat(
-								this.findAll(
-									{
-										scope,
-										rootElement,
-										children: childrenOfChild,
-										selectorItems: selectorItems.slice(1),
-										cachedItem
-									},
-									position
-								)
+							this.findAll(
+								{
+									scope,
+									rootElement,
+									children: childrenOfChild,
+									selectorItems: selectorItems.slice(1),
+									cachedItem
+								},
+								position,
+								matched
 							);
 							break;
 						case SelectorCombinatorEnum.subsequentSibling:
 							const index = children.indexOf(child);
 							for (let j = index + 1; j < children.length; j++) {
 								const sibling = children[j];
-								matched = matched.concat(
-									this.findAll(
-										{
-											scope,
-											rootElement,
-											children: [sibling],
-											selectorItems: selectorItems.slice(1),
-											cachedItem
-										},
-										position
-									)
+								this.findAll(
+									{
+										scope,
+										rootElement,
+										children: [sibling],
+										selectorItems: selectorItems.slice(1),
+										cachedItem
+									},
+									position,
+									matched
 								);
 							}
 							break;
@@ -731,17 +728,16 @@ export default class QuerySelector {
 					selectorItem.combinator === SelectorCombinatorEnum.descendant) &&
 				childrenOfChild.length
 			) {
-				matched = matched.concat(
-					this.findAll(
-						{
-							scope,
-							rootElement,
-							children: childrenOfChild,
-							selectorItems: selectorItems,
-							cachedItem
-						},
-						position
-					)
+				this.findAll(
+					{
+						scope,
+						rootElement,
+						children: childrenOfChild,
+						selectorItems: selectorItems,
+						cachedItem
+					},
+					position,
+					matched
 				);
 			}
 		}
