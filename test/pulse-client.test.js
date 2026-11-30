@@ -298,6 +298,9 @@ test("16 ms measured timing leaves PCM on its 50 ms cadence and holds a stale de
     expect([...intervals.values()].map(timer => timer.delay).sort((a, b) => a - b)).toEqual([16, 50]);
     stream.write(new Uint8Array(2000));
     expect(totalSent()).toBe(500);
+    // A sink which reports whole completed packets must be able to signal
+    // progress within a 30 fps video frame (1 byte/ms in this fixture).
+    expect(Math.max(...sent.map(packet => packet.bytes))).toBeLessThanOrEqual(20);
     await advance(49);
     expect(polls).toEqual([16, 32, 48]);
     expect(times.at(-1)).toBeCloseTo(0.048, 6);
