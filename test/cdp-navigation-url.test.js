@@ -60,3 +60,56 @@ test('target URL and history follow redirects and script navigations',async()=>{
     expect(entries[currentIndex].title).toBe('final');
   }finally{await app?.close();site.stop(true);}
 },60000);
+
+test('clicking the home page clock keeps same-document history URLs in sync', async () => {
+  const requests = [];
+  const site = Bun.serve({hostname: '127.0.0.1', port: 0, fetch(request) {
+    requests.push(new URL(request.url).pathname);
+    return new Response(`<title>Home</title>
+      <a href="/commits/main/" style="display:block;width:80px;height:40px">🕘 Commits</a>
+      <script>
+        window.historyEvents = [];
+        for (const name of ['hashchange', 'popstate']) addEventListener(name, () => historyEvents.push(name));
+        document.querySelector('a').onclick = event => {
+          event.preventDefault();
+          history.pushState({view:'commits'}, '', event.currentTarget.href);
+          document.title = 'Commits';
+        };
+      </script>`, {headers: {'Content-Type': 'text/html'}});
+  }});
+  const home = site.url.href, commits = home + 'commits/main/';
+  let app;
+  try {
+    app = await launch(home);
+    const {cdp, targetId} = app;
+    await until(async () => await cdp.evaluate('document.title') === 'Home');
+    const frame = async () => (await cdp.send('Page.getFrameTree')).frameTree.frame;
+    const history = () => cdp.send('Page.getNavigationHistory');
+    const first = await frame(), before = await history();
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await cdp.send('Input.dispatchMouseEvent', {type, x: 24, y: 18, button: 'left', clickCount: 1});
+    }
+    expect(await cdp.evaluate('document.title')).toBe('Commits');
+    const assertUrl = async url => {
+      expect(await cdp.evaluate('[location.href, document.URL, document.baseURI]')).toEqual([url, url, url]);
+      expect((await cdp.send('Target.getTargetInfo', {targetId})).targetInfo.url).toBe(url);
+      expect(await frame()).toMatchObject({id: first.id, loaderId: first.loaderId, url});
+    };
+    await assertUrl(commits);
+    const pushed = await history();
+    expect(pushed.currentIndex).toBe(before.currentIndex + 1);
+    expect(pushed.entries[pushed.currentIndex].url).toBe(commits);
+    await cdp.evaluate('history.replaceState(null, "", "?page=2#list")');
+    const replaced = await history();
+    await assertUrl(commits + '?page=2#list');
+    expect(replaced.currentIndex).toBe(pushed.currentIndex);
+    expect(replaced.entries).toHaveLength(pushed.entries.length);
+    expect(replaced.entries[replaced.currentIndex]).toMatchObject({id: pushed.entries[pushed.currentIndex].id, url: commits + '?page=2#list'});
+    expect(cdp.events.filter(e => e.method === 'Page.navigatedWithinDocument').map(e => e.params.url)).toEqual([commits, commits + '?page=2#list']);
+    expect(await cdp.evaluate('new Promise(resolve => setTimeout(() => resolve(historyEvents.join()), 0))')).toBe('');
+    expect(requests).not.toContain('/commits/main/');
+  } finally {
+    await app?.close();
+    site.stop(true);
+  }
+}, 60000);

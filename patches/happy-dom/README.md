@@ -48,6 +48,7 @@ done
 | `0016-trim-stale-selector-dependencies.patch` | `packages/happy-dom/src/query-selector/QuerySelector.ts` | Discard invalidated selector dependencies when a query revisits an element. | `bun test test/happy-dom-matches.test.js` |
 | `0017-match-type-selector-lists-by-tag.patch` | `packages/happy-dom/src/query-selector/QuerySelector.ts` | Match lists of type selectors with one tag lookup per descendant while retaining query invalidation and tree order. | `bun test test/happy-dom-matches.test.js test/resource-elements.test.js` |
 | `0018-inert-template-contents.patch` | HTML parser, document, node, HTML element and template element | Use the template contents document during parsing and cloning. Defer custom-element upgrades until import into a live document or insertion. | `bun test test/node-document-transfer.test.js test/declarative-shadow-dom.test.js` |
+| `0019-history-url-without-hashchange.patch` | History and Location | Update the inert DOM URL without firing hashchange for a History API rewrite. | `bun test test/cdp-navigation-url.test.js` |
 
 ### `0006` against upstream `SelectorParser.ts`
 
