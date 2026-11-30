@@ -28,6 +28,31 @@ test("looks each family up separately, IPv4 first, and caches for the TTL", asyn
   await expect(v6only.addresses("c.test")).rejects.toThrow("Unable to resolve c.test");
 });
 
+test("both resolver entry points report a temporary DNS failure and retry on the next request", async () => {
+  const temporary = Object.assign(new Error("temporary failure"), { code: "EAI_AGAIN" });
+  const absent = Object.assign(new Error("no records"), { code: "ENOTFOUND" });
+  for (const failingFamily of [4, 6]) {
+    let recovered = false;
+    const resolver = new HostResolver({ lookup: async (_name, { family }) => {
+      if (family !== failingFamily) throw absent;
+      if (!recovered) throw temporary;
+      return [{ address: family === 4 ? "127.0.0.1" : "::1", family }];
+    } });
+    const fetch = () => fetchResolved(url => new Response(url), resolver, "http://a.test/");
+    const expected = { code: "EAI_AGAIN", message: "Unable to resolve a.test (EAI_AGAIN)", cause: temporary };
+    await expect(resolver.addresses("a.test")).rejects.toMatchObject(expected);
+    await expect(fetch()).rejects.toMatchObject(expected);
+    recovered = true;
+    expect(await (await fetch()).text()).toBe(failingFamily === 4 ? "http://127.0.0.1/" : "http://[::1]/");
+  }
+});
+
+test("reports a missing host when both families have no records", async () => {
+  const resolver = new HostResolver({ lookup: lookupFrom({}) });
+  await expect(fetchResolved(() => { throw new Error("unexpected connection"); }, resolver, "https://missing.test/"))
+    .rejects.toMatchObject({ code: "ENOTFOUND", message: "Unable to resolve missing.test (ENOTFOUND)" });
+});
+
 test("connects to the address with the host name in Host and TLS, falling back on connect errors", async () => {
   const resolver = new HostResolver({ lookup: lookupFrom({ "a.test/4": ["192.0.2.1"], "a.test/6": ["2001:db8::1"] }) });
   const seen = [];
