@@ -39,6 +39,15 @@ test("concurrent image consumers share one fetch and encoded image while owning 
   }
 });
 
+test("an empty successful response fails before decoding for ordinary and CORS images", async () => {
+  const load = createImageResourceLoader(null,
+    async () => ({status: 204, body: new Uint8Array()}),
+    async () => ({status: 200, body: null}));
+  const url = "https://image.test/empty";
+  await expect(load({}, url)).rejects.toThrow("Empty image response (HTTP 204)");
+  await expect(load({}, url, "include")).rejects.toThrow("Empty image response (HTTP 200)");
+});
+
 test("image failures retry and requests from different documents do not coalesce", async () => {
   let fetched = 0;
   const load = createImageResourceLoader(CanvasKit, async url => {
