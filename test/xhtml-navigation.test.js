@@ -19,7 +19,10 @@ test('active XHTML owns its XML tree, keeps case/CDATA/PI, and has live location
     expect([div.localName,div.attributes[0].name,div.attributes[0].ownerDocument===document,div.nextElementSibling.localName]).toEqual(['DIV','Foo',true,'div']);
     expect([...p.childNodes].map(n=>[n.nodeType,n.data])).toEqual([[3,'one'],[4,'<two>&amp;'],[3,'three']]);
     for(const node of [document.createElement('New'),document.createElementNS(HTML,'x:input'),document.createTextNode('x'),document.createComment('x'),document.createCDATASection('x'),document.createProcessingInstruction('x','y'),document.createDocumentFragment()]) expect(node.ownerDocument===document).toBeTrue();
-    expect(document.querySelector('template').content.firstChild.ownerDocument===document).toBeTrue();
+    const content=document.querySelector('template').content;
+    expect(content.ownerDocument===document).toBeFalse();
+    expect(content.ownerDocument.defaultView).toBeNull();
+    expect(content.firstChild.ownerDocument===content.ownerDocument).toBeTrue();
     window.location.hash='next';expect(document.URL).toBe('https://xhtml.test/path/page#next');
     const clone=document.cloneNode(true);expect([clone.URL,clone.defaultView,clone.contentType,clone.body.firstChild.ownerDocument===clone]).toEqual(['https://xhtml.test/path/page#next',null,'application/xhtml+xml',true]);
   } finally {window.happyDOM.close();}
