@@ -1109,8 +1109,8 @@ export default class HTMLElement extends Element {
 	/**
 	 * Triggered when a custom element is connected to the DOM.
 	 */
-	public [PropertySymbol.onCustomElementConnected](): void {
-		if (!this[PropertySymbol.parentNode]) {
+	public [PropertySymbol.onCustomElementConnected](detachedImport = false): void {
+		if (!detachedImport && !this[PropertySymbol.parentNode]) {
 			return;
 		}
 

@@ -1,5 +1,6 @@
 import HTMLElement from '../html-element/HTMLElement.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import { templateContentsOwner } from '../../../../../../../lib/renderer/document-constructor.js';
 import type DocumentFragment from '../document-fragment/DocumentFragment.js';
 import type Node from '../node/Node.js';
 import type ShadowRoot from '../shadow-root/ShadowRoot.js';
@@ -17,8 +18,16 @@ export default class HTMLTemplateElement extends HTMLElement {
 	public declare cloneNode: (deep?: boolean) => HTMLTemplateElement;
 
 	// Internal properties
-	public [PropertySymbol.content]: DocumentFragment =
-		this[PropertySymbol.ownerDocument].createDocumentFragment();
+	private templateContent: DocumentFragment | null = null;
+	public get [PropertySymbol.content](): DocumentFragment {
+		if (!this.templateContent) {
+			this.templateContent = templateContentsOwner(this[PropertySymbol.ownerDocument]).createDocumentFragment();
+		}
+		return this.templateContent;
+	}
+	public set [PropertySymbol.content](fragment: DocumentFragment) {
+		this.templateContent = fragment;
+	}
 
 	/**
 	 * Returns content.

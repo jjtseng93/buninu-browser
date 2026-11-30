@@ -475,6 +475,10 @@ export default class Node extends EventTarget {
 			<typeof Node>this.constructor
 		);
 
+		// Window-bound constructors default to the live document, including when
+		// cloning a node in an inert template contents document.
+		clone[PropertySymbol.ownerDocument] = this[PropertySymbol.ownerDocument];
+
 		// Document has childNodes directly when it is created
 		// We need to remove them
 		if (clone[PropertySymbol.nodeArray].length) {

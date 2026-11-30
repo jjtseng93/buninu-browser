@@ -5,6 +5,38 @@ import {BindingRealm, nodeOf, installDocumentTransferMethods} from '../lib/rende
 import {RendererHost} from '../lib/renderer/host.js';
 import * as S from '../vendor/happy-dom/packages/happy-dom/src/PropertySymbol.ts';
 
+test('template placeholders stay inert until the contents are imported into a live document', () => {
+  const {window, document} = parseHTMLDocument('');
+  try {
+    const seen = [];
+    class BoundRow extends window.HTMLElement {
+      constructor() { super(); seen.push(this.getAttribute('items')); }
+    }
+    window.customElements.define('bound-row', BoundRow);
+    const template = document.createElement('template');
+    template.innerHTML = '<div><bound-row items="[[items]]"></bound-row><template><bound-row></bound-row></template></div>';
+    const owner = template.content.ownerDocument;
+    expect(owner === document).toBeFalse();
+    expect(owner.defaultView).toBeNull();
+    expect(template.content.querySelector('template').content.ownerDocument === owner).toBeTrue();
+    const copy = template.content.cloneNode(true);
+    const row = copy.querySelector('bound-row');
+    expect(row.ownerDocument === owner).toBeTrue();
+    row.setAttribute('items', '[1]');
+    expect(seen).toEqual([]);
+    const active = document.importNode(row, true);
+    expect(active instanceof BoundRow).toBeTrue();
+    document.body.append(active);
+    expect(seen).toEqual(['[1]']);
+    document.body.innerHTML = '<template><bound-row items="[[other]]"></bound-row></template>';
+    expect(seen).toEqual(['[1]']);
+    const other = createDetachedDocument(window, {contentType:'text/html'});
+    other.adoptNode(template);
+    expect(template.content.ownerDocument === other.createElement('template').content.ownerDocument).toBeTrue();
+    expect(template.content.ownerDocument === owner).toBeFalse();
+  } finally { window.happyDOM.close(); }
+});
+
 test('adoption keeps identities and internal owners through repeated subtree and Attr transfers', () => {
   const {window, document:a} = parseHTMLDocument('<div id=holder><section id=item data-x=one><input value=default><b title=child>text</b></section></div>');
   try {

@@ -1,0 +1,90 @@
+diff --git a/packages/happy-dom/src/html-parser/HTMLParser.ts b/packages/happy-dom/src/html-parser/HTMLParser.ts
+index d2524b19..4f61e4a6 100755
+--- a/packages/happy-dom/src/html-parser/HTMLParser.ts
++++ b/packages/happy-dom/src/html-parser/HTMLParser.ts
+@@ -929,7 +929,11 @@ export default class HTMLParser {
+ 				}
+ 				return this.documentStructure.nodes.body ?? null;
+ 			default:
+-				return this.rootDocument!.createElementNS(NamespaceURI.html, lowerTagName);
++				const parent = this.currentNode!;
++				const document = parent instanceof this.window.HTMLTemplateElement
++					? parent.content.ownerDocument
++					: parent[PropertySymbol.ownerDocument] ?? this.rootDocument!;
++				return document.createElementNS(NamespaceURI.html, lowerTagName);
+ 		}
+ 	}
+ 
+diff --git a/packages/happy-dom/src/nodes/document/Document.ts b/packages/happy-dom/src/nodes/document/Document.ts
+index eadcdf35..4ae2acf2 100644
+--- a/packages/happy-dom/src/nodes/document/Document.ts
++++ b/packages/happy-dom/src/nodes/document/Document.ts
+@@ -1955,7 +1955,7 @@ export default class Document extends Node {
+ 			case NamespaceURI.html:
+ 				// Custom HTML element
+ 				// If a polyfill is used, [PropertySymbol.registry] may be undefined
+-				const customElementDefinition = window.customElements[PropertySymbol.registry]?.get(
++				const customElementDefinition = this[PropertySymbol.defaultView]?.customElements[PropertySymbol.registry]?.get(
+ 					options && options.is ? String(options.is) : qualifiedName
+ 				);
+ 
+diff --git a/packages/happy-dom/src/nodes/html-element/HTMLElement.ts b/packages/happy-dom/src/nodes/html-element/HTMLElement.ts
+index 33fdf666..a2634c96 100644
+--- a/packages/happy-dom/src/nodes/html-element/HTMLElement.ts
++++ b/packages/happy-dom/src/nodes/html-element/HTMLElement.ts
+@@ -1109,8 +1109,8 @@ export default class HTMLElement extends Element {
+ 	/**
+ 	 * Triggered when a custom element is connected to the DOM.
+ 	 */
+-	public [PropertySymbol.onCustomElementConnected](): void {
+-		if (!this[PropertySymbol.parentNode]) {
++	public [PropertySymbol.onCustomElementConnected](detachedImport = false): void {
++		if (!detachedImport && !this[PropertySymbol.parentNode]) {
+ 			return;
+ 		}
+ 
+diff --git a/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts b/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts
+index bfdcb27c..fb954280 100644
+--- a/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts
++++ b/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts
+@@ -1,5 +1,6 @@
+ import HTMLElement from '../html-element/HTMLElement.js';
+ import * as PropertySymbol from '../../PropertySymbol.js';
++import { templateContentsOwner } from '../../../../../../../lib/renderer/document-constructor.js';
+ import type DocumentFragment from '../document-fragment/DocumentFragment.js';
+ import type Node from '../node/Node.js';
+ import type ShadowRoot from '../shadow-root/ShadowRoot.js';
+@@ -17,8 +18,16 @@ export default class HTMLTemplateElement extends HTMLElement {
+ 	public declare cloneNode: (deep?: boolean) => HTMLTemplateElement;
+ 
+ 	// Internal properties
+-	public [PropertySymbol.content]: DocumentFragment =
+-		this[PropertySymbol.ownerDocument].createDocumentFragment();
++	private templateContent: DocumentFragment | null = null;
++	public get [PropertySymbol.content](): DocumentFragment {
++		if (!this.templateContent) {
++			this.templateContent = templateContentsOwner(this[PropertySymbol.ownerDocument]).createDocumentFragment();
++		}
++		return this.templateContent;
++	}
++	public set [PropertySymbol.content](fragment: DocumentFragment) {
++		this.templateContent = fragment;
++	}
+ 
+ 	/**
+ 	 * Returns content.
+diff --git a/packages/happy-dom/src/nodes/node/Node.ts b/packages/happy-dom/src/nodes/node/Node.ts
+index 0eb3703b..877c7f87 100644
+--- a/packages/happy-dom/src/nodes/node/Node.ts
++++ b/packages/happy-dom/src/nodes/node/Node.ts
+@@ -475,6 +475,10 @@ export default class Node extends EventTarget {
+ 			<typeof Node>this.constructor
+ 		);
+ 
++		// Window-bound constructors default to the live document, including when
++		// cloning a node in an inert template contents document.
++		clone[PropertySymbol.ownerDocument] = this[PropertySymbol.ownerDocument];
++
+ 		// Document has childNodes directly when it is created
+ 		// We need to remove them
+ 		if (clone[PropertySymbol.nodeArray].length) {

@@ -929,7 +929,11 @@ export default class HTMLParser {
 				}
 				return this.documentStructure.nodes.body ?? null;
 			default:
-				return this.rootDocument!.createElementNS(NamespaceURI.html, lowerTagName);
+				const parent = this.currentNode!;
+				const document = parent instanceof this.window.HTMLTemplateElement
+					? parent.content.ownerDocument
+					: parent[PropertySymbol.ownerDocument] ?? this.rootDocument!;
+				return document.createElementNS(NamespaceURI.html, lowerTagName);
 		}
 	}
 

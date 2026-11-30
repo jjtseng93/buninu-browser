@@ -1955,7 +1955,7 @@ export default class Document extends Node {
 			case NamespaceURI.html:
 				// Custom HTML element
 				// If a polyfill is used, [PropertySymbol.registry] may be undefined
-				const customElementDefinition = window.customElements[PropertySymbol.registry]?.get(
+				const customElementDefinition = this[PropertySymbol.defaultView]?.customElements[PropertySymbol.registry]?.get(
 					options && options.is ? String(options.is) : qualifiedName
 				);
 
