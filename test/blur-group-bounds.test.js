@@ -64,22 +64,23 @@ test('pointwise layer clips include overflow from every sibling at fractional DP
     }
     return makeRect(left, top, right, bottom);
   };
-  async function pixels(effect) {
+  async function pixels(effect, childEffect = '') {
     await renderer.loadDocument({url:'https://effects.test/', contentType:'text/html', source:
       '<style>body{margin:0;background:#eed}section{position:absolute;left:12.5px;top:9px;width:30px;height:16px;background:red;' +
-      effect + '}i{position:absolute;left:65.5px;top:26px;width:14px;height:12px;background:blue}</style><section><i></i></section>'});
+      effect + '}i{position:absolute;left:65.5px;top:26px;width:14px;height:12px;background:blue;' + childEffect + '}</style><section><i></i></section>'});
     await renderer.whenLoaded();
     return (await renderer.screenshot({format:'rgba'})).pixels;
   }
   try {
     renderer.resize(240, 140, 1.5);
-    for (const effect of ['mix-blend-mode:multiply', 'filter:contrast(.8) invert(.25)',
-      'mask-image:linear-gradient(90deg,black,transparent)']) {
+    for (const [effect, childEffect] of [['mix-blend-mode:multiply'], ['filter:contrast(.8) invert(.25)'],
+      ['mask-image:linear-gradient(90deg,black,transparent)'],
+      ['opacity:.8', 'mask-image:linear-gradient(90deg,black,transparent)']]) {
       bounded = false;
-      const reference = await pixels(effect);
+      const reference = await pixels(effect, childEffect);
       calls = 0;
       bounded = true;
-      const actual = await pixels(effect);
+      const actual = await pixels(effect, childEffect);
       expect(calls).toBeGreaterThan(0);
       expect(Bun.deepEquals(actual, reference)).toBe(true);
     }
@@ -486,4 +487,33 @@ test('cropping a filtered SVG preserves its antialiased edge on a translucent ba
     expect(snapshots).toBeGreaterThanOrEqual(2);
     expect(Bun.deepEquals(actual, reference)).toBe(true);
   } finally { kit.Surface.prototype.makeImageSnapshot = original; }
+});
+
+test('nested rounded radial alpha masks match full-surface rasterization', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const renderer = await createPageRenderer({});
+  const rect = kit.LTRBRect;
+  let bounded = false, count = 0;
+  kit.LTRBRect = (x,y,r,b) => {
+    if (x >= 64 && y >= 64 && x % 64 === 0 && y % 64 === 0) {
+      count++;
+      if (!bounded) return rect(0,0,10000,10000);
+    }
+    return rect(x,y,r,b);
+  };
+  try {
+    for (const scale of [1,1.25,2]) {
+      renderer.resize(420,240,scale);
+      const frames = [];
+      for (bounded of [false,true]) {
+        count = 0;
+        await renderer.loadDocument({url:'https://mask.test/',contentType:'text/html',source:
+          '<style>body{background:#fed}section{isolation:isolate}i{position:absolute;left:214.15px;top:149.8px;width:60px;height:14.4px;background:#123;border-radius:3px;mask-image:radial-gradient(white,black)}</style><section><i></i></section>'});
+        await renderer.whenLoaded();
+        frames.push((await renderer.screenshot({format:'rgba'})).pixels);
+        expect(count).toBeGreaterThan(0);
+      }
+      expect(Bun.deepEquals(...frames)).toBe(true);
+    }
+  } finally { kit.LTRBRect = rect; renderer.dispose(); }
 });
