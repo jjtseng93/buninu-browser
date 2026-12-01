@@ -87,3 +87,20 @@ test('failed initial navigation leaves the target available for client recovery'
     expect(current).toBe('https://recovered.test/');
   }finally{client.close();server.stop(true);}
 });
+
+test('an initial about:blank target is attachable without navigating the existing blank again', async () => {
+  const {CdpServer} = await import('../lib/cdp-server.js');
+  const navigations = [];
+  const context = {url:'about:blank', navigate(url) { navigations.push(url); this.url = url; }};
+  const server = CdpServer.create(context).listen(0, '127.0.0.1', {initialUrl:'about:blank'});
+  const client = new CDP(`ws://127.0.0.1:${server.port}/devtools/browser/cdp-server`);
+  try {
+    await client.ready;
+    const {targetInfos} = await client.send('Target.getTargets');
+    expect(targetInfos).toHaveLength(1);
+    expect(targetInfos[0].url).toBe('about:blank');
+    client.sessionId = (await client.send('Target.attachToTarget', {targetId:targetInfos[0].targetId, flatten:true})).sessionId;
+    await client.send('Page.navigate', {url:'https://next.test/'});
+    expect(navigations).toEqual(['https://next.test/']);
+  } finally { client.close(); server.stop(true); }
+});
