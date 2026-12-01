@@ -337,7 +337,7 @@ test('cached SVG shadows match uncached paints at fractional origins and rounded
     if (!useCache && crop) return null;
     return makeImageSnapshot.call(this, crop, ...args);
   };
-  async function render(scale, x, y, radius, caching) {
+  async function render(scale, x, y, radius, offset, caching) {
     useCache = caching;
     const events = [];
     const renderer = await createPageRenderer({trace: message => {
@@ -349,7 +349,7 @@ test('cached SVG shadows match uncached paints at fractional origins and rounded
       for (const background of ['#123', '#dcb']) {
         await renderer.loadDocument({url:'https://shadow.test/',contentType:'text/html',source:`<style>
           body{margin:0;background:${background}}section{position:absolute;left:${x}px;top:${y}px;width:32px;height:32px;
-          overflow:hidden;border-radius:${radius}px}svg{display:block;filter:drop-shadow(0 0 1px #555c)}</style>
+          overflow:hidden;border-radius:${radius}px}svg{display:block;filter:drop-shadow(${offset} 1px #555c)}</style>
           <section><svg width="32" height="32"><path fill="#6299" d="M 0 0 L 32 23 Q 7 36 0 17 Z"/></svg></section>`});
         await renderer.whenLoaded();
         pixels = (await renderer.screenshot({format:'rgba'})).pixels;
@@ -362,7 +362,11 @@ test('cached SVG shadows match uncached paints at fractional origins and rounded
     } finally {renderer.dispose();}
   }
   try {
-    for (const args of [[1, 757, 549, 2], [1.25, 759, 545, 2], [1.5, 757.25, 547.75, 8]]) {
+    for (const args of [
+      [1, 757, 549, 2, '0 0'], [1.25, 759, 545, 2, '0 0'], [1.5, 757.25, 547.75, 8, '0 0'],
+      [1, 757, 549, 2, '0 1px'], [1.095, 759, 545, 2, '0 1px'],
+      [1.5, 757.25, 547.75, 8, '-2px 1px'], [1, 600.5, 520.75, 1, '2px -2px'],
+    ]) {
       const reference = await render(...args, false);
       const retained = await render(...args, true);
       expect(Bun.deepEquals(retained, reference)).toBe(true);
