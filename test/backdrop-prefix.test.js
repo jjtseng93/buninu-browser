@@ -158,3 +158,24 @@ test('only an opaque full-tile radial fill hides a replaced background', async (
     }
   } finally { renderer.dispose(); }
 });
+
+test('a backdrop introduced after first paint is captured while painting it', async () => {
+  const messages = [];
+  const renderer = await createPageRenderer({trace: message => messages.push(message)});
+  try {
+    renderer.setScripting('host');
+    renderer.resize(300,240,1.095);
+    await renderer.loadDocument({url:'https://backdrop.test/',contentType:'text/html',source:
+      '<style>body{margin:0}section{isolation:isolate}header{height:40px;background:#27b}main{height:180px}</style><section><header>Title</header><main>One</main></section>'});
+    await renderer.whenLoaded();
+    await renderer.screenshot({format:'rgba'});
+    messages.length = 0;
+    await renderer.evaluate("document.querySelector('main').style.backdropFilter='blur(8px)'");
+    await renderer.screenshot({format:'rgba'});
+    expect(messages).toContain('backdrop prefix captured');
+    messages.length = 0;
+    await renderer.evaluate("document.querySelector('main').textContent='Two'");
+    await renderer.screenshot({format:'rgba'});
+    expect(messages).toContain('backdrop prefix reused');
+  } finally { renderer.dispose(); }
+});
