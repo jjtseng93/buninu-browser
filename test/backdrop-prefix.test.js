@@ -126,3 +126,35 @@ test('a fixed marker outside an isolated backdrop repaints identically to a fres
     }
   } finally { renderer.dispose(); }
 });
+
+test('only an opaque full-tile radial fill hides a replaced background', async () => {
+  const messages = [];
+  const renderer = await createPageRenderer({trace: message => messages.push(message)});
+  const source = (base,rule,stop) => `<style>body{margin:0;background:${base}}
+    aside{position:fixed;inset:0;background:radial-gradient(ellipse at 47% 23%,${stop},#37a); ${rule}}
+    i{position:fixed;width:10px;height:20px;backdrop-filter:blur(2px)}</style><aside></aside><i></i>`;
+  async function load(r,base,rule,stop) {
+    await r.loadDocument({url:'https://radial.test/',contentType:'text/html',source:source(base,rule,stop)});
+    await r.whenLoaded();
+    return (await r.screenshot({format:'rgba'})).pixels;
+  }
+  try {
+    renderer.setScripting('host');
+    for (const [width,height,scale] of [[300,230,1],[310,420,1.095],[360,270,2]]) {
+      renderer.resize(width,height,scale);
+      for (const [rule,stop,opaque] of [['','#abc',true],['','#abc8',false],
+        ['border-radius:20px','#abc',false],['left:8px','#abc',false]]) {
+        await load(renderer,'#000',rule,stop);
+        messages.length = 0;
+        await renderer.evaluate("document.body.style.background='#fff'; const a=document.querySelector('aside'); a.replaceWith(a.cloneNode(true))");
+        const actual = (await renderer.screenshot({format:'rgba'})).pixels;
+        expect(messages.includes('radial base reused')).toBe(opaque);
+        const reference = await createPageRenderer({});
+        try {
+          reference.resize(width,height,scale);
+          expect(Bun.deepEquals(actual,await load(reference,'#fff',rule,stop))).toBe(true);
+        } finally { reference.dispose(); }
+      }
+    }
+  } finally { renderer.dispose(); }
+});
