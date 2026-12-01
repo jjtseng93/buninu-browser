@@ -13,9 +13,10 @@ body{margin:0;counter-reset:steps}#changing{width:50px}#changing.wide{width:70px
 </style><section id=stable><div><p id=deep>stable section</p></div></section>
 <section id=panel><div id=changing>old</div><div id=first></div><p id=second>count</p></section>
 <div id=movable><span>before move</span></div><input id=field value=initial>`;
-const script=`(() => {
+const script=focused=>`(() => {
  const node=document.getElementById('changing'), panel=document.getElementById('panel');
  const moved=document.getElementById('movable'), field=document.getElementById('field');
+ if (${focused}) { field.focus(); field.getBoundingClientRect(); }
  node.firstChild.data='after';
  getComputedStyle(node).color;
  const a=node.getBoundingClientRect().toJSON();
@@ -31,7 +32,12 @@ const script=`(() => {
  field.value='updated';
  getComputedStyle(node).color;
  const c=moved.getBoundingClientRect().toJSON();
- return {a,b,c};
+ if (${focused}) {
+   field.onblur=()=>{document.getElementById('deep').firstChild.data='blur update';};
+   field.disabled=true;
+ }
+ const d=document.getElementById('deep').getBoundingClientRect().toJSON();
+ return {a,b,c,d};
 })()`;
 const originalBuild=RenderTreeBuilder.prototype.build, originalStyle=StyleEngine.prototype.get;
 let latest, count=0, disableReuse=false;
@@ -43,7 +49,7 @@ RenderTreeBuilder.prototype.build=function (document, styleEngine, resources, op
   latest=originalBuild.call(this,document,styleEngine,resources,disableReuse?{...options,reuse:null}:options);
   return latest;
 };
-async function run(disabled) {
+async function run(disabled,focused) {
   disableReuse=disabled;
   const renderer=await createPageRenderer({fetchResource:async url=>({url,ok:false,status:404,body:new Uint8Array()})});
   try {
@@ -52,23 +58,26 @@ async function run(disabled) {
     await renderer.loadDocument({url:'https://branches.test/',contentType:'text/html',source});
     await renderer.whenLoaded();
     count=0;
-    const bounds=await renderer.evaluate(script), styleReads=count;
+    const bounds=await renderer.evaluate(script(focused)), styleReads=count;
     const nodes=[...latest.nodesById].map(([id,n])=>[id,n.type,n.domNode.nodeName,n.pseudo,n.text,n.children.map(child=>child.id)]);
     const pixels=(await renderer.screenshot({format:'rgba'})).pixels;
     return {bounds,styleReads,nodes,pixels,text:renderTreeText(latest)};
   } finally { renderer.dispose(); }
 }
 
-const candidate=await run(false);
-const reference=await run(true);
-assert.deepEqual(candidate.bounds,reference.bounds);
-assert.deepEqual(candidate.nodes,reference.nodes);
-assert.equal(candidate.text,reference.text);
-assert.ok(Bun.deepEquals(candidate.pixels,reference.pixels),'same raster bytes');
-assert.equal(candidate.bounds.a.width,50);
-assert.ok(candidate.bounds.b.width > candidate.bounds.a.width);
-assert.match(candidate.text,/2\. count/);
-assert.match(candidate.text,/after move!/);
-assert.match(candidate.text,/updated/);
-assert.ok(candidate.styleReads < reference.styleReads,`style reads: ${candidate.styleReads}, reference ${reference.styleReads}`);
-console.log(`retained branches identical; stable descendant style reads ${reference.styleReads} → ${candidate.styleReads}`);
+for (const focused of [false,true]) {
+  const candidate=await run(false,focused);
+  const reference=await run(true,focused);
+  assert.deepEqual(candidate.bounds,reference.bounds);
+  assert.deepEqual(candidate.nodes,reference.nodes);
+  assert.equal(candidate.text,reference.text);
+  assert.ok(Bun.deepEquals(candidate.pixels,reference.pixels),'same raster bytes');
+  assert.equal(candidate.bounds.a.width,50);
+  assert.ok(candidate.bounds.b.width > candidate.bounds.a.width);
+  assert.match(candidate.text,/2\. count/);
+  assert.match(candidate.text,/after move!/);
+  assert.match(candidate.text,/updated/);
+  if (focused) assert.match(candidate.text,/blur update/);
+  assert.ok(candidate.styleReads < reference.styleReads,`style reads: ${candidate.styleReads}, reference ${reference.styleReads}`);
+  console.log(`retained branches identical; stable descendant style reads ${reference.styleReads} → ${candidate.styleReads}`);
+}
