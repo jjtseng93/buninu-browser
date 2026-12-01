@@ -4,10 +4,10 @@ import {extractAnimationKeyframes,StyleEngine} from '../lib/style/computed-style
 import {animationShorthand,animationProperty} from '../lib/style/animation-values.js';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 
-function timeline() {
+function timeline(invalidate=()=>{}) {
  let time=0,next=0;const tasks=new Map(),events=[];
  const element={isConnected:true};
- const animation=createCSSAnimations({now:()=>time,invalidate:()=>{},dispatch:(_e,type,detail)=>events.push({type,...detail}),
+ const animation=createCSSAnimations({now:()=>time,invalidate,dispatch:(_e,type,detail)=>events.push({type,...detail}),
   setTimer:(fn,delay)=>{tasks.set(++next,{fn,at:time+delay});return next;},clearTimer:id=>tasks.delete(id)});
  animation.setSheets(['@keyframes grow {from{width:10px;opacity:0} to{width:110px;opacity:1}}'],{});
  const style={width:200,height:20,opacity:1,display:'block',cssAnimations:animationShorthand('grow 1s linear both')};
@@ -57,6 +57,38 @@ test('delay, repeat, pause/resume, cancellation and missing definitions',()=>{
  t.animation.sample(t.element,{display:'block',cssAnimations:animationShorthand('missing 1s')});t.flush();
  expect(t.events.filter(e=>e.type==='animationstart')).toHaveLength(1);
  t.animation.dispose();expect(t.tasks.size).toBe(0);
+});
+
+test('one-step animations invalidate at keyframes, iteration and a fractional end',()=>{
+ let ticks=0;
+ const t=timeline(()=>ticks++);
+ t.animation.setSheets(['@keyframes blink{from{opacity:0}40%{opacity:.4}to{opacity:1}}'],{});
+ t.style.cssAnimations=animationShorthand('blink 1s 100ms steps(1) 1.25 both');
+ const sample=()=>t.animation.sample(t.element,t.style).opacity;
+ const advance=time=>{t.setTime(time);t.flush();};
+ try {
+  expect(sample()).toBe(0);
+  advance(50);expect(ticks).toBe(0);
+  advance(100);expect(ticks).toBe(1);expect(sample()).toBe(0);
+  advance(400);expect(ticks).toBe(1);
+  advance(500);expect(ticks).toBe(2);expect(sample()).toBe(.4);
+  advance(1000);expect(ticks).toBe(2);
+  advance(1100);expect(ticks).toBe(3);expect(sample()).toBe(0);
+  advance(1350);expect(ticks).toBe(4);expect(sample()).toBe(0);t.flush();
+  expect(t.events.map(e=>e.type)).toEqual(['animationstart','animationiteration','animationend']);
+ } finally {t.animation.dispose();}
+});
+
+test('per-keyframe easing keeps a stepped animation on the continuous sampling path',()=>{
+ let ticks=0;
+ const t=timeline(()=>ticks++);
+ t.animation.setSheets(['@keyframes mixed{from{opacity:0;animation-timing-function:linear}to{opacity:1}}'],{});
+ t.style.cssAnimations=animationShorthand('mixed 1s steps(1) both');
+ try {
+  expect(t.animation.sample(t.element,t.style).opacity).toBe(0);
+  t.setTime(250);t.flush();expect(ticks).toBe(1);
+  expect(t.animation.sample(t.element,t.style).opacity).toBe(.25);
+ } finally {t.animation.dispose();}
 });
 
 test('cascade retains shorthand and longhand timing with vendor aliases',()=>{
