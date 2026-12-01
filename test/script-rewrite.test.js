@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  escapeSesHtmlComments, prepareDirectEvalSource, restoreSourceText, rewriteClassicScript, rewriteMemberReads, rewriteConstructorReads,
+  escapeSesHtmlComments, needsSesSourceEscape, prepareDirectEvalSource, restoreSourceText, rewriteClassicScript, rewriteMemberReads, rewriteConstructorReads,
   referenceHelper, rewriteClassicScriptSource, rewriteModuleSource, rewriteDirectEval,
 } from "../lib/renderer/script-rewrite.js";
 
@@ -13,6 +13,21 @@ test("HTML comment markers in JavaScript values are escaped without changing the
   expect(escaped).not.toContain("<!--");
   expect(escaped).not.toContain("-->");
   expect(Function(`${escaped}; return [a, b.test('-->'), c]`)()).toEqual(["<!-- start -->", true, "<!-- 1 -->"]);
+});
+
+test("SES preparation preserves import-like text in strings and untagged template data", () => {
+  const source = "[ 'import (abc)', `import/*hint*/ ${1} import // line`, 'important(' ]";
+  const prepared = escapeSesHtmlComments(source);
+  expect(needsSesSourceEscape(prepared)).toBe(false);
+  expect(Function("return " + prepared)()).toEqual(["import (abc)", "import/*hint*/ 1 import // line", "important("]);
+  expect(escapeSesHtmlComments(prepared)).toBe(prepared);
+
+  // A tag observes raw segment spelling. Its substitutions are ordinary expressions.
+  const tagged = "String.raw`import( ${'import ('}`";
+  const taggedCode = escapeSesHtmlComments(tagged);
+  expect(taggedCode).toStartWith("String.raw`import( ");
+  expect(taggedCode).not.toContain("'import ('");
+  expect(Function("return " + taggedCode)()).toBe("import( import (");
 });
 
 test("SES preparation protects import property names while leaving dynamic imports to the loader", () => {
