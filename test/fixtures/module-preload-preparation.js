@@ -26,8 +26,13 @@ const renderer = await createPageRenderer({
     if (source === rootSource) preparedRoot.resolve();
     return Promise.resolve(result);
   },
-  fetchResource(url, _kind, acceptsPrepared) {
+  fetchResource(url, _kind, acceptsPrepared, moduleScript) {
     fetches.push(url);
+    if (url.endsWith('/data.json')) {
+      assert.equal(moduleScript, true, 'declared module preload requests prepared code');
+      return Promise.resolve({...resource(url, '{"value":42}', 'application/json'),
+        preparedModule:prepareModuleSource("throw Error('wrong module type')", 'ses')});
+    }
     if (url.endsWith('/dual.js')) {
       dualFetches.push(acceptsPrepared);
       const source = "console.log('DUAL_EXECUTED')";
@@ -118,6 +123,14 @@ try {
   await bounded(renderer.whenLoaded(), 'Classic and module with the same URL');
   assert.deepEqual(dualFetches, [true, false]);
   assert.deepEqual(messages.slice(-2), ['DUAL_EXECUTED', 'DUAL_EXECUTED']);
+  assert.deepEqual(errors, []);
+  await renderer.loadDocument({
+    url:'https://module.test/json-import',
+    source:`<link rel="modulepreload" href="/data.json">
+      <script type="module">import data from "/data.json" with {type:"json"}; console.log(data.value);</script>`,
+  });
+  await bounded(renderer.whenLoaded(), 'JSON import from a prepared module preload');
+  assert.equal(messages.at(-1), '42');
   assert.deepEqual(errors, []);
   process.stdout.write('module preload preparation passed\n');
 } finally {

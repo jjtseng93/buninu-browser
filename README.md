@@ -761,13 +761,14 @@ it to `buninu-browser.log` in the working directory, or set
 
 - page errors and page `console` output;
 - per-phase load timings;
-- classic script preparation, including `[script-cache] hit` or `miss`, script basename, source bytes, and milliseconds;
+- classic script and ES module preparation, including `[script-cache] hit` or `miss`, script basename, source bytes, and milliseconds;
 - renderer crashes and explicitly enabled watchdog kills.
 
-The default SES renderer reuses prepared HTTP(S) classic scripts of at least
-64 KiB across browser runs. The controller hashes the fetched bytes and the
-rewrite version with SHA-256. Each entry stores the rewritten code and its
-parse flags. Large entries use lossless compression within the same disk budget.
+The default SES renderer reuses prepared HTTP(S) classic scripts and ES modules of at least
+64 KiB across browser runs. Modules over 2 MiB use ordinary preparation.
+The controller hashes the fetched bytes and the
+rewrite version with SHA-256. Module entries also retain import specifiers and attributes. Each page resolves
+those imports and evaluates the code in its own realm. Large entries use lossless compression within the same disk budget.
 Responses with `Cache-Control: no-store` skip the disk cache.
 To clear it, remove the `buninu-browser/scripts` directory under
 `$XDG_CACHE_HOME` (default `~/.cache`), `~/Library/Caches` on macOS, or
