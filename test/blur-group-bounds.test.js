@@ -159,6 +159,11 @@ test('an SVG shadow trims straight clip edges and preserves rounded corner cover
   const {CanvasKit: kit} = await loadGraphics();
   const renderer = await createPageRenderer({});
   const makeRect = kit.LTRBRect;
+  // Exercise the direct filter path even when the SVG also qualifies for caching.
+  const snapshot = kit.Surface.prototype.makeImageSnapshot;
+  kit.Surface.prototype.makeImageSnapshot = function(crop, ...args) {
+    return crop ? null : snapshot.call(this, crop, ...args);
+  };
   try {
     renderer.resize(560,360,1);
     for (const [width,height,radius,left,top,local] of [
@@ -186,7 +191,7 @@ test('an SVG shadow trims straight clip edges and preserves rounded corner cover
       }
       expect(Bun.deepEquals(frames[0],frames[1])).toBe(true);
     }
-  } finally { kit.LTRBRect = makeRect; renderer.dispose(); }
+  } finally { kit.Surface.prototype.makeImageSnapshot = snapshot; kit.LTRBRect = makeRect; renderer.dispose(); }
 });
 
 test('rectangular alpha masks skip empty rows without shifting text or gradient coverage', async () => {
@@ -372,7 +377,7 @@ test('fixed SVG shadows reuse exact pixels at origin and fall back after scrolli
   kit.Surface.prototype.makeImageSnapshot = function (crop, ...args) {
     return !allowCache && crop ? null : original.call(this, crop, ...args);
   };
-  async function render(scale, caching) {
+  async function render(scale, caching, nested) {
     allowCache = caching;
     const events = [];
     const renderer = await createPageRenderer({trace: message => {
@@ -384,8 +389,8 @@ test('fixed SVG shadows reuse exact pixels at origin and fall back after scrolli
       for (const background of ['#123', '#edc']) {
         await renderer.loadDocument({url:'https://shadow.test/',contentType:'text/html',source:
           `<style>body{margin:0;height:850px;background:${background}}
-          section{position:fixed;left:550.25px;top:355.75px;width:32px;height:32px;overflow:hidden;border-radius:7px}
-          svg{display:block;filter:drop-shadow(0 0 1px #555c)}</style>
+          section{position:fixed;left:550.25px;top:355.75px;width:32px;height:32px;overflow:hidden;border-radius:7px;${nested ? 'opacity:.7;background:#7248' : ''}}
+          svg{display:block;filter:drop-shadow(${nested ? '-2px 3px 3px' : '0 0 1px'} #555c)}</style>
           <section><svg width="32" height="32"><path fill="#6299" d="M0 0L32 23Q7 36 0 17Z"/></svg></section>`});
         await renderer.whenLoaded();
         pixels.push((await renderer.screenshot({format:'rgba'})).pixels);
@@ -402,7 +407,11 @@ test('fixed SVG shadows reuse exact pixels at origin and fall back after scrolli
     } finally {renderer.dispose();}
   }
   try {
-    for (const scale of [1,1.25,1.5]) expect(await render(scale, true)).toEqual(await render(scale, false));
+    for (const scale of [1,1.095,1.25,1.5,2,3]) {
+      for (const nested of [false, true]) {
+        expect(await render(scale, true, nested)).toEqual(await render(scale, false, nested));
+      }
+    }
   } finally {kit.Surface.prototype.makeImageSnapshot = original;}
 });
 
