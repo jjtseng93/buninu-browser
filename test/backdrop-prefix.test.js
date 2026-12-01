@@ -54,3 +54,39 @@ test('a first isolated backdrop samples transparency, while a later one samples 
     expect(Bun.deepEquals(await pixels('invert(1)',true),await pixels('none',true))).toBe(false);
   } finally { renderer.dispose(); }
 });
+
+test('retained radial backgrounds match fresh tiles after text, gradient and viewport changes', async () => {
+  const messages = [];
+  const renderer = await createPageRenderer({trace: message => messages.push(message)});
+  const source = (text, gradient) => `<style>
+    body{margin:0;min-height:100vh;background:${gradient}}
+    aside{height:4em;backdrop-filter:blur(3px);background:#ffe3}
+    </style><output>${text}</output><aside></aside>`;
+  const load = async (r, text, gradient) => {
+    await r.loadDocument({url:'https://gradient.test/',contentType:'text/html',source:source(text,gradient)});
+    await r.whenLoaded();
+  };
+  try {
+    renderer.setScripting('host');
+    for (const [width,height,scale] of [[360,260,1],[311,420,1.095],[400,272,2]]) {
+      renderer.resize(width,height,scale);
+      let gradient = 'radial-gradient(ellipse at 23% 37%,#8844aa92,#bae)';
+      await load(renderer,'start',gradient);
+      await renderer.screenshot({format:'rgba'});
+      messages.length = 0;
+      for (let i=0;i<5;i++) {
+        if (i === 3) gradient = 'radial-gradient(circle,#a398,#fe589a)';
+        await renderer.evaluate(`document.body.style.background='${gradient}';
+          document.querySelector('output').textContent='frame ${i}'`);
+        const actual = (await renderer.screenshot({format:'rgba'})).pixels;
+        const reference = await createPageRenderer({});
+        try {
+          reference.resize(width,height,scale);
+          await load(reference,'frame '+i,gradient);
+          expect(Bun.deepEquals(actual,(await reference.screenshot({format:'rgba'})).pixels)).toBe(true);
+        } finally { reference.dispose(); }
+      }
+      expect(messages).toContain('radial base reused');
+    }
+  } finally { renderer.dispose(); }
+});
