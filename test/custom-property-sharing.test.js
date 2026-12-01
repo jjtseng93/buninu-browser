@@ -132,3 +132,30 @@ test('reusing a large inheritance map preserves the order and values of sibling 
     expect(vars(parent).has('--a')).toBe(false);
   } finally {window.happyDOM.close();}
 });
+
+test('root variable propagation preserves independently dirty descendants and the root rem basis', () => {
+  const {document,window}=parseHTMLDocument('<main><section><b></b><i></i></section><em></em></main>' + '<span></span>'.repeat(160));
+  const root=document.documentElement, b=document.querySelector('b'), em=document.querySelector('em');
+  const sheets=['html{--tone:red} b{color:var(--tone)} i::before{content:"x";color:var(--tone)} em{width:2rem} .large{height:3rem}'];
+  const engine=new StyleEngine();
+  try {
+    engine.compute(document,sheets);
+    root.style.setProperty('--tone','blue');
+    em.className='large';
+    const check=()=>{
+      const full=new StyleEngine().compute(document,sheets);
+      for(const el of [root,...root.querySelectorAll('*')]){
+        expect(engine.get(el)).toEqual(full.get(el));
+        expect(engine.getPseudo(el,'before')).toEqual(full.getPseudo(el,'before'));
+        expect(engine.customPropertiesOf(el)).toEqual(full.customPropertiesOf(el));
+      }
+    };
+    engine.compute(document,sheets,{},new Set(),new Set([em,root,b]));
+    expect(engine.restyled).toBeLessThan(16);
+    check();
+    root.style.cssText='--tone:green;font-size:20px';
+    engine.compute(document,sheets,{},new Set(),new Set([root,em]));
+    expect(engine.get(em).width).toBe(40);
+    check();
+  } finally { window.happyDOM.close(); }
+});
