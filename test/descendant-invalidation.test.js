@@ -86,8 +86,11 @@ test('overlapping invalidations inspect each descendant once per batch', () => {
     const targets=mergeDescendantTargets([sheetTraits('.outer .a{}.inner .b{}')]);
     const pending=new Map(), roots=new Set(), self=new Set(), reads=new Map();
     for (const element of main.querySelectorAll('*')) {
-      const original=element.getAttribute;
-      element.getAttribute=function(name){if(name==='id')reads.set(this,(reads.get(this)??0)+1);return original.call(this,name);};
+      const classes=element.classList;
+      Object.defineProperty(element,'classList',{get(){
+        reads.set(this,(reads.get(this)??0)+1);
+        return classes;
+      }});
     }
     for(let n=0;n<20;n++) {
       queueDescendantInvalidation(pending,roots,main,['.outer'],targets);
