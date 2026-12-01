@@ -36,3 +36,21 @@ test('an isolated backdrop retains its background across text updates and invali
     }
   } finally { renderer.dispose(); }
 });
+
+test('a first isolated backdrop samples transparency, while a later one samples earlier paint', async () => {
+  const renderer = await createPageRenderer({});
+  try {
+    renderer.resize(180,120,1.095);
+    const pixels = async (filter, earlier) => {
+      await renderer.loadDocument({url:'https://backdrop.test/',contentType:'text/html',source:
+        `<style>body{margin:0;background:#666}section{isolation:isolate;position:relative}
+          header,main{position:absolute;width:100px;height:80px}
+          header{background:#fa1}main{backdrop-filter:${filter};background:#ffffff20}</style>
+          <section>${earlier ? '<header></header>' : ''}<main></main></section>`});
+      await renderer.whenLoaded();
+      return (await renderer.screenshot({format:'rgba'})).pixels.slice();
+    };
+    expect(Bun.deepEquals(await pixels('invert(1)',false),await pixels('none',false))).toBe(true);
+    expect(Bun.deepEquals(await pixels('invert(1)',true),await pixels('none',true))).toBe(false);
+  } finally { renderer.dispose(); }
+});
