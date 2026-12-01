@@ -93,3 +93,36 @@ test('retained radial backgrounds match fresh tiles after text, gradient and vie
     }
   } finally { renderer.dispose(); }
 });
+
+test('a fixed marker outside an isolated backdrop repaints identically to a fresh page', async () => {
+  const messages = [];
+  const renderer = await createPageRenderer({trace: message => messages.push(message)});
+  const page = color => `<style>
+    body{margin:0;background:linear-gradient(110deg,#a34,#2ab)}
+    section{position:fixed;inset:0;isolation:isolate}
+    header,main{position:absolute;left:80px;top:60px;width:120px;height:90px}
+    header{background:linear-gradient(60deg,#38f,#fa3)}
+    main{border-radius:12px;backdrop-filter:blur(8px);background:#aaa3}
+    aside{position:fixed;left:7px;top:5px;width:20px;height:16px;
+          background:${color};border-radius:4px;filter:drop-shadow(0 1px 2px #333)}
+    </style><section><header></header><main></main></section><aside></aside>`;
+  try {
+    renderer.setScripting('host');
+    for (const [width,height,scale] of [[310,420,1.095],[640,480,1],[960,540,2]]) {
+      const load = async (r,color) => {
+        r.resize(width,height,scale);
+        await r.loadDocument({url:'https://raster.test/',contentType:'text/html',source:page(color)});
+        await r.whenLoaded();
+        return (await r.screenshot({format:'rgba'})).pixels;
+      };
+      await load(renderer,'#357');
+      messages.length = 0;
+      await renderer.evaluate("document.querySelector('aside').style.background='#f72'");
+      const actual = (await renderer.screenshot({format:'rgba'})).pixels;
+      expect(messages.some(message => message.includes('paint damage'))).toBe(true);
+      const reference = await createPageRenderer({});
+      try { expect(Bun.deepEquals(actual,await load(reference,'#f72'))).toBe(true); }
+      finally { reference.dispose(); }
+    }
+  } finally { renderer.dispose(); }
+});

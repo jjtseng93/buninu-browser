@@ -48,13 +48,14 @@ test('off-tile curve chains cannot drag a local update into distant content', ()
   expect(damage).toEqual({x:0,y:3,right:3,bottom:8});
 });
 
-test('damage covering the tile and video/fixed changes use complete paint', () => {
+test('damage covering the tile, video and scrolled fixed changes use complete paint', () => {
   const item = box(0,0,400,300);
   expect(displayListDamage(list([item]),list([recolor(item)]),tile)).toBeNull();
-  for (const extra of [{fixed:true},{op:'drawVideo'}]) {
-    const item = box(20,20,10,10,extra);
-    expect(displayListDamage(list([item]),list([recolor(item)]),tile)).toBeNull();
-  }
+  const video = box(20,20,10,10,{op:'drawVideo'});
+  expect(displayListDamage(list([video]),list([recolor(video)]),tile)).toBeNull();
+  const fixed = box(20,20,10,10,{fixed:true});
+  expect(displayListDamage(list([fixed]),list([recolor(fixed)]),tile,1,{x:0,y:1})).toBeNull();
+  expect(displayListDamage(list([fixed]),list([recolor(fixed)]),tile)).toEqual({x:18,y:18,right:32,bottom:32});
 });
 
 test('unchanged fixed curves use viewport coordinates after scrolling', () => {
@@ -88,4 +89,20 @@ test('native scissors stay inside the finite tile even for distant CSS bounds', 
   const item = box(-1e100,20,1e100,10);
   expect(displayListDamage(list([item]),list([recolor(item)]),tile))
     .toEqual({x:0,y:18,right:2,bottom:32});
+});
+
+test('partial paint keeps backdrop groups and their sampled inputs intact', () => {
+  const group = {id:1,isolated:true,operations:[]};
+  const blur = box(100,80,150,100,{op:'backdropFilter',filters:[group]});
+  const marker = box(20,10,6,8,{fixed:true});
+  const paint = (item, backdrop = blur) => displayListDamage(
+    list([item,backdrop]),list([recolor(item),backdrop]),tile);
+  expect(paint(marker)).toEqual({x:18,y:8,right:28,bottom:20});
+  expect(paint({...marker,filters:[group]})).toBeNull();
+  const masked = {...marker,filters:[group,{id:2,mask:{layers:[{image:0}]}}]};
+  expect(displayListDamage(list([masked,blur,marker],[{}]),
+    list([masked,blur,recolor(marker)],[{}]),tile)).toBeNull();
+  expect(paint(box(120,95,10,10))).toBeNull();
+  expect(paint(marker,{...blur,filters:[]})).toBeNull();
+  expect(displayListDamage(list([marker,blur]),list([marker,recolor(blur)]),tile)).toBeNull();
 });

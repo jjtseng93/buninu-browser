@@ -74,12 +74,12 @@ try{
   r.resize(401,300,1);r.resize(400,300,1);
   assert.deepEqual(await pixels(),partial,`${command} matches a full repaint`);
  }
- // Fixed content follows the viewport, not the document, so it repaints the whole tile.
+ // At the scroll origin a fixed box uses the same coordinates as the raster tile.
  await r.evaluate("document.getElementById('mover').style.position='fixed'");await pixels();
  traces.length=0;
  await r.evaluate("document.getElementById('mover').style.left='260px'");
  const fixed=await pixels();
- assert.ok(!traces.some(s=>s.includes('paint damage')),'a fixed box repaints fully');
+ assert.ok(traces.some(s=>s.includes('paint damage')),'a fixed box at the origin repaints its old and new bounds');
  r.resize(401,300,1);r.resize(400,300,1);
  assert.deepEqual(await pixels(),fixed);
 }finally{r.dispose()}
