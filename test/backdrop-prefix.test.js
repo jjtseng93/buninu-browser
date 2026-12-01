@@ -18,12 +18,16 @@ test('an isolated backdrop retains its background across text updates and invali
       await renderer.loadDocument({url:'https://backdrop.test/',contentType:'text/html',source:page('Alpha',background)});
       await renderer.whenLoaded();
       await pixels(renderer);
-      messages.length = 0;
-      for (const label of ['Beta','Gamma','Delta','Epsilon']) {
+      for (const label of ['Beta','Gamma','Delta','Epsilon','Zeta']) {
         if (label === 'Delta') background = '#e459';
+        if (label === 'Epsilon') background = '#8a56';
+        messages.length = 0;
         await renderer.evaluate(`document.querySelector('header').style.background='${background}';
           document.querySelector('span').textContent='${label}'`);
         const actual = await pixels(renderer);
+        if (label === 'Gamma') expect(messages).toContain('backdrop prefix reused');
+        if (label === 'Delta') expect(messages).toContain('backdrop prefix captured');
+        if (label === 'Epsilon') expect(messages).not.toContain('backdrop prefix captured');
         const reference = await createPageRenderer({});
         try {
           reference.resize(width,height,scale);
@@ -32,7 +36,6 @@ test('an isolated backdrop retains its background across text updates and invali
           expect(Bun.deepEquals(actual,await pixels(reference))).toBe(true);
         } finally { reference.dispose(); }
       }
-      expect(messages).toContain('backdrop prefix reused');
     }
   } finally { renderer.dispose(); }
 });
