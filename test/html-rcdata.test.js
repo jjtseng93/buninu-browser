@@ -33,3 +33,23 @@ test('SVG title remains foreign content and does not swallow following SVG or HT
   expect(document.querySelector('svg title').namespaceURI).toBe('http://www.w3.org/2000/svg');
  }finally{window.happyDOM.close();}
 });
+
+test('a less-than comparison in script data preserves the following script boundary', () => {
+  const source = 'if(n<256)list.push(n);';
+  const {document, window} = parseHTMLDocument('<script>' + source + '</script><script type="application/json">[1]</script>');
+  try {
+    expect(Array.from(document.scripts, script => script.textContent)).toEqual([source, '[1]']);
+  } finally { window.happyDOM.close(); }
+});
+
+test('style innerHTML keeps range queries and subsequent declarations as one text node', () => {
+  const {document, window} = parseHTMLDocument('');
+  try {
+    const style = document.createElement('style');
+    const css = '@media(width<=800px){a{display:block}}b{display:grid}';
+    style.innerHTML = css;
+    expect(style.childNodes.length).toBe(1);
+    expect(style.textContent).toBe(css);
+    expect(style.children.length).toBe(0);
+  } finally { window.happyDOM.close(); }
+});

@@ -335,9 +335,10 @@ export default class HTMLParser {
 					break;
 			}
 
-			if (this.currentNode && this.readState === MarkupReadStateEnum.any &&
+			if (this.currentNode && (this.readState === MarkupReadStateEnum.rawTextElement ||
+				(this.readState === MarkupReadStateEnum.any &&
 				(<Element>this.currentNode)[PropertySymbol.namespaceURI] === NamespaceURI.html &&
-				HTMLElementConfig[(<Element>this.currentNode)[PropertySymbol.localName]]?.contentModel === HTMLElementConfigContentModelEnum.rcdata) {
+				HTMLElementConfig[(<Element>this.currentNode)[PropertySymbol.localName]]?.contentModel === HTMLElementConfigContentModelEnum.rcdata))) {
 				const tag = (<Element>this.currentNode)[PropertySymbol.localName];
 				const end = new RegExp('</' + tag + '(?=[\\t\\n\\f\\r />])[^>]*>', 'gi');
 				end.lastIndex = markupRegExp.lastIndex;

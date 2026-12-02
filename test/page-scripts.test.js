@@ -3279,3 +3279,21 @@ test('modal backdrop responds to CSS and covers the viewport for hit testing',as
   await evaluate("d.className='alt'");
   expect(await renderer.call('screenshot')).not.toBe(before);
 });
+
+test("a style preload can promote itself to a stylesheet after load", async () => {
+  const start = requests.length;
+  await load(`<link id="css" rel="preload" as="style" href="/slow.css"><script>
+    window.phases = [];
+    const link = document.getElementById('css');
+    link.addEventListener('load', () => {
+      phases.push([link.rel, !!link.sheet, getComputedStyle(document.body).color]);
+      if (link.rel === 'preload') link.rel = 'stylesheet';
+    });
+  </script>`);
+  expect(await waitFor('phases.length === 2')).toBe(true);
+  const phases = await evaluate('phases');
+  expect(phases[0].slice(0, 2)).toEqual(['preload', false]);
+  expect(phases[0][2]).not.toBe('rgb(255, 0, 0)');
+  expect(phases[1]).toEqual(['stylesheet', true, 'rgb(255, 0, 0)']);
+  expect(requests.slice(start).filter(r => r.url.endsWith('/slow.css'))).toHaveLength(1);
+});

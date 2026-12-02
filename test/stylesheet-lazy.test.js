@@ -118,3 +118,9 @@ test('pending shorthand edits still publish their source metadata after lazy par
   expect(rule.style.borderLeftWidth).toBe('7px');
   expect(rule.style.parentRule).toBe(rule);
 }));
+
+test('an unsupported pseudo-class leaves adjacent CSSOM rules readable', () =>
+  fixture('a{} :unknown-test(foo){} b{}', f => {
+    const rules = f.api.sheetFor(f.owner).cssRules;
+    expect(Array.from(rules, rule => rule.selectorText)).toEqual(['a', 'b']);
+  }));

@@ -140,3 +140,24 @@ test('rendered inherited disabled states update CSS, focus, keyboard and primary
     expect(await run('getComputedStyle(pi).color')).toBe('rgb(0, 128, 0)');
   } finally {host.close();}
 },30000);
+
+test('clicking an SVG inside a submit button activates the button after propagation', () => {
+  page('<form><button><svg><path/></svg></button></form>', (document, window) => {
+    const form = document.querySelector('form'), button = form.firstElementChild;
+    const icon = button.querySelector('path'), submissions = [];
+    form.addEventListener('submit', event => {
+      submissions.push(event.submitter);
+      event.preventDefault();
+    });
+    const click = () => icon.dispatchEvent(new window.MouseEvent('click', {bubbles:true, cancelable:true}));
+    form.addEventListener('click', event => event.preventDefault(), {once:true});
+    click();
+    expect(submissions.length).toBe(0);
+    click();
+    expect(submissions.length).toBe(1);
+    expect(submissions[0]).toBe(button);
+    button.disabled = true;
+    click();
+    expect(submissions.length).toBe(1);
+  });
+});

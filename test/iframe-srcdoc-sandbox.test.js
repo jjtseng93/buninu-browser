@@ -170,6 +170,21 @@ test('allowing sandboxed fragment scrolling never enables scripts, event handler
   } finally { await host.close(); }
 }, 20000);
 
+test('an embedded document with no canvas background shows its parent behind its content', async () => {
+  const host = await page('<style>body{margin:0;background:#4381bd}</style><iframe style="border:0" onload="window.ready=true" srcdoc="<div style=&#34;background:red;width:30px;height:30px&#34;></div>"></iframe>');
+  try {
+    expect(await until(host, 'window.ready')).toBe(true);
+    const {CanvasKit:k} = await (await import('../lib/renderer/page-renderer.js')).loadGraphics();
+    const png = await host.call('screenshot', {format:'png'});
+    const image = k.MakeImageFromEncoded(Buffer.from(png, 'base64'));
+    try {
+      const format = {width:1,height:1,colorType:k.ColorType.RGBA_8888,alphaType:k.AlphaType.Unpremul,colorSpace:k.ColorSpace.SRGB};
+      expect(Array.from(image.readPixels(19,19,format))).toEqual([255,0,0,255]);
+      expect(Array.from(image.readPixels(60,60,format))).toEqual([67,129,189,255]);
+    } finally { image.delete(); }
+  } finally { await host.close(); }
+}, 20000);
+
 test('revealing an iframe paints its newest hidden document even at the same size', async () => {
   const host = await page('<iframe id="f" style="display:none;border:0;width:300px;height:150px" onload="globalThis.loads=(globalThis.loads||0)+1" srcdoc="<body style=&#34;margin:0;background:red&#34;>"></iframe>');
   try {
