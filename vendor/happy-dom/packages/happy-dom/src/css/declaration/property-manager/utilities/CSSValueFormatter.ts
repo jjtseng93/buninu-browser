@@ -1,3 +1,4 @@
+import { serializeSpecifiedColor } from '../../../../../../../../../lib/style/specified-color.js';
 import CSSStringUtility from './CSSStringUtility.js';
 
 const COLOR_REGEXP = /^#([0-9a-fA-F]{3,4}){1,2}$|^(rgba?|hsla?)\((.*)\)$/;
@@ -350,9 +351,8 @@ export default class CSSValueFormatter {
 		if (COLORS.includes(lowerValue)) {
 			return lowerValue;
 		}
-		// Validate modern color functions with the parser used by the renderer.
-		if (/^(?:color-mix|oklch|oklab|lch|lab|color)\(/i.test(value) && Bun.color(value, 'rgba') !== null) {
-			return value;
+		if (/^(?:color-mix|oklch|oklab|lch|lab|color)\(/i.test(value)) {
+			return serializeSpecifiedColor(value);
 		}
 		const match = value.match(COLOR_REGEXP);
 		if (match) {
