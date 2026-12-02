@@ -636,7 +636,7 @@ No npm install is needed for the decoder.
 
 The default desktop WebKit/Safari compatibility identity (also selectable with
 `--webkit`) matches Bun's JavaScriptCore more closely than the optional
-`--chromium` identity. It presents macOS Safari even on other operating systems, sets the
+`--chromium` identity. It presents macOS Safari 27.0 even on other operating systems, sets the
 matching navigator vendor/platform, and omits Chromium User-Agent Client Hints.
 This can help pages that compare their declared browser with JavaScript engine
 behavior. The flag applies to every site and keeps the page sandbox enabled.

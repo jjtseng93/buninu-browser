@@ -10,7 +10,8 @@ test('feature queries validate declarations and balanced logical conditions',()=
  expect(supportsDeclaration('color','notacolor')).toBe(false);
  expect(supportsDeclaration('color','color-mix(in srgb, black, white)')).toBe(true);
  expect(supportsDeclaration('color','color-mix(notacolor)')).toBe(false);
- expect(supportsDeclaration('anchor-name','--foo')).toBe(false);
+ expect(supportsDeclaration('anchor-name','--foo')).toBe(true);
+ expect(supportsDeclaration('anchor-name','foo')).toBe(false);
  expect(supportsDeclaration('unicode-range','inherit')).toBe(false);
  expect(supportsDeclaration('--theme','red')).toBe(true);
  expect(supportsDeclaration('color','unknown(var(--theme))')).toBe(true);

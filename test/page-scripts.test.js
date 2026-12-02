@@ -837,7 +837,7 @@ test("TreeWalker follows the DOM traversal algorithms with page filters", async 
 test("style feature detection only finds properties the renderer implements", async () => {
   await load("<p>x</p>");
   expect(await evaluate(`["color", "backgroundColor", "setProperty", "cssText", "anchorName", "positionTryFallbacks", "notAProperty"]
-    .map((name) => name in document.body.style).join(",")`)).toBe("true,true,true,true,false,false,false");
+    .map((name) => name in document.body.style).join(",")`)).toBe("true,true,true,true,true,true,false");
   expect(await evaluate(`[
     CSS.supports("color", "red"),
     CSS.supports("animation-timeline", "scroll()"),
@@ -3037,7 +3037,7 @@ test("CSS.supports ignores JavaScript expandos on inline declarations", async ()
     s.customFeature='value';s['--expando']='value';s.anchorName='--anchor';
     return [CSS.supports('customFeature','value'),CSS.supports('--expando','value'),
       CSS.supports('anchor-name','--anchor'),CSS.supports('color','red'),s.customFeature];
-  })()`)).toEqual([false,true,false,true,'value']);
+  })()`)).toEqual([false,true,true,true,'value']);
 });
 
 test("isSecureContext reflects document trust and initial iframe inheritance", async () => {

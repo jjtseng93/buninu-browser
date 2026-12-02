@@ -64,6 +64,7 @@ test.each([{}, { webkit: true }])("default and explicit WebKit identity is consi
     const version = await fetch(`http://127.0.0.1:${cdp.port}/json/version`).then(r => r.json());
     expect(version.Browser).toBe(BROWSER_PRODUCT);
     expect(version["User-Agent"]).toBe(WEBKIT_USER_AGENT);
+    expect(WEBKIT_USER_AGENT).toContain("Version/27.0 Safari/");
     await browser.context.navigate(`http://127.0.0.1:${site.port}/`);
     expect(headers.get("user-agent")).toBe(WEBKIT_USER_AGENT);
     expect(headers.has("sec-ch-ua")).toBe(false);
