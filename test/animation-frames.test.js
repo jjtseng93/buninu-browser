@@ -99,3 +99,42 @@ test('requests during an outstanding presentation share one wake and honor cance
   fire();frames.dispose();release();
   expect(jobs.size).toBe(0);
 });
+
+test('paint flush consumes one callback batch without duplicating its timer', () => {
+  const jobs = new Map(), seen = [];
+  let id = 0;
+  const timers = {schedule(fn) { jobs.set(++id, fn); return id; }, cancel(id) { jobs.delete(id); }, dispose() { jobs.clear(); }};
+  const frames = createAnimationFrames({now:()=>16,frameTimers:timers,checkpoint:null,invoke:fn=>fn()});
+  frames.request(() => {
+    seen.push('first');
+    frames.request(() => seen.push('next'));
+    frames.flush(); // A callback cannot recursively deliver the next frame.
+  });
+  frames.flush();
+  expect(seen).toEqual(['first']);
+  expect(jobs.size).toBe(1);
+  const [wake, callback] = jobs.entries().next().value;
+  jobs.delete(wake); callback();
+  expect(seen).toEqual(['first','next']);
+  expect(jobs.size).toBe(0);
+  frames.dispose();
+  frames.flush();
+  expect(seen).toEqual(['first','next']);
+});
+
+test('paint flush respects an outstanding worker presentation', () => {
+  const jobs=new Map();let id=0,release,called=0;
+  const timers={schedule(fn){jobs.set(++id,fn);return id;},cancel(id){jobs.delete(id);},dispose(){jobs.clear();}};
+  const frames=createAnimationFrames({now:()=>16,frameTimers:timers,checkpoint:null,
+    invoke:fn=>fn(),waitForPresentation(done){release=done;return true;}});
+  frames.request(()=>called++);
+  expect(frames.flush()).toBe(false);
+  expect(frames.flush()).toBe(false);
+  expect(called).toBe(0);
+  expect(jobs.size).toBe(0);
+  release();
+  expect(frames.flush()).toBe(true);
+  expect(called).toBe(1);
+  expect(jobs.size).toBe(0);
+  frames.dispose();
+});
