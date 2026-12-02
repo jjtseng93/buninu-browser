@@ -159,3 +159,32 @@ test('root variable propagation preserves independently dirty descendants and th
     check();
   } finally { window.happyDOM.close(); }
 });
+
+test('empty custom values suppress fallback while initial and invalid aliases select it', () => {
+  const {window,document} = parseHTMLDocument('<main><span></span></main>');
+  try {
+    const engine = new StyleEngine();
+    engine.compute(document, ['main{--on: ;--off:initial;--alias:var(--missing)}span{width:var(--off,12px)var(--on,90px);height:var(--alias,36px)}']);
+    const style = engine.get(document.querySelector('span'));
+    expect(style.width).toBe(12);
+    expect(style.height).toBe(36);
+  } finally {window.happyDOM.close();}
+});
+
+test('children inherit a resolved alias even when they override its source', () => {
+  const {window,document} = parseHTMLDocument('<main><span></span></main>');
+  try {
+    const engine = new StyleEngine();
+    engine.compute(document, ['main{--size:var(--base);--base:12px}span{--base:48px;width:var(--size)}']);
+    expect(engine.get(document.querySelector('span')).width).toBe(12);
+  } finally {window.happyDOM.close();}
+});
+
+test('an unused fallback does not introduce a cycle between aliases', () => {
+  const {window,document} = parseHTMLDocument('<main><span></span></main>');
+  try {
+    const engine = new StyleEngine();
+    engine.compute(document, ['main{--base:1px;--a:var(--base,var(--b));--b:var(--a)}span{width:var(--a,21px);height:var(--b,32px)}']);
+    expect(engine.get(document.querySelector('span'))).toMatchObject({width:1,height:1});
+  } finally {window.happyDOM.close();}
+});

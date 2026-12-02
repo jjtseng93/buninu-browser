@@ -322,3 +322,8 @@ test('fractional row sizing respects fixed tracks and intrinsic minimum heights'
  const {items}=render(grid('width:40px;height:100px;grid-template-columns:40px;grid-template-rows:20px 1fr 2fr;row-gap:10px','<i></i><i></i><i></i>'),40);
  expect(items().map(item=>item.height)).toEqual([20,20,40]);
 });
+
+test('a closing track function separates the next auto track without whitespace', () => {
+  const {items} = render(grid('grid-template-columns:auto minmax(0,1fr)auto', letters(3)));
+  expect(items().map(item => item.width)).toEqual([1,28,1]);
+});

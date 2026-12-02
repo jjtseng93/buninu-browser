@@ -73,10 +73,10 @@ test('dependency metadata changes even when the computed-style identity is retai
 });
 
 for (const [name, parentStyle, childStyle, property, value, field, expected] of [
-  ['resolved variable', 'width:100px;--choice:inherit', 'width:var(--choice)', 'width', '200px', 'width', 200],
+  ['resolved variable', 'width:100px;--choice:initial', 'width:var(--choice,var(--missing,inherit))', 'width', '200px', 'width', 200],
   ['variable fallback', 'width:100px', 'width:var(--missing,inherit)', 'width', '200px', 'width', 200],
   ['all shorthand', 'width:100px', 'all:inherit', 'width', '200px', 'width', 200],
-  ['variable all shorthand', 'width:100px;--choice:inherit', 'all:var(--choice)', 'width', '200px', 'width', 200],
+  ['variable all shorthand', 'width:100px;--choice:initial', 'all:var(--choice,inherit)', 'width', '200px', 'width', 200],
   ['logical size', 'width:100px', 'inline-size:inherit', 'width', '200px', 'width', 200],
   ['margin shorthand', 'margin:1px', 'margin:inherit', 'margin', '8px', 'margin', [8,8,8,8]],
   ['logical padding shorthand', 'padding:1px', 'padding-inline:inherit', 'padding', '8px', 'padding', [0,8,0,8]],

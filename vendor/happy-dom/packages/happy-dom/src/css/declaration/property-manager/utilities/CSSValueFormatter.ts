@@ -350,6 +350,10 @@ export default class CSSValueFormatter {
 		if (COLORS.includes(lowerValue)) {
 			return lowerValue;
 		}
+		// Validate modern color functions with the parser used by the renderer.
+		if (/^(?:color-mix|oklch|oklab|lch|lab|color)\(/i.test(value) && Bun.color(value, 'rgba') !== null) {
+			return value;
+		}
 		const match = value.match(COLOR_REGEXP);
 		if (match) {
 			if (match[2] && match[3]) {

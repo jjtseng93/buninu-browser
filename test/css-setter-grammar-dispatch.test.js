@@ -33,9 +33,12 @@ test('invalid substituted shorthands do not restore earlier values and CSS-wide 
     expect(style).toMatchObject({fontSize:20,color:'rgba(0, 0, 255, 1)',width:'auto'});
     expect(style.padding).toEqual([0,0,0,0]);
     expect(style.borderWidths).toEqual([0,0,0,0]);
+    parent.style.removeProperty('--value');
     for (const value of ['initial','unset','inherit']) {
-      parent.style.setProperty('--value', value);
-      style = new StyleEngine().compute(document, sheets).get(box);
+      // Test CSS-wide keywords on the consuming properties via a fallback. A
+      // bare keyword on --value itself applies to that custom property.
+      const withFallback = sheets.map(sheet => sheet.replaceAll('var(--value)', `var(--value, ${value})`));
+      style = new StyleEngine().compute(document, withFallback).get(box);
       expect(style.fontSize).toBe(value === 'initial' ? 16 : 20);
       expect(style.color).toBe(value === 'initial' ? 'rgba(0, 0, 0, 1)' : 'rgba(0, 0, 255, 1)');
       expect(style.width).toBe(value === 'inherit' ? 80 : 'auto');
