@@ -179,3 +179,38 @@ test('a backdrop introduced after first paint is captured while painting it', as
     expect(messages).toContain('backdrop prefix reused');
   } finally { renderer.dispose(); }
 });
+
+test('a frosted strip reuses identical input rows and detects changes behind its rounded edge', async () => {
+  const events = [];
+  const renderer = await createPageRenderer({trace: message => events.push(message)});
+  const source = (color, label) => `<style>
+    body{margin:0;background:linear-gradient(130deg,#823,#4ce)}
+    main{height:95vh;color:#fff}i{position:fixed;bottom:18px;width:100%;height:11px;background:${color}}
+    footer{position:fixed;left:4px;right:4px;bottom:5px;height:40px;border-radius:12px;
+      backdrop-filter:blur(5px) saturate(1.4);background:#fff2}</style>
+    <main>${label}</main><i></i><footer></footer>`;
+  const load = async (r, color, label) => {
+    await r.loadDocument({url:'https://strip.test/', contentType:'text/html', source:source(color,label)});
+    await r.whenLoaded();
+  };
+  try {
+    renderer.setScripting('host');
+    for (const scale of [1, 1.095, 1.5]) {
+      renderer.resize(280,360,scale);
+      await load(renderer,'red','initial');
+      await renderer.screenshot({format:'rgba'});
+      for (const [color,label] of [['red','updated'], ['blue','changed'], ['blue','updated again']]) {
+        events.length = 0;
+        await renderer.evaluate(`document.querySelector('i').style.background='${color}';document.querySelector('main').textContent='${label}'`);
+        const actual = (await renderer.screenshot({format:'rgba'})).pixels;
+        const reference = await createPageRenderer({});
+        try {
+          reference.resize(280,360,scale);
+          await load(reference,color,label);
+          expect(Bun.deepEquals(actual,(await reference.screenshot({format:'rgba'})).pixels)).toBe(true);
+        } finally {reference.dispose();}
+        expect(events.includes('strip backdrop reused')).toBe(label !== 'changed');
+      }
+    }
+  } finally {renderer.dispose();}
+});

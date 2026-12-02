@@ -75,6 +75,7 @@ test('pointwise layer clips include overflow from every sibling at fractional DP
     renderer.resize(240, 140, 1.5);
     for (const [effect, childEffect] of [['mix-blend-mode:multiply'], ['filter:contrast(.8) invert(.25)'],
       ['mask-image:linear-gradient(90deg,black,transparent)'],
+      ['position:fixed;mask-image:linear-gradient(90deg,black,transparent)'],
       ['opacity:.8', 'mask-image:linear-gradient(90deg,black,transparent)']]) {
       bounded = false;
       const reference = await pixels(effect, childEffect);
