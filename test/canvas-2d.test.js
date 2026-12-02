@@ -1615,3 +1615,17 @@ test('WebGL2 repeated textured draws match depth-always reference pixels as draw
     previous = pixels;
   }
 });
+
+test("putImageData replaces transparent pixels in a dirty rectangle despite clipping and transforms", () => {
+  const ctx = canvasContext(canvas(4, 3), "2d");
+  ctx.fillRect(0, 0, 4, 3);
+  const image = ctx.createImageData(3, 3);
+  ctx.beginPath();
+  ctx.rect(0, 0, 1, 1);
+  ctx.clip();
+  ctx.translate(20, 20);
+  ctx.putImageData(image, 1, 0, 2, 2, -2, -1);
+  ctx.putImageData(image, 0, 0, 0, 0, 0, 3);
+  const alpha = [...ctx.getImageData(0, 0, 4, 3).data].filter((_, i) => i % 4 === 3);
+  expect(alpha).toEqual([255,255,255,255, 255,0,0,255, 255,255,255,255]);
+});

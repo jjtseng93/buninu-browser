@@ -63,3 +63,26 @@ test('same-pixel-size DPR changes relayout a quiet page and update viewport CSS'
   }
  }finally{host.close()}
 },30000);
+
+test('visual viewport resize updates a fixed desktop and its bottom edge', async () => {
+ const host = new RendererHost({timeout:20000});
+ try {
+  await host.start();
+  await host.call('resize',720,836,1);
+  await host.call('loadDocument',{url:'https://resize.test/',contentType:'text/html',
+   source:'<main style="position:fixed;top:0;height:836px"><footer style="position:absolute;bottom:0">Dock</footer></main>'});
+  await host.call('whenLoaded');
+  await host.call('evaluate',`window.seen=[];
+   window.addEventListener('resize',()=>seen.push('window'));
+   visualViewport.addEventListener('resize',e=>{
+    seen.push([visualViewport.height,visualViewport.scale,e.target===visualViewport,e.isTrusted]);
+    document.querySelector('main').style.height=visualViewport.height+'px';
+   });
+   visualViewport.onresize=()=>seen.push('handler');`);
+  await host.call('resize',720,1353,1);
+  expect(await host.call('evaluate',"document.querySelector('footer').getBoundingClientRect().bottom")).toBe(1353);
+  await host.call('resize',720,1353,2);
+  await host.call('resize',720,1353,2,1.5);
+  expect(await host.call('evaluate','JSON.stringify(seen)')).toBe('["window",[1353,1,true,true],"handler",[1353,1.5,true,true],"handler"]');
+ } finally { await host.close(); }
+},30000);
