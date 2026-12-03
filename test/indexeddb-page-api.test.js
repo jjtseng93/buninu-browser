@@ -172,3 +172,18 @@ test('cursor seek targets and mutation validation preserve its position and inli
   await end;
  }finally{f.close();}
 },15000);
+
+test('object store key reads preserve order, ranges, limits and count conversion without values',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('keys');
+  open.onupgradeneeded=()=>{const s=open.result.createObjectStore('s');for(const key of [3,1,2])s.put({payload:'value'},key);};
+  const db=await result(open),tx=db.transaction('s'),done=finished(tx),s=tx.objectStore('s');
+  expect(()=>s.getKey()).toThrow(TypeError);
+  expect(()=>s.getKey(null)).toThrow(expect.objectContaining({name:'DataError'}));
+  for(const count of [NaN,Infinity,-1,4294967296])expect(()=>s.getAllKeys(null,count)).toThrow(TypeError);
+  const reads=[s.getKey(2),s.getKey(9),s.getAllKeys(),s.getAllKeys(null,2.9),s.getAllKeys(null,-0.5),s.getAllKeys(2),s.getAll(null,1)];
+  expect(await Promise.all(reads.map(result))).toEqual([2,undefined,[1,2,3],[1,2],[1,2,3],[2],[{payload:'value'}]]);
+  await done;
+ }finally{f.close();}
+},15000);

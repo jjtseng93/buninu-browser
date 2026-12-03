@@ -14,6 +14,8 @@ test('SQLite schema, records, indexes and generators commit and reopen atomicall
   expect(()=>db.put(store,null,data(2),{indexKeys:[{indexId:index,keys:[key('a')]}]})).toThrow();
   expect(db.put(store,null,data(3),{indexKeys:[{indexId:index,keys:[key('b')]}]}).generated).toBe(2);
   expect(db.scanIndex(index).map(row=>[value(row.key),value(row.primary_key),row.value[0]])).toEqual([['a',1,1],['b',2,3]]);
+  expect(db.scan(store,null,{keyOnly:true}).map(row=>[value(row.key),Object.hasOwn(row,'value')])).toEqual([[1,false],[2,false]]);
+  expect(db.scanIndex(index,null,{keyOnly:true}).map(row=>[value(row.primary_key),Object.hasOwn(row,'value')])).toEqual([[1,false],[2,false]]);
   db.commit();db.close();db=new SQLiteIDBStore(file);expect(db.version).toBe('7');
   expect(value(db.stores()[0].name)).toBe('s\0\ud800');db.begin('readwrite');
   expect(()=>db.put(store,key(1),data(8),{indexKeys:[{indexId:index,keys:[key('b')]}]})).toThrow();
