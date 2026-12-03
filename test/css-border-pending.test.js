@@ -168,3 +168,23 @@ test('renderer observes live inline and stylesheet pending source changes after 
     expect(await host.call('evaluate',`(()=>{const source='--a:2px solid red;--b:4px solid blue;border:var(--a);border-left-width:7px',sheet=new CSSStyleSheet();sheet.replaceSync('#box{'+source+'}');document.adoptedStyleSheets=[sheet];const rule=sheet.cssRules[0].style,s=getComputedStyle(document.getElementById('box')),read=()=>[s.borderTopWidth,s.borderLeftWidth],out=[read()],before=rule.cssText;rule.cssText=source.replace('var(--a)','var(--b)');out.push(rule.cssText===before,read());return out})()`)).toEqual([['2px','7px'],true,['4px','7px']]);
   } finally {await host.close();}
 });
+
+test('transition shorthand preserves pending longhands, priority and round trips',()=>fixture(({document,box})=>{
+ const s=box.style;
+ s.cssText='transition:var(--motion) !important;transition-duration:2s';
+ expect(s.getPropertyValue('transition')).toBe('var(--motion)');
+ expect(s.getPropertyValue('transition-duration')).toBe('');
+ expect(s.getPropertyPriority('transition-duration')).toBe('important');
+ expect(s.length).toBe(5);
+ const pending=pendingBorderDeclarations(s);
+ expect(pending.filter(x=>x.pendingBorder==='transition').length).toBe(5);
+ s.setProperty('transition-duration','3s','important');
+ expect(s.getPropertyValue('transition')).toBe('');
+ expect(s.getPropertyValue('transition-duration')).toBe('3s');
+ s.removeProperty('transition');expect(s.length).toBe(0);
+ s.setProperty('transition','opacity 1s linear 2s, transform 3s ease-in');
+ expect(s.getPropertyValue('transition-duration')).toBe('1s, 3s');
+ const text=s.cssText,copy=document.createElement('div').style;copy.cssText=text;
+ for(const name of ['property','duration','timing-function','delay','behavior'])expect(copy.getPropertyValue('transition-'+name)).toBe(s.getPropertyValue('transition-'+name));
+ s.setProperty('transition-delay','1s');expect(s.getPropertyValue('transition')).toBe('');
+}));
