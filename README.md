@@ -780,7 +780,9 @@ dedicated-worker IndexedDB, including when launched through Casty. Embedders can
 pass `indexedDBDirectory` to `createBrowser` or `RendererHost`; explicit `null`
 keeps storage in memory even when the environment variable is set. Different
 directories are separate profiles. Files are created lazily on first database
-use, with origin/partition/name-derived filenames. To clear persisted IndexedDB,
+use, with origin/partition/name-derived hashed filenames. Database files contain
+origin, partition and database-name metadata for enumeration; hashing filenames
+does not anonymize their contents. To clear persisted IndexedDB,
 close the browser and remove the configured directory. This setting does not
 persist cookies or localStorage.
 

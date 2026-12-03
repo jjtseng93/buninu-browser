@@ -93,3 +93,12 @@ test('data URL worker cannot acquire its creator IndexedDB origin',async()=>{
   expect(await outcome(renderer)).toEqual({name:'SecurityError'});
  }finally{renderer.close();}
 },30000);
+
+test('opaque worker database enumeration rejects a promise instead of throwing synchronously',async()=>{
+ const renderer=new RendererHost({timeout:20000});
+ try{
+  const source=`try{const p=indexedDB.databases();p.then(()=>postMessage({error:'resolved'}),e=>postMessage({name:e.name,promise:p instanceof Promise}));}catch(e){postMessage({thrown:e.name});}`;
+  await load(renderer,`const w=new Worker(${JSON.stringify('data:text/javascript,'+encodeURIComponent(source))});w.onmessage=e=>globalThis.result=e.data;w.onerror=e=>globalThis.result={error:e.message};`);
+  expect(await outcome(renderer)).toEqual({name:'SecurityError',promise:true});
+ }finally{renderer.close();}
+},30000);

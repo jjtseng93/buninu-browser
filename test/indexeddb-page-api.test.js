@@ -256,3 +256,16 @@ test('transaction durability validates options and retains its requested hint af
   const cause={custom:true};let caught;try{db.transaction('s','readwrite',{get durability(){throw cause}})}catch(error){caught=error}expect(caught).toBe(cause);
  }finally{f.close();}
 },15000);
+
+test('factory databases returns committed names and versions through host RPC',async()=>{
+ const f=setup();
+ try{
+  expect(f.indexedDB.databases()).toBeInstanceOf(Promise);
+  expect(await f.indexedDB.databases()).toEqual([]);
+  const open=f.indexedDB.open('listed',4);const db=await result(open);
+  expect(await f.indexedDB.databases()).toEqual([{name:'listed',version:4}]);
+  db.close();await result(f.indexedDB.deleteDatabase('listed'));
+  expect(await f.indexedDB.databases()).toEqual([]);
+  await expect(f.interfaces.IDBFactory.prototype.databases.call({})).rejects.toBeInstanceOf(TypeError);
+ }finally{f.close();}
+},15000);

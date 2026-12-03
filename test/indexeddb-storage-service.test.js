@@ -51,3 +51,23 @@ test('closing a storage client cancels its blocked upgrade without closing anoth
   connection.close();const reopened=await first.open('db');expect(reopened.version).toBe(1);reopened.close();
  }finally{service.close();}
 });
+
+test('database enumeration is partition-scoped, committed-only and survives service restart',async()=>{
+ for(const persistent of [false,true]){
+  const directory=persistent?mkdtempSync(join(tmpdir(),'idb-enumeration-')):null;
+  let service=new IDBStorageService({directory});
+  try{
+   let client=service.bind({origin:'https://example.test'});
+   expect(await client.databases()).toEqual([]);
+   const name='db\0\ud800';
+   const first=await client.open(name,{version:2,upgrade:async()=>{expect(await client.databases()).toEqual([]);}});first.close();
+   expect(await client.databases()).toEqual([{name,version:2}]);
+   const other=await service.bind({origin:'https://other.test'}).open('secret');other.close();
+   const partition=await service.bind({origin:'https://example.test',partition:'private'}).open('secret');partition.close();
+   await expect(client.open(name,{version:3,upgrade:async({transaction})=>{expect(await client.databases()).toEqual([{name,version:2}]);transaction.abort();}})).rejects.toMatchObject({name:'AbortError'});
+   expect(await client.databases()).toEqual([{name,version:2}]);
+   if(persistent){service.close();service=new IDBStorageService({directory});client=service.bind({origin:'https://example.test'});expect(await client.databases()).toEqual([{name,version:2}]);}
+   await client.delete(name);expect(await client.databases()).toEqual([]);
+  }finally{service.close();if(directory)rmSync(directory,{recursive:true,force:true});}
+ }
+});
