@@ -1629,3 +1629,30 @@ test("putImageData replaces transparent pixels in a dirty rectangle despite clip
   const alpha = [...ctx.getImageData(0, 0, 4, 3).data].filter((_, i) => i % 4 === 3);
   expect(alpha).toEqual([255,255,255,255, 255,0,0,255, 255,255,255,255]);
 });
+
+test('reset discards pixels, path, clip and saved states while keeping context identity',()=>{
+  const node=canvas(4,4),ctx=canvasContext(node,'2d');
+  ctx.fillStyle='red';ctx.fillRect(0,0,4,4);ctx.save();
+  ctx.beginPath();ctx.rect(0,0,1,1);ctx.clip();ctx.translate(2,2);ctx.globalAlpha=.5;
+  const reset=ctx.reset;
+  reset();
+  expect(canvasContext(node,'2d')).toBe(ctx);
+  expect(ctx.reset).toBe(reset);
+  expect([...ctx.getImageData(0,0,1,1).data]).toEqual([0,0,0,0]);
+  ctx.restore();
+  expect(ctx.fillStyle).toBe('#000000');expect(ctx.globalAlpha).toBe(1);
+  expect(ctx.getTransform()).toMatchObject({a:1,b:0,c:0,d:1,e:0,f:0});
+  const matrix=ctx.getTransform();expect(matrix.isIdentity).toBe(true);matrix.e=1;expect(matrix.isIdentity).toBe(false);
+  ctx.fillStyle='blue';ctx.fill();
+  expect([...ctx.getImageData(0,0,1,1).data]).toEqual([0,0,0,0]);
+  ctx.fillRect(0,0,4,4);
+  expect([...ctx.getImageData(3,3,1,1).data]).toEqual([0,0,255,255]);
+});
+
+test('getImageData pads out-of-bounds rectangles and normalizes negative sizes',()=>{
+  const ctx=canvasContext(canvas(2,2),'2d');ctx.fillStyle='red';ctx.fillRect(0,0,2,2);
+  expect([...ctx.getImageData(2,2,1,1).data]).toEqual([0,0,0,0]);
+  const result=ctx.getImageData(-1,-1,2,2);
+  expect([...result.data]).toEqual([0,0,0,0,0,0,0,0,0,0,0,0,255,0,0,255]);
+  expect([...ctx.getImageData(1,1,-1,-1).data]).toEqual([255,0,0,255]);
+});
