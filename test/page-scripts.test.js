@@ -772,6 +772,7 @@ test("comments expose their data like text nodes", async () => {
 });
 
 test("EventTarget can be constructed and subclassed", async () => {
+  await load("<p>EventTarget fixture</p>");
   expect(await evaluate(`(() => {
     class Store extends EventTarget {
       constructor() { super(); this.value = 1; }
