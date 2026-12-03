@@ -116,7 +116,8 @@ export default class CSSPropertySetParser {
 	): ICSSPropertyMap | null {
 		const parsedValue =
 			CSSVariableFormatter.getVariable(value) || CSSValueFormatter.getGlobal(value) || value;
-		return parsedValue ? { [name]: { value: parsedValue, important } } : null;
+		return parsedValue || (parsedValue === '' && name.startsWith('--'))
+			? { [name]: { value: parsedValue, important } } : null;
 	}
 
 	/**
