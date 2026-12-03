@@ -5,7 +5,7 @@ import {computedPropertyInitials} from '../lib/style/computed-property-initials.
 test('registered initials compute viewport values once per context and registry generation',()=>{
   const registry=new PropertyRegistry();
   registry.register({name:'--width',syntax:'<length>',inherits:false,initialValue:'10vw'});
-  registry.register({name:'--sum',syntax:'<length-percentage>',inherits:false,initialValue:'calc(10vw + 5%)'},{resolveRelative:()=>4});
+  registry.register({name:'--sum',syntax:'<length-percentage>',inherits:false,initialValue:'calc(10vw + 5%)'});
   registry.register({name:'--raw',syntax:'*',inherits:false,initialValue:'10vw'});
   let calls=0;
   const options=width=>({resolveRelative:unit=>{calls++;return unit==='1vw'?width/100:NaN;}});
