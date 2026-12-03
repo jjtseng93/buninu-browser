@@ -606,3 +606,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - worker/importScripts 根據 rewriteClassicScript 的 parsed/strict 結果，同時選擇 SES __sloppyCode__ 與 sloppyGlobalsMode；原本一律 strict 使合法 sloppy 參數名 arguments 失敗。加強測試另發現 strict 未宣告變數賦值仍被 sloppyGlobalsMode 接受，亦已修正 worker 路徑。
 - 乾淨副本相同測試修前失敗（SyntaxError／收不到 worker 訊息，/tmp/worker-classic-before.log），修後 1 test／2 assertions 通過（/tmp/worker-classic-staged-after.log）。工作樹 worker/importScripts/transfers 三項 5 assertions 通過，改寫層 22 tests／133 assertions 通過（/tmp/worker-classic-fixed.log、/tmp/worker-rewrite-regression.log）。測試包含明確 strict 語法與 runtime 拒絕、process/Bun 不可見。
 - 頁面 compartment 也有 sloppyGlobalsMode:true 路徑；尚需另驗證 strict 頁面是否同樣存在未宣告賦值缺口，不能由此次 worker 修正外推已解決。
+
+### iframe 解碼與載入整合驗證（2026-12-04）
+
+- iframe 沿用 HTML 編碼判定；`data:` 保留原始 MIME charset 與 opaque origin。
+- 父頁 `load` 等待隱藏 iframe 及子頁載入，過期導航不再派送舊 load 事件。
+- opaque iframe 的 fetch/XHR/WebSocket/subresource 傳遞降權來源，cookie 與跨來源 document 存取受限。
+- 暫存區實體副本 `.wpt-iframe-staged-2044`：新增 5/5 測試、34 斷言；既有 iframe/srcdoc/sandbox/lifetime/XML/disconnect 30/30 測試、102 斷言。
+- 此提交不包含仍在工作樹中的表單／URL 編碼與 plaintext parser 整合；385 項舊編碼 WPT 的既有記錄不等於這次重新跑完整 WPT。
