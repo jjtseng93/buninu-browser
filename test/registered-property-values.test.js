@@ -49,3 +49,19 @@ test('registered mixed lengths retain a symbolic percentage and URLs resolve aga
   expect(value('<length-percentage>','calc(1px + 2% * 3px)')).toBeNull();
   expect(value('<url>','url(a)',{baseURL:'https://example.test/dir/page'})).toBe('url("https://example.test/dir/a")');
 });
+
+test('registered declaration values recover EOF and keep universal initials uncomputed',()=>{
+  expect(value('*','1em currentColor',{initial:true})).toBe('1em currentColor');
+  expect(value('*','{foo} bar(')).toBe('{foo} bar()');
+  expect(value('<string>', '"unfinished')).toBe('"unfinished"');
+  expect(value('<length>', 'calc(1in')).toBe('96px');
+  for(const input of ['url(a b)','url(a"b")','foo;bar','foo)', '"\n', '"\r', '"\f'])
+    expect(value('*',input)).toBeNull();
+});
+
+test('registered transforms validate arguments and compute typed arithmetic',()=>{
+  expect(value('<transform-function>','scale(calc(1 + 1))')).toBe('scale(2)');
+  expect(value('<transform-list>','translateX(1in) rotate(1turn) scale(50%)')).toBe('translateX(96px) rotate(360deg) scale(0.5)');
+  for(const input of ['scale()','scale(1 2)','translateZ(1%)','rotate(1px)','matrix(1)'])
+    expect(value('<transform-list>',input)).toBeNull();
+});
