@@ -74,3 +74,50 @@ test('success callbacks can enqueue another request before automatic transaction
   const read=db.transaction('data'),readDone=finished(read);expect(await result(read.objectStore('data').getAll())).toEqual(['a','b']);await readDone;
  }finally{f.close();}
 },15000);
+
+test('index API backfills records and tracks writes, generated keys, and canceled unique errors',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('indexes');
+  open.onupgradeneeded=()=>{
+   const store=open.result.createObjectStore('s',{keyPath:'id',autoIncrement:true});
+   store.add({name:'a',tags:['x','x','y']});
+   store.createIndex('id','id',{unique:true});store.createIndex('name','name',{unique:true});store.createIndex('tags','tags',{multiEntry:true});
+  };
+  const db=await result(open),tx=db.transaction('s','readwrite'),done=finished(tx),store=tx.objectStore('s');
+  db.onerror=event=>event.preventDefault();
+  store.add({name:'a'});
+  const add=store.add({name:'b',tags:['x']});
+  expect(await result(add)).toBe(2);await done;
+  const read=db.transaction('s'),readDone=finished(read),s=read.objectStore('s'),byID=s.index('id');
+  expect(byID.objectStore).toBe(s);expect(s.index('id')).toBe(byID);
+  const all=result(byID.getAll()),keys=result(s.index('tags').getAllKeys('x')),count=result(s.index('tags').count()),one=result(s.index('name').get('b'));
+  expect(await all).toEqual([{id:1,name:'a',tags:['x','x','y']},{id:2,name:'b',tags:['x']}]);
+  expect(await keys).toEqual([1,2]);expect(await count).toBe(3);expect((await one).id).toBe(2);await readDone;
+ }finally{f.close();}
+},15000);
+
+test('unique index backfill failure aborts upgrades and deleted indexes are restored on abort',async()=>{
+ const f=setup();
+ try{
+  const initial=f.indexedDB.open('backfill');initial.onupgradeneeded=()=>{
+   const s=initial.result.createObjectStore('s');s.createIndex('existing','name');s.add({name:'a'},1);s.add({name:'a'},2);
+  };
+  const db=await result(initial);db.close();
+  const bad=f.indexedDB.open('backfill',2);let failedDB;
+  bad.onupgradeneeded=()=>{failedDB=bad.result;bad.transaction.objectStore('s').createIndex('unique','name',{unique:true});};
+  await expect(result(bad)).rejects.toMatchObject({name:'AbortError'});
+  expect(failedDB.version).toBe(1);
+  const restore=f.indexedDB.open('backfill',2);let oldIndex,store;
+  restore.onupgradeneeded=()=>{
+   store=restore.transaction.objectStore('s');oldIndex=store.index('existing');store.deleteIndex('existing');
+   store.createIndex('temporary','name');restore.transaction.abort();
+   expect([...store.indexNames]).toEqual(['existing']);
+  };
+  await expect(result(restore)).rejects.toMatchObject({name:'AbortError'});
+  expect(()=>oldIndex.get('a')).toThrow(expect.objectContaining({name:'TransactionInactiveError'}));
+  const good=await result(f.indexedDB.open('backfill')),tx=good.transaction('s'),done=finished(tx);
+  expect([...tx.objectStore('s').indexNames]).toEqual(['existing']);
+  expect(await result(tx.objectStore('s').index('existing').count())).toBe(2);await done;
+ }finally{f.close();}
+},15000);

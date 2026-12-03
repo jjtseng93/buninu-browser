@@ -33,11 +33,15 @@ test('scope and operation validation cannot cross stores, mutate schema or escap
   const tx=queue.enqueue({mode:'readwrite',scope:[a]});
   await expect(tx.request('get',b,key(1))).rejects.toMatchObject({name:'NotFoundError'});
   await expect(tx.request('scanIndex',index)).rejects.toMatchObject({name:'NotFoundError'});
+  await expect(tx.request('countIndex',index)).rejects.toMatchObject({name:'NotFoundError'});
+  await expect(tx.request('putValue',b,key(1),data(1))).rejects.toMatchObject({name:'NotFoundError'});
+  await expect(tx.request('createValueIndex',a,'bad',{keyPath:'x'})).rejects.toMatchObject({name:'InvalidStateError'});
   await expect(tx.request('createStore','bad')).rejects.toMatchObject({name:'InvalidStateError'});
   await expect(tx.request('close')).rejects.toBeInstanceOf(TypeError);
   await expect(tx.request('constructor')).rejects.toBeInstanceOf(TypeError);
   await tx.request('put',a,key(1),data(2));await tx.commit();
   const read=queue.enqueue({scope:[a]});await expect(read.request('put',a,key(2),data(3))).rejects.toThrow('Read-only');
+  await expect(read.request('putValue',a,key(2),data(3))).rejects.toThrow('Read-only');
   expect(await read.request('count',a)).toBe(1);await read.commit();
  }finally{queue.close();}
 });

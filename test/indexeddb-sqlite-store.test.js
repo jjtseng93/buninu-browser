@@ -62,3 +62,29 @@ test('independent connections see committed snapshots and names never become SQL
   reader.begin();expect(reader.get(s,key('k')).value[0]).toBe(2);expect(reader.stores().length).toBe(3);reader.commit();
  }finally{reader?.close();writer.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('value indexes backfill clones and atomically track generated inline keys and unique conflicts',async()=>{
+ const {prepareIDBValue}=await import('../lib/indexeddb/value-codec.js');
+ const bytes=value=>prepareIDBValue(value).bytes,db=new SQLiteIDBStore();
+ try{
+  db.begin('versionchange');const s=db.createStore('s',{keyPath:'id',autoIncrement:true});
+  db.putValue(s,null,bytes({name:'a',tags:['x','x','y']}));
+  const id=db.createValueIndex(s,'id',{keyPath:'id',unique:true});
+  const name=db.createValueIndex(s,'name',{keyPath:'name',unique:true});
+  const tags=db.createValueIndex(s,'tags',{keyPath:'tags',multiEntry:true});
+  expect(db.scanIndex(id).map(row=>value(row.key))).toEqual([1]);
+  expect(db.scanIndex(tags).map(row=>value(row.key))).toEqual(['x','y']);
+  expect(()=>db.putValue(s,null,bytes({name:'a'}))).toThrow();
+  expect(db.putValue(s,null,bytes({name:'b'})).generated).toBe(2);
+  expect(()=>db.putValue(s,key(1),bytes({id:1,name:'b'}))).toThrow();
+  expect(db.scanIndex(name).map(row=>[value(row.key),value(row.primary_key)])).toEqual([['a',1],['b',2]]);
+  expect(db.scanIndex(tags).length).toBe(2);
+  db.putValue(s,key(1),bytes({id:1,name:'c',tags:['z']}));
+  expect(db.scanIndex(tags).map(row=>value(row.key))).toEqual(['z']);
+  expect(db.scanIndex(id).map(row=>value(row.key))).toEqual([1,2]);
+  db.commit();
+  db.begin('versionchange');
+  expect(()=>db.createValueIndex(s,'bad',{keyPath:'name.length',unique:true})).toThrow();
+  expect(db.indexes(s).length).toBe(3);db.rollback();
+ }finally{db.close();}
+});
