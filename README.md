@@ -774,6 +774,16 @@ To clear it, remove the `buninu-browser/scripts` directory under
 `$XDG_CACHE_HOME` (default `~/.cache`), `~/Library/Caches` on macOS, or
 `%LOCALAPPDATA%` on Windows. The cache retains up to 256 MiB.
 
+IndexedDB is kept in memory by default. Set `BUNINU_INDEXEDDB_DIR` to a directory
+to retain its SQLite databases across browser runs. This applies to page and
+dedicated-worker IndexedDB, including when launched through Casty. Embedders can
+pass `indexedDBDirectory` to `createBrowser` or `RendererHost`; explicit `null`
+keeps storage in memory even when the environment variable is set. Different
+directories are separate profiles. Files are created lazily on first database
+use, with origin/partition/name-derived filenames. To clear persisted IndexedDB,
+close the browser and remove the configured directory. This setting does not
+persist cookies or localStorage.
+
 Renderer and video-worker startup have no deadline. Document navigation also
 waits until completion, failure, or explicit close. The browser does not enable
 the renderer method watchdog by default: slow initialization or page work must
