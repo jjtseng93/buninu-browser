@@ -269,3 +269,22 @@ test('factory databases returns committed names and versions through host RPC',a
   await expect(f.interfaces.IDBFactory.prototype.databases.call({})).rejects.toBeInstanceOf(TypeError);
  }finally{f.close();}
 },15000);
+
+test('transaction arguments convert once in IDL order and distinguish enum from invalid mode',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('arguments');open.onupgradeneeded=()=>{for(const name of ['s','7','undefined','null'])open.result.createObjectStore(name);};
+  const db=await result(open);
+  expect(()=>db.transaction()).toThrow(TypeError);
+  expect(()=>db.transaction('missing','versionchange')).toThrow(expect.objectContaining({name:'NotFoundError'}));
+  expect(()=>db.transaction('s','versionchange')).toThrow(TypeError);
+  const seen=[],names={get [Symbol.iterator](){seen.push('iterator');return function*(){yield {toString(){seen.push('name');return 's'}}}}};
+  const tx=db.transaction(names,{toString(){seen.push('mode');return 'readonly'}},{get durability(){seen.push('durability');return 'default'}}),done=finished(tx);
+  expect(seen).toEqual(['iterator','name','mode','durability']);
+  let calls=0;expect(tx.objectStore({toString(){calls++;return 's'}}).name).toBe('s');expect(calls).toBe(1);
+  expect(()=>tx.objectStore()).toThrow(TypeError);await done;
+  for(const value of [7,undefined,null]){const t=db.transaction(value);const end=finished(t);expect([...t.objectStoreNames]).toEqual([String(value)]);await end;}
+  db.close();expect(()=>db.transaction('missing','versionchange')).toThrow(expect.objectContaining({name:'InvalidStateError'}));
+  expect(()=>db.transaction('s','invalid')).toThrow(TypeError);
+ }finally{f.close();}
+},15000);
