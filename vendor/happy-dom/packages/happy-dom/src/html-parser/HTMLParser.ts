@@ -128,6 +128,8 @@ export default class HTMLParser {
 	private nextElement: Element | null = null;
 	private currentNode: Node | null = null;
 	private readState: MarkupReadStateEnum = MarkupReadStateEnum.any;
+	private plaintext = false;
+	private plaintextTrailingCR = false;
 
 	/**
 	 * Constructor.
@@ -174,6 +176,9 @@ export default class HTMLParser {
 		this.tagNameStack = [null];
 		this.currentNode = this.rootNode;
 		this.readState = <MarkupReadStateEnum>MarkupReadStateEnum.any;
+		this.plaintext = (<Element>this.rootNode)[PropertySymbol.namespaceURI] === NamespaceURI.html
+			&& (<Element>this.rootNode)[PropertySymbol.localName] === 'plaintext';
+		this.plaintextTrailingCR = false;
 		this.documentStructure = null;
 		this.startTagIndex = 0;
 		this.markupRegExp = new RegExp(MARKUP_REGEXP);
@@ -227,9 +232,32 @@ export default class HTMLParser {
 		return this.rootNode;
 	}
 
+	/** Whether incoming document writes are literal text rather than markup. */
+	public get isPlaintext(): boolean {
+		return this.plaintext;
+	}
+
+	/** PLAINTEXT has no tags or character references; only input preprocessing. */
+	private appendPlaintext(text: string): void {
+		if (!text) return;
+		// CRLF is one newline even when two document.write calls split the pair.
+		const trailingCR = text.endsWith('\r');
+		if (this.plaintextTrailingCR && text.startsWith('\n')) text = text.slice(1);
+		this.plaintextTrailingCR = trailingCR;
+		text = text.replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
+		if (!text) return;
+		const last = this.currentNode!.lastChild;
+		if (last?.[PropertySymbol.nodeType] === NodeTypeEnum.textNode) {
+			(<Text>last).appendData(text);
+		} else {
+			this.currentNode![PropertySymbol.appendChild](this.rootDocument!.createTextNode(text), true);
+		}
+	}
+
 	/** Continue a document write with the same open elements and document structure.
 	 * The caller retains incomplete markup tokens until the next write. */
 	public appendMarkup(html: string): void {
+		if (this.plaintext) { this.appendPlaintext(String(html)); return; }
 		const markupRegExp = this.markupRegExp!;
 		markupRegExp.lastIndex = 0;
 		let match: RegExpExecArray | null;
@@ -290,6 +318,11 @@ export default class HTMLParser {
 							const isSelfClosed = !!match[7];
 
 							this.parseEndOfStartTag(attributeString, isSelfClosed);
+							if ((<Element>this.currentNode)?.[PropertySymbol.localName] === 'plaintext' && (<Element>this.currentNode)?.[PropertySymbol.namespaceURI] === NamespaceURI.html) {
+								this.plaintext = true;
+								this.appendPlaintext(html.slice(markupRegExp.lastIndex));
+								return;
+							}
 						} else {
 							// If "nextElement" is set to null, the tag is not allowed (<html>, <head> and <body> are not allowed in an HTML fragment or to be nested).
 							this.readState = MarkupReadStateEnum.any;

@@ -636,3 +636,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - iframe POST 不查 GET cache、不併入 inflight GET/POST，使用 iframe navigation metadata 和可信 Origin。
 - 回歸測試在前一階段實體副本失敗（父頁導航，未收到目標 iframe load），修正後通過。暫存區副本 `.wpt-framepost-staged-2131` 共 42/42 測試、231 斷言，包含 network-service、opaque frame 和表單編碼。
 - 最新背景完整測試 `.wpt-url-staged-2057`：2884 pass / 39 skip / 11 fail，697.88 秒；正逐項重跑 `/tmp/wpt-url-retry-results.json`，尚未判定平行失敗根因。
+
+### plaintext 解析與串流（2026-12-04）
+
+- HTML plaintext 不解 entity、不解析後續標籤；保留輸入正規化、跨 write CRLF 合併、相鄰 text node 合併與 parser 重用重設。foreign namespace 不套用 HTML plaintext。
+- document.write 進入 plaintext 後立即顯示不完整的 `&amp`／`<tag` 字串，不等待關閉文件、不執行其後的 script。
+- 新增 5/5 測試、17 斷言；既有 parser-write 測試 1/1、3 斷言。新測試曾確認修正前 split CRLF 與串流延遲缺失。
+- `/tmp/wpt-url-retry-results.json` 最新 11 個完整測試失敗已單獨重跑全部通過，每個 log 確認實際執行 1 項；不能據此認定原平行測試全綠或根因已解決。
