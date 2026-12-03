@@ -35,11 +35,11 @@
 
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
-| 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 待實作／重測 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | 待實作／重測 |
-| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 待實作／重測 |
-| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | 待實作／重測 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 待實作／重測 |
+| 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
+| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值與 style maps 已提交；transform/image 等完整類別與更多 WPT 待完成 |
+| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table 基礎已提交 28f11cb；工作樹整合有 814 項組合成功證據；multipart/named-target 等待補齊、整合待提交 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 待評估／實作 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 待評估／實作 |
 
@@ -172,3 +172,425 @@ Web Bluetooth、AI、付款等功能雖有數量，涉及平台能力或仍屬�
 | 日期 | 優先項目 | Commit／測試結果位置 | 重測範圍 | 新增整頁通過數 | 實際提升（百分點） | 剩餘缺口 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-04 | 初始盤點 | 本文件所列快照來源 | 未因本次盤點重跑 | 未測量 | 未測量 | 見上表 |
+
+## 進行中實作紀錄（2026-12-04）
+
+目標涵蓋優先項目 **1–7 全部，以及 IndexedDB**。未完成目標不因局部通過而縮減。
+優先使用 Bun 現有 API；舊編碼 encoder 使用官方 WHATWG 資料，不從 Bun binary 擷取表。
+IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 IndexedDB 實作，逐檔確認授權，不採用 GPL/LGPL。
+
+- 項目 1：新增共用 HTML 編碼選擇（BOM、HTTP charset、meta、繼承／預設），接到頂層及 iframe，保留 document.characterSet。
+  同時修復父頁面 load 未等待隱藏 iframe 的一般生命週期問題；本機延遲載入案例驗證 child load 先於 parent load。
+  五種舊編碼代表 WPT 均通過：`/tmp/wpt-encoding-after-v2.json`。
+  全部 385 個舊失敗解碼案例已通過針對性重測，結果：`/tmp/wpt-encoding-priority-all-result.json`，日誌：`/tmp/wpt-encoding-priority-all.log`。
+- 項目 2：reset 共用既有 canvas 重設路徑；另修復越界 getImageData 的透明填補，以及 classic worker/importScripts 被錯誤強制 strict mode。
+  offscreen/reset 範圍先 56/58 通過（`/tmp/wpt-reset-after-v2.json`），補上矩陣 isIdentity 後剩餘 2/2 通過（`/tmp/wpt-reset-after-v3.json`）。
+  這是分階段結果合併，並非 58 個全部再次重跑；getTransform 的完整 DOMMatrix API 仍屬另外的相容性缺口。
+- 本機驗證：canvas／編碼／XML／文件分類 73 項通過；worker sloppy/strict 與既有 decoder 2 項通過；隱藏 iframe 及編碼專項 4 項通過。
+- 原完整背景輪次 PID 19872 已正常停止，progress.json 記錄 stopped=true，既有結果保留。避免同一輪次混入正在改動的版本；不要將本輪中斷誤判成已完成。
+- 項目 3–7 與 IndexedDB 尚未實作完成，也未標記成功。此階段修改尚未提交。
+
+### Typed OM 第一階段（未完成）
+
+- 新增 per-realm CSSStyleValue、CSSKeywordValue、CSSNumericValue、CSSUnitValue、CSSUnparsedValue、CSSVariableReferenceValue，以及 inline/computed style maps。
+- CSS keyword 的序列化與既有 CSS.escape 共用實作；Worker 使用自己的 realm TypeError，不沿用頁面建構子。
+- 值與 style map 按需建立；片段 Proxy 只用在明確建立的 CSSUnparsedValue，沒有掛入一般 DOM、CSS declaration 或 layout 熱路徑。
+- 本機 Typed OM 功能／索引／fallback／循環防護測試：2/2 通過，`/tmp/typedom-unit4.log`。
+- 基本值／factory 官方測試：13/21 整頁通過，2 頁失敗、6 頁 harness-error（尚無 SharedWorker/ServiceWorker）。結果 `/tmp/typedom-basic-results.json`。
+- 補上 keyword 跳脫與 unparsed/variable references 後，另一組 10/11 整頁通過：`/tmp/typedom-fragment-results.json`。與上一組有重疊，不相加當新增通過數。
+- 剩餘明確缺口：CSSMath 算術與型別、複合值 parse/reify、transform、完整 style-map 語意；既有 declaration 正規化將註解轉空白，導致 unparsed round-trip 序列化一項失敗。尚不宣稱優先項目 3 完成。
+- 本輪並行 WPT 不能作效能比較；未宣稱啟動效能已測得不變。未使用 Typed OM 時的 realm 建構成本仍需量測。
+
+### Typed OM 數值運算階段（2026-12-04，仍未完成項目 3）
+
+- 已加入 CSSMathSum/Product/Min/Max/Clamp/Negate/Invert、CSSNumericArray、數值算術、百分比 hint 型別合併、複合單位約消、to/toSum，以及數值 calc/min/max/clamp 解析。
+- 算術在相同單位可簡化時直接產生 CSSUnitValue；沒有將新邏輯接入一般 style/layout 計算。
+- 官方數值算術／型別測試先 12/13 頁通過（`/tmp/typedom-math-results.json`）；唯讀屬性頁的失敗根因是原生語言錯誤 constructor 與頁面 Error wrapper 身份不符，並非算術失敗。
+- 修正僅映射原生錯誤的 constructor 讀取；保留 strict 賦值拋錯、sloppy 忽略，以及顯式自訂 constructor。沒有增加 JS 重寫範圍，也沒有加入會破壞 sloppy 語意的 setter。
+- to、toSum、equals 4/4 頁通過（`/tmp/typed-convert-results.json` 的另外一頁是當時尚未修好的唯讀頁）。
+- 後續數值 parse、normalization、唯讀頁 3/3 全部通過：`/tmp/typed-parser-results.json`。不將重疊案例重複計算。
+- 本機 Typed OM 測試 4/4；既有 primitive/member/Proxy 行為選測 3/3：`/tmp/typed-math-final-unit.log`、`/tmp/typed-member-regression.log`。
+- 仍缺完整 transform、property-map 與未解析值 reify/serialization 等，IndexedDB 與其餘優先項目繼續保留在原目標中。
+
+### 效能檢查後的保留狀態
+
+- 385/385 舊編碼解碼案例全部通過，結果中有 385 個不同 file URL；原 runner PID 11880 已結束。完整輸出 `/tmp/wpt-encoding-priority-all-result.json`。
+- 在背景 WPT 全部結束後，以同程序交錯 12 組比較共用 member helper，普通物件／陣列合計每組 300 萬次讀取：原版中位數 2.235 ms，加入 constructor 判斷後 2.711 ms。這是微型測試，不能推論整頁慢同樣比例，但確認多了一個原本不需要的熱路徑成本。
+- **已撤回** `page-builtins.js` 的錯誤建構子映射，該檔目前與 HEAD 完全相同。測量程式 `/tmp/member-bridge-bench.js`、結果 `/tmp/member-bridge-bench-result.json`。
+- 因此前段記錄「唯讀頁通過」是撤回前的實驗結果，不代表目前保留版本：`cssMathValue.tentative.html` 的原生 TypeError constructor 身份問題仍待修。不要以增加每次普通成員讀取成本或改壞 sloppy 賦值語意的方式修它。
+- 算術、型別、單位轉換、解析程式仍保留。修復前 12/13 的數值案例與轉換案例可作目前保留狀態的依據；Typed OM 項目依然未完成。
+
+### 舊編碼表單第一階段（項目 4，尚未完成）
+
+- 使用 WHATWG Encoding 官方 indexes，固定 commit `2c3853e461afd718be198772170d024e427aee21`，產生器驗證來源 SHA-256；授權已登記 THIRD_PARTY_NOTICES.md，完整授權附於 lib/encoding-indexes/LICENSE。
+- 表格打包為單一 592,164-byte 檔案。Linux renderer 在 seccomp 前只預開一個唯讀 fd，沒有放寬 sandbox；實際表格按需讀取。UTF-8 保留 Bun 原生 TextEncoder/URLSearchParams，不載入舊編碼表。
+- 加入單位元組、Big5、EUC-KR、EUC-JP、Shift_JIS、ISO-2022-JP、GBK/GB18030 encoder，接到 GET/urlencoded/plain 表單。新增 acceptCharset 反射及動態 iframe target 解析，不強制 style/layout。
+- 官方測試揭露初始空白 iframe 的舊 load 事件可誤送到新導航 handler；以導航代次及 initial-load 狀態阻止過期事件。
+- 五種代表表單案例各 1,000 個斷言，5/5 頁全部通過：`/tmp/wpt-encoder-form-result-v4.json`。這不是全部 584 個表單案例完成。
+- 本機 encoder、狀態切換、sandbox、HTML/動態 iframe 表單測試 3/3 通過（19 個 expect）：`/tmp/encoder-integration5.log`。
+- 仍待完整舊編碼表單範圍、URL/href query 編碼、multipart 舊編碼及更完整表單導航。尚未進行整體啟動效能 A/B，不宣稱效能無回歸。
+
+### 舊編碼 URL 與 Typed OM 列表（進行中）
+
+- HTML URL 共用解析支援文件編碼的 query override：路徑及 fragment 沿用原生 UTF-8，WebSocket 等不接受 override 的 scheme 保留 UTF-8；既有百分比序列不重新解碼。unmappable 字元轉為百分比跳脫的數字參照。
+- 文件編碼狀態抽到 `lib/document-encoding.js`，供 DOM hyperlink utility 與頁面 binding 共用，沒有引入 renderer/DOM 模組循環。anchor 的 search setter 也沿用相同 encoder。
+- 五種官方 href 代表案例 5/5 頁通過：`/tmp/wpt-encoder-href-result.json`；本機 URL 路徑、fragment、WebSocket、百分比序列等 6 個斷言通過。
+- 814 個官方 form/href 變體以 4 個 worker 擴測中，runner PID 6864（啟動時），進度 `/tmp/wpt-encoder-all-result.json`、日誌 `/tmp/wpt-encoder-all.log`；可 SIGTERM 停止，已寫入結果保留。此為 PRoot 正確性測試，不是原生效能測量。
+- Typed OM parseAll/getAll 按頂層逗號分割列表；append 對每個值先驗證，拒絕 var、CSS-wide keyword 和未解析片段，無值 append 為 no-op，失敗不修改原值。只有明確 Typed OM 操作會執行此邏輯。
+- 本機 Typed OM 5/5 通過：`/tmp/typed-list-unit2.log`；官方 parseAll 與 append 共 2/2 頁通過，後者 25 個斷言：`/tmp/typed-parseall-result.json`、`/tmp/typed-append-result.json`。
+- 項目 3/4 仍未完成，5–7 與 IndexedDB 也仍在完整目標內；尚未提交。
+
+### Typed OM set/reify 與規則入口（仍未完成項目 3）
+
+- set 對每個參數獨立驗證，拒絕列表混入 pending var()，避免「合起來碰巧合法」的片段被接受；保留失敗時不修改 declaration。
+- shorthand reify 保留 CSSStyleValue 的來源屬性關聯，不能將 margin 的 opaque 值轉交 padding。分類只在 Typed OM 中按屬性惰性快取，不加入一般 style/layout 熱路徑。
+- CSSUnparsedValue 還原巢狀 var() 與 fallback 結構；沿用 tokenizer 的函式來源／名稱，保留字串與註解邊界，不把字串內 var 當變數。
+- CSSStyleRule.styleMap 共用既有 rule declaration wrapper；物件按需建立，既有 stylesheet origin 檢查仍在 cssRules 入口。
+- 官方 inline getAll、inline set、declared set 全頁通過：`/tmp/typed-getall-result.json`、`/tmp/typed-set-after.json`、`/tmp/typed-declared-set.json`；兩個 set 各 15 斷言。
+- declared append 24/25 斷言通過，尚缺 `transition:var(...)` 的 CSSOM longhand 展開；這是底層 declaration 缺口，未用頁面或測試特判繞過。結果 `/tmp/typed-declared-append.json`。
+- 本機 Typed OM 六項通過：`/tmp/typed-unparsed-unit2.log`。既有 math readonly error constructor 身份、完整 transform、computed/reify、CSSOM shorthand 等缺口仍待完成。
+
+### Transition CSSOM 與 stateful form 調查
+
+- transition 納入既有 shorthand provenance／優先權／序列化管理；沿用 expandTransition，列表長度不一致時不可縮成 shorthand，序列化重新展開驗證以免改變意義。
+- Typed OM 從內部 pending metadata 取得原文，CSSOM longhand 仍按規格回傳空字串。只回傳字串，未暴露 manager。
+- 原 CSSOM 8 項／147 斷言通過 `/tmp/transition-cssom-regression.log`；新 transition 測試 15 斷言通過 `/tmp/transition-cssom-unit.log`。declared append 25/25 斷言全通過 `/tmp/typed-declared-append-fixed.json`。
+- 效能比較尚待背景測試結束；共用 CSSOM 原檔副本 `/tmp/css-border-before-transition.js`，沒有使用 hardlink。不得把功能通過當成效能不變證明。
+- 編碼擴測遇到 ISO-2022-JP stateful form：其 target 是 data: iframe，現行 controller 因來源隔離拒絕，非 encoder 字元表失敗。
+- 實驗確認 Bun fetch(data:) 錯把 charset metadata 改 UTF-8；保留 payload 處理，從 URL 用內建 MIMEType 還原 metadata。另修 HTML plaintext 不得解析 entities／結束標籤，新增本機測試。
+- **data: iframe 放行已撤回**：雖然實驗版官方 stateful form 通過（`/tmp/iso-stateful-data-after3.json`），進一步安全稽核發現子框架 pageFetch 仍使用父頁面 origin。必須先補 opaque 子框架的網路與 cookie 來源隔離再啟用，不能將該實驗結果列為保留版成功。來源隔離測試暫列 todo。
+- 跨來源 WindowProxy.document 現在明確拋 SecurityError；原本回 undefined，也沒有暴露 document，但不符規格。
+
+### Opaque iframe 網路隔離已補上，重新啟用 data: 文件
+
+- renderer 的請求只允許將 controller 既有來源降權為 opaque（布林 opaqueOrigin），不能指定其他站點 origin。controller 對 opaque 請求使用 data:, 的 null origin/site/referrer。
+- 涵蓋 fetch/XHR、WebSocket（含 H2 fallback）、子資源及 media 串流；renderer 每個 frame 的通道保留自身來源，巢狀 opaque 通道不會升權。opaque document.cookie 讀寫拋 SecurityError。
+- data: iframe 重新啟用，測試不再 todo。仍不開放一般跨來源 HTTP iframe 的 response 進入同一 renderer。
+- 本機 sandbox/data iframe 網路隔離 2 項、30 斷言通過：`/tmp/opaque-subresources.log`。驗證無 CORS 許可的父站 fetch/XHR 失敗、有 ACAO:* 的 fetch 成功、預設無 cookie、無父頁 Referer、WebSocket Origin:null、外部 script 可載入且無父 Referer，父頁正常 cookie/fetch 保持。
+- HTML 編碼／data origin 測試與早一版網路隔離合計 8 項、46 斷言通過：`/tmp/opaque-data-full.log`。現有 iframe sandbox／cookie 回歸 20 項、66 斷言通過：`/tmp/opaque-existing-regression.log`。
+- 原 stateful ISO-2022-JP 表單案例保留版已通過：`/tmp/iso-stateful-safe-result.json`。814 大輪原有該頁失敗紀錄保持不覆寫，彙總時以此針對性重測覆蓋；大輪仍在執行，目前已完成 426 頁，其餘未確認。
+
+### 項目 5：註冊語法第一步與效能限制
+
+- 新增獨立 `property-syntax.js`，編譯 Properties & Values API 的 syntax descriptor：支援型別、literal、`|`、`+`、`#`、CSS identifier escapes，拒絕 CSS-wide／default literal、未知型別和非法組合。沿用既有 tokenizer；不可直接按原文字元 `|` 切割，因為它可能是跳脫後的 identifier 內容。
+- 結果不可變，設計為註冊時解析一次；目前尚未接上 `CSS.registerProperty`、`@property`、computed value 或 cascade，**項目 5 尚未完成**。未將此解析器加入既有一般 CSS 熱路徑。
+- 本機 `bun test test/property-syntax.test.js`：4 項、51 斷言全通過。尚未把這些單元測試視為官方 WPT 通過數。
+- 後續效能守則：沒有註冊屬性的文件保持原有計算路徑；註冊不應觸發每次 property read 的通用包裝或全域編碼表載入。完成整合後，需比較無使用該 API 的頁面，以及大量使用該 API 的頁面；正確性通過不能代替效能比較。
+
+### 項目 5：值驗證和 document registry 底層
+
+- `registered-property-values.js` 沿用既有 typed CSS numeric／color 解析，支援基本數值類型、單位正規化、整數、literal、string 與列表；初始值拒絕字型相依單位與 currentColor。viewport 單位允許保留，計算時再傳入尺寸 resolver。
+- `PropertyRegistry` 保存不可變的已解析 descriptor，每次成功註冊才更新 generation；錯誤不留下部分註冊，重複名稱的錯誤先於 syntax 錯誤。對照本地 Chromium `property_registration.cc` 與 `css_syntax_definition.cc`，未複製第三方程式碼。
+- `bun test test/property-registry.test.js test/property-syntax.test.js test/registered-property-values.test.js`：10 項、119 斷言通過。
+- **仍未對頁面暴露 API／未接 cascade**，避免對外宣稱支援卻只做驗證。後續必須補：Web IDL dictionary conversion、registry 變更失效、繼承與 initial、var 依賴及 cycles、@property 規則與作用域、動畫／Typed OM 接點。
+- 值解析仍缺 mixed length-percentage math、完整 transform／URL 計算、CSS EOF 自動閉合、完整 universal declaration-value 邊界；這些不是官方 WPT 完成證據。目前新模組未被一般 renderer 載入，尚不改變一般頁面執行路徑。
+
+### 項目 5 API／cascade 整合中，以及階段提交
+
+- 已接 `CSS.registerProperty` 的 dictionary conversion、document registry、註冊後 style invalidation；有 registry 的文件使用專用 custom-property resolver，沒有註冊的文件使用既有函式。registry 只在每輪 compute 檢查，不在每個 property read 加檢查。
+- 已支援基本 initial／inherit／unset／無效值 fallback 與依賴替換；註冊值先計算再代入其他變數，避免把 1in 原文直接繼承／代入。字型單位 resolver 改用宣告元素自己的 font-size，僅在解析相對單位時才建立字型 context。
+- 本機頁面整合兩項通過（`/tmp/registered-integration.log`）。官方 register-property.html 6/6 斷言通過；inheritance 初測只剩 own font-size，var-reference 頁另有空值及 invalid declared value 的缺口，詳見 `/tmp/register-wpt-results.json`。尚未宣告完整支援，也尚未證明全頁效能無退步。
+- 已提交 `8dbf1c9`：註冊語法、值驗證與 registry 基礎（10 測試／119 斷言）。這個提交尚不包含頁面 API 與 cascade。
+- 已提交 `096c83c`：Canvas reset、isIdentity 與越界透明像素。提交前全數 58 個 canvas 測試通過，51,464 個斷言，`/tmp/canvas-before-commit.log`。
+- 按使用者最新要求，後續完成且驗證的小區塊立即分批提交；目前自這輪開始累積 2 個提交，滿 3 個再跑完整測試。
+
+### 空 custom declaration 修復、第三次提交及規格對照
+
+- `df621ba` 修復 `--x:;` 被 CSS text parser 與 property manager 兩處丟棄。空 token stream 必須保留，不能視為未宣告而使用 var fallback；CSSOM `setProperty('--x','')` 仍移除該屬性。14 個相關測試／2,922 斷言通過，`/tmp/empty-custom-fixed.log`。
+- own font-size 修正後，官方 `registered-properties-inheritance.html` 全頁通過，`/tmp/register-inherit-results.json`；新增本機父子不同字級測試通過 `/tmp/registered-integration-font-final.log`。
+- 本地 WPT `var-reference-registered-properties.html` 的「Invalid values for registered properties are serialized as the empty string」預期別名為空，但 `/usr/local/bin/chromium-headless-shell` 對同一最小案例回傳 registered=0px、alias=0px，與本實作相同。重現 `/tmp/registered-invalid-reference.html`，輸出 `/tmp/registered-invalid-chromium.log`。**不修改上游測試或偽記 pass，也不為此改壞 fallback**。
+- 已滿三個階段提交；完整 `bun test --parallel` 已排入背景 session 46852，會等編碼 runner PID 6864 結束再開始，避免爭用 CPU 導致假逾時。開始時間 `/tmp/wpt-phase-full-suite-start.txt`、日誌 `/tmp/wpt-phase-full-suite.log`、退出碼 `/tmp/wpt-phase-full-suite.exit`。尚未產生結果，不得當作已通過。
+
+### 編碼擴測完成、mixed math 階段提交
+
+- 編碼 runner 6864 已結束：814 個唯一案例，原輪次 813 pass／1 harness-error。唯一失敗 pathname 與已通過的 stateful ISO-2022-JP 重測相符，且重測 done、harness 與全部斷言成功。合併證據 `/tmp/wpt-encoder-combined-evidence.json`；保留原始報告不改寫，**是 814 項的組合成功證據，不是一次全綠重跑**。multipart／POST named-target 等未覆蓋部分仍未完成。
+- `var-reference-registered-properties.html` 重測 15/16，唯一失敗為上段已對照 Chromium 的 invalid-value 預期差異；`/tmp/register-var-fixed-results.json`。
+- `53bc469` 提交 registered value 層的 mixed length-percentage calc 及相對 URL 序列化；沿用既有 typed arithmetic 處理同量綱子式，混合式保留 px/% 雙係數，支援巢狀括號及純量乘除。4 個值測試／48 斷言通過，`/tmp/registered-values-mixed.log`。頁面 baseURL 傳遞仍在未提交整合中。
+- 官方 syntax／initial 兩頁基準 `/tmp/register-syntax-results.json` 尚未在此修正後重跑。仍需 EOF recovery、完整 transform 與 image 語法。
+- 完整 suite 已於 2026-12-04 04:01:07 +08:00 開始，PID 30759（啟動時）、session 46852。目前尚在跑，已見 error-reporting module 案例與 animated-image timeout 失敗，原因未定。結束後須個別檢查，不得預先歸因為競爭。
+
+### Transform／EOF 解析準備與階段收益估算
+
+- `183b2b5`：獨立 registered transform function 驗證器，涵蓋 matrix、translate、scale、rotate、skew、perspective 的 2D／3D 參數，沿用數值驗證 callback，拒絕空參數、錯誤量綱、數目與分隔符。2 測試／25 斷言通過；仍待接入 registered value 層。完整 suite 執行中未修改已在受測的生產模組。
+- 新增但未整合的 `registered-value-tokens.js` 提供 declaration-value 的 EOF recovery／mixed block 處理，保留一般屬性 tokenizer 的嚴格行為，並拒絕 bad URL token。2 測試／20 斷言通過；仍需整合與官方案例重測，尚未提交。
+- 對使用者的階段估算：385 decode + 58 reset + 814 encoder = 1,257 項；以 39,877 分母約 +3.15 百分點，16.14% → 19.30%，通過數相對 +19.5%。**尚未與總表逐項合併去重，不是新全量通過率**；未計入 Typed OM／registered properties 零散成功。不是效能提升數字。
+- 完整 suite PID 30759 仍在跑（最近確認約第 6 分鐘），已見 8 個失敗；待結束後隔離重跑，勿重啟同一輪。日誌與退出碼位置同上。
+
+### EOF adapter 提交及下一步整合注意事項
+
+- `947f45d` 提交 registration-only EOF tokenizer adapter，3 測試／22 斷言通過（含 150,000 tokens 不得以 spread 爆呼叫堆疊），`/tmp/registered-token-check.log`。仍未接入受測中的 renderer；普通 property tokenizer 不改。
+- 下次整合需同時使用 `registeredTransform` 與 `registeredValueTokens`，重跑 syntax／initial 官方頁。不要把 adapter 的 `source` 丟掉：EOF 修復後的序列化要用修復過的來源。
+- 查 Chromium `css_value.cc:1192`：universal syntax 的 unparsed initial value 只需沒有待解變數，不應因為 1em／currentColor token 就拒絕。現行 `registeredPropertyValue` 應先處理 universal，再檢查 typed initial 的 context dependency；這項待整合時修正與加入測試。
+- @property 整合點已確認：`parseStyleSheet` 的同一趟 balanced scanner 可收集 definitions，跟 counter.positionTries 類似並快取在 RuleIndex。CSSOM parser 已保存 type 18 的 raw rule，但缺 descriptor 驗證與 CSSPropertyRule 介面；尚未修改。
+- 完整 suite 仍在原 session 46852 執行，沒有新增第二份完整 runner。此期間新增提交都是尚未接入的獨立模組，各自已跑單元測試。
+
+### @property descriptor compiler 準備完成
+
+- 新增 `property-rule.js`：接收既有 declaration scanner 的結果，解析跳脫名稱、syntax 字串、inherits 與 initial-value；忽略 unknown／important／格式無效的 descriptor，使用最後有效描述，最後沿用 registry 的 syntax/value 驗證。保留 syntaxText 與空 initialSource，沒有污染 document 的 JS registration set。
+- `test/property-rule.test.js`：3 項／24 斷言全通過；已作獨立階段提交，尚未接上樣式表收集或 CSSPropertyRule，不能列為 @property WPT 成功。
+- `parseDeclarationText` 目前只為 --custom 保留空值；接 @property 時需讓 descriptor caller 明確保留空 initial-value，不得將空初始值誤成 omitted。一般 property parsing 不改語意。
+- 完整 suite PID 30759 最近確認仍存活，約第 11 分鐘，已有更多 timing／rendering 失敗。仍需等待本輪 terminal 結果後隔離驗證，不將失敗擅自視為競爭。
+
+### 註冊值解析整合與完整測試隔離結果
+
+- `4e267fb` 已提交 EOF recovery／transform validator 整合。universal 初始值保留 unparsed 語意；必須在 trim 前檢查字串換行，否則 `"` 後接換行會被誤接受。17 個針對性測試、165 斷言通過（`/tmp/registered-values-integrated.log`）。
+- 含尚未提交的頁面整合實測：官方 initial-value 頁 29/29；syntax parsing 245/246，剩 `light-dark(none, none)` image 值。證據 `/tmp/register-syntax-integrated-final.json`。不能把這個含工作樹整合的結果當成該 commit 單獨已支援頁面 API。
+- 上輪完整 suite 已結束：2768 pass、39 skip、14 fail，689.79 秒；外層 session exit 143，不能宣稱一次全綠。14 個失敗逐個重跑均確實執行 1 個測試並成功，`/tmp/wpt-phase-retry-results.json` 和 `/tmp/wpt-phase-retry-{0..13}.log`。尚無固定失敗重現。
+- 未註冊屬性的 style 微基準（PRoot、1000 元素、每樣本 3 次 full compute、10 對交錯）首次中位數 44.81→54.52ms；改回直接呼叫一般 custom-property resolver 後 42.90→47.94ms。仍有偏慢，未證明無退步；未提交 registry/page cascade 整合。測試腳本 `/tmp/style-registration-bench.js`，首次日誌 `/tmp/style-registration-bench.log`，修正後 `/tmp/style-registration-bench-fast.log`。需要更穩定隔離量測／定位，不能把 correctness 當成效能通過。
+
+### image 註冊值完成第二個階段，隔離樣式效能比較
+
+- `eb21755`：registered `<image>` 支援 `light-dark()` 的 image-or-none 雙分支驗證（含巢狀函式），拒絕分支中的 CSS-wide keyword，巢狀 URL 依 baseURL 計算。仍保留函式等待 color-scheme，尚不宣稱完整 registered-image 繪製。
+- 13 個 unit/page 測試、108 斷言通過，`/tmp/registered-images-final.log`。含工作樹頁面整合的官方 syntax 246/246、initial 29/29 全通過，`/tmp/register-syntax-images.json`；這是兩頁成功，非整個 Properties & Values API 完成。
+- 為排除同程序兩份引擎的 JIT/GC 干擾，改用獨立程序順序 B/A/A/B/B/A，每程序暖機 100 次，再取 15 個樣本（每樣本 10 次全重算）中位數。基準 171.76、163.23、166.65ms；新路徑 171.39、142.47、150.38ms，未重現原先微基準的退步。腳本 `/tmp/style-registration-isolated-run.js` 與 `/tmp/style-registration-isolated.js`，數據 `/tmp/style-registration-isolated-results.json`。仍只是 PRoot 無註冊文件的 full-style 計算，不是整體啟動效能保證；registry 整合尚未提交。
+- 下一步 @property 仍需：descriptor scanner 保留空 initial-value、同趟 stylesheet scanner 收集並遵守 layer 優先序、JS registration 優先、sheet 刪除/條件變化的 invalidation、CSSPropertyRule 介面及本機動態測試。不得把目前 type 18 的 raw rule 當作已支援。
+
+### @property 樣式表與 CSSOM 整合中
+
+- 已在原本 stylesheet scanner 同一趟收集有效 definitions，依 layer rank／來源順序選擇，JS registration 優先；definitions 變化使 style 失效。無 definitions 文件仍使用原 custom-property 路徑。新增 descriptor-only 空值保留選項，不改一般空 property 語意。
+- 新增 CSSPropertyRule wrapper／唯讀欄位及 descriptor 驗證，CSSOM 僅保留有效規則；syntax string 使用 CSS 跳脫序列化，initialValue 保持指定值。這些 runtime 整合尚未提交。
+- 本機 5 個頁面測試通過，涵蓋替換／移除／重新插入 stylesheet、JS 覆蓋、layer 及空 initial-value（`/tmp/property-rules-with-cssom.log`）。
+- 官方 `/tmp/property-rules-string-official.json`：at-property 106/106、stylesheets 5/5、optional initial 1/1、CSSOM 40/40；shadow 0/1。`/tmp/property-shadow-reference.html` 在 `/usr/local/bin/chromium-headless-shell` 實際回傳 document/shadow 的 --y 都是未計算的 calc 字串，與我們相同；日誌 `/tmp/property-shadow-chromium.log`。不將此失敗偽記成功。Chromium style_engine.cc UpdatePropertyRules 亦僅收集 user/document author sheets。
+- `877ee50` 僅提交獨立 CSS 字串序列化修正：11 測試／105 斷言通過。完整 suite 已依累積三個 commit 的規則開始新一輪，日誌 `/tmp/wpt-property-full-suite.log`、開始時間 `/tmp/wpt-property-full-suite-start.txt`、結束碼 `/tmp/wpt-property-full-suite.exit`。須等待結果，不視為已通過。
+- 尚需完成並驗證 viewport/context 初始值、動畫與 Typed OM 連接、失效效能、空／跳脫 descriptor 完整序列化，以及更多 property-rule invalidation 測試。優先 1–7 和 IndexedDB 的總目標仍未完成。
+
+### viewport 初始值計算快取準備
+
+- `42b45dc` 新增 `computedPropertyInitials`：依 registry identity/version 與 context key 快取計算後的 initial map；同一文件的所有元素共用，不逐元素重算。保留 universal 原文與未提供 initial 的 null，不修改來源 registry，沒有需要換值時保留原 registry identity。
+- 2 個測試／12 斷言通過（`/tmp/computed-property-initials.log`）：viewport resize、mixed percent/length、後續新增註冊、快取命中與 identity。尚未接入 runtime，不能列為 viewport WPT 已修。
+- 新發現缺口：沒有 resolver 的註冊驗證會拒絕 `calc(10vw + 5%)`；初始值計算測試以註冊時明確提供 resolver 建立該合法輸入，並不宣稱這項驗證缺口已修。後續必須在保留符號值時驗證量綱，不能靠假 viewport 作最終計算值。
+- runtime 接線需在 JS/sheet definitions 合併後、樣式計算前完成，context 包含 viewport 與 baseURL；目前 JS registry 改變／sheet rules 改變的 closure 重建不足以涵蓋僅 viewport 改變且沒有 stylesheet 的頁面。需加入獨立本機 resize 回歸測試，並跑 at-property-viewport-units 與 dynamic 官方頁。
+- 完整 suite 仍為 session 65862、PID 12345（本次確認約 2 分 50 秒，存活），沒有重啟。這輪新增 helper 尚未被 production 載入，避免改動受測中的 runtime。
+
+### viewport 修正副本驗證與 CSSOM 本機回歸
+
+- 為保持完整 suite 的受測 runtime 穩定，本輪先在 `/tmp` 模組副本修正、尚未套回正式檔案。`/tmp/registered-viewport-fix.patch` 讓混合長度／百分比在未知 viewport 時保留符號值並驗證量綱，沒有假設零或固定 viewport；11 斷言通過（`/tmp/registered-viewport-isolated.log`）。
+- `/tmp/computed-viewport-fix.patch` 接上初始值快取，context 同時考慮 viewport 與 document baseURI，確保只有 JS registration／沒有 sheet 的文件也會因 resize 重建計算初始值。副本 4 斷言通過：400x200→100x300、移除 sheet、800→200 的 JS-only resize（`/tmp/computed-viewport-isolated.log`）。副本生成器 `/tmp/prepare-computed-viewport-fix.py` 也改寫 side-effect import 的相對路徑；最初的缺模組錯誤屬副本準備問題，非 runtime regression。
+- 新增尚未提交 `test/property-rule-cssom.test.js`，本機確認 CSSPropertyRule metadata／prototype／readonly 欄位、invalid insertRule、不允許建構、delete/insert 後 computed style 失效，通過 `/tmp/property-rule-cssom-local.log`。
+- 完整 suite 同一 PID 12345（session 65862）本輪最後確認已跑 6 分 21 秒仍存活。完成後才套用以上兩份 patch，更新 `computed-property-initials.test.js` 去掉 mixed case 註冊時額外 resolver，再跑正式 viewport 本機／官方頁。未重啟或提前宣稱完整 suite 通過。
+
+### viewport 正式接線與跨文件查詢缺口
+
+- 第二輪完整 suite session 65862 已 terminal，exit 143，PID 12345 消失；日誌沒有總結、沒有 `.exit`，不能宣稱完整跑完或通過。9 個已記錄失敗逐項重跑，每項確實 1 pass／0 fail，`/tmp/wpt-property-retry-results.json`。終止原因未確認，未重啟完整 suite。
+- 已套回 mixed viewport 驗證及 StyleEngine viewport context patch。新增本機正式頁面回歸 `test/registered-property-viewport.test.js`：修復前讀到 10vw/10vh（`/tmp/registered-viewport-page-before.log`），修復後 viewport/sheet/JS-only resize 皆通過。相關 10 測試／33 斷言通過（`/tmp/registered-viewport-page-after.log`）。
+- 已分批提交 mixed viewport 驗證（提交訊息 css: validate mixed viewport lengths without inventing a viewport）；runtime registry 整合仍未提交。
+- 官方 iframe viewport 兩頁都失敗，`/tmp/property-viewport-official.json`：24 個單位案例及 dynamic 皆讀到空字串。已定位下一步：page-realm getComputedStyle(node) 使用呼叫視窗的 hooks；page-renderer customProperties 直接查自己的 styleEngine，沒有依 element.ownerDocument 路由到同來源 iframe renderer。先做通用跨文件 getComputedStyle 路由，並驗證更新 iframe 尺寸後子頁 viewport 已同步；不可特判測試網址。
+
+### 跨文件 computed style 已提交
+
+- `e2ff174`：getComputedStyle 的 live reads 依元素當下 ownerDocument 路由，含 custom properties/layout bounds；移除回傳空值、adoption 切換到新文件、realm dispose 清除私有 WeakMap。只有持有合法元素 wrapper 的頁面可進入原 API，未新增跨來源 document 存取能力。
+- 子頁樣式讀取先同步父頁必要排版；syncFrames 使用已同步建立的 renderer.resize，避免 promise microtask 後才更新 viewport。正常主頁無 iframe prepare callback，不額外建立 child 工作。
+- 本機 `test/cross-document-computed-style.test.js` 與既有 iframe-srcdoc-sandbox／registered-property-viewport 合計 15 測試、42 斷言通過，`/tmp/cross-document-style.log`。
+- 含未提交的 registered-property 整合，兩個官方 viewport 頁都通過（24 unit + 1 dynamic），`/tmp/property-viewport-routed.json`。先前空字串問題已消除；不得將此頁面 API 支援視為單獨 e2ff174 提供。
+- 本次用選定 hunks 分開提交 page-realm/page-renderer 的通用路由；Typed OM、encoding、registered-property API 的其他修改仍未提交。需繼續整合與性能／完整 suite 驗證，總目標未完成。
+
+### Registered-property 整合階段已提交，擴測缺口
+
+- `9ac0d55` 提交 CSS.registerProperty／@property cascade／CSSPropertyRule／viewport initials 基礎整合。以 selective hunks 排除尚未完成的 Typed OM 與 encoding 修改。20 本機測試／139 斷言通過（`/tmp/property-integration-precommit.log`）。
+- 未註冊文件的隔離 full-style 微基準：baseline 159.49/155.40/161.16ms，整合版150.62/160.77/155.59ms；新程序模組 import 12 組交錯中位數104.25→84.31ms。`/tmp/style-registration-final-perf.log`、`/tmp/style-registration-import-bench.json`。這些 PRoot 微基準未顯示退步，不宣稱整體瀏覽器加速。
+- 官方擴測 `/tmp/property-next-official.json`：animation 1/19、Typed OM 0/2、registered var cycles 3/5、unit cycles 6/27、revert 2/4，均尚未整頁通過。缺口：動畫尚未插值 registered custom values；Typed OM 仍把所有 custom values 視為 unparsed；universal invalid-at-computed-value/cycles 錯誤回退到 initial；字型相依循環與 env 部分需處理。
+- 下一輪完整 suite 改以 detached Bun runner 啟動，讓 runner 與啟動 shell 的 process group 分離，保留 exit/signal 狀態以便診斷前兩輪的143。launcher PID6635；狀態 `/tmp/wpt-property-full-detached.state.json`，日誌 `/tmp/wpt-property-full-detached.log`，runner `/tmp/wpt-property-full-detached-runner.js`。只啟動一輪；仍需監看實際程序與terminal結果。
+
+### 2026-12-04：通用語法循環與 Typed OM 註冊值
+
+- 已提交 `1ef42a3`：`syntax: "*"` 註冊值若因缺失變數或循環成為 invalid-at-computed-value-time，不再錯誤退回 initial/inherited 值。保留 typed registration 的 fallback，以及顯式 initial/inherit。兩個本機回歸測試修前均失敗，修後通過；相關本機測試共 7 pass。官方 `var-reference-registered-properties-cycles.html` 由 3/5 提升至 5/5（`/tmp/property-cycle-fixed-official.json`）。
+- Typed OM 已在工作樹接上 StyleEngine 合併後的有效 registry，computed map 依註冊型別 reify；inline/rule 指定值仍維持 unparsed。支援動態註冊、移除與型別變更，不為一般非 Typed OM 樣式讀取增加查詢。官方 `at-property-typedom.html` 由 0/2 提升至 2/2（`/tmp/property-typedom-fixed-official.json`）；本機 Typed OM 相關 8 tests 通過。此部分尚未提交，仍不代表整個 Typed OM 完成。
+- 背景完整 suite 已正常結束，exit 1、無 signal：2792 pass / 39 skip / 10 fail，2841 tests、482 files、689.17 秒（`/tmp/wpt-property-full-detached.log`）。失敗項正在逐一隔離重測，不能把整輪記成全綠。此次完整 suite 在上述兩項 runtime 修正之前啟動。
+- 動畫取樣器目前只處理固定內建屬性與 transform，尚未接註冊自訂屬性的插值；不能以新增 CSS.registerProperty 入口宣稱動畫支援完成。相對字型單位循環仍待補齊。
+- 上述 10 個失敗案例已全部逐一重測，確認每次實際執行 1 test（不是空篩選），均 1 pass / 0 fail。證據 `/tmp/wpt-detached-retry-results.json` 與 `/tmp/wpt-detached-retry-0.log` 至 `-9.log`。這證明當次隔離可通過，尚不能證明平行失敗的根因。
+
+### 2026-12-04：Typed OM 階段提交與 IndexedDB 底層
+
+- `b9b8bd0`：transition CSSOM pending shorthand / priority / serialization；9 本機 tests、162 assertions 通過。
+- `5990126`：Typed OM 基礎值、數值運算、CSS factories、inline/rule/computed style maps 與有效註冊型別查詢。9 本機 tests、27 assertions 通過；相關官方 @property Typed OM 2/2。Factory-only 暖態測量中位數約 0.023 ms/realm（`/tmp/typedom-factory-cost.json`），不是整體啟動效能保證。未納入 encoding 或 worker sloppy/strict 的其他修改；完整 transform/image/IDL 等仍待完成。
+- 已按每三個 commit 啟動下一輪背景完整 suite：runner PID 556（啟動時），`/tmp/wpt-typed-foundation-full.state.json` / `.log`。在新增 IndexedDB key 模組與測試之前啟動，不能用此輪宣稱覆蓋後續新增檔案。
+- `3b8e57a`：IndexedDB SQLite-sortable key codec。Bun SQLite BLOB 真實排序、範圍查詢與全部鍵型別比較測試，共 3 tests / 1018 assertions 通過（`/tmp/idb-keys-revised.log`）。包括 UTF-16/lone surrogate、±Infinity/±0、日期、binary view、SAB copy、holes/cycles/proxy/detached 拒絕、getter exception，以及一萬層陣列。參考 Chromium BSD 檔案 `idb_key.cc` 與 `v8_binding_for_modules.cc` 的行為；沒有引入 C++/原生相依，SQLite 使用 Bun 內建。
+- **IndexedDB 尚未對頁面暴露，也尚未完成**：仍需 origin 隔離儲存、非同步 request/event、schema/versionchange、transaction lifecycle/rollback、object store/index/cursor、structured clone、worker/跨分頁及 WPT。現在只有 internal key 基礎，未加入一般頁面啟動路徑。
+
+### 2026-12-04：IndexedDB SQLite 交易儲存層
+
+- `bd741e0`：新增內部 `SQLiteIDBStore`，使用 Bun 內建 `bun:sqlite`。一個實例對應一組 partition/origin/database（路由仍未接），檔名由可信 host 決定，網頁不能取得 Database handle。
+- 持久保存 version、object store/index schema、序列化後資料 bytes、排序鍵與索引項。DOMString 名稱以 BLOB 保存，避免 lone surrogate 被 UTF-8 置換；SQL 僅使用綁定參數。
+- 支援 readonly/readwrite/versionchange 交易、每 request savepoint、唯一索引、multiEntry 去重、索引／record cascade delete、range scan/count/delete、自動編號及 2^53 上限。請求失敗保留舊資料，交易 rollback 包含 schema 和 generator；close 回復未提交交易。
+- 本機 SQLite + key 測試 7 tests／1056 assertions 通過（`/tmp/idb-storage-precommit.log`），涵蓋 disk reopen、雙連線 snapshot visibility、名稱注入防護、唯一索引衝突、generator rollback、schema rollback、跨 store 索引拒絕。未對外暴露 IndexedDB API，未增加一般頁面啟動 import。
+- 下一層仍需可信 origin broker、跨頁面排程和 request/event 狀態機。不能直接讓 renderer 使用 SQLite，否則會破壞目前 seccomp／來源隔離邊界；structured clone、inline key injection、cursor state 等也尚未完成。
+- Typed OM 階段完整 suite 已結束（PID 556 不再存活）：2793 pass / 39 skip / 12 fail，2844 tests、484 files、698.47 秒，exit 1、無 signal。`/tmp/wpt-typed-foundation-full.log`。
+- 12 個失敗逐一隔離重測，每次確認實際執行 1 test：11 pass / 1 fail（`/tmp/wpt-typed-retry-results.json`）。仍失敗 `page-scripts.test.js` 的「a video waits for its missing audio SourceBuffer instead of outrunning sound」：一秒後預期 currentTime 0、實際 0.25（`/tmp/wpt-typed-retry-3.log`）。現有 page-renderer 音訊初始等待分支最多等待 750 ms，之後可設定 videoClockPipe；待確認該舊測試與目前播放預期是否一致。未放寬斷言、未宣稱完整 suite 全綠。
+
+### 2026-12-04：IndexedDB keyPath 與 generated-key 注入
+
+- `2e02b9f`：驗證 Unicode identifier 與複合 keyPath，區別 missing 與 present-but-invalid 值；只讀 own property，加上字串／陣列 length 與 native Blob/File metadata。呼叫端必須先 structured clone，再擷取鍵，避免重新執行原始 getter。
+- 注入自動編號以 own data property 完成，不走 inherited getter/setter；`__proto__` 與 `constructor.prototype` 路徑不污染全域原型。multiEntry index key 過濾 invalid、依 IndexedDB 鍵相等去重，實際 getter exception 仍往外傳。
+- 本機 IndexedDB 三檔測試共 11 tests／1128 assertions 通過（`/tmp/idb-key-path-fixed.log`）；包含 non-enumerable getter 在 clone 後消失、sparse keyPath、primitive intermediate、frozen object、Blob/File 欄位與 prototype pollution 邊界。
+- 本層仍未接 browser API。Chromium 的做法也將生成鍵留在 host、序列化留在 renderer，讀回時再 inject key；接下來可以沿用此跨程序分工，避免在可信 host 執行網頁物件 getter。
+- IndexedDB 三個階段提交後已啟動下一輪背景完整 suite：PID 31317（啟動時），`/tmp/wpt-idb-foundation-full.state.json` / `.log`，尚未結束；不可把前一輪的成功結果視為這一輪結果。
+
+### 2026-12-04：IndexedDB 交易協調與來源隔離
+
+- `04cc730`：單資料庫交易 FIFO、scope／schema 授權、owner disconnect 回滾、versionchange／blocked／delete 協調；舊 renderer 不回覆通知時，disconnect 仍可釋放升級等待。21 tests／1170 assertions 通過（`/tmp/idb-coordination-final.log`）。
+- 新增 host-only `IDBStorageService`：由可信 host 綁定有效 origin 和 partition，不接受 renderer 自選來源；opaque origin 拒絕。資料庫名稱使用保留 UTF-16 的 framing，再以 SHA-256 產生磁碟檔名，避免路徑穿越與 lone surrogate 名稱混淆。預設記憶體儲存；持久目錄由 host 明確指定。24 tests／1191 assertions 通過（`/tmp/idb-service-all.log`）。
+- 兩層仍未接入 renderer RPC 或頁面 indexedDB，不能算 WPT 通過增量；頁面事件／自動提交／cursor／structured clone／worker 整合仍需完成。
+- 完整 suite 正常結束，exit 1、無 signal：2805 pass／39 skip／11 fail，2855 tests、487 files、691.93 秒（`/tmp/wpt-idb-foundation-full.log`）。除先前已單獨重現的 missing-audio SourceBuffer 測試外，其餘 10 項逐一重跑均實際執行 1 test 並通過（`/tmp/wpt-idb-retry-results.json`）；未宣稱全套全綠，也未認定平行失敗根因。此完整輪次未涵蓋後來新增的 coordinator／service，由上述專項測試驗證。
+
+### IndexedDB KeyRange 頁面與 worker 介面
+
+- 新增 `IDBKeyRange` only／bound／lowerBound／upperBound／includes，使用私有排序鍵與每次解碼的邊界值，避免輸入或 getter 結果被修改後影響範圍；同來源跨 realm range 亦可辨識。window/worker 均暴露，不啟動 SQLite。
+- 本機 key/range 5 tests／1038 assertions 通過（`/tmp/idb-range-final.log`）。官方六頁五頁全過，共 55/56 subtests（`/tmp/idb-range-official.json`）。唯一失敗是 window 讀未宣告變數的 ReferenceError 與頁面建構子身份不符，發生在 range 呼叫前；未標為通過。
+- 累積三個 commit 後啟動完整背景 suite，runner PID 28097，狀態 `/tmp/wpt-idb-range-full.state.json`，日誌 `/tmp/wpt-idb-range-full.log`；仍待完成。IndexedDB request／transaction 頁面 API 和 RPC 仍未接線，總目標未完成。
+
+### IndexedDB renderer 交易事件狀態機
+
+- 新增 `transaction-lifecycle.js`，由 renderer 提供包含 microtask checkpoint 的 runTask 與真正 task 排程。成功事件可追加請求；建立 task 清理後無待處理請求才自動 commit，顯式 commit 禁止追加；error preventDefault 可繼續，未取消錯誤／listener exception 使交易 abort。
+- abort 忽略較晚抵達的 transport reply，先發待處理 request 的 AbortError，再發 transaction abort；commit 失敗也走 abort。SQLiteError 轉 DOM 錯誤，不將 SQL／路徑內容暴露給頁面。
+- 21 項 lifecycle／queue／coordinator／service 測試、121 assertions 通過（`/tmp/idb-lifecycle-final.log`）。真實 SQLite 整合先發現重複鍵傳回 SQLiteError，修成 ConstraintError 後，取消錯誤保留兩筆資料／未取消整筆回滾均通過。
+- 此模組尚未接進頁面 request/interface 或 RPC，不能列為 IndexedDB WPT 成功。完整 suite 原 PID 28097 最新確認仍存活，不重啟；新增獨立模組不改動該輪受測 runtime。
+
+### IndexedDB host RPC 端點
+
+- 新增 `host-endpoint.js`：一個端點只能使用 host 預先綁定的 storage client，訊息內的 origin／partition／filename 不參與路由；連線與交易編號具端點前綴，不能挪用其他端點的 handle。
+- 開啟／升級／刪除／交易／請求／commit／abort 訊息可串到真實 SQLite；升級等待 renderer 完成事件後才提交，斷線中止與 schema rollback 亦測試通過。尚未註冊到 RendererHost 的 process IPC，也未暴露 indexedDB factory。
+- endpoint／lifecycle／storage／coordinator／queue 共 25 tests／137 assertions 通過（`/tmp/idb-endpoint-final.log`），涵蓋偽造來源欄位無效、foreign/expired handle 拒絕、任意 backend 方法拒絕、跨 store scope 拒絕與資料寫回。
+- 背景完整 suite PID 28097 確認仍在執行（7 分 30 秒），未重啟；此階段新模組仍未匯入 production runtime。
+
+### IndexedDB request 介面
+
+- 新增 `requests.js` 的 per-realm IDBRequest／IDBOpenDBRequest，pending 的 result/error 拋 InvalidStateError，source／transaction／readyState 唯讀；controller 更新結果、cursor 重用、升級中 database result 與 transaction 分離。
+- 使用瀏覽器 BindingRealm／EventTarget 實際測試 trusted dispatch、handler 更換順序、頁面覆寫 dispatchEvent 無效與 error 取消。與 lifecycle 合計 13 tests／86 assertions 通過（`/tmp/idb-requests-final.log`）。
+- 尚未接 factory/object-store，也尚未實作 request error 往 transaction/database 的父層傳遞，不能宣稱完整請求 API 可用。
+- 此為上一輪完整 suite 啟動後第三個 commit；原 suite PID 28097 仍存活（10 分 52 秒），不平行重開完整 suite，待其結束後再處理下一輪覆蓋。
+
+### IndexedDB error 傳遞與 listener exception
+
+- `f5f4c45`：內部 EventTarget 可設定非 DOM 父層，重用 capture/bubble 路徑；request → transaction → database 的 error 取消能影響交易，stopPropagation 不等同 preventDefault，open request 保持無父層。父層只由可信 binding 設定，頁面看不到 parentNode，拒絕形成循環。
+- 內部 dispatchTrustedResult 只追蹤本次 event 的 listener 拋錯，保留原有錯誤回報，不將巢狀其他事件的錯誤算入。連 throw undefined 亦正確標記。普通 DOM dispatch 不加追蹤分支。22 tests／146 assertions 通過（`/tmp/idb-event-final.log`）。
+- 前輪完整 suite exit 1、無 signal：2818 pass／39 skip／13 fail，2870 tests／491 files、694.80 秒。13 個失敗全部逐一重跑成功（`/tmp/wpt-range-retry-results.json` 的 12 項，加 `/tmp/wpt-range-retry-epoch.log` 的實際 1 test）。仍未證明平行失敗原因。
+- 接續啟動新背景完整 suite `/tmp/wpt-idb-events-full.state.json`／`.log`，覆蓋累積 request/lifecycle/endpoint/event-parent 提交；尚未取得結果。
+
+### IndexedDB connection schema 與版本事件
+
+- host open／upgradeneeded 回傳獨立的 object-store/index 描述：id、名稱、keyPath、autoIncrement、unique、multiEntry。名稱由原始排序鍵解碼保留 UTF-16；修改收到的 keyPath 陣列不會影響儲存 schema。
+- 新增 per-realm IDBVersionChangeEvent，支援 Event 繼承、nullable newVersion、unsigned long long 轉換、dictionary 讀取順序；原生轉換錯誤使用定義 realm，作者 valueOf 等拋出的值保持原樣。尚未公開到頁面全域。
+- 18 tests／101 assertions 通過（`/tmp/idb-schema-event-final.log`）。這些是 factory 接線準備，不代表頁面 indexedDB.open 已可使用；背景完整 suite `/tmp/wpt-idb-events-full.log` 仍需持續追蹤。
+
+### IndexedDB 升級中 close 的語意修正
+
+- `18ec65b`：對照官方 `IndexedDB/close-in-upgradeneeded.any.js`，close 不等同 abort：versionchange 交易正常完成時，schema/version 必須保存，但 open request 最終以 AbortError 失敗。分開 upgrading 與 close-pending，避免回傳已關閉連線為成功結果。
+- 新本機測試修前失敗（open 錯誤 resolve）、修後通過，並確認 reopen 可看到已提交 schema。coordinator／endpoint 共 12 tests／46 assertions（`/tmp/idb-upgrade-close-before.log`、`/tmp/idb-upgrade-close-after.log`）。
+- 下一步 value serialization 已初步實測 Bun `bun:jsc` serialize/deserialize：Map、Blob、File metadata 可 round-trip；File 的 Object.prototype.toString 雖為 Blob，但 instanceof File、name、lastModified 與內容都保留，不能以 tag 誤判遺失。SharedArrayBuffer 被 serialize 成普通 ArrayBuffer，IndexedDB storage 應拒絕 SAB，故不能未驗證就直接套用內建 serializer；需檢查 storage 特有拒絕規則與跨程序／重新開啟的行為。
+
+### IndexedDB value codec 第一階段
+
+- 使用 Bun structuredClone + bun:jsc serialize/deserialize。先以深度優先順序擷取可列舉屬性，getter 僅讀一次，host 只收 bytes；保留循環及 Map/Set／array／typed buffer 的共享身份。
+- 實測 Bun 遺失 Error.cause，故在同一 clone graph 的 envelope side table 保存並還原，避免各自 clone 造成共享引用遺失。SAB／shared views 在 Bun 複製成普通 ArrayBuffer 前拒絕，包含 Map/Set/Error.cause 巢狀路徑。
+- File/Blob 由新 Bun 子程序還原後，內容、File name／lastModified／type 均正確。5 tests／27 assertions 通過（`/tmp/idb-codec-order.log`）。初始失敗證據 `/tmp/idb-codec.log`，沒有放寬 cause／SAB 要求。
+- 仍需擴測其他平台物件（例如 CryptoKey、WebAssembly.Module、特殊 Error），以及檔案來源的 Blob snapshot／renderer wrapper 整合；本模組尚未接頁面 put/add。不能視為完整 structured-clone 或 IndexedDB 支援完成。
+
+### IndexedDB page API 接線基礎（e1aad55）
+
+- adapter-driven factory/database/transaction/object-store 串接真實 SQLite host endpoint；涵蓋 open/upgrade、基本讀寫、inline 自動 key、request error 取消、close 中升級和回呼追加請求。尚未接 production renderer IPC，不宣稱網站已能使用 IndexedDB。
+- abort 同步還原版本與 schema，保留原 store metadata 身份；本機 WPT rename-abort 的同步回復要求用於檢查時序。62 項 IndexedDB 測試／1413 assertions 全過（`/tmp/idb-page-foundation-final.log`）。
+- 前輪完整 suite：2842 pass／39 skip／11 fail、647.67 秒。11 項逐項重跑全部實際執行 1 test 並成功；10 項見 `/tmp/wpt-idb-events-retry-results.json`，另一項動態名稱見 `/tmp/wpt-idb-events-retry-fragment.log`。未證明平行失敗根因，不把整套記為全綠。
+- 剩餘：renderer/worker realm 與可信 origin IPC 接線、完整 index/cursor、DOMStringList、IDL 轉換及平台 value clone。
+
+### IndexedDB index 寫入與讀取（5fb27d1）
+
+- 頁面 adapter 新增 createIndex/deleteIndex/index 及 IDBIndex get/getKey/getAll/getAllKeys/count；尚未 production exposure，cursor/rename/完整 IDL 仍待完成。
+- host 從自身 schema 取出索引定義，生成 inline key 後計算索引鍵；records/entries/generator 在同一 savepoint 更新。unique 錯誤取消後可繼續，失敗 overwrite 不刪除原索引；multiEntry 去重與既有資料 backfill 均驗證。
+- 無索引的 putValue 不額外解碼 value；countIndex 使用 SQL COUNT。新操作測試拒絕跨 store scope、readonly 寫入與非 upgrade 建立索引。
+- 65 項 IndexedDB 測試／1438 assertions 通過（`/tmp/idb-index-final.log`）；後補 scope/read-only 測試單跑 4 項／25 assertions 通過（`/tmp/idb-index-scope.log`）。
+- 背景完整 suite `/tmp/wpt-idb-page-full.state.json` 的 runner PID 10945 / child 10947 在此階段確認存活；不是本階段索引變更的完整測試證據。
+
+### IndexedDB live cursor（7a22a6a）
+
+- adapter 新增 IDBCursor/IDBCursorWithValue、store/index 的 openCursor/openKeyCursor，以及 continue/advance/continuePrimaryKey/update/delete。重用 request 身份，pending 時禁止第二次移動，inline update 不允許改主鍵。
+- 每次移動在當前 SQLite transaction seek 一列，不快照整份資料；可見同交易的新增/刪除。key-only index seek 不 join records。四種方向、duplicate 排序、prevunique 保留最小 primary key（與本機 WPT direction-index 預期一致）皆有測試。
+- 69 項 IndexedDB tests／1503 assertions 通過（`/tmp/idb-cursor-final.log`）。測試包含 seek target、advance、錯誤參數不破壞位置、request 身份、index 維護、inline key 拒絕、唯讀/跨 scope 防護。未宣稱整套 WPT cursor conformance 已過。
+- 尚需正式 renderer/worker exposure、WebIDL 邊界與平台 clone 等完整性工作。背景完整 suite PID 10945 / 10947 本階段仍確認存活（6 分 53 秒），未重開。
+
+### IndexedDB production renderer IPC（7ef7b06）
+
+- 正式 RendererHost/main/page-realm/page-renderer 已接通：host 第一次收到訊息才載入 SQLite service；同一瀏覽器程序的分頁共用 origin-bound coordinator。訊息 origin 僅作與 host document origin 的一致性檢查，不能選擇不同 origin/partition/filename。
+- inherited about:blank 可共用來源，opaque sandbox 同步 SecurityError；導航或 renderer close 釋放 scope/connection/upgrade ack。外層 task 的 microtask checkpoint 後才清理交易；沒有待清理交易時不配置額外陣列。
+- 76 項 IndexedDB tests／1520 assertions 通過（`/tmp/idb-renderer-final.log`），其中 5 項為真實 sandbox renderer：寫入與索引讀取、reload retention、Promise callback 追加請求、跨 origin 隔離、about:blank 繼承、sandbox 拒絕、跨分頁等待關閉後升級。
+- 資料目前保留於瀏覽器程序內，尚未啟用 disk profile persistence；worker API、完整 DOMStringList/IDL/platform clone 與 WPT conformance 仍未完成，不算整體 IndexedDB 完成。
+- 上輪完整 suite 已結束：2863 pass／39 skip／5 fail，607.18 秒。5 項逐項重跑均實際執行 1 test 並成功（`/tmp/wpt-idb-page-retry-results.json`）；平行失敗根因未證實。累積三次提交後啟動下一輪 `/tmp/wpt-idb-ipc-full.state.json`。
+
+### IndexedDB dedicated worker 接線（8eb0c18）
+
+- 每個 worker 使用獨立 EventTarget/Event binding 與 IPC scope。network/blob worker 繼承建立者有效來源，data worker 拒絕 IndexedDB；terminate/close 釋放連線及等待中的升級。
+- worker task 在 IndexedDB 使用後才執行 microtask checkpoint/交易清理，支援 Promise callback 追加請求。現有 worker 單執行緒架構未改變。
+- renderer 本機 8 項整合測試中 7 pass、1 既有 opaque iframe timeout；該項單獨重跑 1 test 通過（`/tmp/idb-worker-final.log`、`/tmp/idb-worker-opaque-retry.log`）。新增 worker 共用資料、微任務寫入、終止解除阻擋、data origin 拒絕均通過。
+- 正式 WPT 本機 wptserve + production renderer：`idbcursor-direction-index.any.worker.html`、`idbcursor-direction-objectstore.any.worker.html`、`close-in-upgradeneeded.any.worker.html` 三頁全部 pass，共 9/9 subtests（`/tmp/idb-worker-wpt.json`）。不能外推為完整 IndexedDB WPT 通過。
+
+### IndexedDB opt-in 持久化（a36864e）
+
+- 新增 `BUNINU_INDEXEDDB_DIR`，以及 createBrowser/RendererHost 的 `indexedDBDirectory` trusted option。未設定仍使用記憶體；明確 null 覆蓋環境變數。host 以 resolve 後的目錄分 service，不接受 renderer 指定路徑。
+- SQLite 檔案仍按 partition/origin/name hash 命名，第一次 open 才建立；README 說明持久化、清理與不影響 cookie/localStorage。不同目錄為不同 profile。
+- 以獨立 Bun + 真實 renderer 程序驗證：寫入退出、環境變數指定同目錄讀回、另一目錄隔離、明確 null 保持記憶體、檔名 hash。1 integration test／5 assertions 全過（`/tmp/idb-persistence-null.log`）。
+- 仍需擴充 database enumeration、完整 IDL/DOMStringList、clone 平台物件、跨程序同 profile version coordination 及更多官方 WPT；此階段不代表 IndexedDB 已全數完成。
+
+### IndexedDB DOMStringList 與完整測試重跑（8771482、39dc56b）
+
+- store/index 名稱清單改為 branded DOMStringList snapshot，保留 abort 前取得的清單內容；補 item/contains 參數檢查、unsigned index 與 readonly indexed properties。本機 11 tests／110 assertions 通過；官方 domstringlist.html 4/4 subtests 通過（`/tmp/idb-list-wpt.json`）。
+- 完整 suite：2863 pass／39 skip／21 fail，675.31 秒。20 項單獨重跑通過：`/tmp/wpt-idb-ipc-retry-results.json` 中 19 項，加動態名稱 `media metadata probe: audio-only` 的 `/tmp/wpt-idb-ipc-retry-probe.log`。
+- 剩餘 EventTarget subclass 測試連續兩次失敗後停止重跑並診斷；缺少 load fixture，單跑在未開腳本的初始空頁 evaluate 回 undefined。39dc56b 只補獨立 fixture，原斷言全數保留並通過（`/tmp/idb-eventtarget-independent.log`）。其他平行失敗根因仍未證實。
+- 再開背景完整 suite `/tmp/wpt-idb-storage-full.state.json`，涵蓋 worker/persistence/list 與獨立 fixture 修正。
+
+### IndexedDB object-store key reads
+
+- 補 IDBObjectStore.getKey/getAllKeys，保留排序、範圍、查無結果及生成鍵語義。getAll 共用 EnforceRange count 轉換，先截斷再檢查（-0.5 為 0/unlimited）；index 單筆讀取忽略多餘 count 參數。
+- key-only scan 不讀取或跨 IPC 傳送 value；index key-only scan 不 join records。預設 value scan 路徑保留，SQL 測試確認 key-only 結果沒有 value 欄位。
+- 本機 17 tests／156 assertions 全過（/tmp/idb-key-final.log）；官方 WPT getKey、store/index getAllKeys、store EnforceRange 四頁 52/52 子測試通過（/tmp/idb-key-wpt.json）。options dictionary/getAllRecords 等仍待補，不能視為完整 IndexedDB 完成。
+
+### IndexedDB bulk options / IDBRecord
+
+- getAll/getAllKeys 支援 IDBGetAllOptions；Date/array/ArrayBuffer/view/KeyRange 保留 key 語義，普通物件解析 count/direction/query。用 native brand 而非 Symbol.toStringTag；轉換順序及第二個 count 的驗證有本機測試。參考本機 Chromium BSD idb_get_all_options_helper.cc 的分類規則，未複製 C++ 程式碼。
+- 新增 getAllRecords 與 branded readonly IDBRecord cached properties；支援 store/index 的四方向、range/count。index unique SQL 選每組最小 primary key，prevunique 僅反轉 index key 排序；key-only 仍不 join records。
+- 本機 20 tests／188 assertions 通過（/tmp/idb-options-final.log）。官方 store/index 的 getAll-options/getAllKeys-options/getAllRecords 共六頁 160/160 子測試通過（/tmp/idb-options-wpt.json）。未涵蓋完整 IDL、所有 clone 平台型別與其餘 IndexedDB 缺口。
+- 上輪背景完整測試 2879 pass／39 skip／8 fail，632.61 秒；八項單獨重跑各實際執行 1 test 並全過（/tmp/wpt-idb-storage-retry-results.json）。其中兩個新 key-read 測試載入到舊模組（缺 getKey、keyOnly 未實作），是執行期間更新工作樹引起的版本混用；其他六項根因未證實。下次完整 suite 應使用無 hardlink 的固定副本，避免混版；本輪不作全綠證據。
+
+### IndexedDB schema rename
+
+- object store/index name setter 支援升級交易改名；同步維護 handle、schema 名稱及 scope，拒絕同名衝突／刪除物件／非升級或 inactive transaction，字串轉換失敗不修改 metadata。SQL rename 保留 records/index entries。
+- 官方測試找出 abort 缺口：新建 store 的 indexNames 未清空。已補成 abort 同步清空新增 store 的索引並標記 deleted，也涵蓋新增後已刪除的 store handle。既有 metadata 保持 identity 並還原 snapshot。
+- 本機 13 tests／123 assertions 通過（/tmp/idb-rename-final.log）。官方六頁首輪五頁通過，objectstore rename-abort 的一個 assertion 失敗；修正後該頁重跑全過，合併證據 36/36 子測試（/tmp/idb-rename-wpt.json、/tmp/idb-rename-abort-wpt.json）。不是首輪全綠。
+
+### IndexedDB durability hint
+
+- 支援 transaction 第三參數 durability（default/strict/relaxed）及 readonly durability 屬性，升級交易為 default；字典/enum 轉換錯誤同步拋出，getter 例外保留原物件。SQLite 連線初始化一次明確設定 synchronous=FULL，全部模式採相同保守同步策略，relaxed 不降低保障；不宣稱 relaxed 效能優化。
+- 本機 20 tests／195 assertions 通過（/tmp/idb-durability-final.log）；官方 transaction-relaxed-durability.any.html 六項全部通過（/tmp/idb-durability-wpt.json）。不以此證明斷電測試或完整 IndexedDB conformance。
+- 固定副本完整 suite /tmp/wpt-idb-schema-full.state.json，runner PID 27545，使用 /data/data/com.termux/files/home/.wpt-idb-schema-1796339260（實體複製、不使用 hardlink）；本階段仍確認存活，涵蓋至 9475181，不含此後修改。
+
+### IndexedDB database enumeration
+
+- 新增 indexedDB.databases() Promise API 與 host-bound RPC。記憶體 coordinator 記錄已提交版本；磁碟用獨立 readonly SQLite 連線讀已提交 metadata，未提交新建/升級不納入。
+- 身分以 lossless key bytes 存於 storage_identity table，列舉驗證檔名 hash 並按可信 origin/partition 篩選；忽略非一般檔案及非 hash.sqlite 名稱。檔名不可選路徑。舊實驗檔若尚無身分 metadata，需要以原名稱開啟一次後才可列舉。README 明確說明 hash 檔名不匿名化 DB 內容。
+- 本機 25 tests／236 assertions 通過（/tmp/idb-enumeration-final.log），包含 origin/partition 隔離、未提交/abort 版本、刪除、磁碟重開與 lone-surrogate/NUL 名稱。正式 renderer opaque worker Promise 拒絕測試 1/1 通過（/tmp/idb-enumeration-opaque.log）。官方 get-databases.any.html 5/5 子測試通過（/tmp/idb-enumeration-wpt.json）。SharedWorker 及跨程序同 profile 協調仍未完成。
+
+### IndexedDB transaction argument conversion and exception ordering
+
+- transaction(storeNames) 使用 DOMString/sequence union 規則：primitive 轉單一名稱，object 的 iterator 存取一次並逐項轉字串，無 iterator 的 object 走 DOMString。缺少必要參數拒絕，objectStore(name) 同樣只轉字串一次，避免搜尋每個 metadata 時重複執行 getter/toString。
+- 區分 enum 轉換與演算法檢查：未知 mode 先 TypeError；合法 enum versionchange 的拒絕排在 closed、empty scope、missing store 之後，與本機 Chromium idb_database.cc 及官方 exception-order 測試一致。
+- 本機 16 tests／152 assertions 通過（/tmp/idb-transaction-args.log）。官方十一頁擴測首輪九頁 pass、一頁 exception-order fail、一頁 deadline incomplete；修正 exception-order 後兩頁重跑都 pass（/tmp/idb-transaction-audit-wpt.json、/tmp/idb-transaction-retry-wpt.json）。超時根因未證明，不當作完整首輪全綠。
+
+### Legacy encoder foundation split for review
+
+- 從未提交工作拆出 legacy-encoding.js、WHATWG pinned tables/manifest/LICENSE、可重現產生器與單元測試；renderer 整合測試移至 legacy-encoding-renderer.test.js，待對應流程提交，避免基礎 commit 依賴未提交整合。
+- UTF-8 使用內建 TextEncoder/URLSearchParams，ASCII 相容編碼的純 ASCII 不讀表；非 ASCII 按需讀唯讀 fd 的 sorted table，以 binary search 查詢。包含 ISO-2022-JP state、Big5 duplicate pointers、Shift_JIS excluded pointers、GB18030 ranges 和 HTML replacement references。
+- 發現並修正 parseDocumentURL 對 authored object 重複字串化，保留 Symbol 拒絕。4 unit tests／24 assertions 通過（/tmp/encoding-foundation.log）；34 tables 的 header/offset/bytes/SHA256 全對上 manifest，總檔案 592164 bytes。既有 814 WPT 組合證據屬 renderer 整合，不冒稱本基礎 commit 單獨支援頁面表單。
+- 固定副本完整 suite 已完成：2875 pass／39 skip／14 fail，673.66 秒，/tmp/wpt-idb-schema-full.state.json。開始逐項重跑，尚未認定根因或全綠。
+
+### 固定副本完整測試逐項複驗
+
+- /tmp/wpt-idb-schema-full.log 的十四項失敗全部在相同固定副本逐項重跑成功：十二項見 /tmp/wpt-idb-schema-retry-results.json；兩項動態或跳脫名稱另見 /tmp/wpt-idb-schema-retry-fragment.log、/tmp/wpt-idb-schema-retry-srcdoc.log。每項均實際執行一個測試，不是 filter 後零測試。仍未證明平行失敗根因，不把原輪次改成 pass。
+- 下一輪完整測試待排，應包含 10c4d9c、8673bfc、ae63598 及 encoder 基礎，並繼續使用固定無 hardlink 副本。
+
+### 最新範圍提醒（歷史紀錄中的「尚未提交／暴露」以此後記錄為準）
+
+- 1 HTML decoding：實作在工作樹且有 385/385 官方重測證據，整合仍待提交。
+- 2 Canvas reset：已提交，offscreen 58/58；原清單其他相關案例待核對。
+- 3 Typed OM／5 registered properties：已有多個基礎與整合提交，完整 transform/image、動畫與循環仍未完成。
+- 4 Legacy encoding：28f11cb 已提交純 JS encoder、官方 tables/授權與產生器；頁面表單/URL/iframe 整合留在工作樹，尚有 multipart 等缺口。
+- 6 XPath／7 ElementInternals：仍待實作。
+- IndexedDB：正式 page/dedicated worker IPC、SQLite CRUD/index/cursor、opt-in disk persistence、DOMStringList、bulk options/records、schema rename、durability、database enumeration 與多項官方測試已提交。完整 IDL/clone 平台型別、跨程序協調、SharedWorker 以及剩餘 WPT 仍未完成。
+- 以上均不是目標完成宣告，也不是全量 WPT 通過率；不得將單元 assertions、WPT 頁數與 WPT 子測試混算。
