@@ -38,7 +38,7 @@
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值與 style maps 已提交；transform/image 等完整類別與更多 WPT 待完成 |
-| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST named-target 導航與更多提交語意待補 |
+| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 待評估／實作 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 待評估／實作 |
@@ -628,3 +628,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - legacy multipart 只編碼文字、名稱與檔名，檔案 bytes 保留原值，參數引號/換行按編碼後 bytes 跳脫。UTF-8 multipart 及 fetch(FormData) 保持 Bun 原生路徑。
 - GET 可提交至既有或新插入的同名 iframe，不需要強制 layout。POST 同名 iframe 導航仍待補，不能將所有表單 target 支援標示完成。
 - 暫存區實體副本 `.wpt-form-staged-2117`：FormData、legacy encoding、multipart、renderer 共 13/13 測試、111 斷言通過。未重跑 814 項全量編碼 WPT，沿用既有證據並保留此限制。
+
+### POST 同名 iframe 導航（2026-12-04）
+
+- GET/POST 共用具名 iframe 解析；POST 保留父頁、回應載入 iframe，主頁不誤導航。
+- IPC host 僅接受同來源 HTTP(S) iframe 的有限 POST body/content-type，不接受任意 headers/method；保留回應 framing 與 redirect 同來源檢查。
+- iframe POST 不查 GET cache、不併入 inflight GET/POST，使用 iframe navigation metadata 和可信 Origin。
+- 回歸測試在前一階段實體副本失敗（父頁導航，未收到目標 iframe load），修正後通過。暫存區副本 `.wpt-framepost-staged-2131` 共 42/42 測試、231 斷言，包含 network-service、opaque frame 和表單編碼。
+- 最新背景完整測試 `.wpt-url-staged-2057`：2884 pass / 39 skip / 11 fail，697.88 秒；正逐項重跑 `/tmp/wpt-url-retry-results.json`，尚未判定平行失敗根因。
