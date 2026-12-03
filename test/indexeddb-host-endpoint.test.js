@@ -64,3 +64,20 @@ test('renderer-supplied origin and partition fields cannot change the host-bound
   const opened=await pending;expect(opened.version).toBe(1);
  }finally{a.rpc.close();b.rpc.close();service.close();}
 });
+
+test('open returns independent schema snapshots with lossless names and index metadata',async()=>{
+ const service=new IDBStorageService(),e=endpoint(service);
+ try{
+  const pending=e.rpc.handle({action:'open',name:'db'}),event=await e.next();expect(event.schema).toEqual([]);
+  const request=(operation,...args)=>e.rpc.handle({action:'request',transaction:event.transaction,operation,args});
+  const id=await request('createStore','\ud800',{keyPath:'id',autoIncrement:true});
+  const index=await request('createIndex',id,'tag',{keyPath:['a','b'],unique:true,multiEntry:false});
+  await e.rpc.handle({action:'commit',transaction:event.transaction});
+  const opened=await pending;
+  expect(opened.schema).toEqual([{id,name:'\ud800',keyPath:'id',autoIncrement:true,indexes:[{id:index,name:'tag',keyPath:['a','b'],unique:true,multiEntry:false}]}]);
+  opened.schema[0].indexes[0].keyPath.push('mutated');
+  await e.rpc.handle({action:'close',connection:opened.connection});
+  const again=await e.rpc.handle({action:'open',name:'db'});
+  expect(again.schema[0].indexes[0].keyPath).toEqual(['a','b']);
+ }finally{e.rpc.close();service.close();}
+});
