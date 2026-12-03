@@ -5,11 +5,13 @@ import {fileURLToPath} from 'node:url';
 const args = process.argv.slice(2);
 if (args.includes('-h') || args.includes('--help')) {
   console.log('Usage: bun test/wpt/watch.js [result-directory] [--once] [--interval=2]\n'
-    + 'Default: ../wpt-run/native-all. Refresh interval is in seconds. Ctrl-C exits.');
+    + 'Default: ../wpt-run/active.json, falling back to native-all. Refresh interval is in seconds. Ctrl-C exits.');
   process.exit(0);
 }
-const directory = resolve(args.find(arg => !arg.startsWith('--'))
-  ?? fileURLToPath(new URL('../../../wpt-run/native-all/', import.meta.url)));
+const explicit=args.find(arg=>!arg.startsWith('--'));
+const runRoot=fileURLToPath(new URL('../../../wpt-run/',import.meta.url));
+const active=explicit?null:await Bun.file(resolve(runRoot,'active.json')).json().catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+const directory=resolve(explicit ?? (active?.directory ? resolve(runRoot,active.directory) : resolve(runRoot,'native-all')));
 const interval = Number(args.find(arg => arg.startsWith('--interval='))?.split('=')[1] ?? 2);
 if (!Number.isFinite(interval) || interval < 0.1) throw Error('--interval must be at least 0.1 seconds');
 const path = resolve(directory, 'progress.json');
@@ -35,8 +37,9 @@ for (;;) {
     output += [
       `進度：${number(p.completed)} / ${number(p.total)}（${percent(p.completed, p.total)}）`,
       `已測部分通過率：${number(p.passed)} / ${number(p.eligible)} = ${percent(p.passed, p.eligible)}`,
-      `整份 WPT 已驗證通過率：${number(p.passed)} / ${number(p.wholeManifestCases)} = ${percent(p.passed, p.wholeManifestCases, 5)}`,
+      `${p.inheritedPasses ? "整份 WPT 混合結果通過比例" : "整份 WPT 已驗證通過率"}：${number(p.passed)} / ${number(p.wholeManifestCases)} = ${percent(p.passed, p.wholeManifestCases, 5)}`,
       '',
+      `沿用歷史成功 ${number(p.inheritedPasses)} · 本輪完成 ${number(p.currentRunCompleted ?? p.completed)} · worker ${number(p.jobs)}`,
       `整例通過 ${number(c.pass)} · 斷言失敗 ${number(c.fail)}`,
       `Harness 錯誤 ${number(c['harness-error'])} · 未完成 ${number(c.incomplete)} · 基礎設施限制 ${number(c['unsupported-infrastructure'])}`,
       `已回報子測試：${number(p.passedSubtests)} / ${number(p.reportedSubtests)} = ${percent(p.passedSubtests, p.reportedSubtests)}`,
@@ -45,7 +48,8 @@ for (;;) {
       `預估剩餘：${Number.isFinite(p.estimatedRemainingHours) ? p.estimatedRemainingHours.toFixed(1) + ' 小時' : '尚無足夠數據'}`,
       '',
       '已測分母排除基礎設施限制，但保留未完成與 Harness 錯誤。',
-      '整份比例是已驗證下限；尚未測試不代表失敗。子測試比例僅涵蓋已回報結果。',
+      '尚未測試不代表失敗。子測試比例僅涵蓋已回報結果。',
+      '歷史成功未重測時，通過率是沿用結果的混合估計；本輪失敗仍如實計入。',
       '目前按目錄順序執行，中途比例不代表整體相容率。',
     ].join('\n');
   }

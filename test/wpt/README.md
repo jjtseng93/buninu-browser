@@ -66,6 +66,24 @@ records the complete case inventory and provenance. All large outputs stay
 outside the project. Stop with Ctrl-C/SIGTERM; active worker process groups are
 terminated and incomplete cases are retried on resume.
 
+To start a new revision while explicitly trusting previous passes, supply
+`--seed-passes=/path/to/passes.jsonl` in a **new** output directory. Each seed row
+must be a complete passing manifest case, with `file`, `done`, harness `status`
+and `results`; retain its original provenance in `inheritedFrom`. Only those
+passes are skipped. All other manifest cases are attempted, including prior
+failures and infrastructure limitations. Keep the seed unchanged when resuming.
+Completed attempts in the new round, including failures, are not repeated on
+ordinary resume; an interrupted active case is retried.
+
+Results are appended per case, a torn final JSONL append is discarded on resume,
+and progress snapshots are replaced atomically. `runner.pid` prevents concurrent
+runners using one output directory. SIGINT/SIGTERM stops workers and drains
+pending result writes. Send signals to the PID in that file, not a remembered PID.
+The monitor follows `../wpt-run/active.json` when present, using its `directory`
+relative to `../wpt-run`; an explicit directory argument still overrides it.
+Inherited passes are displayed separately and combined rates are mixed-history
+estimates, not a full validation of the current revision.
+
 For disjoint shards across machines/environments, use `--shard=0/2` and
 `--shard=1/2` with different output directories. Serve the same WPT checkout.
 This local adapter uses loopback: Termux and its proot can share the server,
