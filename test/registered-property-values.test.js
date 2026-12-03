@@ -65,3 +65,13 @@ test('registered transforms validate arguments and compute typed arithmetic',()=
   for(const input of ['scale()','scale(1 2)','translateZ(1%)','rotate(1px)','matrix(1)'])
     expect(value('<transform-list>',input)).toBeNull();
 });
+
+test('registered images validate both light-dark branches and resolve nested URLs',()=>{
+  expect(value('<image>','light-dark(none, none)',{initial:true})).toBe('light-dark(none, none)');
+  expect(value('<image>','light-dark(url(a), light-dark(none, url(b)))',{baseURL:'https://example.test/'}))
+    .toBe('light-dark(url("https://example.test/a"), light-dark(none, url("https://example.test/b")))');
+  for (const input of ['none','light-dark(none)','light-dark(none, red)','light-dark(red, none)',
+    'light-dark(none, inherit)','light-dark(initial, none)',
+    'light-dark(none, none, none)','light-dark(none none)','light-dark(,none)'])
+    expect(value('<image>',input)).toBeNull();
+});
