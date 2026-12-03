@@ -88,3 +88,23 @@ test('value indexes backfill clones and atomically track generated inline keys a
   expect(db.indexes(s).length).toBe(3);db.rollback();
  }finally{db.close();}
 });
+
+test('cursor seeks observe mutations and order duplicate index keys in all directions',()=>{
+ const db=new SQLiteIDBStore();
+ try{
+  db.begin('versionchange');const s=db.createStore('s'),i=db.createIndex(s,'i',{keyPath:'x'});
+  for(const [pk,k] of [[1,'a'],[2,'a'],[3,'b'],[4,'c']])db.put(s,key(pk),data(pk),{indexKeys:[{indexId:i,keys:[key(k)]}]});
+  const scan=direction=>{let after=null,out=[];for(;;){const row=db.seekIndex(i,null,{direction,after});if(!row)break;out.push([value(row.key),value(row.primary_key)]);after={key:row.key,primaryKey:row.primary_key};}return out;};
+  expect(scan('next')).toEqual([['a',1],['a',2],['b',3],['c',4]]);
+  expect(scan('prev')).toEqual([['c',4],['b',3],['a',2],['a',1]]);
+  expect(scan('nextunique')).toEqual([['a',1],['b',3],['c',4]]);
+  expect(scan('prevunique')).toEqual([['c',4],['b',3],['a',1]]);
+  expect(value(db.seekIndex(i,null,{target:{key:key('a'),primaryKey:key(2)},keyOnly:true}).primary_key)).toBe(2);
+  expect(db.seekIndex(i,null,{keyOnly:true}).value).toBeUndefined();
+  expect(value(db.seekIndex(i,null,{count:3}).primary_key)).toBe(3);
+  db.delete(s,{lower:key(2),upper:key(2)});db.put(s,key(2.5),data(5));
+  expect(value(db.seekStore(s,null,{after:{key:key(1)}}).key)).toBe(2.5);
+  expect(value(db.seekStore(s,{upper:key(3),upperOpen:true},{direction:'prev'}).key)).toBe(2.5);
+  db.rollback();
+ }finally{db.close();}
+});

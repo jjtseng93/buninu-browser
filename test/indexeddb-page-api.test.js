@@ -121,3 +121,54 @@ test('unique index backfill failure aborts upgrades and deleted indexes are rest
   expect(await result(tx.objectStore('s').index('existing').count())).toBe(2);await done;
  }finally{f.close();}
 },15000);
+
+test('cursor reuses its request and observes mutations between live seeks',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('cursors');open.onupgradeneeded=()=>{const s=open.result.createObjectStore('s');s.createIndex('name','name');for(let i=1;i<=4;i++)s.add({name:i<3?'a':'b'},i);};
+  const db=await result(open),tx=db.transaction('s','readwrite'),done=finished(tx),s=tx.objectStore('s'),seen=[];
+  const req=s.openCursor();let first;
+  req.onsuccess=()=>{
+   const cursor=req.result;if(!cursor)return;
+   if(!first)first=cursor;expect(cursor).toBe(first);expect(cursor.request).toBe(req);seen.push(cursor.key);
+   if(cursor.key===1){const updated=cursor.update({name:'z'});expect(updated.source).toBe(cursor);s.delete(2);s.add({name:'c'},2.5);}
+   if(cursor.key===3){expect(cursor.delete().source).toBe(cursor);cursor.advance(1);}else cursor.continue();
+   expect(req.readyState).toBe('pending');expect(()=>cursor.continue()).toThrow(expect.objectContaining({name:'InvalidStateError'}));
+  };
+  await done;expect(seen).toEqual([1,2.5,3,4]);
+  const read=db.transaction('s'),readDone=finished(read);expect(await result(read.objectStore('s').index('name').getKey('z'))).toBe(1);await readDone;
+ }finally{f.close();}
+},15000);
+
+test('index cursors preserve duplicate ordering, primary-key seeks and unique reverse semantics',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('cursor-index');open.onupgradeneeded=()=>{const s=open.result.createObjectStore('s');s.createIndex('name','name');for(let i=1;i<=4;i++)s.add({name:i<4?'a':'b'},i);};
+  const db=await result(open);
+  for(const direction of ['next','prev','nextunique','prevunique']){
+   const tx=db.transaction('s'),done=finished(tx),req=tx.objectStore('s').index('name').openKeyCursor(null,direction),seen=[];
+   req.onsuccess=()=>{const c=req.result;if(!c)return;expect('value' in c).toBe(false);seen.push(c.primaryKey);if(direction==='next'&&c.primaryKey===1)c.continuePrimaryKey('a',3);else c.continue();};
+   await done;expect(seen).toEqual({next:[1,3,4],prev:[4,3,2,1],nextunique:[1,4],prevunique:[4,1]}[direction]);
+  }
+ }finally{f.close();}
+},15000);
+
+test('cursor seek targets and mutation validation preserve its position and inline primary key',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('cursor-target');open.onupgradeneeded=()=>{const s=open.result.createObjectStore('s',{keyPath:'id'});for(let id=1;id<=5;id++)s.add({id});};
+  const db=await result(open),tx=db.transaction('s','readwrite'),done=finished(tx),req=tx.objectStore('s').openCursor(),seen=[];
+  req.onsuccess=()=>{
+   const c=req.result;if(!c)return;seen.push(c.key);
+   expect(()=>c.advance(0)).toThrow(TypeError);
+   expect(()=>c.continue(c.key)).toThrow(expect.objectContaining({name:'DataError'}));
+   expect(()=>c.update({id:99})).toThrow(expect.objectContaining({name:'DataError'}));
+   expect(()=>c.update({})).toThrow(expect.objectContaining({name:'DataError'}));
+   if(c.key===1)c.continue(3);else if(c.key===3)c.advance(2);else c.continue();
+  };
+  await done;expect(seen).toEqual([1,3,5]);
+  const next=db.transaction('s','readwrite'),end=finished(next),keys=next.objectStore('s').openKeyCursor();
+  keys.onsuccess=()=>{const c=keys.result;expect(()=>c.delete()).toThrow(expect.objectContaining({name:'InvalidStateError'}));expect(()=>c.update({id:1})).toThrow(expect.objectContaining({name:'InvalidStateError'}));};
+  await end;
+ }finally{f.close();}
+},15000);

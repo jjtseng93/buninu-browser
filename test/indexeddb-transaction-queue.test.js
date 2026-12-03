@@ -34,6 +34,8 @@ test('scope and operation validation cannot cross stores, mutate schema or escap
   await expect(tx.request('get',b,key(1))).rejects.toMatchObject({name:'NotFoundError'});
   await expect(tx.request('scanIndex',index)).rejects.toMatchObject({name:'NotFoundError'});
   await expect(tx.request('countIndex',index)).rejects.toMatchObject({name:'NotFoundError'});
+  await expect(tx.request('seekIndex',index)).rejects.toMatchObject({name:'NotFoundError'});
+  await expect(tx.request('seekStore',b)).rejects.toMatchObject({name:'NotFoundError'});
   await expect(tx.request('putValue',b,key(1),data(1))).rejects.toMatchObject({name:'NotFoundError'});
   await expect(tx.request('createValueIndex',a,'bad',{keyPath:'x'})).rejects.toMatchObject({name:'InvalidStateError'});
   await expect(tx.request('createStore','bad')).rejects.toMatchObject({name:'InvalidStateError'});
