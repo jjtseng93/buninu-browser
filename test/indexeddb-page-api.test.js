@@ -242,3 +242,17 @@ test('schema renames preserve handle identity and data, reject collisions, and r
   const reopened=await result(f.indexedDB.open('rename'));expect(reopened.version).toBe(1);expect([...reopened.objectStoreNames]).toEqual(['new','occupied']);
  }finally{f.close();}
 },15000);
+
+test('transaction durability validates options and retains its requested hint after commit',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('durability');open.onupgradeneeded=()=>{expect(open.transaction.durability).toBe('default');open.result.createObjectStore('s');};
+  const db=await result(open);
+  for(const option of [undefined,null,{}, {durability:'default'}, {durability:'strict'}, {durability:'relaxed'}]){
+   const tx=db.transaction('s','readwrite',option),done=finished(tx);tx.objectStore('s').put('saved',1);await done;
+   expect(tx.durability).toBe(option?.durability??'default');
+  }
+  for(const option of [1,'strict',{durability:null},{durability:'invalid'}])expect(()=>db.transaction('s','readwrite',option)).toThrow(TypeError);
+  const cause={custom:true};let caught;try{db.transaction('s','readwrite',{get durability(){throw cause}})}catch(error){caught=error}expect(caught).toBe(cause);
+ }finally{f.close();}
+},15000);
