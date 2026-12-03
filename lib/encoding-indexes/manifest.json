@@ -1,0 +1,215 @@
+{
+  "revision": "2c3853e461afd718be198772170d024e427aee21",
+  "source": "https://github.com/whatwg/encoding",
+  "sourceSHA256": {
+    "indexes.json": "b7c8961095f0b4cae8f4a16a5011e7c84047a60c1277e28ee8df9e56074ee509",
+    "LICENSE": "85dc6f5ccb57a6fe8c33d158f9fc8fc7ee5655a5d3db2cdd131c6a3d0f48a864"
+  },
+  "format": "Little-endian uint32 pairs: code point, encoder pointer; sorted by code point. gb18030-ranges uses range-start code point, range-start pointer.",
+  "files": {
+    "big5": {
+      "offset": 0,
+      "entries": 14653,
+      "bytes": 117224,
+      "sha256": "e7869dca6a365083b1cc5fe58617f67b2f04a35cd43049f9d097b200af569da3"
+    },
+    "euc-kr": {
+      "offset": 117224,
+      "entries": 17048,
+      "bytes": 136384,
+      "sha256": "0af93f2a9e564668d695332b7ba65b7feb99169e8a8f27058de54252f08934d7"
+    },
+    "gb18030": {
+      "offset": 253608,
+      "entries": 23939,
+      "bytes": 191512,
+      "sha256": "7fca211003fac05bb1575708df136240910c288cc89f2e5c676453b40bd9c4b8"
+    },
+    "gb18030-ranges": {
+      "offset": 445120,
+      "entries": 207,
+      "bytes": 1656,
+      "sha256": "a5a015ce32bf87b24109116e9cc0bad29674e3abdc869824f1bd943eb66278ba"
+    },
+    "jis0208": {
+      "offset": 446776,
+      "entries": 7326,
+      "bytes": 58608,
+      "sha256": "1b4bc58d05ec524ac33148b33e950ac400ac1918776a62844a84372e5178ae45"
+    },
+    "ibm866": {
+      "offset": 505384,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "7d86706e3fe9c8c297f3dd5c6eac8d30ec0162795e3b65bc6dc428b0459ef52d"
+    },
+    "iso-2022-jp-katakana": {
+      "offset": 506408,
+      "entries": 63,
+      "bytes": 504,
+      "sha256": "8b19ef96248d717aa6c602bea044f3e452c9568b58ae805a7702df27863fa377"
+    },
+    "iso-8859-2": {
+      "offset": 506912,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "f54bc5b69bcf27097cb15d5118937dff31d545e6ca956e12760442226a43a871"
+    },
+    "iso-8859-3": {
+      "offset": 507936,
+      "entries": 121,
+      "bytes": 968,
+      "sha256": "6c5d691041e86d53cdf375947b6b7b7b6e9019f5c6c417ee37186d313fdba72d"
+    },
+    "iso-8859-4": {
+      "offset": 508904,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "db63abf6b6d4244ab4a261047e5e8d176d75647c7e2537a5ca973167529ddc98"
+    },
+    "iso-8859-5": {
+      "offset": 509928,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "cf4aec2f3e7fea06b58197bc912cbbe7e3c9f76c260196ad8c9b4a0ab1a2e674"
+    },
+    "iso-8859-6": {
+      "offset": 510952,
+      "entries": 83,
+      "bytes": 664,
+      "sha256": "381df0d333b51b4d3a91d6e1284705c76c4cb8200ddb0bd1795b26bb1f652338"
+    },
+    "iso-8859-7": {
+      "offset": 511616,
+      "entries": 125,
+      "bytes": 1000,
+      "sha256": "3fd58618d3eb419ea65e6e20e866e96c94e004ac476a99038ca1474d57ddbf9f"
+    },
+    "iso-8859-8": {
+      "offset": 512616,
+      "entries": 92,
+      "bytes": 736,
+      "sha256": "e5f849298d80ac3438cdc67f6f92aa8550b0681705f7563aea4806453d3b0be8"
+    },
+    "iso-8859-10": {
+      "offset": 513352,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "2f59988973dffcfc34390a81e4b686d1c2c7f46fc7949670c7024dd1533e0c97"
+    },
+    "iso-8859-13": {
+      "offset": 514376,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "0f3007d59b323bfb7cb15e9390854b37bcf8bdce560a1f1de32cb70415c826f6"
+    },
+    "iso-8859-14": {
+      "offset": 515400,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "523fe25b23c7f3440c7a4d20b06a525ca7260745d8e0361c6f6bd4718301fcda"
+    },
+    "iso-8859-15": {
+      "offset": 516424,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "1a1ffa0ea8368b9a4b20b7ce3308accc9bfc2337778130a9c898137d5874d72b"
+    },
+    "iso-8859-16": {
+      "offset": 517448,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "2641481a41d20b66b7eb6487e3c8d16106511c0cc0a85954b8ae72260658ec44"
+    },
+    "koi8-r": {
+      "offset": 518472,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "18d4342b96ba0f634fc87e7da31d1f01ba4bed7c9cd0ea5a503313fe2fe3dd9b"
+    },
+    "koi8-u": {
+      "offset": 519496,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "18390d9f3c5e13574af37099d94c8d6c6eff34a2e97f3af2b3e457436db15317"
+    },
+    "macintosh": {
+      "offset": 520520,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "81e6ed2f250883cf5a0e33920c0eabcd3b2de7414c8433521b09cb6ebfdd3925"
+    },
+    "windows-874": {
+      "offset": 521544,
+      "entries": 120,
+      "bytes": 960,
+      "sha256": "199b5288126e25aaacd36dd6301fcac3d3688126772158dc4db7c231217e429e"
+    },
+    "windows-1250": {
+      "offset": 522504,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "24dcb09acba817fb9bc55000f1c921e86c1861592c077568879882b5254617e7"
+    },
+    "windows-1251": {
+      "offset": 523528,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "efeaf6cdca05eae22383ea44375a99362e3139ee2c0d2a618a2a1c4b4df5e620"
+    },
+    "windows-1252": {
+      "offset": 524552,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "b608ffe362abc59f200568f2ccfeb9ec57e6d18a886d21278af21038dc00a0c5"
+    },
+    "windows-1253": {
+      "offset": 525576,
+      "entries": 125,
+      "bytes": 1000,
+      "sha256": "3cc2d2abc0834a7cd198a0e65624153b6c3e0d8764bcb8818da83b91466c87aa"
+    },
+    "windows-1254": {
+      "offset": 526576,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "3ae1f20a34802d0c510b07c681c1f6322eff631757b8d73e1873391041c0ab94"
+    },
+    "windows-1255": {
+      "offset": 527600,
+      "entries": 118,
+      "bytes": 944,
+      "sha256": "2ce05bb1d552f97db23c8e9ad3e1e95b80064518e7c35141f4347e54f8911bb5"
+    },
+    "windows-1256": {
+      "offset": 528544,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "b9a2fe401fdb7025b0cf59ccfeccf90865e3d22de19a9a3c442aa99655933261"
+    },
+    "windows-1257": {
+      "offset": 529568,
+      "entries": 126,
+      "bytes": 1008,
+      "sha256": "ba9c3a7bfcd97581e04fe4ab7c516175e0d1d7ec525966ea36378deed037716c"
+    },
+    "windows-1258": {
+      "offset": 530576,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "95431d6107cc337196ff34e6abd306ff9e07e942677d3eabf035787741c4320f"
+    },
+    "x-mac-cyrillic": {
+      "offset": 531600,
+      "entries": 128,
+      "bytes": 1024,
+      "sha256": "554677d7eb5ecbbc2ccf59c5f1727c78975b0a95bcd3dd91f77ced9f06b07b50"
+    },
+    "shift_jis": {
+      "offset": 532624,
+      "entries": 7326,
+      "bytes": 58608,
+      "sha256": "0c6053b13db404c7155250b003959c862c1bc5fef2561203e71094e0c594d859"
+    }
+  }
+}

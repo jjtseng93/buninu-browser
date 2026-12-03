@@ -271,3 +271,15 @@ Lavf/Lavc encoders; FFmpeg itself is not distributed in these fixture files.
 The source asset directory also retains the license files next to the fonts and
 CanvasKit artifacts. Versions and provenance above mirror
 `../buninu-linux/NOTICE.md`; update both records when refreshing these files.
+
+## WHATWG Encoding indexes
+
+The generated tables in `lib/encoding-indexes/` derive from the official
+[WHATWG Encoding Standard](https://encoding.spec.whatwg.org/) repository,
+commit `2c3853e461afd718be198772170d024e427aee21`.
+Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
+The source license provides CC BY 4.0 and BSD 3-Clause for portions incorporated
+into source code; its complete text is retained in `lib/encoding-indexes/LICENSE`.
+`manifest.json` records source and generated-file SHA-256 hashes.
+Regenerate with `bun tools/generate-encoding-indexes.js`.
+The encoder algorithms in `lib/legacy-encoding.js` implement that standard.
