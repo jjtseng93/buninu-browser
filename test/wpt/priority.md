@@ -594,3 +594,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 6 XPath／7 ElementInternals：仍待實作。
 - IndexedDB：正式 page/dedicated worker IPC、SQLite CRUD/index/cursor、opt-in disk persistence、DOMStringList、bulk options/records、schema rename、durability、database enumeration 與多項官方測試已提交。完整 IDL/clone 平台型別、跨程序協調、SharedWorker 以及剩餘 WPT 仍未完成。
 - 以上均不是目標完成宣告，也不是全量 WPT 通過率；不得將單元 assertions、WPT 頁數與 WPT 子測試混算。
+
+### HTML top-level decoding staged independently
+
+- 頂層 HTML response 使用 BOM → HTTP charset → 前 1024 bytes meta prescan → fallback；實際解碼優先 Bun TextDecoder，補 replacement/x-user-defined。selected encoding 傳入 renderer 與 document.characterSet，document encoding WeakMap 抽成共用小模組。
+- 純 decoder、document classification 與真實 createBrowser HTTP navigation 共 11 tests／70 assertions 通過。另以 git checkout-index 實體寫出的固定暫存區副本（無 hardlink）測同組，確認不依賴尚未提交 iframe/form/opaque-origin 修改：/tmp/html-decoding-staged-only.log。
+- iframe 整合測試已獨立為 html-encoding-renderer.test.js，留待對應程式提交；本階段不冒稱獨立完成那 385 項 iframe 重測。

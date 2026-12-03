@@ -5,7 +5,7 @@ const bytes = (text) => new TextEncoder().encode(text);
 const show = (url, contentType, body) => displayDocument({ url, contentType, body: typeof body === "string" ? bytes(body) : body });
 
 test("HTML stays itself, decoded with its charset", () => {
-  expect(show("https://x.test/", "text/html; charset=utf-8", "<p>hi</p>")).toEqual({ source: "<p>hi</p>", contentType: "text/html; charset=utf-8" });
+  expect(show("https://x.test/", "text/html; charset=utf-8", "<p>hi</p>")).toEqual({ source: "<p>hi</p>", contentType: "text/html; charset=utf-8", encoding: "utf-8" });
   const big5 = new Uint8Array([0x3c, 0x70, 0x3e, 0xa4, 0xa4, 0xa4, 0xe5]);
   expect(show("https://x.test/", "text/html; charset=big5", big5).source).toBe("<p>中文");
   // No type: HTML-looking bytes are HTML.
