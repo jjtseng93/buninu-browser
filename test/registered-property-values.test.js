@@ -31,7 +31,7 @@ test('registered literal, color and string lists validate whole alternatives',()
   expect(value('foo | <color>#','red, blue')).toBe('rgb(255, 0, 0), rgb(0, 0, 255)');
   expect(value('Foo | <custom-ident>','bar')).toBe('bar');
   expect(value('Foo','foo')).toBeNull();
-  expect(value('<string>+',`'foo' "bar"`)).toBe(`'foo' "bar"`);
+  expect(value('<string>+',`'foo' "bar"`)).toBe(`"foo" "bar"`);
   expect(value('<integer>+ | <percentage>+','1 1%')).toBeNull();
   for (const input of ['inherit','default','foo initial bar']) expect(value('<custom-ident>+',input)).toBeNull();
   expect(value('*','')).toBe('');
