@@ -66,3 +66,30 @@ test('closing a renderer releases its IndexedDB connection and unblocks another 
   expect(value).toEqual({version:2});
  }finally{first.close();second.close();}
 },30000);
+
+test('blob worker shares IndexedDB with the page and can append writes in microtasks',async()=>{
+ const renderer=new RendererHost({timeout:20000}),name='worker-'+crypto.randomUUID();
+ try{
+  const source=`const r=indexedDB.open(${JSON.stringify(name)});r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>postMessage({error:r.error.name});r.onsuccess=()=>{const tx=r.result.transaction('s','readwrite'),s=tx.objectStore('s');tx.onabort=()=>postMessage({error:tx.error?.name});tx.oncomplete=()=>postMessage({done:true});Promise.resolve().then(()=>{s.add('one',1).onsuccess=()=>Promise.resolve().then(()=>s.add('two',2));});};`;
+  await load(renderer,`const w=new Worker(URL.createObjectURL(new Blob([${JSON.stringify(source)}])));w.onerror=e=>globalThis.result={workerError:e.message};w.onmessage=e=>{if(e.data.error){globalThis.result=e.data;return;}w.terminate();const r=indexedDB.open(${JSON.stringify(name)});r.onsuccess=()=>{const q=r.result.transaction('s').objectStore('s').getAll();q.onsuccess=()=>globalThis.result={values:q.result};};};`);
+  expect(await outcome(renderer)).toEqual({values:['one','two']});
+ }finally{renderer.close();}
+},30000);
+
+test('terminating a worker releases its connection and unblocks a page upgrade',async()=>{
+ const renderer=new RendererHost({timeout:20000}),name='worker-close-'+crypto.randomUUID();
+ try{
+  const source=`const r=indexedDB.open(${JSON.stringify(name)});r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>{self.db=r.result;postMessage('ready');};`;
+  await load(renderer,`const w=new Worker(URL.createObjectURL(new Blob([${JSON.stringify(source)}])));w.onerror=e=>globalThis.result={error:e.message};w.onmessage=()=>{const r=indexedDB.open(${JSON.stringify(name)},2);r.onblocked=()=>w.terminate();r.onerror=()=>globalThis.result={error:r.error.name};r.onsuccess=()=>globalThis.result={version:r.result.version};};`);
+  expect(await outcome(renderer)).toEqual({version:2});
+ }finally{renderer.close();}
+},30000);
+
+test('data URL worker cannot acquire its creator IndexedDB origin',async()=>{
+ const renderer=new RendererHost({timeout:20000});
+ try{
+  const source=`try{indexedDB.open('not-allowed');postMessage({error:'did not throw'});}catch(e){postMessage({name:e.name});}`;
+  await load(renderer,`const w=new Worker(${JSON.stringify('data:text/javascript,'+encodeURIComponent(source))});w.onmessage=e=>globalThis.result=e.data;w.onerror=e=>globalThis.result={error:e.message};`);
+  expect(await outcome(renderer)).toEqual({name:'SecurityError'});
+ }finally{renderer.close();}
+},30000);
