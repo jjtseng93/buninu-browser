@@ -1,0 +1,76 @@
+import {test,expect} from 'bun:test';
+import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
+import {BindingRealm,eventConstructors,eventTargetConstructor} from '../lib/renderer/bindings.js';
+import {IDBStorageService} from '../lib/indexeddb/storage-service.js';
+import {IDBHostEndpoint} from '../lib/indexeddb/host-endpoint.js';
+import {createIDBPageAPI} from '../lib/indexeddb/page-api.js';
+function setup(){
+ const {window}=parseHTMLDocument('<!doctype html><body>'),service=new IDBStorageService();let targets,api;
+ const global={TypeError,DOMException};
+ const realm=new BindingRealm(window,{pageGlobal:()=>global,targetOf:real=>targets.targetOf(real),call:(fn,self,args)=>{try{return Reflect.apply(fn,self,args);}catch{}}});
+ realm.inputValueIntrinsics=global;targets=eventTargetConstructor(realm);const {Event}=eventConstructors(realm);
+ const endpoint=new IDBHostEndpoint(service.bind({origin:'https://idb.test'}),event=>api.receive(structuredClone(event)));
+ api=createIDBPageAPI({targets,Event,rpc:message=>endpoint.handle(structuredClone(message)),queueTask:fn=>setTimeout(fn,0),taskCleanup:fn=>queueMicrotask(fn),global:()=>global});
+ return {...api,close(){api.dispose();endpoint.close();service.close();window.happyDOM.close();}};
+}
+const result=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+const finished=tx=>new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error??new Error('aborted'));});
+test('page API opens, upgrades, writes, reopens and reads actual SQLite data through the endpoint',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('db');let upgradeStore;
+  open.onupgradeneeded=()=>{upgradeStore=open.result.createObjectStore('data',{keyPath:'id',autoIncrement:true});upgradeStore.add({text:'hello'});};
+  const db=await result(open);expect(db.name).toBe('db');expect(db.version).toBe(1);expect([...db.objectStoreNames]).toEqual(['data']);
+  const tx=db.transaction('data'),done=finished(tx);expect(await result(tx.objectStore('data').get(1))).toEqual({text:'hello',id:1});await done;
+  db.close();const second=await result(f.indexedDB.open('db'));
+  const write=second.transaction('data','readwrite'),written=finished(write);expect(await result(write.objectStore('data').put({id:1,text:'updated'}))).toBe(1);await written;
+  const read=second.transaction('data'),readDone=finished(read);expect(await result(read.objectStore('data').getAll())).toEqual([{id:1,text:'updated'}]);await readDone;
+ }finally{f.close();}
+},15000);
+test('database error cancellation preserves writes while uncanceled request errors roll them back',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('db');open.onupgradeneeded=()=>open.result.createObjectStore('data');const db=await result(open);
+  for(const canceled of [false,true]){
+   db.onerror=event=>{if(canceled)event.preventDefault();};
+   const tx=db.transaction('data','readwrite'),store=tx.objectStore('data');
+   const complete=new Promise(resolve=>{tx.oncomplete=()=>resolve('complete');tx.onabort=()=>resolve('abort');});
+   store.add('one',1);store.add('duplicate',1);store.add('two',2);
+   expect(await complete).toBe(canceled?'complete':'abort');
+   const read=db.transaction('data'),done=finished(read);expect(await result(read.objectStore('data').count())).toBe(canceled?2:0);await done;
+  }
+ }finally{f.close();}
+},15000);
+test('open closed in upgrade reports AbortError after the transaction completes and retains schema',async()=>{
+ const f=setup();const events=[];
+ try{
+  const open=f.indexedDB.open('closed');
+  open.onupgradeneeded=()=>{open.result.createObjectStore('saved');open.transaction.oncomplete=()=>events.push('complete');open.result.close();};
+  await expect(result(open)).rejects.toMatchObject({name:'AbortError'});expect(events).toEqual(['complete']);
+  const db=await result(f.indexedDB.open('closed'));expect([...db.objectStoreNames]).toEqual(['saved']);
+ }finally{f.close();}
+},15000);
+
+test('aborted upgrade restores page metadata and the stored version before later reopen',async()=>{
+ const f=setup();let captured;
+ try{
+  const first=f.indexedDB.open('db');first.onupgradeneeded=()=>first.result.createObjectStore('original');const db=await result(first);db.close();
+  const upgrade=f.indexedDB.open('db',2);
+  upgrade.onupgradeneeded=()=>{captured=upgrade.result;captured.createObjectStore('temporary');captured.deleteObjectStore('original');upgrade.transaction.abort();expect(captured.version).toBe(1);expect([...captured.objectStoreNames]).toEqual(['original']);expect([...upgrade.transaction.objectStoreNames]).toEqual(['original']);};
+  await expect(result(upgrade)).rejects.toMatchObject({name:'AbortError'});
+  expect(captured.version).toBe(1);expect([...captured.objectStoreNames]).toEqual(['original']);
+  expect(()=>captured.transaction('original')).toThrow();
+  const reopened=await result(f.indexedDB.open('db'));expect(reopened.version).toBe(1);expect([...reopened.objectStoreNames]).toEqual(['original']);
+ }finally{f.close();}
+},15000);
+
+test('success callbacks can enqueue another request before automatic transaction commit',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('db');open.onupgradeneeded=()=>open.result.createObjectStore('data');const db=await result(open);
+  const tx=db.transaction('data','readwrite'),done=finished(tx),store=tx.objectStore('data'),seen=[];
+  store.add('a',1).onsuccess=()=>{seen.push(1);store.add('b',2).onsuccess=()=>seen.push(2);};
+  await done;expect(seen).toEqual([1,2]);expect(()=>store.add('c',3)).toThrow(expect.objectContaining({name:'TransactionInactiveError'}));
+  const read=db.transaction('data'),readDone=finished(read);expect(await result(read.objectStore('data').getAll())).toEqual(['a','b']);await readDone;
+ }finally{f.close();}
+},15000);
