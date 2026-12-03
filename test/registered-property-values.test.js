@@ -38,3 +38,14 @@ test('registered literal, color and string lists validate whole alternatives',()
   expect(value('*','"var(--foo)"')).toBe('"var(--foo)"');
   expect(value('*','foo;bar')).toBeNull();
 });
+
+test('registered mixed lengths retain a symbolic percentage and URLs resolve against their document',()=>{
+  expect(value('<length-percentage>','calc(1in + 10% + 4px)')).toBe('calc(10% + 100px)');
+  expect(value('<length-percentage>','calc((1px + 2%) * 2)')).toBe('calc(4% + 2px)');
+  expect(value('<length-percentage>','calc(-11px + 10.4%)')).toBe('calc(10.4% - 11px)');
+  expect(value('<length-percentage>','calc(2 * calc(1in + 10%))')).toBe('calc(20% + 192px)');
+  expect(value('<length-percentage>','calc(1px + 2s)')).toBeNull();
+  expect(value('<length-percentage>','calc(1px + 2)')).toBeNull();
+  expect(value('<length-percentage>','calc(1px + 2% * 3px)')).toBeNull();
+  expect(value('<url>','url(a)',{baseURL:'https://example.test/dir/page'})).toBe('url("https://example.test/dir/a")');
+});
