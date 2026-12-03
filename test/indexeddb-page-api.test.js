@@ -211,3 +211,34 @@ test('bulk dictionaries and branded records support reverse unique scans and nat
   await done;
  }finally{f.close();}
 },15000);
+
+test('schema renames preserve handle identity and data, reject collisions, and roll back synchronously',async()=>{
+ const f=setup();let store,index;
+ try{
+  const open=f.indexedDB.open('rename');
+  open.onupgradeneeded=()=>{
+   store=open.result.createObjectStore('old');index=store.createIndex('old-index','tag');
+   store.put({tag:'a'},1);store.name='new';index.name='new-index';
+   expect(open.transaction.objectStore('new')).toBe(store);expect(store.index('new-index')).toBe(index);
+   open.result.createObjectStore('occupied');store.createIndex('occupied','tag');
+   expect(()=>{store.name='occupied'}).toThrow(expect.objectContaining({name:'ConstraintError'}));
+   expect(()=>{index.name='occupied'}).toThrow(expect.objectContaining({name:'ConstraintError'}));
+  };
+  const db=await result(open);expect([...db.objectStoreNames]).toEqual(['new','occupied']);
+  const read=db.transaction('new'),done=finished(read),s=read.objectStore('new');
+  expect(()=>{s.name='other'}).toThrow(expect.objectContaining({name:'InvalidStateError'}));
+  expect(await result(s.index('new-index').get('a'))).toEqual({tag:'a'});await done;db.close();
+  const upgrade=f.indexedDB.open('rename',2);
+  upgrade.onupgradeneeded=()=>{
+   store=upgrade.transaction.objectStore('new');index=store.index('new-index');
+   store.name='again';index.name='again-index';
+   const temporary=upgrade.result.createObjectStore('temporary'),tempIndex=temporary.createIndex('temporary-index','tag');
+   upgrade.result.deleteObjectStore('temporary');upgrade.transaction.abort();
+   expect([...temporary.indexNames]).toEqual([]);expect(tempIndex.name).toBe('temporary-index');
+   expect(store.name).toBe('new');expect(index.name).toBe('new-index');
+   expect([...upgrade.result.objectStoreNames]).toEqual(['new','occupied']);
+  };
+  await expect(result(upgrade)).rejects.toMatchObject({name:'AbortError'});
+  const reopened=await result(f.indexedDB.open('rename'));expect(reopened.version).toBe(1);expect([...reopened.objectStoreNames]).toEqual(['new','occupied']);
+ }finally{f.close();}
+},15000);
