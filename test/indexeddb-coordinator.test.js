@@ -71,3 +71,15 @@ test('disconnect releases a versionchange notification whose transport never ack
   const connection=await pending;expect(connection.version).toBe(2);connection.close();
  }finally{coordinator.close();}
 });
+
+test('close during upgrade preserves completed schema but fails the open request',async()=>{
+ const store=new SQLiteIDBStore(),coordinator=new IDBDatabaseCoordinator(store);let closed;
+ try{
+  await expect(coordinator.open({upgrade:async({transaction,connection})=>{
+   await transaction.request('createStore','created');closed=connection;connection.close();
+  }})).rejects.toMatchObject({name:'AbortError'});
+  expect(store.version).toBe('1');expect(store.stores()).toHaveLength(1);
+  expect(()=>closed.transaction([store.stores()[0].id])).toThrow();
+  const reopened=await coordinator.open();expect(reopened.version).toBe(1);expect(reopened.schema()[0].name).toBe('created');reopened.close();
+ }finally{coordinator.close();}
+});
