@@ -614,3 +614,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - opaque iframe 的 fetch/XHR/WebSocket/subresource 傳遞降權來源，cookie 與跨來源 document 存取受限。
 - 暫存區實體副本 `.wpt-iframe-staged-2044`：新增 5/5 測試、34 斷言；既有 iframe/srcdoc/sandbox/lifetime/XML/disconnect 30/30 測試、102 斷言。
 - 此提交不包含仍在工作樹中的表單／URL 編碼與 plaintext parser 整合；385 項舊編碼 WPT 的既有記錄不等於這次重新跑完整 WPT。
+
+### URL 舊編碼整合與完整測試追蹤（2026-12-04）
+
+- reflected URL 與 hyperlink query 使用文件編碼；path/fragment 維持 URL 原有 UTF-8 行為，UTF-8 文件沿用原生快速路徑。
+- Linux renderer 在 seccomp 前只開啟唯讀索引 fd，資料表仍按需讀取，不預先載入所有映射。
+- 暫存區實體副本 `.wpt-url-staged-2057`：encoder/URL 6/6 測試、27 斷言；document base/cache 9/9、41 斷言。
+- 前一輪固定副本完整測試 `/tmp/wpt-encoding-staged-full.log`：2875 pass / 39 skip / 12 fail，724.06 秒。12 項在同一固定副本逐項重跑全部通過，每項確實執行一個測試；記錄 `/tmp/wpt-encoding-retry-results.json`。平行失敗根因尚未確認，不能將原完整執行標示為全綠。
