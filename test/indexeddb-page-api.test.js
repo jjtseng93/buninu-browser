@@ -187,3 +187,27 @@ test('object store key reads preserve order, ranges, limits and count conversion
   await done;
  }finally{f.close();}
 },15000);
+
+test('bulk dictionaries and branded records support reverse unique scans and native key objects',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('bulk');
+  open.onupgradeneeded=()=>{const s=open.result.createObjectStore('s');s.createIndex('group','group');s.put({group:'a'},1);s.put({group:'a'},2);s.put({group:'b'},3);};
+  const db=await result(open),tx=db.transaction('s'),done=finished(tx),s=tx.objectStore('s'),i=s.index('group'),seen=[];
+  const options={get count(){seen.push('count');return 2},get direction(){seen.push('direction');return 'prev'},get query(){seen.push('query');return undefined}};
+  const keys=s.getAllKeys(options,1);
+  expect(seen).toEqual(['count','direction','query']);
+  expect(()=>s.getAllKeys({direction:'bad'})).toThrow(TypeError);
+  expect(()=>s.getAllRecords(1)).toThrow(TypeError);
+  expect(()=>s.getAllKeys({},-1)).toThrow(TypeError);
+  const reads=[keys,i.getAllKeys({direction:'prevunique'}),i.getAllRecords({direction:'prevunique'}),s.getAllKeys(new Date(0)),s.getAllKeys([1]),s.getAllKeys(new Uint8Array([1]))];
+  const [keyResult,unique,records,...empty]=await Promise.all(reads.map(result));
+  expect(keyResult).toEqual([3,2]);expect(unique).toEqual([3,1]);expect(empty).toEqual([[],[],[]]);
+  expect(records.map(r=>[r.key,r.primaryKey,r.value])).toEqual([['b',3,{group:'b'}],['a',1,{group:'a'}]]);
+  expect(records[0] instanceof f.interfaces.IDBRecord).toBe(true);
+  expect(records[0].value).toBe(records[0].value);
+  expect(()=>new f.interfaces.IDBRecord()).toThrow(TypeError);
+  expect(()=>Object.getOwnPropertyDescriptor(f.interfaces.IDBRecord.prototype,'key').get.call({})).toThrow(TypeError);
+  await done;
+ }finally{f.close();}
+},15000);
