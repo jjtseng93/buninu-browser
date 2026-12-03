@@ -600,3 +600,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 頂層 HTML response 使用 BOM → HTTP charset → 前 1024 bytes meta prescan → fallback；實際解碼優先 Bun TextDecoder，補 replacement/x-user-defined。selected encoding 傳入 renderer 與 document.characterSet，document encoding WeakMap 抽成共用小模組。
 - 純 decoder、document classification 與真實 createBrowser HTTP navigation 共 11 tests／70 assertions 通過。另以 git checkout-index 實體寫出的固定暫存區副本（無 hardlink）測同組，確認不依賴尚未提交 iframe/form/opaque-origin 修改：/tmp/html-decoding-staged-only.log。
 - iframe 整合測試已獨立為 html-encoding-renderer.test.js，留待對應程式提交；本階段不冒稱獨立完成那 385 項 iframe 重測。
+
+### Classic worker sloppy/strict evaluation
+
+- worker/importScripts 根據 rewriteClassicScript 的 parsed/strict 結果，同時選擇 SES __sloppyCode__ 與 sloppyGlobalsMode；原本一律 strict 使合法 sloppy 參數名 arguments 失敗。加強測試另發現 strict 未宣告變數賦值仍被 sloppyGlobalsMode 接受，亦已修正 worker 路徑。
+- 乾淨副本相同測試修前失敗（SyntaxError／收不到 worker 訊息，/tmp/worker-classic-before.log），修後 1 test／2 assertions 通過（/tmp/worker-classic-staged-after.log）。工作樹 worker/importScripts/transfers 三項 5 assertions 通過，改寫層 22 tests／133 assertions 通過（/tmp/worker-classic-fixed.log、/tmp/worker-rewrite-regression.log）。測試包含明確 strict 語法與 runtime 拒絕、process/Bun 不可見。
+- 頁面 compartment 也有 sloppyGlobalsMode:true 路徑；尚需另驗證 strict 頁面是否同樣存在未宣告賦值缺口，不能由此次 worker 修正外推已解決。

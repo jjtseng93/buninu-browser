@@ -196,6 +196,24 @@ test('TextDecoder errors belong to the page realm and preserve conversion except
   })()`)).toBe(true);
 });
 
+test('classic worker imports preserve sloppy bindings without weakening explicit strict scripts', async () => {
+  scripts.set('https://page.test/sloppy-worker.js', `
+    importScripts('/sloppy-import.js');
+    let strictRejected = false;
+    try { importScripts('/strict-import.js'); } catch { strictRejected = true; }
+    let strictRuntimeRejected = false;
+    try { importScripts('/strict-runtime-import.js'); } catch { strictRuntimeRejected = true; }
+    postMessage([answer(7), strictRejected, strictRuntimeRejected, typeof process, typeof Bun]);
+  `);
+  scripts.set('https://page.test/sloppy-import.js', 'function answer(arguments) { return arguments; }');
+  scripts.set('https://page.test/strict-import.js', '"use strict"; function invalid(arguments) {}');
+  scripts.set('https://page.test/strict-runtime-import.js', '"use strict"; undeclaredWorkerVariable = 1;');
+  await load(`<script>var workerSloppy = null; var w = new Worker('/sloppy-worker.js');
+    w.onmessage = e => { workerSloppy = e.data; w.terminate(); };</script>`);
+  expect(await waitFor('workerSloppy !== null', 3000)).toBe(true);
+  expect(await evaluate('workerSloppy')).toEqual([7,true,true,'undefined','undefined']);
+});
+
 test('workers decode text using their own encoding interface', async () => {
   scripts.set('https://page.test/encoding-worker.js', `
     const result = {text: new TextDecoder().decode(new Uint8Array([65]))};
