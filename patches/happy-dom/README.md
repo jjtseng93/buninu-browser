@@ -118,3 +118,15 @@ a parent's following sibling before a matching nested child, fabricate sibling
 positions, duplicate results or leave an Element query's subtree. Existing
 compound/descendant-only paths are unchanged. Native dependency registration
 remains shared with matches(). Focused checks: `bun test test/selector-query-order.test.js`.
+
+### 0022 — Scoped custom-element registry associations
+
+Private registry identity selects native element construction, parser creation,
+cloning and upgrade callbacks. Waiting/null shadow roots remain unupgraded until
+initialize() associates them. Existing upgraded elements retain their definition
+for lifecycle callbacks after adoption. The page-facing implementation lives in
+lib/renderer/custom-element-registry.js and the private association/construction
+helpers; the patch does not expose native registry maps or symbols.
+
+Written independently with Chromium BSD behavior as a reference; Happy DOM
+source changes remain under its existing MIT license. No new dependencies.

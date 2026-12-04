@@ -41,7 +41,7 @@
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | 原定816項已有分批成功證據：814項歷史結果＋本次GBK／GB18030兩頁；legacy multipart與POST同名target已補。跨context target屬另外導航範圍，不以此延後原編碼項目結案 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
-| 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
+| 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle、scoped custom-element registry 與跨文件 wrapper identity 已補；原清單26/30頁有分批成功證據。完整 AX、驗證 UI、狀態還原及其餘 IDL／reactions 等仍待完成 |
 
 第一批建議依序做 **1 → 2 → 3**，分別重跑對應 WPT，記錄實際新增通過數。
 
@@ -1714,3 +1714,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 將既有 DedicatedWorker 的 compartment、timers、script/import 載入、網路／Blob／XHR／IDB 及清理抽到 `worker-runtime.js`；`workers.js` 保留建構、creator origin、公開 facade、接收 realm、OffscreenCanvas transfer 與存活集合。傳送、錯誤及存活通知仍由引擎提供 callback，不向頁面增加宿主權限。這是後續真正 SharedWorker 的共用基礎，**尚未提供 SharedWorker／ServiceWorker，也沒有新增整頁 WPT 成功數**。
 - 修前保留行為控制 **12 tests／145 斷言** 通過；修後原生 Termux 的 13 檔合計 **71 tests／329 斷言** 通過，涵蓋 startup FIFO、import、transfer、同 URL 載入合併後獨立取消、self.close 的已送訊息、IDB 關閉／升級解除阻塞、origin／seccomp、XHR、OffscreenCanvas 及 callback checkpoint。主 runner 及第一次補跑因預期數目漏算參數化案例而停，實際測試皆成功；保留原 failed 紀錄、核對原測試數量後只補跑未執行項目，並非重跑成綠。正式新增測試另驗證 **3/3、12 斷言**。
 - 16 個新 renderer 的 ABBA／BAAB 交錯量測，Dedicated 訊息批次外部 wall 中位數 **+1.25%**、總量 **+1.82%**，CPU 中位數不變、總量 **−4.44%**；MessagePort wall 中位數 **−1.43%**、總量 **−1.12%**，CPU 不變。各批約 10–12ms，CPU tick 精度 10ms，沒有一致的 wall／CPU 退步，亦不聲稱加速。原始結果與來源 hash 在 `../wpt-run/shared-worker-runtime-v6-20261205/`、兩個 `shared-worker-runtime-supplement*-20261205/` 及 `shared-worker-runtime-perf-20261205/`。
+
+### Scoped custom-element registry 與跨文件 identity（2026-12-05）
+
+- 提供真正可建構的 `CustomElementRegistry`、scoped `define`／`upgrade`／`initialize`，接上 createElement、attachShadow、HTML parser、clone／adoption、lifecycle 與 `:defined`。明確的 null registry 保留等待狀態，不與預設 global registry 混同；一般 global 元素不新增逐元素 registry 紀錄。跨同源文件保留同一 custom wrapper，避免遺失 private fields、expandos 與建構身分；opaque frame 的存取檢查仍保留。
+- Registry 不可 structured-clone／IDB 儲存：優先使用 Bun 原生 `markAsUncloneable`，第一次建立時以私有物件實測能力，舊 Bun 缺少／stub／拋錯時退回 Proxy；IDB 使用既有私有品牌拒絕，不先讀作者 expando。原型替換、跨 realm、subclass 與失敗 transfer 不會繞過；沒有新增依賴或宿主權限。
+- 初始 v2 的本機控制24項、相鄰75項通過；官方 upgrade **0/5→5/5**、define **0/3→3/3**、Construct **0/3→3/3**。其中 upgrade 補上原項目7的一頁，原30頁已有 **26頁分批成功證據**。後續 v5 修正真實 clone 缺口後，16項／97斷言及 Construct 3/3通過；正式6個測試檔再驗證 **30/30、127斷言**。這是分階段證據，不宣稱三頁官方在最終版同次重跑。
+- v2 普通DOM量測 create總wall約+1.7%、CPU−0.4%，innerHTML總wall約−8.1%；後續 Proxy 版本導致 registry 查詢明顯變慢，故未採用。v5 原生標記相對v2四個新renderer交錯：scoped get頁面中位數−1.3%、global get−9.9%、scoped create−1.8%；registry建立約+3.3%（含新增不可複製標記），CPU中位數不變、總量+13.3%，批次僅約11ms且tick精度10ms。沒有聲稱所有操作加速；避免將不可複製檢查加在每次查詢。來源、錯誤版本與全部raw保留於 `../wpt-run/scoped-custom-element-registry-v2-20261205/` 至 `scoped-custom-element-registry-v5-20261205/`。

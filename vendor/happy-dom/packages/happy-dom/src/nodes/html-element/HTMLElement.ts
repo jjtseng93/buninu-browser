@@ -1,3 +1,4 @@
+import {registryForNode} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import Element from '../element/Element.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import CSSStyleDeclaration from '../../css/declaration/CSSStyleDeclaration.js';
@@ -1017,12 +1018,12 @@ export default class HTMLElement extends Element {
 	public override [PropertySymbol.connectedToDocument](): void {
 		const window = this[PropertySymbol.window];
 		const localName = this[PropertySymbol.localName]!;
-		const allCallbacks = window.customElements[PropertySymbol.callbacks];
+		const allCallbacks = registryForNode(this)?.[PropertySymbol.callbacks];
 
 		// This element can potentially be a custom element that has not been defined yet
 		// Therefore we need to register a callback for when it is defined in CustomElementRegistry and replace it with the registered element (see #404)
 		if (this.constructor === window.HTMLElement && localName.includes('-') && allCallbacks) {
-			if (window.customElements.get(localName)) {
+			if (registryForNode(this)?.get(localName)) {
 				this[PropertySymbol.onCustomElementConnected]();
 			} else if (!this[PropertySymbol.customElementDefineCallback]) {
 				const callback = this[PropertySymbol.onCustomElementConnected].bind(this);
@@ -1045,7 +1046,7 @@ export default class HTMLElement extends Element {
 	public override [PropertySymbol.disconnectedFromDocument](): void {
 		const window = this[PropertySymbol.window];
 		const localName = this[PropertySymbol.localName]!;
-		const allCallbacks = window.customElements[PropertySymbol.callbacks];
+		const allCallbacks = registryForNode(this)?.[PropertySymbol.callbacks];
 
 		// This element can potentially be a custom element that has not been defined yet
 		// Therefore we need to register a callback for when it is defined in CustomElementRegistry and replace it with the registered element (see #404)
@@ -1116,7 +1117,7 @@ export default class HTMLElement extends Element {
 
 		const window = this[PropertySymbol.window];
 		const localName = this[PropertySymbol.localName]!;
-		const definition = window.customElements[PropertySymbol.registry]?.get(localName);
+		const definition = registryForNode(this)?.[PropertySymbol.registry]?.get(localName);
 
 		if (!definition) {
 			return;
@@ -1128,13 +1129,14 @@ export default class HTMLElement extends Element {
 		Object.setPrototypeOf(this, definition.elementClass.prototype);
 
 		// NodeFactory.upgradeTarget causes Element.constructor() to return this element
+		const previousTarget = definition.elementClass[PropertySymbol.customElementUpgradeTarget];
 		definition.elementClass[PropertySymbol.customElementUpgradeTarget] = this;
 
 		// Call the constructor of the custom element class, which will run with `this` set to the existing element when super() is called
 		try {
 			new definition.elementClass();
 		} finally {
-			definition.elementClass[PropertySymbol.customElementUpgradeTarget] = null;
+			definition.elementClass[PropertySymbol.customElementUpgradeTarget] = previousTarget;
 		}
 
 		this[PropertySymbol.customElementDefineCallback] = null;

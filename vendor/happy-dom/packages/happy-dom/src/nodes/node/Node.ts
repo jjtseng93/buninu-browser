@@ -1,3 +1,4 @@
+import {copyRegistryAssignment} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import EventTarget from '../../event/EventTarget.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import type Document from '../document/Document.js';
@@ -478,6 +479,7 @@ export default class Node extends EventTarget {
 		// Window-bound constructors default to the live document, including when
 		// cloning a node in an inert template contents document.
 		clone[PropertySymbol.ownerDocument] = this[PropertySymbol.ownerDocument];
+		copyRegistryAssignment(this, clone);
 
 		// Document has childNodes directly when it is created
 		// We need to remove them

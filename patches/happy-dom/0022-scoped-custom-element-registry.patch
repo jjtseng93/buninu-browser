@@ -1,0 +1,239 @@
+--- a/vendor/happy-dom/packages/happy-dom/src/custom-element/CustomElementReactionStack.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/custom-element/CustomElementReactionStack.ts
+@@ -1,3 +1,4 @@
++import {nativeCustomElementDefinition} from '../../../../../../lib/happy-dom/custom-element-registry-state.js';
+ import type BrowserWindow from '../window/BrowserWindow.js';
+ import * as PropertySymbol from '../PropertySymbol.js';
+ import WindowBrowserContext from '../window/WindowBrowserContext.js';
+@@ -31,18 +32,15 @@
+ 	 */
+ 	public enqueueReaction(element: Element, callbackName: string, args?: any[]): void {
+ 		// If a polyfill is used, [PropertySymbol.registry] may be undefined
+-		const definition = this.window.customElements[PropertySymbol.registry]?.get(element.localName);
++		const definition = nativeCustomElementDefinition(element);
+ 
+ 		if (!definition) {
+ 			return;
+ 		}
+ 
+-		// We need to make sure that the element has been upgraded, otherwise we should not invoke the callback.
+-		// If the element is not connected to the main document, we should not invoke the callback.
+-		if (
+-			!(element instanceof definition.elementClass) ||
+-			element[PropertySymbol.ownerDocument] !== this.window.document
+-		) {
++		// Callback ownership follows the actual definition even after adoption.
++		// A scoped definition may also create elements in another document.
++		if (!(element instanceof definition.elementClass)) {
+ 			return;
+ 		}
+ 
+--- a/vendor/happy-dom/packages/happy-dom/src/html-parser/HTMLParser.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/html-parser/HTMLParser.ts
+@@ -1,3 +1,4 @@
++import {registryForNode, registryForDocument, creationOptionsForRegistry, hasRegistryAssignment} from '../../../../../../lib/happy-dom/custom-element-registry-state.js';
+ import type Document from '../nodes/document/Document.js';
+ import * as PropertySymbol from '../PropertySymbol.js';
+ import NamespaceURI from '../config/NamespaceURI.js';
+@@ -970,19 +971,27 @@
+ 	 */
+ 	private getStartTagElement(tagName: string): Element | null {
+ 		const lowerTagName = StringUtility.asciiLowerCase(tagName);
++		const parent = this.currentNode!;
++		const context = parent instanceof this.window.HTMLTemplateElement ? parent.content : parent;
++		const document = parent instanceof this.window.HTMLTemplateElement
++			? parent.content.ownerDocument : parent[PropertySymbol.ownerDocument] ?? this.rootDocument!;
++		const selectedRegistry = registryForNode(context);
++		const registryOptions = selectedRegistry === registryForDocument(document)
++			&& !(selectedRegistry === null && hasRegistryAssignment(context))
++			? undefined : creationOptionsForRegistry(selectedRegistry);
+ 
+ 		// NamespaceURI is inherited from the parent element.
+ 		const namespaceURI = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+ 
+ 		// NamespaceURI should be SVG when the tag name is "svg" (even in XML mode).
+ 		if (lowerTagName === 'svg') {
+-			return this.rootDocument!.createElementNS(NamespaceURI.svg, 'svg');
++			return document.createElementNS(NamespaceURI.svg, 'svg', registryOptions);
+ 		}
+ 
+ 		if (namespaceURI === NamespaceURI.svg) {
+-			return this.rootDocument!.createElementNS(
++			return document.createElementNS(
+ 				NamespaceURI.svg,
+-				SVGElementConfig[lowerTagName]?.localName || tagName
++				SVGElementConfig[lowerTagName]?.localName || tagName, registryOptions
+ 			);
+ 		}
+ 
+@@ -990,14 +999,14 @@
+ 		// (HTML §13.2.6.5). The token elements mi, mo, mn, ms and mtext are text integration
+ 		// points: other than mglyph and malignmark, a start tag inside them is HTML again.
+ 		if (lowerTagName === 'math') {
+-			return this.rootDocument!.createElementNS(NamespaceURI.mathML, 'math');
++			return document.createElementNS(NamespaceURI.mathML, 'math', registryOptions);
+ 		}
+ 
+ 		if (namespaceURI === NamespaceURI.mathML) {
+ 			const parentName = (<Element>this.currentNode)[PropertySymbol.localName];
+ 			const textIntegrationPoint = ['mi', 'mo', 'mn', 'ms', 'mtext'].includes(parentName);
+ 			if (!textIntegrationPoint || lowerTagName === 'mglyph' || lowerTagName === 'malignmark') {
+-				return this.rootDocument!.createElementNS(NamespaceURI.mathML, lowerTagName);
++				return document.createElementNS(NamespaceURI.mathML, lowerTagName, registryOptions);
+ 			}
+ 		}
+ 
+@@ -1030,11 +1039,7 @@
+ 				}
+ 				return this.documentStructure.nodes.body ?? null;
+ 			default:
+-				const parent = this.currentNode!;
+-				const document = parent instanceof this.window.HTMLTemplateElement
+-					? parent.content.ownerDocument
+-					: parent[PropertySymbol.ownerDocument] ?? this.rootDocument!;
+-				return document.createElementNS(NamespaceURI.html, lowerTagName);
++				return document.createElementNS(NamespaceURI.html, lowerTagName, registryOptions);
+ 		}
+ 	}
+ 
+--- a/vendor/happy-dom/packages/happy-dom/src/nodes/document/Document.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/nodes/document/Document.ts
+@@ -1,3 +1,4 @@
++import {registryForCreation, globalRegistryFor, assignRegistry, creationRegistry} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
+ import Element from '../element/Element.js';
+ import * as PropertySymbol from '../../PropertySymbol.js';
+ import type BrowserWindow from '../../window/BrowserWindow.js';
+@@ -1922,6 +1923,8 @@
+ 		options?: { is?: string }
+ 	): Element {
+ 		const window = this[PropertySymbol.window];
++		const selectedRegistry = registryForCreation(this, options);
++		const retainRegistry = selectedRegistry !== globalRegistryFor(this) || options?.[creationRegistry] === null;
+ 
+ 		qualifiedName = String(qualifiedName);
+ 
+@@ -1951,22 +1954,24 @@
+ 				svgElement[PropertySymbol.namespaceURI] = namespaceURI;
+ 				svgElement[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
+ 
++				if (retainRegistry) assignRegistry(svgElement, selectedRegistry);
+ 				return svgElement;
+ 			case NamespaceURI.html:
+ 				// Custom HTML element
+ 				// If a polyfill is used, [PropertySymbol.registry] may be undefined
+-				const customElementDefinition = this[PropertySymbol.defaultView]?.customElements[PropertySymbol.registry]?.get(
++				const customElementDefinition = selectedRegistry?.[PropertySymbol.registry]?.get(
+ 					options && options.is ? String(options.is) : qualifiedName
+ 				);
+ 
+ 				if (customElementDefinition) {
+-					const element = new customElementDefinition.elementClass();
++					const element = new customElementDefinition.elementClass(undefined, this);
+ 					element[PropertySymbol.tagName] = StringUtility.asciiUpperCase(qualifiedName);
+ 					element[PropertySymbol.localName] = localName;
+ 					element[PropertySymbol.prefix] = prefix;
+ 					element[PropertySymbol.namespaceURI] = namespaceURI;
+ 					element[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
+-					return element;
++					if (retainRegistry) assignRegistry(element, selectedRegistry);
++				return element;
+ 				}
+ 
+ 				const elementClass: typeof HTMLElement = HTMLElementConfig[qualifiedName]
+@@ -1983,7 +1988,8 @@
+ 					element[PropertySymbol.namespaceURI] = namespaceURI;
+ 					element[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
+ 
+-					return element;
++					if (retainRegistry) assignRegistry(element, selectedRegistry);
++				return element;
+ 				}
+ 
+ 				// Unknown HTML element (if it has an hyphen in the name, it is a custom element that hasn't been defined yet)
+@@ -1999,6 +2005,7 @@
+ 				unknownElement[PropertySymbol.namespaceURI] = namespaceURI;
+ 				unknownElement[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
+ 
++				if (retainRegistry) assignRegistry(unknownElement, selectedRegistry);
+ 				return unknownElement;
+ 			default:
+ 				const element = NodeFactory.createNode<Element>(this, Element);
+@@ -2009,6 +2016,7 @@
+ 				element[PropertySymbol.namespaceURI] = namespaceURI;
+ 				element[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
+ 
++				if (retainRegistry) assignRegistry(element, selectedRegistry);
+ 				return element;
+ 		}
+ 	}
+--- a/vendor/happy-dom/packages/happy-dom/src/nodes/html-element/HTMLElement.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/nodes/html-element/HTMLElement.ts
+@@ -1,3 +1,4 @@
++import {registryForNode} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
+ import Element from '../element/Element.js';
+ import * as PropertySymbol from '../../PropertySymbol.js';
+ import CSSStyleDeclaration from '../../css/declaration/CSSStyleDeclaration.js';
+@@ -1017,12 +1018,12 @@
+ 	public override [PropertySymbol.connectedToDocument](): void {
+ 		const window = this[PropertySymbol.window];
+ 		const localName = this[PropertySymbol.localName]!;
+-		const allCallbacks = window.customElements[PropertySymbol.callbacks];
++		const allCallbacks = registryForNode(this)?.[PropertySymbol.callbacks];
+ 
+ 		// This element can potentially be a custom element that has not been defined yet
+ 		// Therefore we need to register a callback for when it is defined in CustomElementRegistry and replace it with the registered element (see #404)
+ 		if (this.constructor === window.HTMLElement && localName.includes('-') && allCallbacks) {
+-			if (window.customElements.get(localName)) {
++			if (registryForNode(this)?.get(localName)) {
+ 				this[PropertySymbol.onCustomElementConnected]();
+ 			} else if (!this[PropertySymbol.customElementDefineCallback]) {
+ 				const callback = this[PropertySymbol.onCustomElementConnected].bind(this);
+@@ -1045,7 +1046,7 @@
+ 	public override [PropertySymbol.disconnectedFromDocument](): void {
+ 		const window = this[PropertySymbol.window];
+ 		const localName = this[PropertySymbol.localName]!;
+-		const allCallbacks = window.customElements[PropertySymbol.callbacks];
++		const allCallbacks = registryForNode(this)?.[PropertySymbol.callbacks];
+ 
+ 		// This element can potentially be a custom element that has not been defined yet
+ 		// Therefore we need to register a callback for when it is defined in CustomElementRegistry and replace it with the registered element (see #404)
+@@ -1116,7 +1117,7 @@
+ 
+ 		const window = this[PropertySymbol.window];
+ 		const localName = this[PropertySymbol.localName]!;
+-		const definition = window.customElements[PropertySymbol.registry]?.get(localName);
++		const definition = registryForNode(this)?.[PropertySymbol.registry]?.get(localName);
+ 
+ 		if (!definition) {
+ 			return;
+@@ -1128,13 +1129,14 @@
+ 		Object.setPrototypeOf(this, definition.elementClass.prototype);
+ 
+ 		// NodeFactory.upgradeTarget causes Element.constructor() to return this element
++		const previousTarget = definition.elementClass[PropertySymbol.customElementUpgradeTarget];
+ 		definition.elementClass[PropertySymbol.customElementUpgradeTarget] = this;
+ 
+ 		// Call the constructor of the custom element class, which will run with `this` set to the existing element when super() is called
+ 		try {
+ 			new definition.elementClass();
+ 		} finally {
+-			definition.elementClass[PropertySymbol.customElementUpgradeTarget] = null;
++			definition.elementClass[PropertySymbol.customElementUpgradeTarget] = previousTarget;
+ 		}
+ 
+ 		this[PropertySymbol.customElementDefineCallback] = null;
+--- a/vendor/happy-dom/packages/happy-dom/src/nodes/node/Node.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/nodes/node/Node.ts
+@@ -1,3 +1,4 @@
++import {copyRegistryAssignment} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
+ import EventTarget from '../../event/EventTarget.js';
+ import * as PropertySymbol from '../../PropertySymbol.js';
+ import type Document from '../document/Document.js';
+@@ -478,6 +479,7 @@
+ 		// Window-bound constructors default to the live document, including when
+ 		// cloning a node in an inert template contents document.
+ 		clone[PropertySymbol.ownerDocument] = this[PropertySymbol.ownerDocument];
++		copyRegistryAssignment(this, clone);
+ 
+ 		// Document has childNodes directly when it is created
+ 		// We need to remove them

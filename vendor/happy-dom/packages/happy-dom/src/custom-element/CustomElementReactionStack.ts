@@ -1,3 +1,4 @@
+import {nativeCustomElementDefinition} from '../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import WindowBrowserContext from '../window/WindowBrowserContext.js';
@@ -31,18 +32,15 @@ export default class CustomElementReactionStack {
 	 */
 	public enqueueReaction(element: Element, callbackName: string, args?: any[]): void {
 		// If a polyfill is used, [PropertySymbol.registry] may be undefined
-		const definition = this.window.customElements[PropertySymbol.registry]?.get(element.localName);
+		const definition = nativeCustomElementDefinition(element);
 
 		if (!definition) {
 			return;
 		}
 
-		// We need to make sure that the element has been upgraded, otherwise we should not invoke the callback.
-		// If the element is not connected to the main document, we should not invoke the callback.
-		if (
-			!(element instanceof definition.elementClass) ||
-			element[PropertySymbol.ownerDocument] !== this.window.document
-		) {
+		// Callback ownership follows the actual definition even after adoption.
+		// A scoped definition may also create elements in another document.
+		if (!(element instanceof definition.elementClass)) {
 			return;
 		}
 

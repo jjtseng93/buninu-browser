@@ -1,3 +1,4 @@
+import {registryForCreation, globalRegistryFor, assignRegistry, creationRegistry} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import Element from '../element/Element.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
@@ -1922,6 +1923,8 @@ export default class Document extends Node {
 		options?: { is?: string }
 	): Element {
 		const window = this[PropertySymbol.window];
+		const selectedRegistry = registryForCreation(this, options);
+		const retainRegistry = selectedRegistry !== globalRegistryFor(this) || options?.[creationRegistry] === null;
 
 		qualifiedName = String(qualifiedName);
 
@@ -1951,22 +1954,24 @@ export default class Document extends Node {
 				svgElement[PropertySymbol.namespaceURI] = namespaceURI;
 				svgElement[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
 
+				if (retainRegistry) assignRegistry(svgElement, selectedRegistry);
 				return svgElement;
 			case NamespaceURI.html:
 				// Custom HTML element
 				// If a polyfill is used, [PropertySymbol.registry] may be undefined
-				const customElementDefinition = this[PropertySymbol.defaultView]?.customElements[PropertySymbol.registry]?.get(
+				const customElementDefinition = selectedRegistry?.[PropertySymbol.registry]?.get(
 					options && options.is ? String(options.is) : qualifiedName
 				);
 
 				if (customElementDefinition) {
-					const element = new customElementDefinition.elementClass();
+					const element = new customElementDefinition.elementClass(undefined, this);
 					element[PropertySymbol.tagName] = StringUtility.asciiUpperCase(qualifiedName);
 					element[PropertySymbol.localName] = localName;
 					element[PropertySymbol.prefix] = prefix;
 					element[PropertySymbol.namespaceURI] = namespaceURI;
 					element[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
-					return element;
+					if (retainRegistry) assignRegistry(element, selectedRegistry);
+				return element;
 				}
 
 				const elementClass: typeof HTMLElement = HTMLElementConfig[qualifiedName]
@@ -1983,7 +1988,8 @@ export default class Document extends Node {
 					element[PropertySymbol.namespaceURI] = namespaceURI;
 					element[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
 
-					return element;
+					if (retainRegistry) assignRegistry(element, selectedRegistry);
+				return element;
 				}
 
 				// Unknown HTML element (if it has an hyphen in the name, it is a custom element that hasn't been defined yet)
@@ -1999,6 +2005,7 @@ export default class Document extends Node {
 				unknownElement[PropertySymbol.namespaceURI] = namespaceURI;
 				unknownElement[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
 
+				if (retainRegistry) assignRegistry(unknownElement, selectedRegistry);
 				return unknownElement;
 			default:
 				const element = NodeFactory.createNode<Element>(this, Element);
@@ -2009,6 +2016,7 @@ export default class Document extends Node {
 				element[PropertySymbol.namespaceURI] = namespaceURI;
 				element[PropertySymbol.isValue] = options && options.is ? String(options.is) : null;
 
+				if (retainRegistry) assignRegistry(element, selectedRegistry);
 				return element;
 		}
 	}

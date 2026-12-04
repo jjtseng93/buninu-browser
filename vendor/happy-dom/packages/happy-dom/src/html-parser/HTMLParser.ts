@@ -1,3 +1,4 @@
+import {registryForNode, registryForDocument, creationOptionsForRegistry, hasRegistryAssignment} from '../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import type Document from '../nodes/document/Document.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import NamespaceURI from '../config/NamespaceURI.js';
@@ -970,19 +971,27 @@ export default class HTMLParser {
 	 */
 	private getStartTagElement(tagName: string): Element | null {
 		const lowerTagName = StringUtility.asciiLowerCase(tagName);
+		const parent = this.currentNode!;
+		const context = parent instanceof this.window.HTMLTemplateElement ? parent.content : parent;
+		const document = parent instanceof this.window.HTMLTemplateElement
+			? parent.content.ownerDocument : parent[PropertySymbol.ownerDocument] ?? this.rootDocument!;
+		const selectedRegistry = registryForNode(context);
+		const registryOptions = selectedRegistry === registryForDocument(document)
+			&& !(selectedRegistry === null && hasRegistryAssignment(context))
+			? undefined : creationOptionsForRegistry(selectedRegistry);
 
 		// NamespaceURI is inherited from the parent element.
 		const namespaceURI = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
 
 		// NamespaceURI should be SVG when the tag name is "svg" (even in XML mode).
 		if (lowerTagName === 'svg') {
-			return this.rootDocument!.createElementNS(NamespaceURI.svg, 'svg');
+			return document.createElementNS(NamespaceURI.svg, 'svg', registryOptions);
 		}
 
 		if (namespaceURI === NamespaceURI.svg) {
-			return this.rootDocument!.createElementNS(
+			return document.createElementNS(
 				NamespaceURI.svg,
-				SVGElementConfig[lowerTagName]?.localName || tagName
+				SVGElementConfig[lowerTagName]?.localName || tagName, registryOptions
 			);
 		}
 
@@ -990,14 +999,14 @@ export default class HTMLParser {
 		// (HTML §13.2.6.5). The token elements mi, mo, mn, ms and mtext are text integration
 		// points: other than mglyph and malignmark, a start tag inside them is HTML again.
 		if (lowerTagName === 'math') {
-			return this.rootDocument!.createElementNS(NamespaceURI.mathML, 'math');
+			return document.createElementNS(NamespaceURI.mathML, 'math', registryOptions);
 		}
 
 		if (namespaceURI === NamespaceURI.mathML) {
 			const parentName = (<Element>this.currentNode)[PropertySymbol.localName];
 			const textIntegrationPoint = ['mi', 'mo', 'mn', 'ms', 'mtext'].includes(parentName);
 			if (!textIntegrationPoint || lowerTagName === 'mglyph' || lowerTagName === 'malignmark') {
-				return this.rootDocument!.createElementNS(NamespaceURI.mathML, lowerTagName);
+				return document.createElementNS(NamespaceURI.mathML, lowerTagName, registryOptions);
 			}
 		}
 
@@ -1030,11 +1039,7 @@ export default class HTMLParser {
 				}
 				return this.documentStructure.nodes.body ?? null;
 			default:
-				const parent = this.currentNode!;
-				const document = parent instanceof this.window.HTMLTemplateElement
-					? parent.content.ownerDocument
-					: parent[PropertySymbol.ownerDocument] ?? this.rootDocument!;
-				return document.createElementNS(NamespaceURI.html, lowerTagName);
+				return document.createElementNS(NamespaceURI.html, lowerTagName, registryOptions);
 		}
 	}
 
