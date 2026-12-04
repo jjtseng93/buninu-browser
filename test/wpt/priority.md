@@ -1158,3 +1158,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - scaleNonUniform(x=1,y=1) 重用既有私有scaleSelf算式，兩軸各自預設1，不能誤用scale(x)而讓y跟著x。與Chromium DOMMatrixReadOnly::scaleNonUniform相同，固定z=1、origin=0；不新增非標準scaleNonUniformSelf。
 - 補兩項focused，涵蓋readonly／mutable、新結果、獨立預設、argument轉換順序、重入、私有品牌、不同factory結果與自訂realm TypeError控制，保留非有限值。原生連同inverse相鄰測試 **14/14、4842斷言**；兩頁官方由前批 **33/37 → 37/37**，現在DOMMatrix-002／003整頁通過。`../wpt-run/matrix-scale-non-uniform-20261204/report.json`、log及官方JSON保存。
 - 兩個新整頁約固定清單 **0.005百分點**；與前批五頁的成功證據合起來涵蓋七頁，但本次只重跑這兩頁。沒有修改一般CSS/layout熱路徑。
+
+### IndexedDB 幾何平台物件與儲存格式相容性（2026-12-04）
+
+- Window／Worker 的IDB保存DOMPoint／DOMRect／DOMMatrix及各自ReadOnly版本，接收端以自己的私有factory恢復真品牌。快照只讀內部slots，不受作者getter、toJSON、prototype或expandos影響；空placeholder與side table處於同一Bun clone graph，保留循環、別名、Map key、Set與Error.cause關聯。host索引／key-path只見neutral placeholder，不洩漏座標或wire metadata；讀取後才注入auto key。
+- SQLite marker升為2以阻止舊版新連線誤讀；格式1讀值相容且不重寫舊records。遷移用BEGIN IMMEDIATE保護schema／identity檢查與marker更新，失敗原子rollback；每次交易檢查marker，沒有每筆CRUD額外查詢。已開啟的舊程序無法追補新guard，須先關閉再升級；跨程序完整協調仍未完成，限制記於 `lib/indexeddb/README.md`。
+- v2原生控制Window／Worker六品牌原先全數遺失，修後恢復；新增17＋相鄰65項 **82/82、711斷言**，獨立程序舊writer→新migration→舊reader拒絕→新reader成功亦通過。v1診斷腳本漏括號、v2官方選取漏SVG alias且遇既有重名harness-error，原失敗保留；沒有改瀏覽器來遷就診斷。`../wpt-run/idb-geometry-v2-20261204/runs/native-first/`。
+- v3普通codec微測有11.8%額外成本，未合併。v4只有真正geometry才配置side table與format2 envelope，普通值繼續format1；新增此回歸後 **18/18、192斷言**，正式合併0ee0eeb後也相同。ABBA微測中位：2000次codec **14.251→14.240ms**、500次交易 **0.486→0.504ms**、500次CRUD **4.871→4.959ms**、100次open **10.414→10.315ms**。保留交易guard的小固定成本，不宣稱全部路徑零成本或整頁加速。
+- 官方兩頁各六個geometry子項 **0/12→12/12**；Window全頁子項10/25→16/25、Worker15/24→21/24，既有pass無退步。Window仍是FileList被描述為Array造成duplicate name的harness-error，Worker仍有其他fail，**新整頁通過數0**。v4與正式合併均保存完整結果於 `../wpt-run/idb-geometry-v4-20261204/{runs/native-first,merged/runs/native-merged}/`；沒有把子項成功當成整頁成功。ImageData、Error realm、FileList與不可序列化平台物件等缺口待續。
