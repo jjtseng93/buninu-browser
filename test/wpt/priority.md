@@ -36,7 +36,7 @@
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow 與讀回限制已補；Path2D、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製已補；Path2D hit-test／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、setKeyframes、字型 metrics、descriptor／Worker 待完成 |
@@ -1102,3 +1102,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生前測重現 readonly 被 setter 修改及 constructor 錯誤 realm，既有 translate `[7,9,true]` 仍正常。v1 probe 錯把 SES 中已正確的 root prototype 當成負控制，故先停下；v2 只修診斷預期為正控制，生產 patch 未變，v1原始檔／失敗log保留。沒有把既有正確行為算成新增修復。
 - 原生 frozen v2 **8個新測試＋25個相鄰測試＝33/33、481斷言**；九頁官方 **199/199子項** 通過，包含前批七頁 Geometry 的保護性重測。合併e9c17d5後新八項與九頁再次全過。`../wpt-run/matrix-brands-v2-20261204/runs/native-{first,merged}/`；沒有量官方修前新增整頁數，因此不填全局通過率增量。
 - 沒有新增排程、IPC、磁碟或 layout 工作；新增檢查限 Matrix 顯式操作。此批仍未改 IDB codec／SQLite 格式，未涵蓋 inverse／flip、完整 IDL descriptors 或其他 Geometry 缺口。
+
+### Path2D 核心與 Canvas 路徑繪製（2026-12-04）
+
+- Window／Worker 提供各自的 Path2D 介面，重用已有 CanvasKit WASM PathBuilder，支援 copy／SVG、CanvasPath 幾何、addPath 與 fill／stroke／clip。私有 WeakMap 識別跨 realm 真品牌；不接受作者偽造 ge()/native handle。以空 Proxy 讓既有 structuredClone／IDB 拒絕不可序列化的 Path2D，不在每次資料複製額外掃描圖。
+- addPath 只依 DOMMatrix2DInit 詞典順序讀取2D欄位，完成所有作者轉換後才取來源 snapshot，支援自身相加、重入、alias 衝突與非有限值 no-op。繪製不改目前路徑；字串 getter 重設畫布後重取 context。所有借用 snapshot 在成功／例外時釋放，PathBuilder 由弱生命週期回收；沒有新增依賴或 native binary。
+- 原生 Termux Bun 1.4.6 eaeb8564c，修前真 RendererHost 確認 Path2D 不存在，修後 SVG 圖形像素正確。新增23項與相鄰90項合計 **113/113、51830斷言**。四頁官方 element／offscreen 的 fill／clip evenodd **0/4 → 4/4**；合併6aeaf0e後新23項及四頁再次通過。證據 `../wpt-run/path2d-core-20261204/runs/native-path2d-v1{,-extra}/`、`merged/runs/native-merged/`，來源與測試雜湊皆保存。
+- 普通 fillRect／current-path fill／fill-rule 混合微測沒有建立 Path2D，原生 AB/BA 四個獨立程序像素指紋一致。暖態每批中位 wall **304.952→299.444ms**、CPU **302.738→297.073ms**；全部暖態總 wall **−0.84%**、CPU **−0.75%**。包含冷批／暖機總 CPU **+0.54%**，未見一致退步，不把小幅波動稱為整頁加速。原始樣本與 `summary.json` 保留。
+- 尚缺 Path2D hit-test overload、非法 SVG 的有效前綴恢復及其餘 Canvas IDL；Worker OffscreenCanvas context 原有借用 parent realm 的問題也未混稱修好。這四頁新增約固定清單的 **0.010百分點**，不是全局去重重跑統計。
