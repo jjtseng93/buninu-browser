@@ -1371,3 +1371,18 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Window／Worker兩個bounded負控制都重現舊版互等，持久化FIFO兩個正控制保留。v2新增16＋相鄰54，合計 **70/70、506斷言**；官方16頁全過、38子項全過。另對照其中4頁：within-database與explicit-commit的Window／Worker修前均harness timeout（已完成子項0、0、9、9），修後1、1、12、12完整通過，新增4整頁約固定39877清單 **+0.0100百分點**。其餘12頁只有after覆蓋，不算新增。
 - v1功能通過，但短微基準一般read／write配對CPU約+11.2%／+4.6%，未合併。v2加入singleton快路徑、reader計數，省掉無工作時的額外microtask；原生同程序三版本交錯長測，每模式每版本暖機100000次、每樣本5000交易、15組ABC/CBA。v2配對CPU read **+0.17%**、write **+2.45%**，wall **+1.58%／+1.64%**；全部CPU中位µs/transaction **5.8449→5.8598、12.8448→13.0284**。預先列出的後半組配對CPU為 **+1.13%／−1.04%**。未觀察到v1那樣穩定的明顯退步，不宣稱加速或每條路徑零成本。較短v2測量的read CPU +6.23%及全部原始波動樣本也保留，未刪outliers。
 - `../wpt-run/idb-memory-scopes{,-v2,-before,-benchmark-v3}-20261204/`保存凍結hash、v1來源快照、before／after全部原始結果及benchmark。正式合併的8個source／test檔逐byte等於通過驗證的v2；此批是keyPath、timing readback之後第三個implementation commit，接著執行固定副本完整suite。
+
+
+### 三次提交後原生完整驗證（2026-12-04，765df32）
+
+- keyPath 公開陣列隔離、effect timing 查詢、記憶體 IDB scope 排程三批之後，使用 `.wpt-idb-scope-timing-full-20261204` 固定副本；2670個 tracked files 與正式 HEAD 逐byte相同，regular files 均 nlink=1，測試前後驗證 SHA-256。原生 Termux Android arm64 Bun1.4.6 `eaeb8564c`，預設 JIT、BUNINU_IDLE_PRIORITY=1、四 workers。
+- **3486 pass／42 skip／0 fail，3528 tests／624 files、126536 斷言，549.99秒**。音訊 idle GC 本輪通過；保留31be1f7的原始間歇失敗，不據此宣稱已找到全部根因。這是專案 suite，不是全量 WPT。
+- `../wpt-run/idb-scope-timing-full-20261204/` 保留 snapshot／source-hashes／state／完整單一 fd 日誌。初次準備因原 AGENTS.md 權限0600、checkout0644差異而停止，當時未啟動測試且內容一致；複製原始750個檔案權限後，重新核對副本才開始上述測試。副本執行期間沒有修改來源。
+
+
+### AnimationEffect.updateTiming 與播放狀態同步（2026-12-04）
+
+- 補上 OptionalEffectTiming 的已知欄位轉換、驗證與原子更新；作者 getter 只讀一次，轉換失敗保留原值，重入已成功的更新不回滾。共用私有 timing 物件，保留指定 auto、paused currentTime 及既有 keyframe cache；更新後重新排完成期限與取樣失效，不重啟 canceled 動畫。finished 延長沿原時間線恢復，縮短不倒退已觀察時間；同 task 暫時結束可取消未提交通知，finish() 已提交事件仍保留。
+- e5791a6 固定控制組與候選在原生 Termux、Bun 1.4.6／Android arm64 驗證：修前 5 個真頁面案例均在 missing updateTiming 負控制失敗；修後新增 6 unit＋5 page 與相鄰84個，共 **95 pass／0 fail、750 assertions**。官方 updateTiming **17/68→67/68，增加50個子測試**；剩1項依賴尚缺的 Animation.ready。getComputedTiming 26/41、constructor 172/175、setKeyframes 80/80、at-property-animation 14/19 均維持原結果；逐案例比對無 pass→fail，**新增整頁通過數為0**。
+- 原生 AB/BA 效能守門保留實測正負差：既有五種 sampler 的 CPU **+0.66%～+4.82%**、wall **+0.40%～+3.82%**；API preparation 十二組 CPU **−10.09%～+4.72%**、wall **−4.75%～+6.56%**。所有 sampler checksum 與 preparation invalidation／timer／clear 計數一致。sampler 程式未加入新的每幀轉換，但本輪量測仍有小幅正差，**不能宣稱全面變快或零成本**；這批是通用相容性補齊。
+- ready／finished promises、pending play/pause、公開 Animation／DocumentTimeline、playbackRate／反向播放、完整 effect ownership 等仍待補；不為過時 WPT 加入 getComputedTiming().startTime。證據：`../wpt-run/animation-update-timing-20261204/runs/native-first/`、`runs/native-bench-{ab,ba}/`、`benchmark-summary.json`；後續設計在 `../wpt-run/animation-pending-ready-20261204/design.md`。
