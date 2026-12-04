@@ -210,7 +210,7 @@ test('ElementInternals ARIA references track composed roots and frozen array ide
       try {yield targetWrapper; yield {}; } finally {closed = true;}
     };}};
     expect(() => {internals.ariaLabelledByElements = iterable;}).toThrow(a.global.TypeError);
-    expect(closed).toBeTrue(); expect(getterCalls).toBe(1);
+    expect(closed).toBeFalse(); expect(getterCalls).toBe(1);
     expect(internals.ariaLabelledByElements).toBe(stable);
     for (const value of [{}, 1, 'text', [null], [a.realm.wrap(a.document)],
       {[Symbol.iterator]() {return 1;}},

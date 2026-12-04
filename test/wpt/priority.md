@@ -1589,3 +1589,14 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - renderer 重用動畫engine時，dispose 原先永久設為disposed，後續新文件動畫雖能到finished狀態，卻不再送finish事件。改用generation辨認排程所屬文件：舊microtask失效，新動畫正常派送；不改一般動畫sample、插值或frame排程。
 - 新增真實KeyframeEffect.updateTiming回歸，同時要求丟棄舊通知、新動畫狀態／opacity正確及只收到new:finish。原生修前0/1，結構化證據為events空陣列而finished／opacity已正確；修後1/1，加相鄰共 **32/32、330斷言**。沒有新增官方整頁成功數或聲稱效能收益。
 - `../wpt-run/animation-engine-generation-v2-20261205/runs/native-first/`保存before／after與來源hash。獨立runner以兩份engine搭配同一組相鄰依賴，未修改正式樹；正式套入2檔與已測候選逐byte一致。這是ready動畫後續整合需要的獨立生命週期修正，ready及其餘動畫語意仍未結案。
+
+### 三次提交後的完整驗證與IDB剩餘生命週期重驗（2026-12-05）
+
+- matching matrix插值、Typed OM數值型別、native callback checkpoint累積三次提交後，固定a5d8e80的2722檔快照逐byte／mode核對、nlink皆1，由原生Termux Bun1.4.6四workers執行完整suite：**3666 pass、39 skip、0 fail，129053斷言，3705 tests／658 files，269.80秒**。來源前後hash一致；`../wpt-run/event-checkpoint-full-20261205/`保存原始輸出。這輪不含稍後提交的generation修正，並非全量官方WPT重跑。
+- 在5aed010另外重跑5頁尚需確認的IDB生命週期：empty transaction Window／Worker、inflight worker termination、transaction-lifetime Window／Worker，**5/5頁、9/9子項**全過；包括先前定位的No Blocked事件時序。`../wpt-run/idb-lifetime-checkpoint-recheck-20261205/`保存本輪完整來源hash及逐頁結果；不把其他未跑的IDB頁一併算成功。
+
+### ARIA sequence<Element>失敗不關閉使用者iterator（2026-12-05）
+
+- 依WebIDL sequence轉換與Chromium NativeValueTraits的直接例外傳遞，移除element轉換失敗時多餘的IteratorClose。保持先驗證receiver、只讀一次next、原本反射陣列與作者拋出的0／null／物件不變；沒有更動普通繪圖／樣式路徑或新增依賴。
+- 原有interface單元錯誤期待generator已關閉，此輪更正該斷言並保留修前來源／測試成功原始log。獨立結構化負控制實際觀察到return getter被讀及generator提前關閉；新增unit修前2/4、真頁面1/2，修後新增與相鄰 **14/14、196斷言**。另查borrowed setter的例外realm、各iterator階段作者例外及成功snapshot，沒有僅靠反轉舊斷言宣稱修好。
+- 官方shadow-including-root **7/7**、accessibility-values **49/49**前後均過，新增官方整頁數0。`../wpt-run/aria-sequence-iterator-close-20261205/runs/native-aria-sequence-v1/`保存全部前後、官方與hash／mode復原紀錄；正式4檔與已測候選一致。
