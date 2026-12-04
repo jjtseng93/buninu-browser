@@ -879,3 +879,18 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定實體副本 `.wpt-image-20261204` 本機新回歸 **0/8 → 8/8**，相關測試 **26/26** 與獨立程序 core **7/7**；包含不額外 fetch、URL base、跨 realm、失敗 append 原子性、prototype 無 host globals 外洩。證據 `/tmp/typed-image-before.log`、`-after.log`、`-related.log`。
 - 官方六頁 **0/6 → 4/6 整頁通過**，子項淨增 6、已通過子項零退步（`/tmp/typed-image-official-delta.json`）。normalize-image、cssImageValue serialization、background-image、mask-image 全過；list-style-image 與 border-image-source 仍各 **26/33**，屬原有 CSS property 支援缺口，沒有為提高數字假稱支援。gradient 依 WPT 的型別要求實作，未宣稱與 Chromium 目前內部 reification 完全相同。
 - 尚未將本節結果加入全局去重後收益數字，也未標記整個 Typed OM 完成。
+
+### 註冊值 CSSOM 數字精度（2026-12-04）
+
+- 註冊數值只在 getComputedStyle 的自訂屬性讀值邊界，使用 Chromium CSSNumericLiteralValue 的六位有效數字／half-even 格式；一般與 universal 自訂屬性仍保留 token 字串。內部 computed map、var() 算式、幾何與 Typed OM 不取整。
+- 精確轉換用內建 DataView／BigInt；按 immutable custom map、registration 與原文快取，重複讀值不再轉換。整數有快速路徑，普通 style/layout 不使用此 formatter。
+- 固定副本 `.cssom-custom-precision-20261204`，修前頁面 **0/2 → 2/2**；新增 **6/6、67 斷言**、相關 **51/51、384 斷言**。涵蓋繼承、var alias、幾何精度、Typed OM、註冊替換及 detach。`/tmp/cssom-precision-before.log`、`-after-core.log`、`-after-page.log`、`-related-*.log`。
+- 官方 unit-cycles **27/27 全過**；另三頁 **29/29、65/75、15/16**，最後兩頁的 11 個既存失敗已與未改基線逐項比對一致，沒有新增退步。`/tmp/cssom-precision-official.json`、`-official-baseline.json`。
+- `/usr/local/bin/chromium-headless-shell` 156 對照確認 e+06/e-07、最小 subnormal 與 half-even 格式。極大註冊值 Chromium 會 clamp 到 float32 max；本引擎既有 double range 差異本批沒有混改，也未宣稱該項等價。
+- 同條件重複 CSSOM 讀值中位 **1.410µs → 1.455µs**；精確 formatter 暖機 **1.177µs**、首次 **0.19–0.35ms**，toPrecision 約 **0.252µs** 但 midpoint 語意不同。冷首輪 JIT 波動大，不作加速宣稱。`/tmp/cssom-precision-bench-baseline.json`、`-bench-final.json`。
+
+### 三次提交後完整測試與失敗核對（2026-12-04，330b44c）
+
+- 固定實體 worktree `.wpt-image-full-20261204`，複製完成後才從 Termux 原生 Android Bun 啟動四 workers。**3086 pass／39 skip／2 fail，3127 tests／543 files，374.62 秒**；`../wpt-run/image-full-330b44c/full.log`、`state.json`。
+- 兩項單獨重跑都仍失敗（`retry.json`），不歸因於平行競爭。sizing 測試沿用「1lh 不支援」的舊斷言，已移入 ex/lh/rlh 正向支援檢查；同原生環境定點修前 **0/1 → 1/1、1332 斷言**（`fixed-sizing.log`），沒有改變 sizing production 行為。
+- audio GC 案例仍在追查：診斷確認 sources/tails 集合已清空，未連接與未播放物件可回收，但實際播放後 filter/gain 仍被保留。尚未證明根因，不放寬斷言或把該項改記通過。原始完整結果保留 2 fail。
