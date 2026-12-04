@@ -1172,3 +1172,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原本markNativeApi依序處理global keys，SVGPoint／SVGRect別名會改寫共用DOMPoint／DOMRect函式的name及native字串。現在與既有member alias規則一致：若原名稱仍由同一global own data property指向該函式，保留canonical name；不用global getter推測，也不替原本不相干的implementation名稱保留假名。
 - Window／iframe真頁面負控制已重現，修後新增5＋相鄰及native masking35項 **40/40、171斷言**；Worker作原有正控制，不宣稱原先壞掉。正式合併9e7bfe5後新增5項再次通過；`../wpt-run/native-global-alias-20261204/runs/native-first/`、`merged/runs/native-merged/`。
 - 僅介面初始化時處理，常見name等於key直接短路；不改每次API呼叫或JS改寫熱路徑。這修正IDB WPT中的geometry標籤，但不是FileList變Array或其重複測試名稱的修正，不計額外整頁通過。
+
+### 三次提交後原生完整驗證（2026-12-04，fc9df65）
+
+- 包含scaleNonUniform（0ee0eeb）、IndexedDB geometry（9e7bfe5）及global constructor aliases（fc9df65）。獨立實體副本 `.wpt-scale-idb-alias-full-20261204` 的2612個tracked files逐檔一致、regular files nlink=1；原生Android Bun 1.4.6 eaeb8564c、四workers、預設JIT、BUNINU_IDLE_PRIORITY=1。
+- **3350 pass／42 skip／0 fail，3392 tests／589 files、124964斷言，418.13秒**。`../wpt-run/scale-idb-alias-full-20261204/` 保存snapshot、source hashes、state與完整單一fd日誌；未把skip列為成功。這是專案完整suite，不是全量WPT結果。
+
+### CanvasPath 參數轉換與可重入畫布（2026-12-04）
+
+- moveTo／lineTo／曲線／rect／arcTo／arc／ellipse 在介面邊界按順序轉成 unrestricted double；全部轉換完成後才忽略非有限值或檢查負半徑。共用Path2D轉換器，保留作者例外身分、以定義realm建立TypeError／DOMException，補正必要參數數目和function.length。作者轉換中可重設畫布，因此操作前重新取得current context，避免碰到舊native handle。
+- 原本ellipse的布林endAngle未轉成0，CanvasKit的Number.isFinite(false)直接丟棄路徑；這不是dash輪廓精度問題。獨立副本三個真頁面負控制均失敗，修後新增10＋相鄰128項 **138/138、52000斷言**。兩頁官方element／offscreen `isPointInStroke.scaleddashes` 皆 **fail→pass**；新增兩整頁約固定清單0.005百分點。
+- 只在第一次取得方法時選擇專用wrapper，一般draw函式沒有新增每次呼叫的分支。ABBA微測中位每輪一般draw wall **2.446→2.448µs**、CPU **4.018→4.032µs**；數值path wall **4.155→4.049µs**、CPU **7.055→6.323µs**，像素指紋一致。一般路徑差異不足以宣稱提升；不把局部微測當整頁效能。
+- 正式合併fc9df65後，新增10項與官方兩頁再次全數通過；`../wpt-run/canvas-path-coercion-20261204/` 保存patch、來源hash、負控制、完整官方結果、ABBA原數據與彙整，`merged/` 保存合併驗證。超大CTM的有限float限縮、任意dash陣列等仍待下一階段，未算已解決。
