@@ -1075,3 +1075,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Termux 原生 Bun 1.4.6 eaeb8564c，固定副本新測試 **9/9**、相鄰 **33/33**，合計 **42/42、419斷言**。修前透過真正 RendererHost 與 Worker 確認 Window 缺四個、Worker 缺六個介面，並以既有 DOMMatrix 位移 `[7,9,true]` 作正控制；不是 import 缺少檔案造成的假失敗。`../wpt-run/geometry-factories-20261204/runs/native-first/`。
 - 同環境官方七頁修前 **0/7**（五頁 fail、兩頁 harness-error），修後 **7/7、141/141子項**；兩個修前無法註冊子項的頁面也有真正執行。合併動畫時鐘修正後再驗證新測試 **9/9** 及上述七頁全過。`runs/native-baseline-official/`、`runs/native-merged/` 保存原始結果與來源 hash；本批實測新增七個整頁，約固定39,877清單的 **0.018百分點**，未重算全局去重總數。
 - 此批是 IndexedDB 平台物件複製的前置介面：只有 host 可用的 Point／Rect snapshot／hydrate，**尚未接進 IDB codec、未修改 SQLite 格式**。一般 layout、矩形回傳、繪製與資料庫 CRUD 熱路徑不變。DOMQuad、ImageData 複製、完整 matrix inverse／IDL 與既有 Matrix 跨 realm 品牌等仍待補，不能稱 Geometry 或 IndexedDB 全項完成。
+
+### Pending image.decode 的 GC 生命週期（2026-12-04）
+
+- 追查完整 suite 的圖片解碼失敗時，以原始 image-loading.js／WeakElementSet 建立延後資源探索的最小負控制。Termux 原生確認：只保留 Promise 的 detached Image 在 GC 後消失，decode 永不 settle；強持有 Image 的對照正常回 EncodingError。這證明通用生命週期缺陷，但未追溯出原完整 suite 究竟是哪個 src 失敗，兩者不混稱。
+- 改為每個 page realm 保留尚未 settle 的 decode request。成功、錯誤、來源改變／移除、request throw 以及 realm dispose 都先釋放引用再 resolve／reject；dispose 也攔住尚未執行的檢查 microtask。保留原本的弱資源索引，沒有把全部圖片改成強集合，也沒有新增全域強 Map。
+- 同一 probe 修後確認 pending 圖片存活並完成、沒有 decode 的弱圖片仍被回收，完成後全部可回收。六項新測試涵蓋多個 request、來源取消、falsey throw、同步完成後再 throw、不同 realm scope 與 GC 清理；相鄰四檔一併通過，**13/13、59斷言**。合併 geometry 正式版後再跑相同五檔，仍 **13/13**。
+- 證據 `../wpt-run/image-decode-gc-20261204/runs/native-image-decode-v1/progress.json` 與 `merged-native.log`，包含 frozen 來源／測試 hash、before／after probe 與原生 Bun revision；沒有修改 CDP 五秒 timeout 或放寬既有 EncodingError 斷言。Chromium image_loader.cc 的 DecodeRequest 強持有與完成後清理提供了相同生命週期的參考；本批為本專案的獨立 JS 實作。
