@@ -1,0 +1,18 @@
+[
+  "/IndexedDB/transaction-scheduling-within-database.any.html",
+  "/IndexedDB/transaction-scheduling-within-database.any.worker.html",
+  "/IndexedDB/idb-explicit-commit.any.html",
+  "/IndexedDB/idb-explicit-commit.any.worker.html",
+  "/IndexedDB/transaction-scheduling-mixed-scopes.any.html",
+  "/IndexedDB/transaction-scheduling-mixed-scopes.any.worker.html",
+  "/IndexedDB/transaction-scheduling-ordering.any.html",
+  "/IndexedDB/transaction-scheduling-ordering.any.worker.html",
+  "/IndexedDB/transaction-scheduling-ro-waits-for-rw.any.html",
+  "/IndexedDB/transaction-scheduling-ro-waits-for-rw.any.worker.html",
+  "/IndexedDB/transaction-scheduling-rw-scopes.any.html",
+  "/IndexedDB/transaction-scheduling-rw-scopes.any.worker.html",
+  "/IndexedDB/transaction-scheduling-across-connections.any.html",
+  "/IndexedDB/transaction-scheduling-across-connections.any.worker.html",
+  "/IndexedDB/transaction-scheduling-across-databases.any.html",
+  "/IndexedDB/transaction-scheduling-across-databases.any.worker.html"
+]

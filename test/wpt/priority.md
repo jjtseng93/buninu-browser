@@ -1362,3 +1362,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - getComputedTiming剩15項均要求目前Chromium IDL／timing.cc沒有的startTime欄位；原準備稿預估6項，實際還有整份dictionary比較也包含它，按實測15項失敗保留，不為舊WPT增加假欄位。constructor剩composite設定／預設及target；registered-property transitions仍5fail。完整duration union、updateTiming／effect ownership等另待處理。
 - 原生四程序ABBA，每種case暖機100000次後七批100000次，既有sampler CPU中位µs/sample：empty **0.204→0.202**、opacity **0.793→0.755**、numeric **1.667→1.628**、transform **5.265→5.296**、insets **2.898→2.905**；wall **0.182→0.179、0.682→0.668、1.541→1.489、4.884→4.962、2.741→2.726**。全部fingerprint一致，未見明顯取樣退步；這不涵蓋API建構／新增查詢、DOM／layout／paint，也不宣稱整頁加速。
 - `../wpt-run/animation-effect-readback-20261204/`保留來源／測試hash、負控制、所有官方原始結果與ABBA樣本；正式合併使用同一份已測bytes。
+
+
+### IndexedDB 記憶體資料庫的 scope 排程（2026-12-04）
+
+- 私有`:memory:`資料庫允許重疊readonly及與writer不相交scope的reader繼續前進；衝突檢查包含前面尚在等待的交易，防止reader插隊。writer仍全域串行，versionchange保持排他。共用SQL交易不擴大邏輯權限，reader abort不會回滾別人的writer；restart／rollback狀態不明時關閉queue，已成功COMMIT的writer不被後續reader restart失敗改記abort。
+- 此路徑依賴單一coordinator完全控制私有記憶體庫，未複製整庫／資料圖。**持久化SQLite仍用FIFO**，不能在可能有外部writer時重啟reader snapshot；磁碟並行與跨browser-process協調仍待完成。儲存格式、clone wire format及非IDB路徑不變。
+- Window／Worker兩個bounded負控制都重現舊版互等，持久化FIFO兩個正控制保留。v2新增16＋相鄰54，合計 **70/70、506斷言**；官方16頁全過、38子項全過。另對照其中4頁：within-database與explicit-commit的Window／Worker修前均harness timeout（已完成子項0、0、9、9），修後1、1、12、12完整通過，新增4整頁約固定39877清單 **+0.0100百分點**。其餘12頁只有after覆蓋，不算新增。
+- v1功能通過，但短微基準一般read／write配對CPU約+11.2%／+4.6%，未合併。v2加入singleton快路徑、reader計數，省掉無工作時的額外microtask；原生同程序三版本交錯長測，每模式每版本暖機100000次、每樣本5000交易、15組ABC/CBA。v2配對CPU read **+0.17%**、write **+2.45%**，wall **+1.58%／+1.64%**；全部CPU中位µs/transaction **5.8449→5.8598、12.8448→13.0284**。預先列出的後半組配對CPU為 **+1.13%／−1.04%**。未觀察到v1那樣穩定的明顯退步，不宣稱加速或每條路徑零成本。較短v2測量的read CPU +6.23%及全部原始波動樣本也保留，未刪outliers。
+- `../wpt-run/idb-memory-scopes{,-v2,-before,-benchmark-v3}-20261204/`保存凍結hash、v1來源快照、before／after全部原始結果及benchmark。正式合併的8個source／test檔逐byte等於通過驗證的v2；此批是keyPath、timing readback之後第三個implementation commit，接著執行固定副本完整suite。

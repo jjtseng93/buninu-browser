@@ -67,3 +67,24 @@ IDB restores through that captured factory too, preserving their existing
 instanceof relationship. This does not claim independent Worker interface realms.
 Canvas readback still shares the array it already owns; storage-specific pixel
 copying happens only on the IDB path.
+
+## Transaction scheduling
+
+Private `:memory:` databases allow overlapping readonly transactions and readers
+whose object-store scopes do not overlap an earlier writer. Conflicts include
+earlier waiting transactions, so a later reader cannot overtake a waiting writer
+for its store. Writers remain globally serialized; versionchange is exclusive.
+
+The sole in-process coordinator owns the SQLite connection. Logical readers
+observe immutable scopes while a disjoint writer runs, allowing the physical SQL
+transaction to restart without copying records or changing their observable
+snapshot. Each operation checks its logical mode and scope: sharing a physical
+write transaction never grants a reader write access. Aborting a reader cannot
+roll back another transaction's writer. A failed SQL restart or uncertain rollback
+closes the queue; a writer already committed successfully remains successful.
+The ordinary single-transaction path skips conflict scans and round-robin work.
+
+This policy is **memory-only**. Persisted databases still use FIFO on one SQLite
+connection. Restarting their read transaction could expose external writes, so
+disk concurrency needs independent snapshots before enabling the same scheduling.
+Cross-browser-process connection/versionchange coordination also remains pending.
