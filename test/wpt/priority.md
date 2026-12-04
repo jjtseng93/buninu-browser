@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow 與讀回限制已補；Path2D、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish 與共用 effect timing 已補；task 穩定時間線、composition／transitions、setKeyframes、字型 metrics、descriptor／Worker 待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、setKeyframes、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -1050,3 +1050,20 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v3 固定副本、Termux 原生 Bun 1.4.6 eaeb8564c：五項負控制各自精確失敗，一項隔離正控制修前已過；修後新增 **6/6**、相鄰十檔 **82/82**，合計 **88/88、415斷言**。v2 原始失敗保留：Window null receiver 被錯認視窗；Worker 的 typeof require 檢查被測試宿主 Bun 預編為字串，改用真正動態的頁面檢查，沒有放寬沙箱預期。`../wpt-run/idb-idl-v3-20261204/runs/native-first/progress.json`。
 - 合併時新增 KeyRange 直呼的明確負控制 **0/1 → 1/1**，正式樹相關四檔 **31/31**。官方 IDL 同一環境 Window **189/207 → 207/207**、Worker **183/207 → 207/207**，兩頁現在完整通過，合計增加42個子項／2個整頁；不是整套 IndexedDB 已完成。`merged-native.json`、`merged-official-{window,worker}.json`、`key-range-before.log` 均保留，整體去重 WPT 統計尚未重算。
 - 剩餘 IndexedDB 平台物件 structured clone、跨程序協調及其他尚未重跑的語意測試仍需處理；WorkerGlobalScope 的完整 EventTarget 整合也不在本批範圍。完整專案 suite 依第三個實作 commit 的週期接著驗證。
+
+### 三次提交後原生完整驗證（2026-12-04，837aa49）
+
+- 包含 Worker XHR（1cae805）、IDB metadata（ff7222b）、IDB globals／brands（837aa49）。固定實體 worktree `.wpt-worker-idb-full-20261204` 的2575個 tracked files逐檔一致且 nlink=1；原生 Termux、四workers、預設JIT、BUNINU_IDLE_PRIORITY=1。
+- 原始結果 **3224 pass／42 skip／1 fail，3267 tests／566 files，119292斷言，253.79秒**。`../wpt-run/worker-idb-full-20261204/{snapshot,state}.json`、`full.log`。沒有將失敗整輪改記成功，也沒有包含下一節動畫時鐘修正。
+- 唯一失敗是 image-decode.test.js 的錯誤來源測試：預期 EncodingError，CDP evaluate 回傳 undefined，案例耗時6.307秒。同一 immutable snapshot、相同原生JIT與priority環境單獨重跑，**1/1、8斷言通過，約1.047秒**，未改程式或斷言；`image-decode-isolated.log`。
+- 已查到 renderer 原有 Promise evaluation 超過5秒會回傳 undefined，這能解釋表面的錯誤，但尚未證明該次 image promise 為何停住，不能僅憑單跑成功斷言只是競爭。圖片 request／GC 生命週期仍在診斷。42個skip繼續包含三項缺少PulseAudio服務的實際輸出測試。
+
+### 動畫 task／frame 穩定取樣（2026-12-04）
+
+- classic script、CDP evaluate、已包裝的 timer／event task 與完整 microtask checkpoint 共用惰性動畫時間；rAF整批callbacks、各自microtasks及繪製共用同一raw monotonic frame sample。一般 performance.now 仍持續前進，對外rAF參數仍走既有精度限制，避免混用raw／coarsened時間造成倒退。
+- 每次StyleEngine.compute透過小helper保留同一取樣scope，包含第一次發現CSS動畫的情況；不加每元素分支、不增加timer、不改Promise或ALS。task清理放finally，保留既有IDB microtask→交易cleanup→afterTask順序；無動畫不讀額外時鐘。
+- 原生固定控制的六個頁面測試 **1 pass／5 fail → 6/6**，另五個clock unit通過。合併837aa49後相關六檔 **34/34**，包含IDB交易microtask與timer／rAF；官方 at-property-animation **7/19 → 13/19子項**，無既有pass退步，整頁仍未通過。`../wpt-run/animation-clock-v3-20261204/merged-native.json`、`merged-official.json`；原v1鄰近測試另有61/61證據，不混稱同輪。
+- v2曾因測試把兩個100µs時鐘讀值相減後比較8ms而誤報（如8.2−0.2略小於8）；v3改比相同絕對deadline，增加凍結時鐘的迴圈上限，動畫500ms／60px等精確斷言不變。失敗log與原測試保留在外部診斷資料，不修改瀏覽器時間精度來迎合測試。
+- 真RendererHost、64個元素、三版本正反兩輪，長樣本每style批2048次compute／10批暖機／4批取樣；來源hash及輸出fingerprint一致。helper版穩態style wall **+0.04%**、renderer CPU **−3.14%**；包含cold／warmup全部style wall **−0.10%**、CPU **−1.30%**，無一致退步。完整helper wall **−0.23%**，但startup兩次平均約 **+30ms**、cold style CPU **+2.60%**，不宣稱普遍加速或零成本。
+- 早期短樣本style暖態CPU曾+16.37%，同一未修改v1在長樣本也未重現（全階段CPU+0.72%），不能把後續差異全歸功於helper。完整cold／warmup／warm、renderer與controller CPU及限制見 `runs/native-clock-v3-long/summary.json`；計數含renderer背景JIT／GC，不是純主執行緒profile。
+- 仍缺未進runTask的ESM／fetch或stream promise continuation，以及同agent跨文件時間同步與Document.timeline介面。剩餘官方六項為一項setKeyframes與五項registered-property transitions，項目5沒有宣稱完成。
