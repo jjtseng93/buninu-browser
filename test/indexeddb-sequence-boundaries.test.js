@@ -1,0 +1,19 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+import {source,expected} from './fixtures/indexeddb-sequence-boundaries.js';
+async function run(worker){
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.call('loadDocument',{url:'https://idb-sequence-boundaries.test/',source:'<!doctype html><body>'});
+  const script=source+'.then(postMessage,error=>postMessage({unexpectedError:error?.name,message:error?.message}))';
+  const code=worker?`new Promise((resolve,reject)=>{
+   const url=URL.createObjectURL(new Blob([${JSON.stringify(script)}]));const worker=new Worker(url);
+   const cleanup=()=>{worker.terminate();URL.revokeObjectURL(url);};
+   worker.onmessage=event=>{cleanup();resolve(event.data);};worker.onerror=event=>{cleanup();reject(new Error(event.message));};
+  })`:source;
+  return await host.call('evaluate',code);
+ }finally{await host.close();}
+}
+for(const worker of [false,true])test(`IndexedDB sequence conversions retain ${worker?'Worker':'Window'} errors and author exceptions`,async()=>{
+ expect(await run(worker)).toEqual(expected);
+},25000);

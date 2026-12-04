@@ -1480,3 +1480,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 依 Blink 的 unsigned-long-long EnforceRange 與官方測試，open 的版本上限由不正確的 2**64 改為 Number.MAX_SAFE_INTEGER；2**53 同步拋錯，MAX_SAFE_INTEGER 實際可開啟。內部 SQLite 格式與舊資料不變，沒有對一般 put/get、clone、排程或 layout 加入工作；顯式數值 API 多 typeof guard，未做 benchmark，不聲稱零成本。
 - 固定74c6a24負控制確認兩個 realm 的版本上限錯誤及 Window 轉換例外身份。原生 Termux 新增2項加相鄰26項 **28/28、286斷言**；官方14頁 **81/84→84/84子項、12/14→14/14整頁**，Window open 27/29→29/29、Worker 28/29→29/29，其餘12頁維持全過。新增 **2整頁，約+0.0050百分點**，未重算全局去重比例。
 - `../wpt-run/idb-number-boundary-20261205/runs/native-first/` 保留修前正負控制、全部官方前後結果與來源 hashes；正式4檔與凍結候選一致。同步修正文檔仍稱 persisted FIFO 的過期描述；跨程序協調、sequence 邊界與其餘 IndexedDB 語意仍待完成。
+
+### IndexedDB sequence 轉換的 iterator 與例外（2026-12-05）
+
+- transaction 的 iterable storeNames、createObjectStore／createIndex 的 iterable keyPath 改用 WebIDL sequence 轉換；只讀取一次 next、先讀 done 再讀 value，錯誤時不呼叫 iterator.return。原本 Array.from 的 IteratorClose 會造成額外作者副作用，現已移除。介面自己產生的 TypeError 使用已擷取的 realm，作者拋出的 undefined／null／0／物件保持原值。
+- 原生修前控制在 Window／Worker 都實際觀察到字串轉換失敗後讀取 return getter；成功 iterable 的順序、複合 keyPath、純字串 scope 和轉換中 close 仍為正控制。修後新增2項加相鄰35項 **37/37、304斷言**；官方8頁／156子項前後均全過，**新增整頁數0**，沒有用相鄰已通過頁重複計算收益。
+- 改動限 sequence API 邊界，普通字串 scope、CRUD、SQLite 與渲染路徑不變；未做 benchmark，不聲稱 iterable 轉換零成本。`../wpt-run/idb-sequence-boundary-20261205/runs/native-first/` 保留固定來源與前後結果；控制74c6a24尚未包含數值修正，但兩個受測 sequence 入口與數值階段的基線逐byte相同，未混算其收益。跨程序協調與其他未覆蓋 IndexedDB 語意仍待續。
