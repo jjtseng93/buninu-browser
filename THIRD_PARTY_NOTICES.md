@@ -137,6 +137,18 @@ Blink's `third_party/blink/renderer/core/layout/flex/line_flexer.cc`
 freezing by total violation). It is a JavaScript reimplementation of that
 behavior; no Chromium source text is copied.
 
+`lib/renderer/css-typed-property-types.js` contains numeric CSS Typed OM
+property/type metadata derived from
+`third_party/blink/renderer/core/css/css_properties.json5` at Chromium commit
+`251dafce093abafd988de84ab36d1a9e289ecdbd` (Copyright 2017 The Chromium Authors,
+BSD-3-Clause). `tools/generate-typed-property-types.js` regenerates the compact
+table from that source; its source SHA-256 is retained in the generated header.
+The Typed OM assignment boundary in `lib/renderer/css-typed-om.js` reimplements
+the numeric type matching and property compatibility behavior described by
+`css_numeric_value_type.h` and `build/scripts/core/css/templates/cssom_types.cc.tmpl`
+at that commit. These references are BSD-licensed; the full license is retained
+in `LICENSES/chromium.txt`. No Chromium runtime or generated C++ code is included.
+
 `lib/renderer/syscall-numbers.js` is generated from Chromium's
 `sandbox/linux/system_headers/x86_64_linux_syscalls.h` and
 `arm64_linux_syscalls.h` (syscall number tables). The renderer seccomp policy in

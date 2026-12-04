@@ -1569,3 +1569,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方computed interpolation由 **2/82→4/82**；inline **0/41**、Typed OM transform **7/33**、normalization **28/28**、interpolated map **1/1**保持不變，沒有既有成功子項退步。新增2子項，**新增整頁0**；unmatched suffix、3D／perspective及其餘動畫語意仍待完成。
 - 原生正反兩個fresh process同時交換module與fixture順序，普通sampler每批50萬次，empty每批300萬次；warmup同量，每側每方向8個measured樣本，全部狀態／輸出指紋一致。等權平衡後median wall／CPU變化：opacity **+0.57%／−0.95%**、numeric **−0.61%／−0.73%**、普通transform **−2.41%／−1.36%**、insets **−1.35%／−1.66%**、empty **−0.64%／+1.18%**；未見穩定普通取樣退步。這是舊workload微型量測，不宣稱新增矩陣分解無成本或整頁加速。
 - 原始結果、所有正反方向樣本、hash／mode還原紀錄在 `../wpt-run/css-matrix-interpolation-20261205/runs/native-first/`、`bench-native-first/`。正式6檔逐byte等於已驗證候選；暫時離散的舊none測試改為奇異endpoint，並新增none到可逆matrix必須插值的相反控制，未放寬斷言。
+
+### Typed OM數值型別與property相容性（2026-12-05）
+
+- StylePropertyMap的set／append先完成WebIDL variadic union轉換，再以私有numeric/math record判斷維度及property相容性；不再把CSSNumericValue任意轉字串，讓unitless zero、錯誤維度或transform等不接受數值的property混過檢查。讀取平台物件私有資料，避免作者覆寫type／unit／value／toString影響內部轉換，並保留後續參數getter修改較前值及例外的順序。
+- 以Bun.JSON5從Chromium BSD css_properties.json5產生191個property／10組mask的4.5KB表；查詢Map於首次numeric assignment才建立，普通CSS layout／style計算不查表。補完整BSD授權、來源commit／hash、產生器及NOTICE。原生產生器輸出與候選metadata逐byte相同；此項不宣稱整頁效能加速。
+- 原生修前真probe確認錯誤numeric transform被接受且改掉原值，字串transform正控制仍正常；修後新增與相鄰 **25 tests／209斷言全過**，含跨realm品牌／例外、作者getter、unitless zero與維度、shorthand／custom property、變動與拋錯的參數coercion。正式runtime／generator／授權逐byte等於候選，兩個測試僅移除過期draft標頭註解。
+- 六頁官方逐名比對無成功回歸：transform **7/33→30/33**、width **80/95→83/95**、margin **140/161→153/161**；opacity **28/31**、animation-duration **30/32**、display **43/60**維持。共新增 **39子項、0整頁**，未把其他reification或序列化缺口標為完成。原始before／after／generator結果與hash保留於 `../wpt-run/typed-property-type-boundary-20261205/runs/native-typed-types-v1/`。
