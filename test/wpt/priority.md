@@ -1681,3 +1681,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 整合v1原生新增與相鄰 **185 tests／1362斷言通過**，修前8個真頁面有明確 missing API 負控制。官方8頁合計 **360→365/397子項**：ready 1/4→4/4、pending 0/4→2/4，其餘原有成功沒有倒退；僅ready新增整頁成功，約+0.0025百分點。pending、startTime、finished、完整timing／composition仍未完成。
 - v2僅調整engine的清單更新與重入測試；外部生命週期25/25通過，最後正式整合另外 **18 tests／79斷言**及結構化renderer proof全過，其餘8份來源逐byte沿用已測v1。正式10檔對應 `../wpt-run/animation-pending-ready-visual-v2-20261205/` manifest，全部raw及來源還原證據保留。
 - 普通動畫sampler交錯測試未見一致退步；空動畫取樣總wall／CPU約−82.5%／−84.0%。早期短numeric replace曾有CPU退步，因此未立即採用；v2改完後以每block50萬操作、交換方向的長測驗證：相對正式版wall總和−0.41%、CPU−1.46%，沒有重現短樣本的退步，不宣稱一般動畫顯著加速。短測不利數據及長測均保留在 `../wpt-run/animation-ready-visual-v2-20261205/evidence-api-long.json`。
+
+### MessagePort 空 transfer list 快路徑（2026-12-05）
+
+- 先完整轉換作者 transfer iterable，再對結果為空的清單直接執行原有 native clone；略過無意義的兩次filter、Set及空port搬移。不能用輸入array.length猜測空清單，仍保留自訂iterator、getter順序、falsey例外與DataCloneError。
+- before／after正控制與相鄰共 **21 tests／84斷言通過**；相對import的正式5項再驗 **5/5、28斷言通過**。兩臂都保留同一正式MessageEvent實作，不混入尚未接受的event target候選。
+- 原生16個真Window／Worker benchmark子程序，均先4000筆暖機再8×1000筆FIFO正確性及吞吐測量。Window頁內中位2.6→2.0ms／1000筆，總和−22.9%；Worker中位4.6→4.5ms，總和−5.33%。IPC-inclusive wall總和分別−15.9%／−6.87%；Worker有兩對external total約+1.99%／+0.75%，原樣保留，沒有宣稱每次皆更快。CPU使用原始/proc ticks（40→31、62→47），不將粗ticks換算成精確毫秒。
+- `../wpt-run/message-port-empty-transfer-20261205/runs/native-first/`保存全部raw、配對分析與來源還原；正式測試在 `../wpt-run/message-port-empty-transfer-shipping-20261205/`。這是通用訊息路徑改善，未新增官方整頁成功數。
