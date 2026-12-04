@@ -1235,3 +1235,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v3 真頁面負控制四項全失敗；v4 新10項全通過，正式合併再次10/10，既有 readback／putImageData／bitmap／Worker 整合2/2。三頁官方 **2/3→3/3（8/9→9/9 子項）**，新增一整頁約固定清單0.0025百分點；早期版本相鄰66項曾通過，最終版本完整suite接著按三次實作提交週期驗證。
 - v1/v3 微測發現 allocation 分支約增加0.06µs CPU，未直接採用。v4 普通 constructor 重用JS已配置的this，避免額外Object.create；readback仍沿用原像素陣列、沒有新增pixel copy。ABBA合併CPU中位µs/op：readback **0.1327→0.1310**、supplied pixels **0.2855→0.1255**、allocated pixels **0.1984→0.1726**；wall分別 **0.0950→0.0935、0.2352→0.1063、0.1028→0.1012**。小數值及GC有波動，不宣稱整頁加速；所有版本、負控制、來源hash和原樣本保留在 `../wpt-run/image-data-brands{,-v2,-v3,-v4}-20261204/`。
 - 本批只補8-bit ImageData；float pixel formats、完整 structuredClone／IDB serialization 未完成。Worker 暫沿用原來與 OffscreenCanvas 配對的介面，不單獨換掉 constructor 導致 readback instanceof 回歸。
+
+### 三次提交後原生完整驗證（2026-12-04，70edfee）
+
+- 固定實體副本 `.wpt-clone-idb-image-full-20261204`，2633個tracked files逐byte一致且一般檔案nlink=1。原生Termux Bun 1.4.6 eaeb8564c、四workers、預設JIT；涵蓋Error realm、IDB不可序列化平台品牌、ImageData前置修正及音訊測試同步修正。
+- 原始結果 **3394 pass／42 skip／1 fail，3437 tests／601 files、125303斷言，540.26秒**。音訊測試已通過；唯一失敗為QML parentless測試預期0個tile卻看到1個。完整結果不改記全綠。`../wpt-run/clone-idb-image-full-20261204/`保留來源、環境和單一fd日誌；第一次因snapshot的hardlinks欄位誤用空陣列而被runner拒絕，修正為false後才真正執行，兩份啟動紀錄均保留。
+- 同一固定副本原parentless測試單跑1/1；受控加入650ms觀察延遲後，log明確顯示已到第2階段，舊斷言重現0/1。原fixture的400ms timer自動把tile重新接回，比對第1階段前就可能已跳過該狀態。
+- 改為觀察第1階段及offscreen文字量測後，才由測試觸發重新接回；保留原3個斷言並增加2個階段確認。同樣650ms延遲下 **1/1、5斷言**；不改QML生產排程或可見性，也不靠放寬預期值。`../wpt-run/qml-parentless-handshake-20261204/`保存原測試、前後延遲對照、固定來源hash及正式樹結果。全測仍按三次實作提交週期，不因test-only修正再全跑。

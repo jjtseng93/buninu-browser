@@ -414,7 +414,7 @@ Rectangle {id:root;width:300;height:200;color:"white"
  property var tile: Qt.createComponent("Tile.qml").createObject(null)
  property var parked: Qt.createComponent("Tile.qml").createObject(root, {x: 150})
  Timer {interval:100;running:true;onTriggered:{root.parked.parent=null;root.done=1}}
- Timer {interval:400;running:true;onTriggered:{root.tile.parent=root;root.done=2}}
+ Button {id:adopt;y:130;text:"adopt";onClicked:{root.tile.parent=root;root.done=2}}
  property int done: 0
  Text {id:status;y:180;text:root.done+":"+root.tile.label.implicitWidth}
 }`);
@@ -425,11 +425,16 @@ Rectangle {id:root;width:300;height:200;color:"white"
     const evaluate = (code) => browser.context.evaluate(code);
     const shown = () => evaluate(`[...document.querySelectorAll('[data-qml-type="Text"]')].filter(e => e.textContent === 'tile text' && e.isConnected && !e.closest('[data-qml-detached]')).length`);
     for (let i = 0; i < 100 && !(await evaluate('document.getElementById("status")?.textContent?.startsWith("1:")')); i++) await Bun.sleep(20);
+    expect(await evaluate('document.getElementById("status")?.textContent?.startsWith("1:")')).toBe(true);
     // The parentless tile and the one whose parent was cleared are both held off screen.
     expect(await shown()).toBe(0);
     // Off screen but still laid out: its text still measures.
     expect(Number((await evaluate('document.getElementById("status").textContent')).split(':')[1])).toBeGreaterThan(0);
+    // Keep the detached state until it has been observed. A wall-clock timer
+    // can reattach the tile before the host gets its first evaluation slot.
+    await evaluate('document.getElementById("adopt").click()');
     for (let i = 0; i < 100 && !(await evaluate('document.getElementById("status")?.textContent?.startsWith("2:")')); i++) await Bun.sleep(20);
+    expect(await evaluate('document.getElementById("status")?.textContent?.startsWith("2:")')).toBe(true);
     expect(await shown()).toBe(1);
   } finally {
     await browser.close();
