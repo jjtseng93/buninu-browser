@@ -1395,3 +1395,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定 e5791a6 控制組與候選原生串行：四個真頁面負控制 **0/4→4/4**，新增9 unit＋5 page與相鄰119，合計 **133/133、52047斷言**。九頁官方 **8/9→9/9**，子項9/10→10/10；新增1整頁約固定39877清單 **+0.0025百分點**，沒有原pass退步。手動setLineDash頁的正控制／reset／scaled-dash hit-test均保留。
 - 額外官方WebIDL sequence頁 **2/8→4/8**，generator及自訂own Symbol.iterator兩項轉為成功。其餘三項Array prototype／iterator prototype／hole accessor及URLSearchParams錯誤realm仍失敗，原始結果保留，不算新增整頁。這批未做benchmark，不宣稱加速；完整多段dash hit-test、超大／奇異CTM、SVG錯誤恢復等仍待處理。
 - `../wpt-run/canvas-line-dash-20261204/{runs/native-line-dash-v1,extra-sequence/runs/native-sequence-v1}/` 保留固定hash、修前實際斷言失敗及全部官方前後結果；兩組來源均不在驗證中途切換。正式五個source/test檔逐byte使用測過的凍結版本。另發現roundRect／DOMMatrix先前錯誤呼叫IteratorClose，已獨立記錄，未混入此批。
+
+
+### IndexedDB 持久化 reader snapshot 底層 A（2026-12-04）
+
+- 新增只能由可信 host 明確要求的 SQLite readonly connection pool；**正式 persisted transaction queue 尚未接入，仍為 FIFO**。每個 active lease 有獨立 SQL snapshot，真正讀表後在同一 snapshot 驗證 identity、format、version 與 scope。只有 idle connections 限量重用，避免 active reader 上限造成相互等待死鎖；completed lease 無法再存取重用的連線。readonly、query_only、操作 whitelist／scope 共同限制，沒有對頁面暴露 SQL、Database 或檔案路徑。
+- 僅明確建立 pool 時啟用 WAL，依實際 sqlite_version 檢查已修 WAL-reset 的版本，保留 FULL synchronization，未延長 busy timeout／複製全庫／新增 binary 或依賴。主連線關閉時嘗試釋放全部 readers，rollback／close 即使丟 falsey error 也保持錯誤與其他清理。reader 使用 Bun Database.filename 所表示的相同 runtime 正規化路徑；未將初稿對空白檔名的錯誤推測當成已證實舊 bug。
+- 固定765df32控制組與A候選原生串行，Bun1.4.6 `eaeb8564c`、SQLite **3.54.1**。新增15個真SQLite＋7個fault lifecycle，以及相鄰39，共 **61/61、387斷言**。外部writer及主writer提交不改舊snapshot，新lease能讀新值；舊lease拒用、identity/schema/version錯誤不自動修補、read-only與scope檢查、回收後無WAL鎖均通過。控制組真開庫證明原本沒有reader factory，兩邊原persisted FIFO正控制均保留。這批只完成底層，**無新增官方WPT整頁主張**。
+- 普通begin／CRUD方法本體不變。同程序雙版本長暖機（每模式每版本100000次）、15組交錯ABBA／BAAB、每樣本5000交易；配對CPU read **−2.05%**、write **+1.25%**，wall **+0.65%／+0.41%**。全部CPU中位µs/transaction **3.8784→3.9043、6.2562→6.1577**；配對比率與全體中位屬不同統計。未見明顯普通交易退步，不聲稱整頁加速。新lease checkout＋snapshot＋count＋commit 絕對中位 **9.113µs CPU／4.368µs wall**，沒有舊API對照，也不是持久化並行整體收益。
+- `../wpt-run/idb-persisted-readers-a-20261204/runs/native-first/` 保留來源hash、runtime source ID、before／after探針、所有測試與benchmark raw samples。正式4個source/test檔使用凍結相同bytes。Stage B仍需接上scope scheduler、實際頁面／Worker／WPT，以及只按scope查store的效能處理；跨browser-process blocked／versionchange協調不由WAL自動提供。
