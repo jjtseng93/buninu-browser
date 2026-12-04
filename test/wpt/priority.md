@@ -1721,3 +1721,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Registry 不可 structured-clone／IDB 儲存：優先使用 Bun 原生 `markAsUncloneable`，第一次建立時以私有物件實測能力，舊 Bun 缺少／stub／拋錯時退回 Proxy；IDB 使用既有私有品牌拒絕，不先讀作者 expando。原型替換、跨 realm、subclass 與失敗 transfer 不會繞過；沒有新增依賴或宿主權限。
 - 初始 v2 的本機控制24項、相鄰75項通過；官方 upgrade **0/5→5/5**、define **0/3→3/3**、Construct **0/3→3/3**。其中 upgrade 補上原項目7的一頁，原30頁已有 **26頁分批成功證據**。後續 v5 修正真實 clone 缺口後，16項／97斷言及 Construct 3/3通過；正式6個測試檔再驗證 **30/30、127斷言**。這是分階段證據，不宣稱三頁官方在最終版同次重跑。
 - v2 普通DOM量測 create總wall約+1.7%、CPU−0.4%，innerHTML總wall約−8.1%；後續 Proxy 版本導致 registry 查詢明顯變慢，故未採用。v5 原生標記相對v2四個新renderer交錯：scoped get頁面中位數−1.3%、global get−9.9%、scoped create−1.8%；registry建立約+3.3%（含新增不可複製標記），CPU中位數不變、總量+13.3%，批次僅約11ms且tick精度10ms。沒有聲稱所有操作加速；避免將不可複製檢查加在每次查詢。來源、錯誤版本與全部raw保留於 `../wpt-run/scoped-custom-element-registry-v2-20261205/` 至 `scoped-custom-element-registry-v5-20261205/`。
+
+### 三次提交後完整驗證：finished、Worker runtime、scoped registry（2026-12-05）
+
+- 固定 d2a36b2 的獨立快照2775個tracked檔案，來源bytes、實際mode與symlink目標一致，普通檔案nlink皆1；原生Termux Bun1.4.6 eaeb8564c、`bun test --parallel=4` 執行 **3830 pass／39 skip／1 fail，3870 tests／691 files／130339斷言，302.56秒**。執行後再次核對凍結來源；原始state／full.log／manifest在 `../wpt-run/worker-registry-full-20261205/`。
+- 唯一失敗仍是 `audio-idle-gc.test.js` 的回收斷言，本輪回報 `[true,false,false]`。保留原始失敗，不以重跑或放寬斷言算成功，也不將先前JSC heap診斷當成此次未取heap的直接證據。此三個提交沒有新增失敗，完整suite仍非全綠；下一次完整驗證重新累計三個提交。
+
+### ElementInternals 可省略參數與 setlike iterator 描述子（2026-12-05）
+
+- `setValidity()` 現在以空字典清除既有無效狀態，並更新自訂控制項及所屬 form 的 valid／invalid selectors；保留品牌、跨 realm 例外與轉換失敗原子性。`setValidity.length`／`setFormValue.length` 改為0／1，CustomStateSet 的 Symbol.iterator 改為不可列舉；不增加逐幀或一般DOM路徑工作。
+- 原生修前新測試0/5，修後含相鄰 **31/31、966斷言**；正式位置再驗證8/8、695斷言。官方validation14/14、ARIA49/49維持，focused IDL **23/26→25/26**，新增2子項、無原有成功倒退；不計新增整頁，也不當作原始broad IDL結案。
+- 剩餘setlike測試期待 keys.name 為 keys，但[現行Web IDL §3.7.12.4](https://webidl.spec.whatwg.org/#es-setlike-keys)要求 keys 與 values 是同一函式，故保留規範行為。桌面 `/usr/local/bin/chromium-headless-shell` Chrome156實測 keys 不等於 values、keys.name 為 keys；同一官方頁亦25/26，但失敗的是setValidity.length。兩邊失敗不同，不能宣稱Chrome也在keys失敗；HTML現行IDL的flags已是optional。
+- 原始兩輪focused IDL失敗觸發停止政策，raw failed狀態保留；來源已還原核對，再套用已測4檔。證據在 `../wpt-run/element-internals-idl-boundary-v3-20261205/` 與 `../wpt-run/element-internals-idl-chromium-20261205/`，含規範對照；項目7仍26/30頁分批成功證據。

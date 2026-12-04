@@ -56,7 +56,7 @@ test('FACE converts arguments before state checks and keeps failed validity upda
     try{plain.setFormValue({toString(){throw sentinel}})}catch(e){identity=e===sentinel}
     i.setValidity({customError:true},'original');
     const failures=[()=>i.setValidity({valueMissing:true}),()=>i.setValidity({},'',document.body),
-      ()=>i.setValidity({},'',null),()=>i.setValidity(),()=>i.setFormValue()].map(error);
+      ()=>i.setValidity({},'',null),()=>i.setFormValue()].map(error);
     const retained=[i.validity.customError,i.validationMessage];
     const order=[],flags={};
     for(const k of ['badInput','customError','patternMismatch','rangeOverflow','rangeUnderflow','stepMismatch','tooLong','tooShort','typeMismatch','valueMissing'])
@@ -64,6 +64,6 @@ test('FACE converts arguments before state checks and keeps failed validity upda
     i.setValidity(flags,{toString(){order.push('message');return ''}});
     return {unsupported,identity,failures,retained,order,valid:i.validity.valid};
   })()`)).toEqual({unsupported:Array(9).fill('NotSupportedError'),identity:true,
-    failures:['TypeError','NotFoundError','TypeError','TypeError','TypeError'],retained:[true,'original'],
+    failures:['TypeError','NotFoundError','TypeError','TypeError'],retained:[true,'original'],
     order:['badInput','customError','patternMismatch','rangeOverflow','rangeUnderflow','stepMismatch','tooLong','tooShort','typeMismatch','valueMissing','message'],valid:true});
 },30000);
