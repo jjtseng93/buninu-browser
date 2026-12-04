@@ -825,3 +825,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 對照 Chromium BSD 授權 idb_cursor.cc。四項本機回歸修前 2 pass／2 fail，修後與必要參數、clone、page API、交易生命週期和排程共 **44/44、389 斷言通過**，固定副本 `.idb-cursor-order-20261204` 只含這批修改。
 - 官方 idbcursor-advance-exception-order 的 window／worker 從各 2/3 子測試進至 **2/2 整頁、6/6 子測試**。與前一批 14/16 保留證據合併為 16/16，未重跑已成功的十四頁。證據 `/tmp/idb-cursor-order-before.log`、`/tmp/idb-cursor-order-fixed-tests.log`、`/tmp/idb-cursor-order-official.json`。
 - 以上未重新稽核整體 WPT 去重收益，故不直接增加上方通過率估計；完整 IndexedDB IDL、平台物件 clone 與其他既有缺口仍待完成。
+
+### 原生 Android 完整驗證與編碼沙箱修復（2026-12-04）
+
+- 固定副本 `0238eff` 從既有 jsgotty session 在 Termux 原生端啟動，Bun 1.4.6 `eaeb8564c`、platform=android、4 workers；完整 suite **3032 pass／39 skip／5 fail，3076 tests／537 files，379.43 秒**。原始記錄 `../wpt-run/cursor-full-0238eff/full.log` 與 `state.json`，並非 PRoot 輪次。
+- 五項失敗都是 renderer 在 seccomp 後才嘗試開啟 encoding-indexes/indexes.bin，收到 EPERM。原準備條件只包含 linux，與 seccomp 已支援 android 的平台範圍不一致；這是實際初始化缺口，未歸因於平行測試競爭。
+- Android 現在與 Linux 一樣，先打開固定內部索引檔的唯讀 descriptor，再安裝 seccomp；索引內容與各編碼表仍延後到首次非 ASCII 轉碼才讀，不新增啟動時整表載入、不放寬 syscall 白名單。
+- 只含此修復的固定副本 `.wpt-encoding-sandbox-0238eff` 在同一原生環境驗證 **15/15、195 斷言**（表單／encoder／seccomp 11 項，另兩個 renderer 檔案 4 項）。原完整輪次失敗的五項均已成功；新增明確斷言 renderer 的 seccomp 確實啟用，避免以關閉沙箱掩蓋問題。證據 `../wpt-run/cursor-full-0238eff/encoding-after.log`、`encoding-related.log`；後者使用 package test 指令平行跑兩檔，未與其他測試同時執行。
+- 保留完整輪次的五個原始失敗，不改記成全部通過；本次未重新跑整個官方編碼目錄，不另增加 WPT 整頁收益估計。

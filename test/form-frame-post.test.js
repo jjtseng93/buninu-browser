@@ -11,6 +11,10 @@ test('POST to a named iframe preserves the parent and bypasses GET caches and PO
  try{
   await host.call('loadDocument',{url:'https://forms.test/',source:'<iframe name=result src="/target"></iframe><form id=f target=result action="/target" method=post accept-charset=big5><input name=q value="中文"></form>'});
   await host.call('whenLoaded');
+  // This also runs on native Termux. Encoding must still read its preopened
+  // index after seccomp; an unsandboxed renderer would hide startup omissions.
+  if(['linux','android'].includes(process.platform)&&['x64','arm64'].includes(process.arch))
+   expect(host.sandbox.seccomp.installed).toBe(true);
   for(const enctype of ['application/x-www-form-urlencoded','text/plain','multipart/form-data']){
    expect(await host.call('evaluate',`new Promise(resolve=>{
     document.querySelector('iframe').onload=()=>resolve(location.href);
