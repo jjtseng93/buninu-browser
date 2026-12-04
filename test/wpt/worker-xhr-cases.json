@@ -1,0 +1,7 @@
+[
+  "/IndexedDB/blob-contenttype.any.html",
+  "/IndexedDB/blob-contenttype.any.worker.html",
+  "/xhr/responseType-document-in-worker.html",
+  "/xhr/responseXML-unavailable-in-worker.html",
+  "/xhr/close-worker-with-xhr-in-progress.html"
+]

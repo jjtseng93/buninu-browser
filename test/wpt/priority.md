@@ -1023,3 +1023,14 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Termux 原生 Android Bun 1.4.6 eaeb8564c，四workers、預設JIT、BUNINU_IDLE_PRIORITY=1：**3201 pass／42 skip／0 fail，3243 tests／563 files，119195斷言，248.37秒**。`../wpt-run/forms-canvas-timing-full-20261204/{snapshot,state}.json`、`full.log`。這是專案完整suite，不是全WPT。
 - 相比上次39個skip，多出的3個皆為實際PulseAudio輸出整合（不同sample rate、127.0.0.1:4713播放、獨立audio文件）；本輪沒有可用的該音訊服務，未修改skip條件或冒稱音訊輸出已驗證。尾音GC／停止拉取回收仍通過。其餘原有skip清單相同。
 - 動畫長樣本的全部暖態合計，paused StyleEngine wall為−0.18%、CPU為+4.93%，與前節「各程序中位再取中位」不同；兩者都保留，不能選擇較好數字冒稱產品加速。詳 `../wpt-run/animation-timing-20261204/runs/native-bench-timing-v2/summary.json`。
+
+### Dedicated Worker 非同步 XHR 與網路生命週期（2026-12-04）
+
+- Window 與 Worker 共用原有非同步 XHR／fetch 演算法，Worker 擁有自己的 EventTarget、ProgressEvent、Blob/File/FormData、Request/Response/Headers 介面。相對 URL 依 Worker 最終 script URL 解析，保留 method/header/body/CORS、upload、timeout、abort 的既有處理；Worker 不暴露 responseXML，responseType=document 不啟用文件解析。
+- Worker terminate、self.close 或頁面導航會取消待收 headers／stream body／XHR upload／初始及 importScripts 請求，終止後不再送回事件。resource fetch-abort 僅可取消同一 renderer child 的請求；Worker 不消費頁面 preload，避免取消別人的下載。Window 非 HTML/XML 的 document response 保留原本早退，沒有多建 inert parser。
+- HTTP 仍經既有 controller CORS／cookie／scheme 檢查；renderer 只能明確降權為 opaque，不能指定新的可信來源。data Worker 使用獨立 opaque Blob token，不能讀取／撤銷父頁 Blob 或繼承 file 文件的讀檔權；一般file頁的script/style/image仍可載入。registry使用實際document origin，保留srcdoc、about:blank及sandbox的繼承／隔離。
+- 靜態獨立審查在測試前抓出並修正三個草稿問題：非HTML/XML多建parser、file origin=null被誤封、srcdoc Blob origin不一致。上述路徑有本機正負控制。沒有新增權限設定、native binary或依賴，也未改layout/raster熱路徑；本批沒有整頁效能量測，不宣稱加速。
+- Termux 原生 Bun 1.4.6 eaeb8564c：正式修前負控制證明真正Worker可執行但XMLHttpRequest為undefined；副本新增 **11/11、59斷言**，鄰近十檔 **59/59、365斷言**。`../wpt-run/worker-xhr-20261204/runs/{first,nearby-official-first}/progress.json` 保存 frozen hashes／各檔logs；沒有以import錯誤當成負控制成功。
+- 官方 **5/5頁、5/5子項**：IDB Blob content-type window／worker、Worker document responseType、responseXML不可用及close時取消XHR。先前IDB十頁中的最後一個Worker XHR阻擋點現在通過，但本輪未重跑其餘九頁，不把歷史證據冒稱同輪全十頁。
+- 合併正式版後，Worker XHR、iframe自身POST、document base、OffscreenCanvas、QML WebEngine、Blob API及既有Worker/fetch相關page scripts **53/53、403斷言**。`merged-native.json` 與各檔log。完整suite依三個實作commit的週期再跑，尚未將本批算入前節8537503的完整結果。
+- sync XHR、module workers、任意動態importScripts、真正平行Worker CPU、SharedWorker／ServiceWorker及其他IndexedDB IDL／平台clone／跨程序協調仍待完成。此批只解決非同步網路與對應IDB Blob測試缺口。
