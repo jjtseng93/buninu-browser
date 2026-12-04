@@ -682,3 +682,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 沿用本文件固定基準 6,438／39,877，可估算為 7,826／39,877：**16.14% → 19.63%，增加 3.48 個百分點；通過數相對增加 21.56%**。
 - 這是保留實作的分階段官方 WPT 證據合併，並非目前版本全清單重跑；已排除撤回後不可沿用的 cssMathValue.tentative.html，不計單元測試或頁內斷言數。
 - 原背景輪次停止前另外自然進展至 6,647 通過；此處仍使用固定 6,438，不混用較晚快照。稽核資料 `/tmp/wpt-priority-gain-20261204.json` 保存來源檔案與 SHA-256、URL 聯集、baseline 狀態及排除項。
+
+### IndexedDB object-store 參數與例外順序（2026-12-04）
+
+- createObjectStore/deleteObjectStore 先驗證必要參數並轉換名稱；create 的 dictionary 按 autoIncrement → keyPath 讀取與轉換，keyPath sequence 保存快照，作者 getter/iterator 拋出的例外不替換。
+- 區分沒有升級交易的 InvalidStateError 與已有但 inactive 的 TransactionInactiveError；keyPath SyntaxError 優先於重複名稱 ConstraintError。delete 的名稱只轉換一次，不隨 schema 長度重做。
+- 新增 3 項測試修正前全敗，修正後與既有 page API 共 19/19 測試、184 斷言通過。正式 WPT create/deleteObjectStore exception-order 兩頁從 3/6 子測試進至 6/6；另外 worker 與一般 API 四頁 36/36，合計六頁 42/42。
+- 結果 `/tmp/idb-schema-arguments-before.json`、`/tmp/idb-schema-arguments-after.json`、`/tmp/idb-schema-arguments-extra.json`。這不是整套 IndexedDB conformance 通過。
+- `.wpt-xpath-parser-2221` 完整測試的 14 個失敗，逐項在同一固定副本重跑均通過；每個 log 確認實際執行 1 個測試（`/tmp/wpt-xpath-parser-retry-results.json`）。原平行測試仍記 14 fail，不把重跑成功當成已確認競爭根因。
