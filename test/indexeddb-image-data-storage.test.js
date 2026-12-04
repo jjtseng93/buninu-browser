@@ -20,7 +20,7 @@ test('ImageData format migration preserves legacy bytes, metadata and rollback f
    expect(()=>new SQLiteIDBStore(file,key('other'))).toThrow('identity mismatch');
    expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(version);
    db=new SQLiteIDBStore(file,identity);try{
-    expect(db.version).toBe('9');expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(3);
+    expect(db.version).toBe('9');expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(4);
     db.begin();const row=db.get(store,key(1));db.commit();expect(Buffer.from(row.value)).toEqual(Buffer.from(legacy));expect(readIDBValue(row.value)).toEqual({n:7});
    }finally{db.close();}
   }

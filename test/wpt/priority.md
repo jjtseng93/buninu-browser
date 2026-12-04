@@ -1261,3 +1261,13 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v1 跨 iframe 斷言誤以 instanceof 能排除另一 realm；實際 probe 顯示它同時匹配兩邊，但 prototype 精準等於來源 iframe TypeError.prototype，故 v2 改為直接檢查 prototype。v3 靜態檢查另外發現新建構子與真拖曳物件身分不一致，補通用修正及回歸。`../wpt-run/file-list-interface-v{1,2,3}-20261204/` 保留負控制、失敗、固定來源hash與全部原始結果；v3 merged 保存正式合併再次驗證。
 - ABBA 在未變動的 FileList getter 路徑（v2/v3 同碼）反覆讀取0／8／128個選檔，CPU µs/read **0.229→0.253、0.576→0.245、6.138→0.263**；wall **0.250→0.235、0.731→0.237、6.198→0.262**。空清單 CPU 多約0.023µs，並未宣稱所有路徑更快；非空清單不用每次重新暴露每個 File。無 CSS/layout 熱路徑改動。
 - 這階段是 FileList 介面前置修正；IndexedDB FileList serialization、一般 structuredClone／postMessage、DataTransfer.items 仍待續，未算完成。
+
+### IndexedDB FileList 序列化與格式 4（2026-12-04）
+
+- 只有私有 FileList 品牌能通過 renderer indexed Proxy 的特例；包住真物件的另一層 Proxy、偽造或 revoked Proxy 仍拒絕，不執行其 traps。只讀取原本選檔器授予的內部 File，不保留宿主路徑、不重新開檔，也不讀作者 length／item／constructor／toJSON。
+- 格式4以同一份原生clone圖儲存檔案清單表；還原成唯讀indexed Proxy後，僅含FileList的圖額外以非遞迴方式接回array／record／Map／Set／Error.cause引用。FileList與其File在圖外的別名、循環、插入順序，以及geometry／ImageData同圖還原均保留。遵守File API的sub-serialization；Chromium本地serializer註解也明載其FileList內外File不去重屬非標準行為，未照搬此差異。
+- 一般record仍是format1，geometry為2、ImageData為3；它們不新增空FileList表、不走額外圖遍歷。SQLite marker升為4；1／2／3的原始record bytes、資料庫version和identity在原子migration後不變；失敗rollback。使用真正舊format3程式驗證，舊已開連線下一交易與舊新open均拒絕新格式，新reader可以重開讀取。
+- 候選相關 **35/35、909斷言**；新增混合三種平台表回歸後，合計 **36項**。正式合併再次驗證新增10項（codec5＋真頁面2＋storage2＋跨程序1）。混合回歸首次使用錯誤的fixture建構子位置geometry.DOMPoint，修為geometry.interfaces.DOMPoint；未修改production或刪除斷言，原來源和失敗結果留在merged，修正後留在merged-v2。
+- 官方Window structured-clone.any.html?101-last **24/25→25/25、整頁pass**，Worker維持 **24/24 pass**；新增一整頁，約固定清單0.0025百分點。真選檔器通道取得非空清單後，Window與Worker讀回File品牌、內容、metadata與別名；另以兩個全新host／renderer程序確認持久化，無外部網站依賴。
+- ABBA普通record中位CPU µs/op，flat write **18.151→15.192**、nested write **41.197→33.974**、flat read **5.412→5.167**、nested read **4.095→3.907**；wall分別 **14.771→14.243、33.972→32.810、4.768→4.847、3.847→3.796**。輸出fingerprint一致，flat read wall小幅上升；不以微測宣稱整頁效能提升。`../wpt-run/idb-file-list-v{1,2}-20261204/`保留全部負控制、固定hash、官方結果、compatibility與benchmark資料。
+- 一般structuredClone／postMessage的平台支援、IndexedDB其餘WPT與跨browser程序完整協調仍待續，沒有將整個IndexedDB標成完成。

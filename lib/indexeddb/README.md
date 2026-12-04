@@ -3,25 +3,33 @@
 `SQLiteIDBStore` uses SQLite `PRAGMA user_version` for the browser's storage
 format. This is independent of the version passed to `indexedDB.open()`.
 
-Storage format 3 reads existing format-1 and format-2 value envelopes without
-rewriting records. Geometry still uses format 2. ImageData uses format 3 and
-stores independent 8-bit pixel bytes, dimensions and color space. Ordinary
-values remain compact format 1; geometry-only values do not acquire an empty
-image table. The database carries marker 3 because any later write may store an
-ImageData. Float pixel formats and general structuredClone/postMessage support
-remain separate work.
+Storage format 4 reads format-1, format-2 and format-3 value envelopes without
+rewriting records. Ordinary values remain compact format 1; geometry-only
+records use format 2 and ImageData records format 3. FileList adds format 4,
+with a private file table and neutral placeholders. Only a graph containing
+FileList needs a second traversal to replace placeholders with the receiving
+realm's indexed Proxy objects. Map keys, Set entries, cycles and Error causes
+retain list identity. File entries use the same native clone graph as files
+outside the list, preserving File identity as required by File API
+sub-serialization. No file path is captured or opened during restoration.
 
-Opening a format-1 or format-2 database acquires an immediate SQLite transaction,
+ImageData stores independent 8-bit pixel bytes, dimensions and color space.
+Float pixel formats and general structuredClone/postMessage support remain
+separate work. The database carries marker 4 because any later write may
+store a FileList. Serializing an ordinary object does not create empty
+platform tables or traverse the graph an additional time.
+
+Opening a format-1, format-2 or format-3 database acquires an immediate SQLite transaction,
 checks the required tables/columns and metadata row, verifies the storage
-identity, then updates the compatibility marker to 3. Schema creation, identity
+identity, then updates the compatibility marker to 4. Schema creation, identity
 initialization and the marker update commit together; an error rolls them back
 together. The page's database version, keys, values and indexes remain unchanged.
 Unsupported versions are rejected; each new backing-store transaction also
-checks that its connection still sees format 3. The migration performs structural
+checks that its connection still sees format 4. The migration performs structural
 checks, not a full SQLite integrity scan or deserialization of every old record.
 
-Older builds reject newly opened format-3 databases and format-3 envelopes. A
-format-2 connection's transaction guard also rejects the newer marker before
+Older builds reject newly opened format-4 databases and format-4 envelopes. A
+format-2/3 connection's transaction guard also rejects the newer marker before
 subsequent work. **Close older browser processes before upgrading a profile.**
 The oldest format-1 implementation does not have that guard; SQLite locking
 cannot retroactively add it. The in-process coordinator still does not coordinate

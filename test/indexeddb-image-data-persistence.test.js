@@ -14,6 +14,6 @@ test('ImageData storage survives independent processes without retaining writer 
   expect(await run(dir,'write')).toEqual({written:true});
   expect(await run(dir,'read')).toEqual({brand:true,pixels:[9,8,7,6],size:[1,1,'display-p3'],alias:true,independent:true});
   const files=readdirSync(dir).filter(f=>f.endsWith('.sqlite'));expect(files.length).toBe(1);
-  const db=new Database(join(dir,files[0]),{readonly:true});try{expect(db.query('PRAGMA user_version').get().user_version).toBe(3);}finally{db.close();}
+  const db=new Database(join(dir,files[0]),{readonly:true});try{expect(db.query('PRAGMA user_version').get().user_version).toBe(4);}finally{db.close();}
  }finally{rmSync(dir,{recursive:true,force:true});}
 },60000);
