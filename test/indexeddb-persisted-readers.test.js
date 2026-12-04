@@ -8,6 +8,9 @@ import {IDBTransactionQueue} from '../lib/indexeddb/transaction-queue.js';
 import {supportsSafeWAL} from '../lib/indexeddb/sqlite-reader-pool.js';
 import {encodeIDBKey as key} from '../lib/indexeddb/keys.js';
 const bytes=n=>new Uint8Array([n]);
+const runtime=new Database(':memory:');
+const hasSafeWAL=supportsSafeWAL(runtime.query('SELECT sqlite_version() AS version').get().version);runtime.close();
+const walTest=test.skipIf(!hasSafeWAL);
 function fixture({name='db.sqlite'}={}){
  const directory=mkdtempSync(join(tmpdir(),'idb-reader-')),filename=join(directory,name);
  const identity=Buffer.from(key(['default','https://reader.test','db']));
@@ -29,7 +32,7 @@ test('WAL runtime gate only accepts fixed releases and documented backport branc
  for(const version of ['3.51.2','3.50.6','3.49.9','3.44.5','3.43.99','2.99.99','unknown','3.54','3.54.1-custom'])expect(supportsSafeWAL(version)).toBe(false);
 });
 
-test('reader factory is explicit, identified, persisted, idle and preserves FULL durability',()=>{
+walTest('reader factory is explicit, identified, persisted, idle and preserves FULL durability',()=>{
  const f=fixture();const anonymous=new SQLiteIDBStore();
  try{
   expect(()=>anonymous.createReaderPool()).toThrow('identified');
@@ -42,7 +45,7 @@ test('reader factory is explicit, identified, persisted, idle and preserves FULL
  }finally{anonymous.close();f.close();}
 });
 
-test('active reader snapshots retain data and index entries across an external writer commit',()=>{
+walTest('active reader snapshots retain data and index entries across an external writer commit',()=>{
  const f=fixture();let external;
  try{
   const pool=f.store.createReaderPool(),reader=f.lease(pool);
@@ -58,7 +61,7 @@ test('active reader snapshots retain data and index entries across an external w
  }finally{external?.close();f.close();}
 });
 
-test('primary commit and rollback do not restart an independent reader snapshot',()=>{
+walTest('primary commit and rollback do not restart an independent reader snapshot',()=>{
  const f=fixture();let external;
  try{
   const pool=f.store.createReaderPool(),reader=f.lease(pool,[f.b]);
@@ -72,7 +75,7 @@ test('primary commit and rollback do not restart an independent reader snapshot'
  }finally{external?.close();f.close();}
 });
 
-test('reused idle reader connections create fresh leases and snapshots without reviving old capabilities',()=>{
+walTest('reused idle reader connections create fresh leases and snapshots without reviving old capabilities',()=>{
  const f=fixture();try{
   const pool=f.store.createReaderPool(),first=f.lease(pool);expect(first.request('count',f.a)).toBe(1);first.commit();
   expect(pool.stats).toEqual({active:0,idle:1,opened:1,closed:false});
@@ -83,7 +86,7 @@ test('reused idle reader connections create fresh leases and snapshots without r
  }finally{f.close();}
 });
 
-test('idle capacity never limits active read snapshots and zero idle capacity closes on release',()=>{
+walTest('idle capacity never limits active read snapshots and zero idle capacity closes on release',()=>{
  const f=fixture();try{
   const pool=f.store.createReaderPool({maxIdle:2}),leases=Array.from({length:5},()=>f.lease(pool));
   expect(pool.stats).toEqual({active:5,idle:0,opened:5,closed:false});
@@ -93,7 +96,7 @@ test('idle capacity never limits active read snapshots and zero idle capacity cl
  }finally{f.close();}
 });
 
-test('read leases reject writes, schema mutations and out-of-scope reads while a writer remains active',()=>{
+walTest('read leases reject writes, schema mutations and out-of-scope reads while a writer remains active',()=>{
  const f=fixture();try{
   const pool=f.store.createReaderPool(),reader=f.lease(pool,[f.b]);f.store.begin('readwrite');f.store.put(f.a,key(1),bytes(6));
   for(const [op,args]of [['put',[f.b,key(1),bytes(9)]],['putValue',[f.b,key(1),bytes(9)]],['delete',[f.b,null]]])expect(()=>reader.request(op,...args)).toThrow('Read-only');
@@ -105,7 +108,7 @@ test('read leases reject writes, schema mutations and out-of-scope reads while a
  }finally{f.close();}
 });
 
-test('identity validation is snapshot-local and failed acquisition never repairs the changed identity',()=>{
+walTest('identity validation is snapshot-local and failed acquisition never repairs the changed identity',()=>{
  const f=fixture();const raw=f.external();try{
   const pool=f.store.createReaderPool(),reader=f.lease(pool),other=Buffer.from(key(['other']));
   raw.query('UPDATE storage_identity SET value=? WHERE id=1').run(other);
@@ -115,7 +118,7 @@ test('identity validation is snapshot-local and failed acquisition never repairs
  }finally{raw.close();f.close();}
 });
 
-test('reader leases reject stale metadata versions and accept a fresh version only when explicitly supplied',()=>{
+walTest('reader leases reject stale metadata versions and accept a fresh version only when explicitly supplied',()=>{
  const f=fixture();const raw=f.external();try{
   const pool=f.store.createReaderPool(),reader=f.lease(pool);
   expect(()=>f.lease(pool,[f.a],'2')).toThrow('version changed');
@@ -125,7 +128,7 @@ test('reader leases reject stale metadata versions and accept a fresh version on
  }finally{raw.close();f.close();}
 });
 
-test('new leases reject downgraded or unknown format markers without modifying old rows',()=>{
+walTest('new leases reject downgraded or unknown format markers without modifying old rows',()=>{
  for(const version of [3,99]){
   const f=fixture();const raw=f.external();try{
    const pool=f.store.createReaderPool(),reader=f.lease(pool),before=raw.query('SELECT value FROM records WHERE store_id=?').get(f.a).value;
@@ -137,7 +140,7 @@ test('new leases reject downgraded or unknown format markers without modifying o
  }
 });
 
-test('read acquisition fails on a missing identity table instead of invoking the writable initializer',()=>{
+walTest('read acquisition fails on a missing identity table instead of invoking the writable initializer',()=>{
  const f=fixture();const raw=f.external();try{
   const pool=f.store.createReaderPool();raw.run('DROP TABLE storage_identity');
   expect(()=>f.lease(pool)).toThrow();
@@ -146,13 +149,13 @@ test('read acquisition fails on a missing identity table instead of invoking the
  }finally{raw.close();f.close();}
 });
 
-test('host identity bytes are captured before the caller mutates its original buffer',()=>{
+walTest('host identity bytes are captured before the caller mutates its original buffer',()=>{
  const f=fixture();try{
   f.identity.fill(0);const pool=f.store.createReaderPool(),reader=f.lease(pool);expect(reader.request('count',f.a)).toBe(1);reader.commit();
  }finally{f.close();}
 });
 
-test('closing the primary releases all active and idle readers without leaving a WAL lock',()=>{
+walTest('closing the primary releases all active and idle readers without leaving a WAL lock',()=>{
  const f=fixture();try{
   const pool=f.store.createReaderPool(),active=f.lease(pool),idle=f.lease(pool);idle.commit();f.closeStore();
   expect(pool.stats).toEqual({active:0,idle:0,opened:2,closed:true});
@@ -162,17 +165,19 @@ test('closing the primary releases all active and idle readers without leaving a
  }finally{f.close();}
 });
 
-test('creating a reader pool does not enable production persisted scoped scheduling',async()=>{
- const f=fixture();const pool=f.store.createReaderPool(),queue=new IDBTransactionQueue(f.store);try{
+test('an explicitly unsupported reader factory retains the real persisted FIFO fallback',async()=>{
+ const f=fixture();let calls=0;
+ f.store.createReaderPool=()=>{calls++;throw new DOMException('Runtime lacks safe WAL support','NotSupportedError');};
+ const queue=new IDBTransactionQueue(f.store);try{
   const writer=queue.enqueue({mode:'readwrite',scope:[f.a]});await writer.request('count',f.a);
   const reader=queue.enqueue({scope:[f.b]});const read=reader.request('count',f.b);
-  for(let i=0;i<24;i++)await Promise.resolve();expect(reader.state).toBe('pending');expect(pool.stats.opened).toBe(0);
+  for(let i=0;i<24;i++)await Promise.resolve();expect(reader.state).toBe('pending');expect(calls).toBe(1);
   await writer.commit();expect(await read).toBe(1);await reader.commit();
  }finally{queue.close();f.close();}
 });
 
 
-test('reader connections use the same runtime-normalized path as their primary when names contain spaces',()=>{
+walTest('reader connections use the same runtime-normalized path as their primary when names contain spaces',()=>{
  const f=fixture({name:' reader database .sqlite '});try{
   const pool=f.store.createReaderPool(),reader=f.lease(pool);expect(reader.request('get',f.a,key(0)).value[0]).toBe(1);reader.commit();
  }finally{f.close();}

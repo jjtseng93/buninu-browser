@@ -1441,3 +1441,14 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 唯一失敗是 `canvas-path2d-page.test.js` 漏改的舊斷言：fdaa843 已依 WebIDL 正確移除元素轉換拋錯時的 IteratorClose，但此頁仍期待 `iterator.return()` 被呼叫。Chromium `native_value_traits_impl.h` 的 `CreateIDLSequenceFromIterator` 也是直接傳回轉換例外，不關閉 iterator。其餘四個介面 realm TypeError 與原始 sentinel 身分均正確。
 - 只修正該項預期為 false，保留例外、realm 與其餘正控制，不改 production。原生重跑該檔及兩個 sequence 回歸檔 **10/10 通過**，執行前後 source hash 一致，證據 `../wpt-run/path2d-sequence-assertion-20261205/`。
 - 音訊 GC 測試本輪通過；先前偶發失敗仍保留待查，不能用本輪通過認定根因已修復。
+
+
+### IndexedDB 持久化 scope 排程與 WAL 整合 B（2026-12-05）
+
+- 持久化 SQLite 正式接入獨立 readonly WAL snapshots；同 scope 的 readers、互不重疊的 reader／writer 可前進，較早 waiting writer 阻擋後方重疊 reader，versionchange 仍獨占。單一 writer 使用 primary，commit／rollback 不重啟既有 reader snapshot；memory 排程實作不變。
+- 每次交易在自己的 SQL snapshot 驗證 storage identity、format、精確 version 與 store scope。只查要求的 store IDs，不再列舉完整 schema。只有確定不支援安全 WAL 的 NotSupportedError 才退回 FIFO，其餘 I/O／identity 錯誤保持可見。保留 FULL durability、唯讀連線與操作白名單，頁面不能取得 SQL／磁碟能力。
+- 固定5d17e6a控制與候選原生驗證：新增18 unit＋2 Window／Worker實例、相鄰68，合計 **88/88、518 assertions**。官方持久化設定16頁／38子項全過；其中4頁有真 before timeout→after pass，其餘12頁只有after證據。這4頁已在memory路徑通過，**不再次增加全域預設WPT整頁計數**。跨browser-process的blocked／versionchange協調仍未完成。
+- 原生SQLite3.54.1，記憶體排程ABBA對照無明顯退步（paired CPU readonly −1.14%、readwrite −3.65%，wall +1.01%、−1.53%），不宣稱memory加速。持久化readonly wall中位數：原DELETE FIFO **21.213 µs**、舊程式手動WAL **9.732 µs**、新WAL scoped **9.150 µs**；主要改善來自WAL，同WAL後半樣本有約1–3%波動，不宣稱排程本身穩定加速。
+- 另外以每交易確實改變資料、持續計數並重開庫驗證，三版本各 **2300筆**、FULL設定不變。9組輪替ABC/CBA全保留：原DELETE／舊WAL／新WAL單筆wall中位數 **1288.361／116.317／106.537 µs**，CPU **306.845／74.965／72.795 µs**。新／原paired wall −91.14%、CPU −74.65%；新／同WAL paired wall −7.87%、CPU −5.31%。後半方向相同，但仍只是本機小交易測量，不外推整頁或大型資料收益。先前same-value put結果未當作真變更寫入，原紀錄保留。
+- Scope validation獨立測量：scope1、總store1／100／1000，wall約 **8.107→7.817／42.048→7.630／390.502→7.420 µs**；只說明移除無關schema列舉，不外推瀏覽器啟動。
+- 證據分別在 `../wpt-run/idb-persisted-scopes-20261204/`、`../wpt-run/idb-persisted-scopes-performance-20261204/`、`../wpt-run/idb-persisted-scopes-changing-write-20261204/`。正式8個source/test/list檔逐byte等於已測凍結候選，均為獨立檔案（nlink=1）。
