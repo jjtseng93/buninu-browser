@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable 與 computed map 列舉已補；image、完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、font-size 的 em/ex/ch 與根 rem 循環已補；lh/rlh、其他字型 metrics 與動畫待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、font-size 與 line-height 的相依循環、lh/rlh 與失效更新已補；ch 序列化、其他字型 metrics/API 與動畫待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -861,3 +861,13 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 唯二失敗是 host／SES 共用的 computed-style-connectivity 舊斷言：要求連接前後全部 Object.keys 相同，以及新增 custom property 後全部 item 名稱不變。這與本批 live numeric indexes／custom enumeration 的正確行為衝突，不是時限或競爭問題。
 - fixture 保留具名 accessor 集合及標準屬性名稱穩定的斷言，另明確檢查連接時出現數字索引、custom 名稱會增加，detach 後索引消失。對照 Chromium CSSComputedStyleDeclaration::length/item 的行為；正式實作未改，也未放寬 style 值、detach、reattach 或零 layout 斷言。
 - 僅此 fixture 調整的固定 worktree `.wpt-connectivity-a711622`，同一原生 Termux 執行 connectivity／indexes／lazy accessor **11/11、37 斷言，2.64 秒**（`connectivity-after.log`、`connectivity.state.json`）。兩項原失敗都通過，完整輪次仍記為原始 2 fail，不冒稱重新全跑成功。
+
+### lh／rlh 行高單位與 registered property 循環（2026-12-04）
+
+- 一般長度的 lh 用本元素最終 line-height，rlh 用根元素；font-size／line-height 的 lh 用父元素，根元素這兩項的 lh／rlh 用初始字型 metrics。先算字型與行高，再算其他長度，保留混合 lh/em/% 計算及 inherited unitless factor 語意。
+- registered lh 同時追蹤 font-size／line-height 相依，根 rlh 同樣偵測循環；失效的 native declaration 只改本次 cascade 記錄。根行高變更會傳到明確覆寫字型／行高的後代、pseudo 及 deferred hidden styles。
+- normal 行高沿用 renderer 既有 fontMetrics；只有實際解析 lh／rlh 才求值，當次 compute/query generation 的 lazy WeakMap 避免重複建立字型 snapshot。字型完成／定義移除沿用既有 metrics invalidation；未使用這些單位的路徑不建立該快取或呼叫額外 metrics。
+- CSSOM 共用 LENGTH_REGEXP 同步接受 lh／rlh 及不分大小寫的長度單位，避免 style.fontSize／lineHeight／padding setter 拒絕樣式計算器已支援的值。沒有混入 font-size:0、FontFace 或 pseudo getComputedStyle 修正。
+- 固定副本 `.lh-rlh-20261204`：前十四項新回歸 **0/14 → 14/14**，CSSOM setter 另有 **0/1 → 1/1**；最終單元 **15/15、184 斷言**，renderer **2/2**。實際 root setter 後幾何寬度 800→1600→1640；字型完成／移除後 geometry 與完整 pixels 均與 fresh render 一致。證據 `/tmp/lh-rlh-before.log`、`-cssom-before.log`、`-cssom-after.log`、`-renderer-final.log`。
+- 相關小組 119 項通過；另兩檔因既有同程序 global Request 污染初始化失敗，分別重跑 5/5、1/1；hidden lazy 4/4、integration 6/6。最早一輪遭 SIGTERM 中止未當成功，也未把初始化錯誤歸因於本功能。正式 HEAD 與本次 patch 合併後，獨立副本的行高／computed Typed OM／registered Typed OM 交叉檢查 **22/22、192 斷言**（`/tmp/lh-rlh-typed-merged.log`）。
+- 官方九頁 **6/9 整頁、48/51 子項**；unit-cycles **19/27 → 26/27**，root lh／rlh **8/8**（`/tmp/lh-rlh-official-final.json`）。餘三項：registered ch 與一般 CSSOM 序列化精度不同、FontFace 尚未暴露、document.fonts 尚未暴露；未修改官方預期，也未對 computed storage 提早取整來掩蓋精度差異。
