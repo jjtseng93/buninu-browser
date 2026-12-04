@@ -1708,3 +1708,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 分task、有界1.5秒觀測的候選在4併發48個current子程序中仍有2個gain未回收，故已還原，未提交fixture或弱化原本精確斷言；真正洩漏舊版4個負控制仍會失敗。單純延長觀測不是已驗證修復。
 - 新的failure-only heap probe再次抓到2個current保留gain，next-task snapshot後仍未回收。原parser因primitive marker不出現在JSC heap而誤報target不存在；舊錯誤報告保留，離線v2改以實際Structure→prototype→GainNode constructor識別，並對舊版filter／gain和current兩份gain自驗。
 - 此輪current gain的next-task heap皆由 **JSC JITWorkList直接保留**，無觀測WeakRef或音訊JavaScript強引用路徑；同task heap才帶有deref觀測邊。這定位了本輪失敗來源，尚非可提交的修復，也不據此宣稱完整suite全綠。`audio-idle-retainer-bounded-20261205/runs/native-first/`保存全部heap／raw及新舊分析。
+
+### Worker 共用執行環境的準備（2026-12-05）
+
+- 將既有 DedicatedWorker 的 compartment、timers、script/import 載入、網路／Blob／XHR／IDB 及清理抽到 `worker-runtime.js`；`workers.js` 保留建構、creator origin、公開 facade、接收 realm、OffscreenCanvas transfer 與存活集合。傳送、錯誤及存活通知仍由引擎提供 callback，不向頁面增加宿主權限。這是後續真正 SharedWorker 的共用基礎，**尚未提供 SharedWorker／ServiceWorker，也沒有新增整頁 WPT 成功數**。
+- 修前保留行為控制 **12 tests／145 斷言** 通過；修後原生 Termux 的 13 檔合計 **71 tests／329 斷言** 通過，涵蓋 startup FIFO、import、transfer、同 URL 載入合併後獨立取消、self.close 的已送訊息、IDB 關閉／升級解除阻塞、origin／seccomp、XHR、OffscreenCanvas 及 callback checkpoint。主 runner 及第一次補跑因預期數目漏算參數化案例而停，實際測試皆成功；保留原 failed 紀錄、核對原測試數量後只補跑未執行項目，並非重跑成綠。正式新增測試另驗證 **3/3、12 斷言**。
+- 16 個新 renderer 的 ABBA／BAAB 交錯量測，Dedicated 訊息批次外部 wall 中位數 **+1.25%**、總量 **+1.82%**，CPU 中位數不變、總量 **−4.44%**；MessagePort wall 中位數 **−1.43%**、總量 **−1.12%**，CPU 不變。各批約 10–12ms，CPU tick 精度 10ms，沒有一致的 wall／CPU 退步，亦不聲稱加速。原始結果與來源 hash 在 `../wpt-run/shared-worker-runtime-v6-20261205/`、兩個 `shared-worker-runtime-supplement*-20261205/` 及 `shared-worker-runtime-perf-20261205/`。
