@@ -752,3 +752,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 仍缺完整 accessibility tree、驗證泡泡、delegatesFocus、navigation state restore，以及完整 CE reaction stack 的跨元素重入順序；優先項目 7 尚未宣稱完成。
 - 前輪固定副本 `.wpt-element-internals-20261204` 完整測試：2945 pass／39 skip／7 fail，742.38 秒。七個失敗在原副本逐項重跑各有實際 1 pass（`/tmp/wpt-element-internals-retry-results.json`），未認定平行失敗根因，不把原輪改記全綠。
 - 最終把 native hooks 延後到首個 FACE 才安裝；普通文件的熱路徑函式 identity 保持不變，connect/disconnect 不分配 rest args。獨立程序驗證延後安裝、只裝一次及保留其他 wrapper；固定副本 `.wpt-face-final-20261204` 六個受影響檔案 **35/35、325 斷言通過**。
+
+### IndexedDB clone 期間的交易狀態（2026-12-04）
+
+- ObjectStore.add／put 與 Cursor.update 在同步 structured serialization 期間，僅把自己的交易暫時標為 inactive；finally 恢復活動狀態，但不復活 getter 主動 abort 的交易，也不誤觸空交易 auto-commit。
+- 沿用 Bun clone／serialize；每次寫入不新增 serializer closure。其他交易仍可操作，作者 getter 的原始例外不替換，cursor 不重複 clone。
+- 新增本機測試修前 1 pass／5 fail；修後與既有 page API／transaction 測試 **35/35、273 斷言通過**。官方 structured-clone-transaction-state window／worker 兩頁從 0/2 進至 **2/2、6/6 子測試**（`/tmp/idb-clone-state-before.json`、`/tmp/idb-clone-state-after.json`）。
+- 對照 Chromium BSD 授權 idb_object_store.cc／idb_transaction.cc 與 IndexedDB clone-a-value 演算法，未移植 C++ 或引入原生元件。必要參數、完整 IDL、平台物件 clone、SharedWorker／ServiceWorker 與跨程序協調仍待補。
