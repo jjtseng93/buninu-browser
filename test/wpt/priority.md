@@ -713,3 +713,14 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增 8 項測試、201 斷言通過；代表官方 WPT 8 頁中 6 頁完整通過，兩頁各剩一個既有共通缺口：strict readonly 隱式 TypeError realm、CSSMath sum/product 序列化 canonicalization。`/tmp/typed-transform-extra-results.json` 保存代表結果。
 - Geometry Interfaces 尚缺 inverse、DOMPoint／transformPoint 等；不把此階段標記為整套 Geometry 或 Typed OM 完成。矩陣與 transform 運算不加入 layout 熱路徑；realm factory 微測新增約 0.07 ms，未據此宣稱整頁效能提升。
 - 暫存區實體副本 `.wpt-typed-transform-20261204`：transform、matrix、既有 Typed OM 與 registered-property Typed OM 共 16/16 測試、209 斷言通過；此副本不包含未提交的 ElementInternals。
+
+### ElementInternals 基礎、custom state 與局部失效（2026-12-04）
+
+- 提供 attachInternals、CustomStateSet、預設 ARIA 與 available shadow root；每個元素只能 attach 一次，disabledFeatures 在註冊時讀取並轉換。預設 ARIA 不改寫作者 DOM 屬性，尚未接完整 accessibility tree。
+- customElements.upgrade 實際升級既有節點，保留 wrapper identity 與閉合 shadow root 的可見範圍。兩個頁面回歸在舊實體副本全部失敗，修正後通過。
+- :state() 接受 CSS identifier 與 escape，狀態名稱大小寫敏感。變動沿既有 invalidation 傳遞到祖先、兄弟、:has、shadow :host 與 nth-child/nth-last-child of 篩選；重複 add/delete 空集合不觸發更新。只有匹配相關 stylesheet dependency 時才擴及相鄰清單，無條件全頁 restyle 未加入。
+- relational nth-of 回歸確認修正前移除 descendant state 會留下錯誤排名，修正後正確更新；of token 位置可選記錄，普通 property tokenization 不建立額外位置欄位。
+- 官方基礎三頁全過；role 的一頁因 testdriver infrastructure 不足未執行。state 五頁中四頁全過，一頁還缺 CSSOM selector 序列化及 ::part() 接 :state()。證據 `/tmp/internals-base-wpt.json`、`/tmp/internals-state-wpt.json`；不把頁內斷言當成新增整頁。
+- FACE 表單整合、完整 AX 與剩餘 custom-element registry 行為尚未完成，不將優先項目 7 標為完成。
+- 前一份完整測試 `.wpt-htmlconstructor-full-2315` 結束：2916 pass / 39 skip / 13 fail，720.69 秒；失敗正在同一副本單獨重跑 `/tmp/wpt-htmlconstructor-retry-results.json`，尚未認定平行失敗根因。
+- 固定暫存區副本 `.wpt-element-internals-20261204`：Internals／states、constructors、declarative shadow、selector traits/tokenizer、shadow styles、node move 共 **52/52 測試、507 斷言**通過。前輪完整測試 13 個失敗在原固定副本逐項重跑均通過，每個日誌確認實際 1 pass；保留原平行 fail 結果，不宣稱已確認競爭根因。
