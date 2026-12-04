@@ -1305,3 +1305,18 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 真正負控制 **0/4 → 4/4**，相鄰 **49/49**。六頁官方 WPT 前後皆 **147/154**：arithmetic、to、toSum、equals、parse 五頁全過，cssMathValue 仍16/23，剩7個readonly assignment TypeError realm舊問題，未隱藏或視為成功。首次v1測試fixture漏傳factory options，三項在setup提早失敗；改正測試與benchmark後v2重新跑全部before／after，production未變。原始失敗、hash、corrected negative controls與結果在 `../wpt-run/typed-numeric-array{,-v2}-20261204/`。
 - 同程序雙版本暖機、11組短ABBA／BAAB，CPU配對中位數 math create **−42.2%**、convert **−14.6%**、serialize **−23.9%**。完整公開readonly view有必要成本：create＋讀view **+22.2%**、重讀view **+87.6%**；整體CPU中位µs/op分別 **0.952→1.066**、**0.028→0.0525**，後者絕對增加約0.025µs。保留此通用正確性修復，但不聲稱所有微路徑更快。只算private math而不取公開view時免配置Proxy，全部輸出fingerprint一致。
 - review另外指出既有unit leaf的公開toString可影響CSSMath字串化；此階段未混入修正。完整computed transform／插值、readonly assignment exception realm等仍未完成。
+
+
+### 三次提交後原生完整驗證（2026-12-04，31be1f7）
+
+- 跨 Window 值品牌、跨 Window style maps、CSSNumericArray 三個 implementation commits 後，以 `.typed-numeric-array-20261204` 固定實體副本執行原生 Termux `bun test --parallel=4`。2651個tracked files逐byte相同、無hardlinks；啟動及退出均再次核對SHA-256，保留預設JIT與BUNINU_IDLE_PRIORITY=1。Bun1.4.6 `eaeb8564c` Android arm64。
+- **3434 pass／42 skip／1 fail，3477 tests／614 files、126245斷言，342.26秒**，exit1。唯一失敗是 `finished filter graphs are collectible without another audio pull`：source已回收，filter／gain仍留存。同固定來源預設JIT單跑 **3/3通過**；不將原完整輪次改記全綠、不增加等待、不修改斷言或停用JIT。
+- `f4d32a4→31be1f7` 的整個lib/audio、engine-globals及此fixture／test無變更。前面已有JITWorkList保留根的證據，本輪僅能列為尚待新heap root釐清的間歇失敗；不能直接宣稱同一根因或真leak已排除。`../wpt-run/typed-om-full-20261204/`保留snapshot／source-hashes／full.log／state與三次audio-repeat原始結果。
+- 為減少inode消耗，上一階段兩份已結束Typed OM候選副本已封存為各自artifact內的worktree-source.zip；核對CRC、SHA-256 manifest及nlink後才移除展開副本。當前full副本保持不變，可供下一批負控制。
+
+
+### Typed OM 數值葉節點的內部序列化（2026-12-04）
+
+- CSSMathSum／Min／Max 等序列化改用建立realm時捕捉的內建CSSUnitValue stringifier；不讀作者能改寫的value.toString／call／apply，不觸發其getter。直接String(unit)仍保留作者自訂行為，單位值後續修改與來源Window身分不變。一般CSS/layout不新增分支。
+- 兩個本機回歸 **0/2→2/2**，相鄰 **53/53**；六頁官方仍 **147/154**，同7個語言層readonly error realm舊失敗，沒有新增失敗或整頁增量。`../wpt-run/typed-leaf-serialization{,-v2}-20261204/`保存負控制、固定hash、原始v1與v2全部結果。
+- v1為了共用函式，讓直接unit.toString多一層wrapper，microbenchmark顯示約+6.8%CPU，故未提交。v2保留直接方法本體原碼，只捕捉內部呼叫。11組短ABBA／BAAB，CPU中位µs/op unit **0.104→0.107**、sum **0.287→0.281**、min **0.423→0.423**；wall **0.106→0.108、0.258→0.260、0.397→0.395**，fingerprint一致。相鄰配對CPU差約+2.9%、−9.6%、+0.7%，wall約+1.5%、+2.7%、−1.4%；不宣稱穩定加速，單位字串化原路徑未添加工作。
