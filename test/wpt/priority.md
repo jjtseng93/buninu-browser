@@ -40,7 +40,7 @@
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值與 style maps 已提交；transform/image 等完整類別與更多 WPT 待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
-| 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 待評估／實作 |
+| 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 34 頁通過，例外 realm／跨 realm 回報仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 待評估／實作 |
 
 第一批建議依序做 **1 → 2 → 3**，分別重跑對應 WPT，記錄實際新增通過數。
@@ -658,3 +658,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 首輪 36 頁 WPT：29 頁通過，含 1024 fixture runner；跨 realm 身份兩頁修正後重跑通過，合併證據 31/36。剩餘 5 頁包括 HTML Unicode attribute tokenization、DOMParser XML namespace（三頁）、測試內隱式例外 realm 與 resolver 跨 realm error reporting（兩頁），仍需修正。
 - 暫存區實體副本 `.wpt-xpath-api-2209`：13/13 測試、136 斷言（含 MutationObserver 回歸）。首輪檔案 `/tmp/xpath-all-wpt.json`，身份重跑 `/tmp/xpath-identity-wpt.json`。
 - 背景完整測試 `.wpt-forms-complete-2142`：2891 pass / 39 skip / 14 fail，750.01 秒；失敗逐項重跑中 `/tmp/wpt-forms-retry-results.json`，不能視為全綠。
+
+### XPath 暴露的通用 HTML/XML parser 缺口（2026-12-04）
+
+- HTML attribute tokenizer 使用 HTML ASCII whitespace／分隔字元，保留 Unicode 屬性名及非 ASCII whitespace，不再將 nonÄsciiAttribute 拆成多個屬性；名稱 NUL 正規化為 U+FFFD。
+- DOMParser XML MIME 使用現有 namespace-aware XML tree parser；malformed XML 回傳 detached parsererror，不執行腳本，保留 MIME/UTF-8 metadata 與 inert document factories。HTML MIME 路徑不變。
+- `/tmp/xpath-parser-wpt.json` 3/3 頁通過，與首輪／跨 realm 身份修正合併為 34/36 頁；兩頁未過為 evaluator-constructor（測試內隱式 TypeError realm）與 resolver-callback-interface-cross-realm.tentative（跨 realm 錯誤回報）。
+- 暫存區實體副本 `.wpt-xpath-parser-2221`：21/21 測試、251 斷言通過，涵蓋 parser、detached Document、XPath wrapper/iterator。DOMParser XMLDocument 品牌與 DTD entity expansion 另待完整 DOMParser WPT 核對，不能宣稱已完整補齊所有 XML parser 功能。
+- 前輪完整測試 14 個失敗單獨重跑皆通過，每項 log 確認實際執行 1 個案例；`/tmp/wpt-forms-retry-results.json`。原平行結果仍是 14 fail，根因未確定。

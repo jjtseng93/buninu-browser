@@ -47,8 +47,10 @@ const MARKUP_REGEXP = /<([^\s/!>?]+)|<\/([^\s/!>?]+)\s*>|(<!--)|(-->|--!>)|(<!)|
  * Group 8: Attribute end apostrophe when the attribute has a value using single apostrophe (e.g. "'" in "<div name='value'>").
  * Group 9: Attribute name when the attribute has no value (e.g. "disabled" in "<div disabled>").
  */
+// HTML names are delimited by ASCII whitespace, '/', '>' or '='. Unicode
+// letters and non-ASCII whitespace remain part of the name (and unquoted value).
 const ATTRIBUTE_REGEXP =
-	/\s*([a-zA-Z0-9-_:.$@?\\<\[\]]+)\s*=\s*([^"'=<>\\`\s]+)|\s*([a-zA-Z0-9-_:.$@?\\<\[\]]+)\s*=\s*"([^"]*)("{0,1})|\s*([a-zA-Z0-9-_:.$@?\\<\[\]]+)\s*=\s*'([^']*)('{0,1})|\s*([a-zA-Z0-9-_:.$@?\\<\[\]]+)/gm;
+	/[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*([^"'=<>\\`\t\n\f\r ]+)|[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*"([^"]*)("{0,1})|[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*'([^']*)('{0,1})|[\t\n\f\r ]*([^\t\n\f\r />=]+)/gm;
 
 /**
  * Document type attribute RegExp.
@@ -469,7 +471,7 @@ export default class HTMLParser {
 				) {
 					// Valid attribute name and value.
 					const name =
-						attributeMatch[1] || attributeMatch[3] || attributeMatch[6] || attributeMatch[9] || '';
+						(attributeMatch[1] || attributeMatch[3] || attributeMatch[6] || attributeMatch[9] || '').replace(/\0/g, '\uFFFD');
 					const rawValue = attributeMatch[2] || attributeMatch[4] || attributeMatch[7] || '';
 					const value = rawValue ? XMLEncodeUtility.decodeHTMLAttributeValue(rawValue) : '';
 					const attributes = this.nextElement![PropertySymbol.attributes];
