@@ -1352,3 +1352,13 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方object-store及index keyPath各Window／Worker四頁 **0/4→4/4**，子項 **4/8→8/8**，新增4整頁約固定39877清單 **+0.0100百分點**。原本成功的index單元素／多元素array key控制均保留。
 - v1診斷曾誤把Window及iframe陣列realm當成既有正控制，實測它們也使用了host原型；v2只修正before預期觀察，正式候選及after斷言不變。兩輪來源hash、原始結果與修復前後證據保留於 `../wpt-run/idb-keypath{,-v2}-20261204/`，沒有把診斷腳本的預期錯誤算成產品回歸。
 - 不更改一般CRUD、codec、SQLite格式或交易佇列；新陣列僅在首次keyPath getter時建立，沒有每筆資料的複製。此批未做benchmark，不宣稱加速；不同store scope互等與持久化並行隔離仍待續。
+
+
+### AnimationEffect timing 查詢與指定值（2026-12-04）
+
+- 新增AnimationEffect基底及getTiming／getComputedTiming。每次回傳呼叫方法realm的新dictionary，保留指定duration:auto／fill:auto與computed的0／none差異；使用私有animation時間，覆寫公開currentTime不會劫持查詢。idle／cancelled時間為null，支援paused、負delay／endDelay、fractional／infinite iterations、方向與easing。接收端驗證私有品牌，偽造／Proxy拒絕；查詢不改排程或播放狀態。
+- timing建構重用既有easing parser與指定值快取，保留linear快速分支，回傳canonical easing並拒絕無效值。原sampleEffectTiming函式逐byte不變；公開currentIteration與dictionary只在API查詢時計算，不在逐幀取樣配置。
+- 本機五項真頁面負控制 **0/5→5/5**，另3unit及76相鄰，合計 **84/84、676斷言**。官方getComputedTiming **0/41→26/41**、KeyframeEffect constructor **155/175→172/175**；setKeyframes **80/80**、at-property-animation **14/19**保持不變，逐名比對無既有pass退步。新增43子項，但**新增整頁0**，不增加全局通過率。
+- getComputedTiming剩15項均要求目前Chromium IDL／timing.cc沒有的startTime欄位；原準備稿預估6項，實際還有整份dictionary比較也包含它，按實測15項失敗保留，不為舊WPT增加假欄位。constructor剩composite設定／預設及target；registered-property transitions仍5fail。完整duration union、updateTiming／effect ownership等另待處理。
+- 原生四程序ABBA，每種case暖機100000次後七批100000次，既有sampler CPU中位µs/sample：empty **0.204→0.202**、opacity **0.793→0.755**、numeric **1.667→1.628**、transform **5.265→5.296**、insets **2.898→2.905**；wall **0.182→0.179、0.682→0.668、1.541→1.489、4.884→4.962、2.741→2.726**。全部fingerprint一致，未見明顯取樣退步；這不涵蓋API建構／新增查詢、DOM／layout／paint，也不宣稱整頁加速。
+- `../wpt-run/animation-effect-readback-20261204/`保留來源／測試hash、負控制、所有官方原始結果與ABBA樣本；正式合併使用同一份已測bytes。
