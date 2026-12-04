@@ -125,9 +125,11 @@ terminal). The grid layout itself is written from the CSS Grid 2 algorithm.
 - Copyright: Copyright The Chromium Authors (per-file years, e.g. 2012, 2013, 2014, 2024)
 - Local license copy: `LICENSES/chromium.txt`
 
-Only Chromium files under the BSD-3-Clause `LICENSE` are used. Blink files
-under other licenses (for example the LGPL `html.css` user-agent stylesheet)
-are not used; user-agent defaults come from the HTML Standard instead.
+Chromium references below use the BSD-3-Clause `LICENSE`, except the
+handwritten XPath references with their own BSD-2-Clause notices, retained in
+`lib/xpath/NOTICE`. No LGPL/GPL implementation files or generated XPath parser
+are used. In particular, the LGPL `html.css` user-agent stylesheet is not used;
+user-agent defaults come from the HTML Standard instead.
 
 `resolveFlexibleLengths` in `lib/layout/text-layout.js` follows the behavior of
 Blink's `third_party/blink/renderer/core/layout/flex/line_flexer.cc`

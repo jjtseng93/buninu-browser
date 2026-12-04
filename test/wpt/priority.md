@@ -643,3 +643,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - document.write 進入 plaintext 後立即顯示不完整的 `&amp`／`<tag` 字串，不等待關閉文件、不執行其後的 script。
 - 新增 5/5 測試、17 斷言；既有 parser-write 測試 1/1、3 斷言。新測試曾確認修正前 split CRLF 與串流延遲缺失。
 - `/tmp/wpt-url-retry-results.json` 最新 11 個完整測試失敗已單獨重跑全部通過，每個 log 確認實際執行 1 項；不能據此認定原平行測試全綠或根因已解決。
+
+### XPath 核心與頁面 API 進度（2026-12-04）
+
+- 新增純 JS XPath 1.0 parser/evaluator，沒有產生 executable JS、原生 binding 或外部依賴。支援軸、predicate、函式、集合比較、namespace 與 detached/shadow tree；namespace axis 如 Chromium 回傳空集合。
+- 官方 XML fixtures 直接核心評測 1024/1024（子案例，不是全清單新增 1024 頁）；6 項核心回歸測試、104 斷言通過。
+- 參考 Blink 手寫 BSD-2-Clause 檔案，版權保留於 lib/xpath/NOTICE；未使用 LGPL IDL 或 generated parser。
+- 頁面 API、跨 realm wrapper identity、iterator 同步失效與 resolver error reporting 仍在整合／WPT 驗證，不能將優先項目 6 標記完成。
