@@ -1067,3 +1067,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 真RendererHost、64個元素、三版本正反兩輪，長樣本每style批2048次compute／10批暖機／4批取樣；來源hash及輸出fingerprint一致。helper版穩態style wall **+0.04%**、renderer CPU **−3.14%**；包含cold／warmup全部style wall **−0.10%**、CPU **−1.30%**，無一致退步。完整helper wall **−0.23%**，但startup兩次平均約 **+30ms**、cold style CPU **+2.60%**，不宣稱普遍加速或零成本。
 - 早期短樣本style暖態CPU曾+16.37%，同一未修改v1在長樣本也未重現（全階段CPU+0.72%），不能把後續差異全歸功於helper。完整cold／warmup／warm、renderer與controller CPU及限制見 `runs/native-clock-v3-long/summary.json`；計數含renderer背景JIT／GC，不是純主執行緒profile。
 - 仍缺未進runTask的ESM／fetch或stream promise continuation，以及同agent跨文件時間同步與Document.timeline介面。剩餘官方六項為一項setKeyframes與五項registered-property transitions，項目5沒有宣稱完成。
+
+### Geometry 介面與 Worker 暴露（2026-12-04）
+
+- 補上各 realm 自己的 DOMPoint／DOMPointReadOnly、DOMRect／DOMRectReadOnly，包含私有品牌、可變／唯讀座標、負寬高邊界、非有限數值、fromPoint／fromRect、toJSON 與 matrixTransform。DOMMatrix.transformPoint 重用現有純 JS 矩陣運算，保留齊次座標及 2D 特例；參數 getter 可修改矩陣，轉換後才讀取最後的私有紀錄。
+- Dedicated Worker 建立自己的六個 geometry 介面，不借用 Window 建構子或方法；依介面暴露限制拒絕 CSS matrix 字串，沒有 Window-only stringifier／setMatrixValue。Window 提供 SVGPoint／SVGRect alias。數值轉換保留作者例外，內建 TypeError 與 JSON 結果使用介面本身的 realm，不信任可覆寫的全域建構子。
+- Termux 原生 Bun 1.4.6 eaeb8564c，固定副本新測試 **9/9**、相鄰 **33/33**，合計 **42/42、419斷言**。修前透過真正 RendererHost 與 Worker 確認 Window 缺四個、Worker 缺六個介面，並以既有 DOMMatrix 位移 `[7,9,true]` 作正控制；不是 import 缺少檔案造成的假失敗。`../wpt-run/geometry-factories-20261204/runs/native-first/`。
+- 同環境官方七頁修前 **0/7**（五頁 fail、兩頁 harness-error），修後 **7/7、141/141子項**；兩個修前無法註冊子項的頁面也有真正執行。合併動畫時鐘修正後再驗證新測試 **9/9** 及上述七頁全過。`runs/native-baseline-official/`、`runs/native-merged/` 保存原始結果與來源 hash；本批實測新增七個整頁，約固定39,877清單的 **0.018百分點**，未重算全局去重總數。
+- 此批是 IndexedDB 平台物件複製的前置介面：只有 host 可用的 Point／Rect snapshot／hydrate，**尚未接進 IDB codec、未修改 SQLite 格式**。一般 layout、矩形回傳、繪製與資料庫 CRUD 熱路徑不變。DOMQuad、ImageData 複製、完整 matrix inverse／IDL 與既有 Matrix 跨 realm 品牌等仍待補，不能稱 Geometry 或 IndexedDB 全項完成。
