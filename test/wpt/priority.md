@@ -1638,3 +1638,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 第一版已修 part-dir，但官方查詢測試揭露原有通用問題：`div + *`／`div ~ *` 會先返回較晚的外層 sibling，querySelectorAll 也錯序；多行 `:is()` 等則被誤解析。含 sibling combinator 的查詢改以真正 subject 的 tree order 走訪，沿用 right-to-left matcher 與 cache 失效；普通 compound／descendant 路徑不改。多行 functional arguments 交給各偽類驗證。兩項 vendor 修改以 patch0020 登記。
 - native before probe 確認上述 query 問題不依賴 dir；修後新增10項＋相鄰48項，共 **58 tests／607斷言全過**，包括 scope、不跨shadow、結果去重與變更後cache。5頁官方 before／after 無既有成功退步，合計 **0/90→90/90**，5整頁全過，約 **+0.0125百分點**（39877分母）。含 part-dir 2/2、querySelector 4/4、form-associated 22/22、assorted 41/41、dynamic 21/21。
 - `../wpt-run/css-dir-selector-v2-20261205/` 保留凍結來源、before／after與restored紀錄；第一版官方失敗留在原 `css-dir-selector-20261205/`，未覆蓋。正式19檔逐byte等於已測候選；此為相容性修正，未宣稱量到整頁加速。項目7的焦點／其餘表單缺口仍待補。
+
+
+### 三次提交後完整驗證與空偽類參數驗證（2026-12-05）
+
+- lang、Behavior與dir三次提交後，固定88f436b的2743檔快照逐byte／mode核對、無hardlink，原生Termux四workers執行完整suite：**3713 pass／39 skip／0 fail，129595斷言，3752 tests／670 files，284.66秒**。來源前後hash、mode與symlink目標一致；原始結果於 `../wpt-run/directionality-full-20261205/`。不當作全部官方WPT重跑。
+- 隨後補上多行／空函式解析的語法邊界：除了允許空 forgiving list 的 `:is()`／`:where()`，其他 functional pseudos 必須先驗證有非空參數，不能等找到元素才拒絕。真實before為 `.absent:not()`／`.absent:nth-child()`／`.absent:has()`回傳null，且`:has()`未拋錯；after統一SyntaxError。匹配到元素時舊`:not()`已拋不精確的DOMException，因此第一個probe期待完全不拋錯並不成立，該失敗原樣保留，沒有當作生產修復證據。
+- v2要求匹配與無匹配、空fragment、不同CSS空白及forgiving branch皆正確，新增＋相鄰 **13 tests／338斷言全過**；正式2檔逐byte相同。`../wpt-run/selector-empty-functions-v2-20261205/`保存前後與還原證據，v1停止結果仍保留。本項只改parser cache miss的參數驗證，不改selector匹配／樣式熱迴圈。
