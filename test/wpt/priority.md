@@ -1184,3 +1184,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原本ellipse的布林endAngle未轉成0，CanvasKit的Number.isFinite(false)直接丟棄路徑；這不是dash輪廓精度問題。獨立副本三個真頁面負控制均失敗，修後新增10＋相鄰128項 **138/138、52000斷言**。兩頁官方element／offscreen `isPointInStroke.scaleddashes` 皆 **fail→pass**；新增兩整頁約固定清單0.005百分點。
 - 只在第一次取得方法時選擇專用wrapper，一般draw函式沒有新增每次呼叫的分支。ABBA微測中位每輪一般draw wall **2.446→2.448µs**、CPU **4.018→4.032µs**；數值path wall **4.155→4.049µs**、CPU **7.055→6.323µs**，像素指紋一致。一般路徑差異不足以宣稱提升；不把局部微測當整頁效能。
 - 正式合併fc9df65後，新增10項與官方兩頁再次全數通過；`../wpt-run/canvas-path-coercion-20261204/` 保存patch、來源hash、負控制、完整官方結果、ABBA原數據與彙整，`merged/` 保存合併驗證。超大CTM的有限float限縮、任意dash陣列等仍待下一階段，未算已解決。
+
+### Typed OM 數值轉換與唯讀 map 的品牌（2026-12-04）
+
+- 數值API重用geometryNumber的WebIDL轉換，Symbol／BigInt（含物件轉換結果）、非callable @@toPrimitive與無primitive結果都以介面定義realm的TypeError拒絕；作者自行拋出的例外保持身分。StylePropertyMapReadOnly.get／getAll／has先查私有品牌再轉換property，不再經由作者可覆寫的this.getAll間接分派。
+- 修正前Window／iframe三個真頁面負控制全數失敗；修後新增5＋相鄰36項 **41/41、312斷言**。正式合併ecc6088後新增5項再次通過。五頁官方共 **73/73** 子項前後均通過，未算新增整頁；`test/wpt/typed-om-conversion-cases.json` 保存範圍。
+- v1單元fixture將必要的declaration factory設為null；v2把可化簡成CSSUnitValue的add結果誤當CSSMathSum。先後改用實際CSS declaration及顯式CSSMathSum，保留所有原斷言並增加初值檢查，production沒有為了這兩個fixture失敗修改。負控制、失敗與修正後資料保留於 `../wpt-run/typed-om-conversion{,-v2,-v3}-20261204/`，合併結果在v3的merged目錄。
+- 沒有加入通用JS成員存取trampoline；一般CSS/layout不走這些API轉換。語言層readonly assignment的精確例外realm仍是獨立缺口，沒有宣稱本次解決。
