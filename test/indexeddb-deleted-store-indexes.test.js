@@ -1,0 +1,20 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+import {exerciseDeletedStoreIndexes,expectedDeletedStoreIndexes} from './fixtures/indexeddb-deleted-store-indexes.js';
+
+for(const worker of [false,true])for(const mode of ['existing-abort','created-abort','existing-commit'])
+test(`IndexedDB deleted-store indexes: ${mode} in ${worker?'Worker':'Window'}`,async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://idb-deleted-store.test/',source:'<!doctype html><body>'});
+    const source=`(${exerciseDeletedStoreIndexes.toString()})(${JSON.stringify(mode)})`;
+    const script=source+'.then(postMessage,error=>postMessage({unexpectedError:error.name,message:error.message}))';
+    const code=worker?`new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(new Blob([${JSON.stringify(script)}]));const worker=new Worker(url);
+      const cleanup=()=>{worker.terminate();URL.revokeObjectURL(url);};
+      worker.onmessage=event=>{cleanup();resolve(event.data);};
+      worker.onerror=event=>{cleanup();reject(new Error(event.message));};
+    })`:source;
+    expect(await host.call('evaluate',code)).toEqual(expectedDeletedStoreIndexes(mode));
+  }finally{await host.close();}
+},25000);

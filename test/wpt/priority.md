@@ -38,7 +38,7 @@
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test、多段虛線命中、roundRect 轉換／重入已補；超大 CTM、SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；跨 Window 值／map 品牌與 CSSNumericArray 唯讀索引已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
-| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
+| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | 原定816項已有分批成功證據：814項歷史結果＋本次GBK／GB18030兩頁；legacy multipart與POST同名target已補。跨context target屬另外導航範圍，不以此延後原編碼項目結案 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
@@ -1507,3 +1507,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生v3新12項由修前0/12→12/12，加相鄰共 **122/122、52884斷言**。Window／Worker另用結構化負控制要求真實布林命中結果，API缺失／Worker錯誤不能算重現。官方9頁／10子項前後全過，**新增官方整頁數0**。
 - 原生ordinary fillRect／current-path fill的ABBA全部像素指紋相同，8個measured樣本每側：wall中位258.850→233.365ms（−9.85%）、CPU258.775→232.400ms（−10.19%），總wall−9.23%、CPU−9.15%。這組未見一般繪圖退步，但舊繪圖程式未變，不能把波動解讀為新helper使一般paint加速，亦非整頁效能結論。
 - `../wpt-run/canvas-multi-dash-20261205/validation-v3/runs/native-multi-dash-v3/`保存前後、相鄰、官方及raw bench；暫換檔案後已核對原bytes/mode還原，再將測過的4檔正式套入。其他Canvas極端CTM、SVG recovery、filter／IDL缺口仍保留。
+
+### 舊編碼第4項原定816頁結案（2026-12-05）
+
+- 重新對帳原清單為584個form、230個href及2個direct encoder頁；先前814成功證據確實缺GBK／GB18030直接encoder兩頁，而非還差兩種表單導航功能。8c1c8d1原生Termux重跑：GBK **49/49**、GB18030 **254/254**，兩頁harness完成、無網路／基礎設施錯誤。原定816項均已有成功證據，但為跨批次合併，不冒稱816頁本輪全部重跑。
+- 舊baseline兩頁各1子項成功，本輪全過；原始URL與歷史814結果的對帳在 `../wpt-run/priority4-encoding-audit-20261205/`，本輪raw在 `../wpt-run/priority4-idb-lifecycle-20261205/`。只完成原編碼範圍，不宣稱所有HTML表單／跨context導航已完成。
+
+### IndexedDB 刪除object store同步失效索引（2026-12-05）
+
+- 刪除store時清空其index metadata並標記現存索引失效，保留舊handle的name／keyPath；沿用現有upgrade snapshot在abort時還原原有索引，新建索引保持deleted。與Blink `IDBObjectStore::MarkDeleted`／`RevertMetadata` 的處理一致，不改SQLite儲存格式、交易排程或普通讀寫路徑。
+- 新增Window／Worker各3種本機回歸：舊store刪除＋同名重建後abort、新store刪除＋同名重建後abort、刪除重建正常commit。檢查刪除當下、abort同步返回、事件與重開後的真實資料／schema；修前 **0/6→修後6/6**。連同相鄰共 **37/37、275斷言**，來源hash前後一致。
+- 官方index-metadata-revert Window／Worker **4/6→6/6**；multiple-metadata-revert Window **1/3→3/3**。相同multiple Worker修前harness逾時、修後3/3，原逾時保留，沒有把零斷言當成同根因重現。另6頁相鄰abort-order／large-results／store-metadata全部通過。本批明確斷言修復3整頁，額外Worker逾時轉綠不當作已證明因果的增量。
+- 後續deactivation-timing Window／Worker均4/5，剩「native event兩個listener之間的microtask checkpoint」；這是新定位的通用callback時序缺口，本批未混修。26頁生命週期清單目前只跑到12頁，剩14頁保留未測。證據 `../wpt-run/idb-deleted-store-indexes-20261205/` 與原始baseline `../wpt-run/priority4-idb-lifecycle-20261205/`。
