@@ -36,7 +36,7 @@
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test、roundRect 轉換／重入已補；超大 CTM、完整 dash／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test、多段虛線命中、roundRect 轉換／重入已補；超大 CTM、SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；跨 Window 值／map 品牌與 CSSNumericArray 唯讀索引已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
@@ -1486,3 +1486,24 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - transaction 的 iterable storeNames、createObjectStore／createIndex 的 iterable keyPath 改用 WebIDL sequence 轉換；只讀取一次 next、先讀 done 再讀 value，錯誤時不呼叫 iterator.return。原本 Array.from 的 IteratorClose 會造成額外作者副作用，現已移除。介面自己產生的 TypeError 使用已擷取的 realm，作者拋出的 undefined／null／0／物件保持原值。
 - 原生修前控制在 Window／Worker 都實際觀察到字串轉換失敗後讀取 return getter；成功 iterable 的順序、複合 keyPath、純字串 scope 和轉換中 close 仍為正控制。修後新增2項加相鄰35項 **37/37、304斷言**；官方8頁／156子項前後均全過，**新增整頁數0**，沒有用相鄰已通過頁重複計算收益。
 - 改動限 sequence API 邊界，普通字串 scope、CRUD、SQLite 與渲染路徑不變；未做 benchmark，不聲稱 iterable 轉換零成本。`../wpt-run/idb-sequence-boundary-20261205/runs/native-first/` 保留固定來源與前後結果；控制74c6a24尚未包含數值修正，但兩個受測 sequence 入口與數值階段的基線逐byte相同，未混算其收益。跨程序協調與其他未覆蓋 IndexedDB 語意仍待續。
+
+### 三次提交後原生完整驗證（2026-12-05，6513fd8）
+
+- ReferenceError realm（fec5570）、IDB數值邊界（cf77bab）與sequence（6513fd8）之後，固定副本2697檔逐byte／mode一致，nlink全為1。首次完整輪出現5項明確mkdtemp ENOSPC與1項WebView逾時，發現後停止；不是程式修復成功或純競爭的證據。完整原始log／interrupted state留在 `../wpt-run/idb-boundaries-full-20261205/`。
+- 將兩個已完成實驗副本封存ZIP、逐檔核對內容與manifest後移除展開副本，釋放inode；原生建立暫存目錄與64檔成功。再核對同一快照全部hash/mode，完全不改測試或timeout，重跑 **3586 pass／39 skip／0 fail，3625 tests／642 files／127569斷言，267.11秒**。原生Termux Bun1.4.6 eaeb8564c、四workers，結果在 `runs/native-after-space/`。
+- 這輪包含上述7個新增測試，不含尚未合併的動畫ready或Canvas multi-dash候選；39個skip保持原條件。原先WebView逾時此輪未重現，未進一步斷言其根因；專案suite與官方39877頁WPT的計數仍分開。
+
+### IndexedDB 剩餘範圍重新分類（2026-12-05，只讀盤點）
+
+- 原始819個IndexedDB URL中的818個未通過，來自尚未實作IDB的舊輪，**不是目前失敗數**。彙整可找到的歷史focused結果，按URL path/query去重取最新檔案，114頁／1272子項有整頁成功證據（70 Window、44 DedicatedWorker）；它們跨commit/runtime，不冒稱這次HEAD全數重跑。來源、hash、去重限制完整保存於 `../wpt-run/idb-remaining-audit-20261205/`。
+- 已確認的大宗環境缺口：185頁SharedWorker＋185頁ServiceWorker，舊輪都在harness啟動階段失敗、零子項，目前原始碼仍未提供這兩種環境。合計370頁為原819頁的45.2%、固定39877頁的 **0.928百分點潛在上限**，並非保證實作後都通過。需真正跨renderer的shared worker registry／MessagePort transport，再處理service worker registration與lifecycle，不能只加構造子名稱。
+- 其餘335個Window／DedicatedWorker URL在此盤點沒有較新結果，先保留為未重驗證；舊錯誤多是當時沒有IDB，不能憑舊表杜撰新的backend缺口。另列有界transaction lifecycle清單供後續重測。
+- Chromium `chrome/browser/process_singleton.h` 明確限制同一user-data-dir同時一個browser instance；目前單browser coordinator已跨renderer/Worker協調。兩個獨立browser顯式使用同一持久化目錄仍有versionchange／blocked通知限制，但屬profile多實例設計風險，**不把分散式資料庫協調誤列為官方IDB測試的必備功能**，亦未從中虛報WPT收益。
+
+### Canvas 多段虛線的 stroke 命中（2026-12-05）
+
+- isPointInStroke 原本只處理一組on/off，其餘pattern被當實線。多段pattern現在以現有CanvasKit WASM的ContourMeasure／getSegment組合曲線，保留各contour phase、closed seam join、cap及轉換後的狀態；只在這個顯式命中API進入新路徑。普通paint與二項dash的native路徑不變，沒有新增binary或dependency。零長單線沿用Skia自己的退化線預處理，不以JS猜epsilon；各失敗出口釋放WASM資源，保留dash數量與數值進度界限。
+- v1漏掉零長線on phase，v2修正後新增unit為9/10，失敗是測試把端點誤當空隙。以 `/usr/local/bin/chromium-headless-shell` 156.0.8078.79確認offset4時x6應命中、x5.75命中、x6.25不命中；v3只修這一個錯誤期望並加內外點檢查，production與v2逐byte相同。v1/v2原始失敗、Chromium結果及hash均保留，未放寬邊界幾何。
+- 原生v3新12項由修前0/12→12/12，加相鄰共 **122/122、52884斷言**。Window／Worker另用結構化負控制要求真實布林命中結果，API缺失／Worker錯誤不能算重現。官方9頁／10子項前後全過，**新增官方整頁數0**。
+- 原生ordinary fillRect／current-path fill的ABBA全部像素指紋相同，8個measured樣本每側：wall中位258.850→233.365ms（−9.85%）、CPU258.775→232.400ms（−10.19%），總wall−9.23%、CPU−9.15%。這組未見一般繪圖退步，但舊繪圖程式未變，不能把波動解讀為新helper使一般paint加速，亦非整頁效能結論。
+- `../wpt-run/canvas-multi-dash-20261205/validation-v3/runs/native-multi-dash-v3/`保存前後、相鄰、官方及raw bench；暫換檔案後已核對原bytes/mode還原，再將測過的4檔正式套入。其他Canvas極端CTM、SVG recovery、filter／IDL缺口仍保留。
