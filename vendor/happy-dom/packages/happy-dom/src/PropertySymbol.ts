@@ -429,3 +429,6 @@ export const element = Symbol('element');
 export const computed = Symbol('computed');
 export const getPropertyManager = Symbol('getPropertyManager');
 export const clearComputedStyleCache = Symbol('clearComputedStyleCache');
+
+// Enabled lazily by XPath iterator evaluation; ordinary documents have no counter.
+export const xpathMutationVersion = Symbol('xpathMutationVersion');

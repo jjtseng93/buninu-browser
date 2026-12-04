@@ -844,6 +844,8 @@ export default class Node extends EventTarget {
 	 * @param record Mutation record.
 	 */
 	public [PropertySymbol.reportMutation](record: MutationRecord): void {
+		const document = this[PropertySymbol.ownerDocument] ?? this;
+		if (document[PropertySymbol.xpathMutationVersion] !== undefined) document[PropertySymbol.xpathMutationVersion]++;
 		this[PropertySymbol.clearCache]();
 
 		const mutationListeners = this[PropertySymbol.mutationListeners];

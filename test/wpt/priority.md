@@ -650,3 +650,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方 XML fixtures 直接核心評測 1024/1024（子案例，不是全清單新增 1024 頁）；6 項核心回歸測試、104 斷言通過。
 - 參考 Blink 手寫 BSD-2-Clause 檔案，版權保留於 lib/xpath/NOTICE；未使用 LGPL IDL 或 generated parser。
 - 頁面 API、跨 realm wrapper identity、iterator 同步失效與 resolver error reporting 仍在整合／WPT 驗證，不能將優先項目 6 標記完成。
+
+### XPath 頁面 API 第一階段（2026-12-04）
+
+- 暴露 XPathEvaluator / XPathExpression / XPathResult 與 Document 方法；支援 resolver、型別轉換、snapshot、iterator、節點 wrapper identity。
+- iterator 啟用每份文件的同步 mutation version；detached mutation 也使其失效；checked 等非 DOM 狀態不誤失效。未使用 XPath iterator 的文件不建立計數或 observer。
+- 首輪 36 頁 WPT：29 頁通過，含 1024 fixture runner；跨 realm 身份兩頁修正後重跑通過，合併證據 31/36。剩餘 5 頁包括 HTML Unicode attribute tokenization、DOMParser XML namespace（三頁）、測試內隱式例外 realm 與 resolver 跨 realm error reporting（兩頁），仍需修正。
+- 暫存區實體副本 `.wpt-xpath-api-2209`：13/13 測試、136 斷言（含 MutationObserver 回歸）。首輪檔案 `/tmp/xpath-all-wpt.json`，身份重跑 `/tmp/xpath-identity-wpt.json`。
+- 背景完整測試 `.wpt-forms-complete-2142`：2891 pass / 39 skip / 14 fail，750.01 秒；失敗逐項重跑中 `/tmp/wpt-forms-retry-results.json`，不能視為全綠。
