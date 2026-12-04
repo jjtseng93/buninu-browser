@@ -36,7 +36,7 @@
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test 已補；超大 CTM、完整 dash／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test、roundRect 轉換／重入已補；超大 CTM、完整 dash／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；跨 Window 值／map 品牌與 CSSNumericArray 唯讀索引已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
@@ -1320,3 +1320,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - CSSMathSum／Min／Max 等序列化改用建立realm時捕捉的內建CSSUnitValue stringifier；不讀作者能改寫的value.toString／call／apply，不觸發其getter。直接String(unit)仍保留作者自訂行為，單位值後續修改與來源Window身分不變。一般CSS/layout不新增分支。
 - 兩個本機回歸 **0/2→2/2**，相鄰 **53/53**；六頁官方仍 **147/154**，同7個語言層readonly error realm舊失敗，沒有新增失敗或整頁增量。`../wpt-run/typed-leaf-serialization{,-v2}-20261204/`保存負控制、固定hash、原始v1與v2全部結果。
 - v1為了共用函式，讓直接unit.toString多一層wrapper，microbenchmark顯示約+6.8%CPU，故未提交。v2保留直接方法本體原碼，只捕捉內部呼叫。11組短ABBA／BAAB，CPU中位µs/op unit **0.104→0.107**、sum **0.287→0.281**、min **0.423→0.423**；wall **0.106→0.108、0.258→0.260、0.397→0.395**，fingerprint一致。相鄰配對CPU差約+2.9%、−9.6%、+0.7%，wall約+1.5%、+2.7%、−1.4%；不宣稱穩定加速，單位字串化原路徑未添加工作。
+
+
+### Canvas roundRect 共用轉換與重入（2026-12-04）
+
+- Canvas 2D 與 Path2D 共用roundRect WebIDL轉換：四個必要座標、拒絕BigInt、DOMPointInit按w/x/y/z順序、nullish字典與sequence轉換、iterator protocol／IteratorClose、按corner順序判定nonfinite和negative。保留作者拋出的原始例外；內建TypeError／RangeError使用已捕捉的頁面intrinsics，即使作者換掉全域constructor也不受影響。
+- 座標／radius getter或iterator若重設畫布，所有作者hook結束後重新取得current context，再畫到新path；不繼續使用被刪的CanvasKit context。幾何body逐byte不變，未改CTM／dash，也未新增一般DOM/style/layout工作。
+- 原生本機兩個page負控制 **0/2→2/2**；新增unit7＋page3，加相鄰112，合計 **122/122**。十頁官方element/offscreen badinput、nonfinite、negative/empty radius、DOMPointInit **2/10→10/10**，新增8整頁，約固定39877清單 **+0.0201百分點**（只計這批，不是全量最新通過率）。每頁done及harness status正常，原有通過未減少。
+- `../wpt-run/canvas-roundrect-boundary-20261204/runs/native-roundrect-v1/`保留原始before/after、source hashes與逐頁JSON；正式合併使用測過的相同bytes。此批沒有跑效能benchmark，不聲稱加速。Worker的OffscreenCanvas inherited error realm、超大/奇異CTM等其餘Canvas缺口仍保留。
