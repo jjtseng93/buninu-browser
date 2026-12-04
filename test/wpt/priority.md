@@ -1219,3 +1219,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 
 - 實驗採Chromium的finite double→float saturation，補scale／translate／transform／setTransform的WebIDL轉換。真頁面兩項負控制重現缺口，但新增unit **3 pass／2 fail**，因此尚未合併或算通過增量。
 - 原生CanvasKit直接probe證實兩個額外缺口：極大scale之後resetTransform留下0.9999999403953552而非1；singular setTransform會因shim把null inverse交給PathBuilder而throw。不能以放寬matrix斷言掩蓋，需另處理底層目前路徑／CTM的狀態管理。`../wpt-run/canvas-transform-boundary-20261204/`與固定實驗副本保留原始失敗及probe；這批沒有進入正式版。
+
+### IndexedDB 拒絕不可序列化的平台物件（2026-12-04）
+
+- IDB既有圖走訪在普通物件／geometry分支檢查renderer的私有品牌，拒絕Event、EventTarget（含IDB database／transaction／request）、MessageChannel、MessagePort及本realm global；不讀其expandos，不將它們悄悄變成空record。已關閉／移轉的port仍保持不可儲存品牌，跨iframe事件及改過prototype的真物件也會拒絕；只有偽造prototype的普通record仍可儲存。
+- 原有Event私有欄位與EventTarget弱品牌直接重用；channel／port以弱集合補保留品牌。普通渲染與事件派送不加檢查，只有建立messaging物件增加登記。儲存時的原生clone types、array、已走訪節點略過新callback；不新增第二次圖走訪、磁碟操作或儲存格式。
+- 真Window／Worker／iframe三項負控制全失敗，修後新增5＋相鄰22項 **27/27、272斷言**。合併後五項、兩頁官方再次通過相同子項，既有MessageChannel／Worker移轉測試也通過。官方Window `?101-last` **21/25→23/25**（仍有FileList重複名稱harness error），Worker **21/24→23/24**；新增4子項，仍不算新增整頁。
+- ABBA普通儲存微測的合併CPU中位µs/op：flat **16.627→16.726（+0.6%）**，nested **37.066→37.815（+2.0%）**；兩個方向漲跌相反，輸出fingerprint相同。Wall flat各輪約14～15µs；nested控制32.5／34.9、候選164.0／31.4，有一段wall大幅超過CPU的等待，保留而未排除，不能宣稱整體零退步或加速。`../wpt-run/idb-uncloneable-platform-20261204/{runs,benchmark,merged}/`保存原數據。
+- 一般structuredClone／postMessage對這些JS平台物件的拒絕仍待另外補齊；本批只修IDB的serialization contract，沒有宣稱全部平台型別完成。
