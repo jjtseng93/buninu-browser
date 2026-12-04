@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、font-size 與 line-height 的相依循環、lh/rlh 與失效更新已補；ch 序列化、其他字型 metrics/API 與動畫待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；其他字型 metrics/API 與動畫待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -908,3 +908,16 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生 clone 步驟複製 checked slot 與 indeterminate，保留 null（未修改）和 dirty true/false 的區別；不呼叫 setter，避免複製時影響來源 radio group。radio adapter 另複製其獨立 dirty WeakSet 狀態，不能只憑非 null slot 推斷曾被作者修改。
 - 本機三項新回歸修前 **0/3**；只補 slot 時為 2/3，指出 radio adapter 遺漏；補齊後新測試加既有 element clone／radio group／form reset 共 **18/18、287 斷言**。涵蓋全部 input types、屬性後續變更、獨立來源與 clone、深複製及 form reset。`/tmp/input-clone-before-330b44c.log`、`/tmp/parser-next-local-after.log`、`/tmp/input-clone-after-330b44c.log`。
 - 官方 cloning-steps.html **2/68 → 68/68 整頁通過**，沒有修改官方案例；`/tmp/parser-next-official-delta.json`。其他五個表格頁的收益在前節分開記錄。
+
+
+### 三次提交後原生完整驗證（2026-12-04，34deee3）
+
+- 固定實體 worktree `.wpt-forms-full-20261204`，完整複製完成後才啟動；原生 Termux Android Bun 1.4.6 `eaeb8564c`，四 workers：**3105 pass／39 skip／0 fail，3144 tests／548 files，118301 斷言，296.36 秒**。證據 `../wpt-run/forms-full-34deee3/full.log`、`state.json`；沒有把前輪失敗改記成功。
+- 此輪未修改音訊程式，先前 filter GC 案例也通過，說明原生失敗並非穩定重現。額外最小對照已排除 ended timer 與普通 EventTarget／弱圖結構；default JIT 播放後 source 可回收、filter/gain 留存，`BUN_JSC_useJIT=0` 同案例三者皆可回收。
+- JSC debug heap snapshot 明確標出 filter 與 render pull 的 node lexical scope 由 `JITWorkList` 保留；這為 runtime 編譯暫時持有提供直接證據，不以斷開合法音訊連線或放寬斷言掩蓋。診斷在 `../wpt-run/image-full-330b44c/audio-retainer-debug-played.json`、`audio-retainer-minimal-audio-inline-{default,jitless}.json`。原本 GC 測試與 production 保持不變。
+
+### Typed OM matrix component 維度（2026-12-04）
+
+- CSSMatrixComponent 序列化依 component 自己的 is2D，不能誤用其 matrix 的維度；toMatrix 只有在 component 要求 2D、底層為 3D 時才投影，其餘保留原 matrix 的 dimension history，並回傳獨立副本。對照 Chromium BSD 的 css_matrix_component.cc 與 dom_matrix.cc，未移植 C++。
+- 只修改 Typed OM 兩個 helper，沒有增加一般 CSS restyle/layout/paint 的工作。新測試驗證 is2D 交叉組合、toggle、底層矩陣變動與替換、clone 隔離、失敗 setter 不變動及 styleMap round-trip。
+- 固定實體副本 `.wpt-matrix-component-20261204`，PRoot 正確性驗證：新回歸 **0/4 → 4/4、25 斷言**，相關五檔 **22/22、285 斷言**。官方五頁修前後皆 **5/5、39/39 子項**，無既有成功倒退，也沒有新增 WPT 整頁收益；現有官方案例沒有涵蓋本次維度交叉。記錄 `/tmp/matrix-component-validation-20261204.json` 及 `/tmp/matrix-component-{before,after,related}.log`。不以此聲稱原生效能提升。
