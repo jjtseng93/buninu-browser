@@ -20,17 +20,21 @@ async function evaluate(source) {
 
 test('computed declarations preserve their own property order and accessor descriptors', async () => {
   expect(await evaluate(`
-    const css=Array.from({length:a.length},(_,i)=>a.item(i));
+    const all=Array.from({length:a.length},(_,i)=>a.item(i));
+    const indexes=all.map((_,index)=>String(index));
+    const css=all.filter(name=>!name.startsWith('--'));
     const idl=css.map(name=>name.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase()));
     const base=['length','item','getPropertyValue','getPropertyPriority','cssText','parentRule','setProperty','removeProperty'];
     const first=[...base,...idl,'webkitLineClamp','webkitBoxOrient'];
     const canonical=[...first,...css.filter(name=>!first.includes(name))];
-    const aliases=Reflect.ownKeys(a).slice(canonical.length);
-    const expected=[...canonical,...aliases];
+    const aliases=Reflect.ownKeys(a).filter(key=>typeof key==='string').slice(indexes.length+canonical.length);
+    const expected=[...indexes,...canonical,...aliases];
     if (!aliases.every(name=>name==='cssFloat'||/^(?:-webkit-|[Ww]ebkit)/.test(name))) throw Error('unexpected alias');
     const descriptors=Object.getOwnPropertyDescriptors(a);
-    const named=expected.slice(base.length);
-    return {order:JSON.stringify(Reflect.ownKeys(a))===JSON.stringify(expected),
+    const named=[...canonical.slice(base.length),...aliases];
+    const keys=Reflect.ownKeys(a);
+    return {order:keys.length===expected.length+1&&keys.at(-1)===Symbol.iterator
+        &&expected.every((key,index)=>keys[index]===key),
       enumerable:JSON.stringify(Object.keys(a))===JSON.stringify(expected),
       aliases:['backgroundColor','background-color','WebkitLineClamp','webkitLineClamp','-webkit-line-clamp'].every(name=>Object.hasOwn(a,name)),
       flags:named.every(name=>descriptors[name].enumerable&&descriptors[name].configurable
@@ -249,6 +253,18 @@ test('pending text stroke expands after substitution with longhand priority pres
     one.style.setProperty('--outline','green 4px');
     return [first,c.webkitTextStroke];
   `)).toEqual(['1px rgb(0, 0, 255)','4px rgb(0, 0, 255)']);
+});
+
+test('prefixed text paint properties apply CSS-wide keywords and all resets', async () => {
+  expect(await evaluate(`
+    one.style.cssText='color:red;-webkit-text-fill-color:blue;-webkit-text-stroke:2px green';
+    const child=document.createElement('b');one.append(child);
+    const state=()=>{const s=getComputedStyle(child);return [s.webkitTextFillColor,s.webkitTextStrokeWidth,s.webkitTextStrokeColor]};
+    child.style.cssText='-webkit-text-fill-color:initial;-webkit-text-stroke:initial';const initial=state();
+    child.style.cssText='-webkit-text-fill-color:inherit;-webkit-text-stroke:inherit';const inherited=state();
+    child.style.cssText='-webkit-text-fill-color:yellow;-webkit-text-stroke:3px blue;all:initial';
+    return [initial,inherited,state()];
+  `)).toEqual([['rgb(255, 0, 0)','0px','rgb(255, 0, 0)'],['rgb(0, 0, 255)','2px','rgb(0, 128, 0)'],['rgb(0, 0, 0)','0px','rgb(0, 0, 0)']]);
 });
 
 test('size containment excludes children from intrinsic sizing and preserves specified dimensions', async () => {

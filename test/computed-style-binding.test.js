@@ -47,13 +47,14 @@ test("computed property spellings stay consistent across declarations and live c
     return {initial,other,changed:read(a),custom:[a.getPropertyValue('--Tone'),a.getPropertyValue('--tone')],
       names:names.length===new Set(names).size&&names.includes('background-color')&&names.includes('-webkit-line-clamp'),
       absent:['constructor','toString','unknown-property'].map(name=>a.getPropertyValue(name)),
-      stable:names.join('|')===Array.from({length:b.length},(_,i)=>b.item(i)).join('|')};
+      customNames:names.filter(name=>name.startsWith('--')),
+      stable:names.filter(name=>!name.startsWith('--')).join('|')===Array.from({length:b.length},(_,i)=>b.item(i)).join('|')};
   })()`);
   expect(result).toEqual({
     initial:["rgb(255, 0, 0)","rgb(255, 0, 0)","3px","3px","2","2","2"],
     other:["rgb(0, 0, 255)","rgb(0, 0, 255)","7px","7px","none","none","none"],
     changed:["rgb(0, 128, 0)","rgb(0, 128, 0)","9px","9px","2","2","2"],
-    custom:["changed","lower"],names:true,absent:["","",""],stable:true,
+    custom:["changed","lower"],customNames:['--Tone','--tone'],names:true,absent:["","",""],stable:true,
   });
 });
 

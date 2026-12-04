@@ -70,6 +70,15 @@ try {
     return {count:__serializationCalls()-before,widths};
   })()`);
   assert.deepEqual(sharedGeometry,{count:1,widths:Array(40).fill('200px')});
+  const indexed = await renderer.evaluate(`(() => {
+    const box=document.getElementById('box'),style=getComputedStyle(box),before=__serializationCalls(),start=__layoutCalls();
+    box.style.width='230px';box.style.setProperty('--indexed','var(--tone)');
+    const names=[...style],keys=Object.keys(style);
+    return {serializations:__serializationCalls()-before,layouts:__layoutCalls()-start,
+      indexed:names.length===style.length&&names.every((name,index)=>name===style[index]&&name===style.item(index)),
+      reflected:keys[0]==='0'&&names.includes('--indexed')};
+  })()`);
+  assert.deepEqual(indexed,{serializations:0,layouts:0,indexed:true,reflected:true});
   observeSerialization = false;
   const styles = await renderer.evaluate(`(() => {
     const box=document.getElementById('box'),style=getComputedStyle(box),start=__layoutCalls();
@@ -147,7 +156,7 @@ try {
     node.style.cssText='width:77px;height:19px;color:red';document.body.appendChild(node);
     const connected=[style.width,style.height,style.color];node.remove();node.style.width='88px';
     document.body.appendChild(node);const reconnected=[style.width,style.height,style.color];
-    return [connected,reconnected,keys.length===Object.keys(style).length];
+    return [connected,reconnected,keys.length===Object.keys(style).filter(key=>!/^(0|[1-9][0-9]*)$/.test(key)).length];
   })()`), [["77px","19px","rgb(255, 0, 0)"],["88px","19px","rgb(255, 0, 0)"],true]);
   await renderer.evaluate("document.body.style.backgroundColor='rgb(11,22,33)';savedStyle.color");
   const painted = await renderer.screenshot({format:"rgba"});

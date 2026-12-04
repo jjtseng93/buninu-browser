@@ -37,7 +37,7 @@
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
-| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化與 iterable 已補；image、computed map 列舉、readonly 例外 realm 與其他 WPT 仍待完成 |
+| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable 與 computed map 列舉已補；image、完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、font-size 的 em/ex/ch 與根 rem 循環已補；lh/rlh、其他字型 metrics 與動畫待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
@@ -833,3 +833,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Android 現在與 Linux 一樣，先打開固定內部索引檔的唯讀 descriptor，再安裝 seccomp；索引內容與各編碼表仍延後到首次非 ASCII 轉碼才讀，不新增啟動時整表載入、不放寬 syscall 白名單。
 - 只含此修復的固定副本 `.wpt-encoding-sandbox-0238eff` 在同一原生環境驗證 **15/15、195 斷言**（表單／encoder／seccomp 11 項，另兩個 renderer 檔案 4 項）。原完整輪次失敗的五項均已成功；新增明確斷言 renderer 的 seccomp 確實啟用，避免以關閉沙箱掩蓋問題。證據 `../wpt-run/cursor-full-0238eff/encoding-after.log`、`encoding-related.log`；後者使用 package test 指令平行跑兩檔，未與其他測試同時執行。
 - 保留完整輪次的五個原始失敗，不改記成全部通過；本次未重新跑整個官方編碼目錄，不另增加 WPT 整頁收益估計。
+
+### Computed StylePropertyMap 與 CSSOM 動態索引（2026-12-04）
+
+- computedStyleMap 直接取得 computed style，保留百分比長度，不再透過 getComputedStyle 讀 used geometry；size／keys 不建立 Typed 值或觸發 layout。320 與 1920 寬度的回歸都驗證零次 layout，隨後讀一般 CSSOM width 才進行一次 layout 並取得正確 px。
+- 列舉包含繼承、註冊與有效空 token stream 的 custom properties，排除缺少／無效值；computed keys 依 normal → vendor → custom、UTF-16 code unit 順序排列，inline map 保留作者順序。iterator 的值仍是開始遍歷時的快照，新讀取反映樣式、註冊、detach／reattach。
+- getComputedStyle 增加 live 唯讀數字索引及頁面 realm iterator；名稱快取以 immutable custom Map identity 為鍵。普通 named getter 保留既有 lazy 快路徑；item 先完成 WebIDL 數值轉換再讀名稱，避免作者 valueOf 修改文件時看到舊集合。非 canonical 數字字串仍可作 JS expando。
+- 修復既有 -webkit-text-fill／stroke 的 CSS-wide field mapping 與 shorthand 驗證，讓已列舉／可繪製的屬性也能通過 feature query、initial／inherit／all reset。
+- Typed transform 重用既有解析 operations，保留已支援函式的次序、百分比、computed 字型單位與 3D z／axis；普通 CSSOM 仍回 used matrix。repaint whitelist 接納純 metadata，既有局部 repaint 回歸保持通過，不把讀值改為強制 layout。
+- 最終相關 **116/116、490 斷言**（`/tmp/typed-transform-after.log`）；早期七項 computed／index、兩項 prefixed、最後三項 transform／item 均保留修前失敗證據，檔案為 `/tmp/typed-computed-final-before.log`、`/tmp/typed-prefixed-before.log`、`/tmp/typed-transform-before.log`。
+- 最後對照 Chromium 的 indexed getter，修正超出 live collection 的索引仍須沿 prototype 查找；支援中的索引維持優先且唯讀，item 仍只回 collection。新增回歸先失敗，修後索引／lazy accessor **9/9**（`/tmp/typed-index-prototype-{before,after}.log`），沒有修改共享 prototype。
+- 官方 computed map 目錄的 11 個 testharness 頁合併 **11/11 通過**（`/tmp/typed-computed-final-official.json` 原10/11，加 `/tmp/typed-computed-final-prefixed.json` 的剩餘一頁）；兩個 crashtest 未執行、未列成功。
+- 另五個 transform 官方頁 **3 pass／2 fail**（`/tmp/typed-transform-official-final.json`）。兩個失敗頁另與 0238eff 比較：transform property 6/33 → 7/33、computed interpolation 0/82 → 2/82，無已成功子項倒退（`/tmp/typed-transform-official-before.json`）。matrix3d／perspective／skew 等原 renderer parser 缺口、型別拒絕與完整插值仍待處理，不宣稱整個 Typed OM 完成。
