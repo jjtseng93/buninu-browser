@@ -36,10 +36,10 @@
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers 與實驗性 API 相關案例仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；其他字型 metrics/API 與動畫待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready 已補；其他字型 metrics、descriptor／Worker 與動畫待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -921,3 +921,20 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - CSSMatrixComponent 序列化依 component 自己的 is2D，不能誤用其 matrix 的維度；toMatrix 只有在 component 要求 2D、底層為 3D 時才投影，其餘保留原 matrix 的 dimension history，並回傳獨立副本。對照 Chromium BSD 的 css_matrix_component.cc 與 dom_matrix.cc，未移植 C++。
 - 只修改 Typed OM 兩個 helper，沒有增加一般 CSS restyle/layout/paint 的工作。新測試驗證 is2D 交叉組合、toggle、底層矩陣變動與替換、clone 隔離、失敗 setter 不變動及 styleMap round-trip。
 - 固定實體副本 `.wpt-matrix-component-20261204`，PRoot 正確性驗證：新回歸 **0/4 → 4/4、25 斷言**，相關五檔 **22/22、285 斷言**。官方五頁修前後皆 **5/5、39/39 子項**，無既有成功倒退，也沒有新增 WPT 整頁收益；現有官方案例沒有涵蓋本次維度交叉。記錄 `/tmp/matrix-component-validation-20261204.json` 及 `/tmp/matrix-component-{before,after,related}.log`。不以此聲稱原生效能提升。
+
+
+### Canvas element reset 補驗（2026-12-04）
+
+- 針對先前尚未核對的一般 element/reset 29 頁，在固定副本 `34deee3` 以原生 Termux、兩個 WPT worker 驗證 **29/29 整頁通過**，不用修改 production。合併既有 offscreen 58/58 證據，一般 reset 行為已有兩條路徑的驗證；不能把 layers 或其他實驗性 Canvas API 也標為完成。
+- 結果 `../wpt-run/canvas-element-reset-34deee3/results.json`、`run.log`、`state.json`。第一次 runner 因 native `/tmp` 與 PRoot `/tmp` 不同而在讀 manifest 前退出，保留 `manifest-path-error-*`；將 manifest/cases 實體複製至共用目錄並以明確參數指定後，才取得本節結果。未把該啟動錯誤計為案例失敗或成功。
+
+### FontFace 與 document.fonts 實際載入（2026-12-04）
+
+- 新增 FontFace、FontFaceSet、FontFaceSetLoadEvent，URL／buffer 走現有 CanvasKit 字型解碼及文件擁有的 provider。支援核心 descriptor、集合增刪／matching、load／check／ready、載入事件、載入後 metrics/版面失效；跨文件使用時沿原資源所有者的 fetch 權限傳遞有界 bytes，不分享可釋放的 WASM pointer。
+- URL 維持既有 CORS fetch，串流超過 32 MiB 即取消；buffer 先做 brand／長度驗證並複製，拒絕 shared/detached。公開方法與 iterator 結果使用頁面 realm；真正 SES 頁面的 constructor-chain 探測無法取得 Bun/process。弱引用避免未使用 FontFace 強留整個頁面，document dispose 取消已觀察的 pending load。
+- CSS 字型刷新沿用現有 extraction/cache，與完整 style/layout 共用 helper；size/has/iterator/forEach/add/delete 不重排，ready／完成事件才在需要時更新幾何。以既有 mutation records、CSSOM dirty 與 viewport/baseURL 做惰性 checkpoint；普通頁面不建立 API listeners/script-face registry，不新增像素複製。
+- 保留 live script Set iterator，CSS prefix 只在定義版本改變時更新；forEach callback 中 add/delete/reinsert/clear 依 live set 行為。集合不讀作者替換的 values/entries/next 來完成內部 traversal。
+- 固定副本 `.wpt-font-loading-20261204-c19f2e6`：最初真 renderer **0/3 → 3/3**，官方 **0/15 頁、1/25 子項 → 15/15 頁、25/25 子項**；最後 frozen follow-up API **16/16、161 斷言**、renderer **5/5、11 斷言**、相鄰 **27/27、632 斷言**、官方仍 **15/15**。`/tmp/font-loading-final-followup.json` 列完整證據和檔案雜湊。
+- live traversal、全 layout prepare、函式原型各自做單項回退負控制，分別出現 3／1／1 失敗；這些是明確 counterfactual，不是逐 byte 還原第一草稿。函式原型回退仍被 SES 擋住 host Function，失敗為 realm identity，沒有宣稱發現可利用逃逸。`/tmp/font-loading-negative-controls.json`。
+- 合併正式 `e7d9506` 後，原生 Termux 五個測試檔 **33/33、267 斷言**，包含新 API/renderer、registered serialization、font metrics 與 cycles。只補跑先前兩個未通過的 lh-unit-003／rlh-invalidation 官方頁，現在 **2/2 全過**；既有 unit-cycles 27/27 證據保留，不重跑已成功頁。`../wpt-run/font-merged-e7d9506/state.json`、各檔 `.log`、`results.json`。
+- 仍缺 CSSRule 與 FontFace descriptor 的完整雙向同步及 stylesheet 重寫後身份、完整 metrics overrides／variation／sizeAdjust／oblique angles、Worker FontFaceSource、inactive document 的 CSS 收集與其餘 IDL；CSP font-src 仍是既有政策缺口。本批不宣稱全部 Font Loading 規範完成，也未重新加總去重後的全局 WPT 收益或量測整體啟動效能。
