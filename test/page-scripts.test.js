@@ -2356,13 +2356,19 @@ test("MediaSource consumes an append that arrived before the decoder stalled", a
   expect(await waitFor("document.getElementById('v').currentTime > 0.75", 4000)).toBe(true);
 });
 
-test("a video waits for its missing audio SourceBuffer instead of outrunning sound", async () => {
+test("an open MSE video advances after the startup wait when separate audio has only an undecodable prefix", async () => {
   await load(`<video id="v" width="160" height="120"></video>`);
   await evaluate(`(() => {
     const video = document.getElementById("v");
     const source = new MediaSource();
     window.ms = source;
-    window.mse = {};
+    const playbackState = () => ({ paused: video.paused, error: video.error,
+      hasPicture: video.videoWidth > 0, advanced: video.currentTime > 0 });
+    window.mse = { playing: null, advanced: null };
+    video.addEventListener("playing", () => { window.mse.playing ??= playbackState(); });
+    video.addEventListener("timeupdate", () => {
+      if (video.currentTime > 0) window.mse.advanced ??= playbackState();
+    });
     video.src = URL.createObjectURL(source);
     source.addEventListener("sourceopen", () => { window.mse.open = source.readyState; });
   })()`);
@@ -2371,18 +2377,30 @@ test("a video waits for its missing audio SourceBuffer instead of outrunning sou
     const bytes = new Uint8Array(await (await fetch("/video.mp4")).arrayBuffer());
     const picture = window.ms.addSourceBuffer('video/mp4; codecs="avc1.4d401e"');
     const sound = window.ms.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"');
+    window.mse.audioUpdates = 0;
+    sound.addEventListener("updateend", () => { window.mse.audioUpdates++; });
     picture.addEventListener("updateend", () => {
       window.mse.videoUpdated = true;
       document.getElementById("v").play();
     });
     picture.appendBuffer(bytes);
+    // This fixture's first box is a 32-byte ftyp, without moov/mdat or samples.
+    // Leave the audio pipe open and never append the rest of the file.
     sound.appendBuffer(bytes.subarray(0, 32));
   })()`);
   await waitFor("window.mse.videoUpdated === true");
-  expect(await waitFor(`(() => { const v = document.getElementById('v');
-    return !v.paused && v.error === null && v.videoWidth > 0; })()`)).toBe(true);
-  await Bun.sleep(1000);
-  expect(await evaluate("document.getElementById('v').currentTime")).toBe(0);
+  // A separate open audio buffer can remain init-only indefinitely. After the
+  // startup grace period, video must advance while still watching for audio.
+  // Wait for observable playback instead of assuming decoder startup and IPC
+  // finish within a particular wall-clock interval.
+  expect(await waitFor("Boolean(window.mse.playing && window.mse.advanced)")).toBe(true);
+  // Capture playback state inside the events: a short fixture may finish
+  // normally before the controller gets CPU time for its next IPC request.
+  expect(await evaluate("window.mse.playing")).toMatchObject({ paused: false, error: null, hasPicture: true });
+  expect(await evaluate("window.mse.advanced")).toMatchObject({ error: null, hasPicture: true, advanced: true });
+  expect(await evaluate(`(() => { const v = document.getElementById('v');
+    return [v.error, window.ms.readyState, window.ms.sourceBuffers.length,
+      window.mse.audioUpdates]; })()`)).toEqual([null, 'open', 2, 1]);
 });
 
 test("initial MSE playback waits briefly for a separate audio segment", async () => {

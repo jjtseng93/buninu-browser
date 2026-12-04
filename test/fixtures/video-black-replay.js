@@ -88,7 +88,22 @@ for (const alpha of [255,127]) {
       assert.deepEqual(after.videoLayer.mask,before.videoLayer.mask,label+' mask');
     }
     const expected = fast&&before.videoLayer ? compositeVideo(before,candidate.frame).pixels : before.pixels;
-    assert.deepEqual(after.pixels,expected,label+' pixels');checks++;
+    // AssertionError construction can itself fail after SES freezes Bun's
+    // Error.stackTraceLimit. Keep exact equality, but preserve the real pixel
+    // failure with an ordinary Error; only a failure scans for diagnostics.
+    if (!Bun.deepEquals(after.pixels,expected,true)) {
+      let offset=0;
+      while (offset<Math.min(after.pixels.length,expected.length)&&after.pixels[offset]===expected[offset]) offset++;
+      throw new Error('video black replay pixel mismatch: '+JSON.stringify({
+        label,alpha,fast,offset,
+        x:Math.floor(offset/4)%after.pixelWidth,y:Math.floor(offset/(4*after.pixelWidth)),channel:offset%4,
+        actual:after.pixels[offset]??null,expected:expected[offset]??null,
+        actualSize:[after.pixelWidth,after.pixelHeight],referenceSize:[before.pixelWidth,before.pixelHeight],
+        actualBytes:after.pixels.byteLength,expectedBytes:expected.byteLength,
+        actualByteOffset:after.pixels.byteOffset,expectedByteOffset:expected.byteOffset,
+      }));
+    }
+    checks++;
   }
   async function repaint(label,expression,fast=alpha===255) {
     await mutate(expression);compare(label,fast);

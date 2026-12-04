@@ -783,3 +783,24 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 只接受 done、harness status 0、classification pass 且所有子測試成功的原始報告；Typed OM 摘要另找原始 case 報告驗證，不把摘要當證據。FACE 固定副本刻意排除純文字 iframe 修正，該頁由包含正式修正的報告覆蓋，優先序依實作版本而非單看時間戳。
 - 新稽核檔 `/tmp/wpt-priority-gain-20261204-update-0940.json` 保留來源雜湊、前後聯集及排除理由，未覆寫舊稽核；iterator 修正未提供新增整頁證據，因此不另加頁數。
 - 這仍是分階段官方證據合併，不是目前版本全清單重跑，也無法扣除尚未重測區域可能的迴歸。完整本機測試在固定副本背景執行，新一輪排隊等待前輪結束，避免兩輪互搶資源。
+
+### 完整測試的 33 項失敗逐一核對（2026-12-04）
+
+- 固定副本 `.wpt-face-final-20261204` 的原始完整輪次為 **2961 pass／39 skip／33 fail**，3033 tests、529 files、859.01 秒；保留 `/tmp/wpt-face-full.log`，不改記成全綠。
+- 依使用者要求先中斷另一輪 `.wpt-typed-iter-full-20261204`，保留 log 與 interrupted 狀態；其他 agent 也停止測試，避免影響單獨重跑。
+- 33 項在**發生失敗的原副本**逐項、各自新程序執行，沒有改程式／斷言或放寬期限；每次實際執行 1 test，全部 **33/33 pass，合計 72.08 秒**。逐項名稱、檔案、耗時及 log 位於 `/tmp/wpt-face-retry-results.json`，清單 `/tmp/wpt-face-retry-cases.json`。
+- 原失敗有 23 項 timeout、10 項斷言／啟動錯誤。範圍包含 CSS／selector／局部繪製、QML、媒體／圖片、DOM／FACE、拖曳／選取、CDP／截圖／下載及效能時間軸。單跑通過不能證明全部只是競爭，也不能排除順序依賴。
+- 已定位的測試脆弱條件：performance timeline 要求第一支 script 在 100ms 內；MP3 尾段固定 300ms 後送出，但檢查前需多次 IPC；QML 測試可能錯過 100–400ms 的暫態狀態。Document 測試失敗發生在 compositor 啟動握手，尚未執行 Document 斷言。此處未修改這些正式邏輯或放寬測試。
+- MSE 原斷言「等 1 秒仍必須停在 0」與 `29c3a5d` 已加入的 750ms 音訊啟動等待後影片繼續播放政策衝突；應以實際播放事件驗證，而不是恢復無限等待音訊。
+- 字幕另找到正常播放一次跨過整段 cue 時漏掉 enter／exit／pauseOnExit 的真缺口，已用可控時間重現；修復及獨立驗證另外記錄。影片像素差異原本被 SES 下 AssertionError 的第二個例外蓋掉，尚無足夠證據判定原因，先補失敗診斷，不放寬像素相等要求。
+- 以上是本機 suite 的調查，不增加官方 WPT 整頁通過數。
+
+### 失敗調查後的媒體修復與測試校正（2026-12-04）
+
+- `5e556e3` 修復正常播放跨過整段 cue 的 enter／exit／cuechange／pauseOnExit；補上最後 tick 與 ended 同一 task，以及音訊 PCM 結束早於容器 duration 的尾段情況。seek 不補發跨過的字幕，新增 cue 也不追補過去事件；瞬間 cue 和同時間編輯不會重複送事件。
+- 維持 from/until 快路徑；只有跨過邊界才二分搜尋這次區間。單純補送 missed-cue 事件、目前顯示字幕未變時，不呼叫 captionsChanged。對照 Chromium BSD 授權 cue_timeline.cc 的 missed-cue 處理，沒有引入依賴。
+- 修前可控時間測試 2 pass／3 fail，另有同時間修改與 ended／duration-tail 的獨立失敗證據；最終 12 項新測試及 9 項 WebVTT 測試通過。證據 `/tmp/text-track-timeline-before.log`、`/tmp/text-track-ended-before.log`、`/tmp/text-track-ended-tail-before.log`、`/tmp/wpt-failure-review-check-tracks.log`。
+- MSE 測試改為在 playing／首次正進度 timeupdate 事件內捕捉狀態，確定音訊只 append 一次 ftyp 前綴、來源仍 open 時影片照樣前進，不要求短片在多次 IPC 後仍未 ended。正式版的短暫等待、無音訊繼續播放與遲到音訊接續政策沒有改變。
+- 驗證時發現既有 SourceBuffer 對沒有時間線的非空 append 提供 0.001 秒估計範圍，所以 buffered.length 不能當作是否取得可解碼音訊的證據。沒有把該估計值寫死在測試；這個 buffered API 缺口另外保留，未在此修改。
+- 影片像素比較仍要求完整 buffer 精確相等；改用 Bun.deepEquals，只有失敗時才掃描差異並回報 label／alpha／尺寸／首個位置和值。故意翻轉一個 byte，已確認輸出原始差異而不是被 SES 的 AssertionError 二次錯誤蓋掉（`/tmp/wpt-raster-diagnostic-verification.json`）。先前平行像素差異的根因仍未確定。
+- 僅含本次修改的實體副本 `.wpt-failure-review-20261204` 串行驗證共 **32/32**：raster 2、timeline／ended／WebVTT 21、頁面 MSE／字幕 3、音效失敗及遲到音訊 fallback 6。結果 `/tmp/wpt-failure-review-check-results.json`、`/tmp/wpt-failure-review-final-results.json`；前者保留首次新測試錯誤假設 buffered.length=0 的失敗紀錄，最終三項頁面驗證以後者為準。
