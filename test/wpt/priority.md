@@ -1606,4 +1606,17 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 相同前綴仍逐函式插值，保留多圈 rotate；第一個不同函式起，依原順序合成其餘二維矩陣再分解插值。百分比 translate 延後到已知參照框時求值，computed Typed OM 使用零尺寸參照；CSSOM used value、繪製與命中共用現有 resolver，resize／transform-origin 不會鎖住舊尺寸。奇異或溢位的端點回退整個列表，3D／perspective 仍另待實作。
 - 固定來源修前：新增 engine 2/7、page 1/3；更新的原 computed-page 測試 4/5。修後含相鄰測試 **64/64、539斷言通過**，涵蓋非交換順序、前綴轉圈、百分比 resize、origin、geometry／hit-test、截圖像素、奇異與溢位回退。舊測試期待尚未支援的 mismatch 採離散值已過期，改為同輸入的解析式係數斷言，另保留真正不支援的3D整列回退測試。
 - 官方六頁逐子項對照無原有成功退步：list-interpolation **12/76→24/76**；computed 4/82、inline 0/41、Typed OM transform 30/33、normalization 28/28、interpolated map 1/1維持。**新增12子項、整頁0**；不把局部成功當完整transform支援。
+
+### 三次提交後的完整驗證與剩餘範圍重驗（2026-12-05）
+
+- 固定 d5297ea 的 2727 檔快照，來源逐 byte／mode 相同且 nlink 全為 1，原生 Termux 執行完整專案 suite：**3684 pass、39 skip、0 fail，129250 斷言，3723 tests／663 files，271.58 秒**。前後來源 hash 一致；`../wpt-run/matrix-suffix-full-20261205/` 保留紀錄。不是全量官方 WPT 重跑。
+- 同一固定來源重驗 IDB abort ordering、metadata rollback、large-request abort 及 worker termination：**11 頁、37 子項全部通過**，原始結果在 `../wpt-run/idb-abort-recheck-20261205/`。這些頁面有舊成功紀錄，不全數當新增收益。
+- 原始項目 7 的重驗另保存於 `../wpt-run/priority7-element-internals-audit-20261205/v4/`；當時 30 頁中 21 頁有成功證據，3 頁本輪真失敗（part-lang、part-dir、disabled-delegatesFocus），6 頁仍待驗。該 runner 曾在兩個連續失敗後繼續，保留原始結果並修正後續批次停止判定；不將未驗項目算成功。
+
+### 語言選擇器與 Shadow Part 的即時更新（2026-12-05）
+
+- 補齊共用 `:lang()` 解析及匹配：CSS identifier／string 列表、空語言與未知語言的區分、ASCII 不分大小寫、`xml:lang` 優先、斷開文件後的繼承及跨 ShadowRoot host 繼承。語言範圍在 selector parse 階段解碼，匹配依 [RFC 4647 §3.3.2](https://www.rfc-editor.org/rfc/rfc4647.html#section-3.3.2) extended filtering，不跳過 singleton 邊界；一般 CSS `direction` 不參與語言判斷。
+- 語言屬性變更僅在使用 `:lang()` 的樣式表中沿既有局部失效路徑傳遞，包含 `:has()`、相鄰元素及 `::part()`。未將一般 DOM 變更改成整頁重算，也未宣稱有量到效能提升。
+- 原生 before proof 確認普通 selector／`:empty` 已正確，只有語言匹配與樣式錯誤；修後證據、17 個本機／相鄰測試及 **142 斷言全過**。官方 part-lang **0/2→2/2**、disconnected **0/1→1/1**、singleton matching **2/10→10/10**，無既有成功倒退；**新增 3 整頁、11 子項，約 +0.0075 百分點**（39877 分母）。完整凍結來源與 raw 在 `../wpt-run/css-lang-selector-20261205/`。
+- 此階段涵蓋元素屬性語言；HTTP Content-Language／meta 語言後備尚待補。`:dir()` 與焦點委派繼續保留在項目 7 缺口，不把這三頁成功視為項目 7 結案。
 - `../wpt-run/css-matrix-suffix-v4-20261205/runs/native-first/`保存 before／after、來源hash與還原結果；正式8檔逐byte等於已測候選。v2的舊期待失敗與v3誤納入launch log的harness失敗均保留，v4只白名單凍結輸入。本批沒有benchmark，不宣稱加速；新合成僅走先前不支援的mismatch分支，一般translate／scale／rotate resolver不變。
