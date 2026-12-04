@@ -1426,3 +1426,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 表單base-target回歸測試發現既有tokenizer將 `<base href=/assets/>` 的最後斜線切掉，錯誤存成 `/assets`，相對action因此解析成 `/submit`。保留原fixture，修正HTML解析器：`/>`候選先把斜線留在attribute token；若未引號值完整吃到該字元，便不是self-close。引號／ASCII空白外的斜線仍保留foreign-content自閉合語意，重複屬性被忽略也不改token判定。一般`>`路徑未新增額外掃描。
 - 修前4個新unit中3項失敗、1項正控制通過，真頁面1項失敗；修後unit4＋page1及原base-target7全部通過。加上8個相鄰檔共 **53/53、626斷言**；涵蓋SVG／MathML、innerHTML、DOMParser及XML正控制。三頁官方前後均pass、共5子項不變，**新增整頁0**。
 - `../wpt-run/html-unquoted-slash-20261204/runs/native-unquoted-slash-v1/`保存原生before／after與來源hash。候選也含獨立base-target修正，兩批分開提交；parser三檔逐byte使用已測版本。未做解析速度benchmark，不宣稱加速。原base-target v1的兩個失敗日誌仍保留，未用修改引號或放寬網址斷言消除失敗。
+
+
+### 表單空 target 採用文件 base target（2026-12-04）
+
+- 保留submitter formtarget優先於form target；選定值為空時，採文件tree order第一個HTML namespace的base[target]。該base的target即使空字串也停止搜尋；href與target可由不同base提供。每次提交讀取最新狀態，包括formdata事件中的修改／移除／重排；不因外來namespace的base而改變目的地。
+- 7項本機GET／POST回歸在修前均失敗。修後保留未引號base網址案例，與前一批parser修正共同驗證 **7/7**；連同parser及相鄰共 **53/53、626斷言**。檢查Big5實際query/body、Referer、Origin及目的iframe，包含opaque目的frame仍用提交來源的Origin。三頁官方前後均通過、5子項不變，**新增整頁0**。
+- 只改目標名稱的選取，不擴張既有導航權限或重用目的frame的來源權限。`_parent`／`_top`／sibling及新視窗仍需獨立處理initiator、sandbox與user activation，不算本批完成。依據與邊界在 `../wpt-run/form-base-target-20261204/routing-boundaries.md`，原始before/after日誌及最終成功結果分別保留在base-target與html-unquoted-slash artifacts。正式兩檔逐byte等於已測候選；未宣稱效能收益。
