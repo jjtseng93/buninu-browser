@@ -1527,3 +1527,17 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生官方6頁upgrade lifecycle＋4頁request result/error，共 **10頁、20子項全過**。其中5頁有本輪修前斷言失敗的證據（backend-aborted Window／Worker、committed Window／Worker、user-aborted Window），另user-aborted Worker只有after，不冒稱6頁全有before對照。沒有用暫停後尚未執行的清單補成功數。
 - 對照本機Chromium156的相同fixture：transaction、事件／microtask、pending及error時序一致；Chromium已快取過的result在pending仍可讀，raw保留。此處依其IDBRequest::result中的pending檢查及官方request-result測試保留InvalidStateError，不把CachedAttribute的觀察當成規範要求。未宣稱全部六種操作逐屬性與Chromium相同。
 - `../wpt-run/idb-upgrade-request-lifetime-20261205/`保留初版／v2／final來源hash、全部測試及Chromium結果。額外worker-termination-aborts-upgrade頁harness timeout／0子項，已定位`postMessage(); close()`丟棄已排出的訊息，獨立交由Worker修正；不算本批通過。callback之間checkpoint與versionchange/blocked時序仍待完成。
+
+### 三次提交後的完整測試（4553d41，2026-12-05）
+
+- 在逐byte／mode核對、無hardlink的獨立快照，由原生Termux Bun 1.4.6執行 `bun test --parallel=4`；結果 **3610 pass、39 skip、0 fail，128739斷言，646檔，255.91秒**。來源hash在執行前後一致，輸出與state保存於 `../wpt-run/idb-lifecycle-full-20261205/`。
+- 這是專案完整單元／整合測試，不是39877頁WPT全部重跑；39個原條件skip仍未被當成成功。完成後重新計算每3次提交執行一次完整測試的週期。
+
+### CSS 二維matrix接入computed style與實際畫面（2026-12-05）
+
+- 原本inline／Typed OM能保存`matrix()`，但computed transform變成none，畫面、bounds和hit-test沒有套用矩陣。現在用現有CSS token與數值解析，建立不可變的六係數operation，沿既有affine路徑完成繪圖、命中與computed map。保留前後transform順序、百分比參照框、transform-origin及resize；matrix的e/f仍為CSS像素。只對matrix list進入新解析分支，沒有新增依賴。
+- 註解可能含括號與matrix字樣，已加token化後的重入防護，避免fallback無限遞迴。非法參數／型別不再只套用旁邊的有效transform。動畫暫保留整條endpoint離散切換，避免新增matrix被當angle產生NaN或丟掉相鄰operation；真正矩陣插值、3D與其他未支援transform仍待完成。
+- v1測試漏傳內部animate的controller，原始0/6包含fixture錯誤，不算真實缺陷。v2僅補三處參數、未改斷言；原生負控制為unit **1/6**、真頁面 **0/4**，after新增10項與相鄰合計 **42/42、258斷言**。另外真頁面probe明確確認修前inline有值而computed為none、bounds未變，修後三者一致。
+- 官方原始static reftest 001/002/003/004/007以本機來源繪圖、與各自reference的PNG逐byte比較，由 **0/5→5/5**，不是放寬像素容差。五頁testharness選測逐子項比對無pass→fail，整頁通過仍3/5；不把reftest的新增5頁計入原39877個testharness分母。
+- ordinary sampler效能守門發現同程序第二組偏慢：交換新舊import／fixture順序後opacity與transform仍是第二組較慢，不能用第一方向宣稱production退步。正反方向等權幾何比率：opacity wall−4.23%／CPU−7.23%、numeric +1.57%／−1.11%、transform +1.04%／−0.18%、insets +0.37%／−1.79%。短empty樣本仍有偏差，另以每樣本200萬次、warmup200萬次正反測量，wall約+0.14%、CPU約+0.74%；全部輸出指紋一致。這些是微型量測及順序偏差診斷，未見穩定一般取樣退步，不宣稱整頁加速或統計等價。
+- 功能／raw來源hash在 `../wpt-run/css-matrix-computed-v2-20261205/runs/native-first/`；v1失敗及所有正反方向bench保留於 `../wpt-run/css-matrix-computed-20261205/`，含`benchmark-summary.json`。項目3與5仍未完成。
