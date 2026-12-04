@@ -1199,3 +1199,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v3按immutable frame identity快取既有數值／discrete宣告的解析結果，避免每幀對所有屬性flatMap、regex與parse；補動態underlying endpoint回歸。修改keyframe或stylesheet產生新frame list，弱快取自然失效。**76/76相關測試、623斷言**；官方setKeyframes 80/80、getKeyframes 1/1，新增一整頁約固定清單0.0025百分點。
 - 暖機100000次後、重用同一fixture、不主動GC，每個方向七批100000次的ABBA中位CPU µs/sample：empty **0.446→0.114**、opacity **1.842→0.463**、numeric **2.280→0.932**、transform **4.062→1.689**。這是舊取樣路徑約58～75%下降，不包含DOM/layout/paint，也不把新增inset的工作量當成舊路徑加速。`../wpt-run/animation-insets{,-v2,-warm,-v3}-20261204/`保存分階段原始資料。
 - logical inset、shorthand、inherit／revert／var、percentage-dependent min/max/clamp、add／accumulate及完整transitions仍未補齊。
+
+### 三次提交後原生完整驗證（2026-12-04，09ab4dc）
+
+- 固定實體副本 `.wpt-canvas-typed-insets-full-20261204`，2622個tracked files與正式09ab4dc逐byte一致、一般檔案nlink=1。原生Termux Bun 1.4.6 eaeb8564c、四workers、預設JIT，沒有hardlink。
+- 原始結果 **3373 pass／42 skip／1 fail，3416 tests／595 files，125152斷言，693.43秒**。唯一失敗是既有live audio長繪圖追趕測試，讀到currentTime 0.576，當時wall 0.8848秒、下界0.7964；不將重跑結果覆蓋這次失敗。`../wpt-run/canvas-typed-insets-full-20261204/`保留完整log與來源／環境資料。
+- 同一副本未改測試單跑1/1；另外時間戳診斷再次重現舊斷言失敗：wall1.0049秒時currentTime0.816，約1.54ms後音訊回呼追到1.040。直接證明這次失敗可由斷言早於補送造成，不能把固定sleep當音訊完成條件。
+- 改為隔離子程序的可控clock／timer：五次140ms間隔各補1248frames，500ms間隔上限2000frames，普通批次512frames；檢查每批只保留一個timer、late yield為0、checkpoint、量化時鐘、PCM非靜音及關閉清理。重放48b6c91a以前的96ms政策時相同斷言失敗；現行實作24/24、10513斷言、686ms。不改生產排程，也不放寬為任意等待後通過。
+- `../wpt-run/audio-catchup-diagnostic-20261204/`保留原測試、時序、負控制、測試來源hash與結果；完整suite仍按原始3373/42/1記錄，下一次全測沿用三個實作commit週期。

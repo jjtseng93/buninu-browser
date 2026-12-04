@@ -186,20 +186,22 @@ test('silent connected gain branches remain reconnectable and preserve elapsed a
 });
 
 
-test('live audio catches up after repeated long paint tasks instead of slowing its clock',async()=>{
- const f=setup(true),c=f.context,o=c.createOscillator();let painting;
- try {
-  o.connect(c.destination);o.start();
-  f.outputs[0].listener({event:'request',bytes:8000*2*4});
-  const started=performance.now();
-  painting=setInterval(()=>{const end=performance.now()+140;while(performance.now()<end){}},16);
-  await Bun.sleep(700);
-  clearInterval(painting);
-  const elapsed=(performance.now()-started)/1000;
-  expect(c.currentTime).toBeGreaterThan(elapsed*.9);
-  expect(c.currentTime).toBeLessThan(elapsed+.10);
- }finally{clearInterval(painting);f.dispose();}
+test('live audio replenishes elapsed paint time in bounded packets before yielding',()=>{
+ const run=Bun.spawnSync([process.execPath,Bun.fileURLToPath(new URL('./fixtures/web-audio-catchup-clock.js',import.meta.url))],{stdout:'pipe',stderr:'pipe'});
+ expect(run.exitCode).toBe(0);expect(run.stderr.toString()).toBe('');
+ const value=JSON.parse(run.stdout.toString());
+ expect(value.packets.slice(0,7).map(p=>p.frames)).toEqual([512,1248,1248,1248,1248,1248,2000]);
+ expect(value.packets.map(p=>p.at)).toEqual([0,140,280,420,560,700,1200,1200]);
+ expect(value.queued).toEqual([1,1,1,1,1,1]);
+ expect(value.delays).toEqual([25,0,0,0,0,0,0,25]);
+ expect(value.packets.every(p=>p.frames<=2000&&p.audible)).toBe(true);
+ let written=0;
+ for(const packet of value.packets){written+=packet.frames;expect(packet.clock).toBe(Math.ceil(written/128)*128/8000);}
+ expect(value.outstanding).toBe(7248);
+ expect(value.checkpoint).toEqual({writes:1,timers:1});
+ expect(value.closedTimers).toBe(0);expect(value.closeWrites).toBe(0);
 });
+
 
 test('unreferenced finished filter graphs are collected after their real tails decay',async()=>{
  const f=setup(),c=f.context;
