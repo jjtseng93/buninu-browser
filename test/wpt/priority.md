@@ -1688,3 +1688,23 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - before／after正控制與相鄰共 **21 tests／84斷言通過**；相對import的正式5項再驗 **5/5、28斷言通過**。兩臂都保留同一正式MessageEvent實作，不混入尚未接受的event target候選。
 - 原生16個真Window／Worker benchmark子程序，均先4000筆暖機再8×1000筆FIFO正確性及吞吐測量。Window頁內中位2.6→2.0ms／1000筆，總和−22.9%；Worker中位4.6→4.5ms，總和−5.33%。IPC-inclusive wall總和分別−15.9%／−6.87%；Worker有兩對external total約+1.99%／+0.75%，原樣保留，沒有宣稱每次皆更快。CPU使用原始/proc ticks（40→31、62→47），不將粗ticks換算成精確毫秒。
 - `../wpt-run/message-port-empty-transfer-20261205/runs/native-first/`保存全部raw、配對分析與來源還原；正式測試在 `../wpt-run/message-port-empty-transfer-shipping-20261205/`。這是通用訊息路徑改善，未新增官方整頁成功數。
+
+### 三次提交後完整驗證：傳送原子性、動畫ready及空清單快路徑（2026-12-05）
+
+- 固定77e6a31的2760檔副本逐byte／mode核對且沒有hardlink，原生Termux `bun test --parallel=4` 結果 **3772 pass／39 skip／1 fail，130043斷言，3812 tests／681 files，289.71秒**。來源前後相同；新提交沒有其他失敗，但完整suite仍非全綠。
+- 唯一失敗仍為 `audio-idle-gc`；本次精確結果為source／filter已回收、gain未回收（`[true,true,false]`），與上一輪filter／gain都未回收不同。正在用真正洩漏的舊版對照有界且分task的GC觀測，尚未以重試或跳過掩蓋。
+- `../wpt-run/message-ready-full-20261205/` 保存完整raw及snapshot。前一輪focus-keyboard副本已完成逐檔封存與archive checksum驗證後釋放inode，原始失敗log與snapshot manifest仍保留。
+
+### Animation finished 的 Promise 與完成通知（2026-12-05）
+
+- 加入 lazy owner-realm `finished` Promise，連接自然完成、finish、seek、updateTiming、play／pause及cancel；同步完成先解決ready，再解決finished，最後排finish事件。取消後建立新Promise世代；同一task進出finished不會誤解決。作者then getter重入取消／延長及document dispose皆保留新狀態，不增加每frame的Promise查詢。
+- 原生修前25個明確缺失控制及真renderer proof；修後新增35項加相鄰73項，共 **108 tests／696斷言通過**。相同本機HTML在 `/usr/local/bin/chromium-headless-shell` Chrome156與候選比較，cancel／extend的完整Promise／事件trace及最終狀態一致。
+- 原始官方finished頁修前4/22；修後13項已回報、11通過，但負速播放的natural-boundary卡住harness，**整頁仍未完成**。保留原始失敗，再以不改callback／斷言的名稱選取診斷驗證19個正速子項，**3/19→19/19**、既有成功無倒退；排除的3個零／負速案例仍是實作缺口，不計新增整頁或WPT百分比。完整播放速率、startTime和其他timing／composition仍在總目標內。
+- 普通API六種情境交錯ABBA／BAAB，wall總和−0.04%至−3.67%、CPU−0.12%至−6.22%，不宣稱顯著加速。短numeric取樣CPU曾+2.74%，長樣本兩方向合計−6.75%；空取樣同process長樣本曾+12.31%，再用8個獨立process、各200萬操作消除雙模組JIT干擾，wall中位−0.72%／總和−2.76%、CPU中位−0.82%／總和−3.44%。不利raw全部保留，沒有一致跨測法退步；sampler迴圈本身未改。
+- 證據於 `../wpt-run/animation-finished-state-20261205/`、`animation-finished-positive-diagnostic-20261205/`及`animation-finished-bench-20261205/`。正式6檔逐byte／mode採用已驗候選，額外正式路徑35項／223斷言亦通過才提交。
+
+### 音訊GC失敗的JSC保留引用診斷（2026-12-05）
+
+- 分task、有界1.5秒觀測的候選在4併發48個current子程序中仍有2個gain未回收，故已還原，未提交fixture或弱化原本精確斷言；真正洩漏舊版4個負控制仍會失敗。單純延長觀測不是已驗證修復。
+- 新的failure-only heap probe再次抓到2個current保留gain，next-task snapshot後仍未回收。原parser因primitive marker不出現在JSC heap而誤報target不存在；舊錯誤報告保留，離線v2改以實際Structure→prototype→GainNode constructor識別，並對舊版filter／gain和current兩份gain自驗。
+- 此輪current gain的next-task heap皆由 **JSC JITWorkList直接保留**，無觀測WeakRef或音訊JavaScript強引用路徑；同task heap才帶有deref觀測邊。這定位了本輪失敗來源，尚非可提交的修復，也不據此宣稱完整suite全綠。`audio-idle-retainer-bounded-20261205/runs/native-first/`保存全部heap／raw及新舊分析。

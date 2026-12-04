@@ -19,7 +19,7 @@ test('zero-keyframe animation still resolves ready advances public time and deli
   const {animation:a,effect}=s.create(),promise=a.ready;expect(a.pending).toBe(true);expect(s.sample()).toBe(s.style);
   s.frame(20);expect(await promise).toBe(a);s.time(520);expect(s.sample()).toBe(s.style);
   expect([a.currentTime,effect.getComputedTiming().progress,a.playState,s.animations().length]).toEqual([500,.5,'running',1]);
-  s.time(1020);s.tasks();expect([a.currentTime,a.playState,s.events]).toEqual([1000,'finished',['finish']]);expect(s.sample()).toBe(s.style);
+  s.time(1020);s.tasks();expect([a.currentTime,a.playState,s.events]).toEqual([1000,'finished',[]]);await Promise.resolve();s.tasks();expect(s.events).toEqual(['finish']);expect(s.sample()).toBe(s.style);
  }finally{s.close();}
 });
 test('paused empty effects acquire and discard visual keyframes immediately at the same current time',()=>{
