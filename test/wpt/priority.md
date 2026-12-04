@@ -36,7 +36,7 @@
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers 與實驗性 API 相關案例仍待處理 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow 與讀回限制已補；Path2D、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫第一階段已補；完整動畫 timing／composition／transitions、字型 metrics、descriptor／Worker 待完成 |
@@ -997,3 +997,13 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 合併222ded2後的正式樹，再逐檔獨立程序驗證自身POST、註冊動畫頁面、IDB Blob renderer 與 QML WebEngine：**18/18 全過**。`merged-proot.json` 記錄三個變動檔案 SHA256 與各檔結果。這是 PRoot 正確性證據，不是原生效能數據；本輪未重跑整份官方 WPT，不新增全局通過率估算。
 - 最初原生草稿為7/9，失敗正是 event detail 遺失；runner 的負控制 regex 另包含一個原已成功案例，原預期通過數寫0而提前停止。原紀錄保存在 `v1-evidence/`，沒有改寫為成功；v2 明確核對1 pass／3 fail及實際斷言位置。
 - 同源子頁 Referer 的 pathname 目前仍沿用頂層 URL，完整跨 browsing-context target／導航流程仍待補；項目4尚未宣稱全部完成。
+
+### Canvas layers、filter 與 shadow（2026-12-04）
+
+- beginLayer/endLayer 保留巢狀 save/restore、群組 alpha、filter 與 shadow；尚未關閉最外層時保留上次顯示的根 bitmap，讀回／輸出則依規則拒絕。reset、resize、dispose 釋放保存的 native Paint／layer，不重建無關 DOM。
+- 使用現有 CanvasKit WASM 的 saveLayer、ImageFilter、PictureRecorder；filter 先處理輸入再套輸出 clip，保留畫布外可被陰影移入的內容，非結合律 blend 分開合成陰影與前景。對照隨附 Skia 3c68f3f 的錄製範圍實作，使用 RTree 保守命令 bounds，另排除空路徑，避免空的 copy 清掉目的畫布。沒有新增 binary 或依賴。
+- 修正既有零 blur／非零 offset 陰影的空 filter disposal，以及 drawImage／QML 臨時圖片遺失 filter/shadow；保留來源清理與 taint。一般繪製不經 PictureRecorder，僅在陰影設定變動時更新 effect 判斷，既有梯度快路徑保持直接繪製。
+- 原草稿新增案例 **2 pass／21 fail → 23/23**，最後另補三個真回歸，修前 **0/3 → 3/3**。最終 frozen 五檔 PRoot **91/91、51744斷言**；合併 d39b450 後原生 Termux 四檔 **30/30**，包含 QML shader 與 canvas style snapshot。證據 `../wpt-run/canvas-final-20261204/validation-tests.json`、`merged-native.json`，均保存檔案雜湊。
+- 第一版官方 **34/34 頁**（`../wpt-run/canvas-layers-20261204/official-after.json`）；最後版未重跑該34頁，不混稱同一輪。與 `/usr/local/bin/chromium-headless-shell` 的67個畫布像素比較，premultiplied 最大差2，clip案例完全相同；另18個零長路徑組合也一致。未支援 Path2D 的案例如實排除並列為缺口，沒有當成通過。
+- 原生四組交錯程序、輸出像素一致：drawImage 中位 **5.493→5.014ms（−8.7%）**，save/restore **4.052→3.432ms（−15.3%）**，gradient **59.959→59.979ms**；path 最後五樣本合併耗時 **+0.18%**、CPU **+3.34%**，solid 的 JIT 波動大。全程序合計 **3202.67→3196.62ms**，無顯著啟動差異，不能宣稱全面加速或所有路徑零成本。`benchmark-summary.json`、`validation-bench.json`。
+- 仍缺 Path2D、實驗性 CanvasFilter 物件／序列 descriptors、字型／viewport 相對 filter 長度、SVG URL filter 與其餘 IDL。本批不重新估計全局去重 WPT 通過率。
