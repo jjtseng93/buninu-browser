@@ -690,3 +690,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增 3 項測試修正前全敗，修正後與既有 page API 共 19/19 測試、184 斷言通過。正式 WPT create/deleteObjectStore exception-order 兩頁從 3/6 子測試進至 6/6；另外 worker 與一般 API 四頁 36/36，合計六頁 42/42。
 - 結果 `/tmp/idb-schema-arguments-before.json`、`/tmp/idb-schema-arguments-after.json`、`/tmp/idb-schema-arguments-extra.json`。這不是整套 IndexedDB conformance 通過。
 - `.wpt-xpath-parser-2221` 完整測試的 14 個失敗，逐項在同一固定副本重跑均通過；每個 log 確認實際執行 1 個測試（`/tmp/wpt-xpath-parser-retry-results.json`）。原平行測試仍記 14 fail，不把重跑成功當成已確認競爭根因。
+
+### ElementInternals 前置：HTMLConstructor（2026-12-04）
+
+- 已註冊的 autonomous/customized built-in class 可直接 new，使用定義的 local name／正確 native element class，constructor 只執行一次；createElement/createElementNS 保留並轉換 options.is。
+- 每份 definition 使用自己的 construction stack，fresh create 走 author constructor，upgrade 才沿用現有 element；避免巢狀不同類別拿到同一 wrapper。註冊／interface 檢查先於 NewTarget.prototype getter，拒絕重複註冊同一 constructor，保留 Unicode 名稱的 ASCII-only 大寫規則。
+- 新增三項本機測試，修正前全部失敗、修正後通過；固定暫存區副本 `.wpt-htmlconstructor-2300` 中 constructor、DOM platform、move、declarative shadow 與文件移轉共 53/53 測試、287 斷言通過。後續 Unicode 名稱補測三項再次全過。
+- 官方 HTMLElement-constructor 與 customized-builtins 兩頁共 14/14 子測試通過（`/tmp/htmlconstructor-wpt.json`）。這是優先項目 7 的前置，尚非 ElementInternals 完成。
+- 已知後續：跨 realm NewTarget 非物件 prototype fallback 尚缺精確 GetFunctionRealm；host customElements.upgrade 原本為空方法；native upgrade-target flag 的同類 reentry 仍需補測。未以局部測試宣稱整個 Custom Elements 規範已完成。
