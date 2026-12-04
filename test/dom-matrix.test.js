@@ -7,7 +7,7 @@ test('DOMMatrix wrapper keeps immutable snapshots and per-realm prototypes',()=>
  const readOnly=new DOMMatrixReadOnly([1,2,3,4,5,6]),matrix=readOnly.translate(2,3);
  expect(matrix).toBeInstanceOf(DOMMatrix);expect(matrix).toBeInstanceOf(DOMMatrixReadOnly);
  expect(readOnly.toString()).toBe('matrix(1, 2, 3, 4, 5, 6)');expect(matrix.toString()).toBe('matrix(1, 2, 3, 4, 16, 22)');
- expect(Reflect.ownKeys(matrix)).toEqual([]);expect(a.isMatrix(matrix)).toBe(true);expect(b.isMatrix(matrix)).toBe(false);
+ expect(Reflect.ownKeys(matrix)).toEqual([]);expect(a.isMatrix(matrix)).toBe(true);expect(b.isMatrix(matrix)).toBe(true);
  DOMMatrix.prototype.local=true;expect(b.interfaces.DOMMatrix.prototype.local).toBeUndefined();
  const copy=DOMMatrix.fromMatrix(readOnly);copy.e=123;expect(readOnly.e).toBe(5);
  expect(()=>Object.getOwnPropertyDescriptor(DOMMatrixReadOnly.prototype,'m11').get.call({})).toThrow(TypeError);

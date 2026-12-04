@@ -1094,3 +1094,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - StylePropertyMap 的 set／append／delete／clear 現在先確認是真正可修改的 map，再執行作者的 property 名稱轉換。之前借用方法對 computed readonly map 的 clear 不會正確丟 TypeError，其他方法也會在拒絕錯誤 receiver 前執行 toString。新品牌用私有 WeakSet，不依賴 prototype／instanceof，真正 inline map 修改可見原型後仍可使用。
 - 固定 a379dfd 副本、原生 Termux 負控制 **1 pass／1 fail → 2/2**；連同既有 Typed OM／transform 共 **13/13、130斷言**。合併84f0ff0後新兩項再測通過。證據 `../wpt-run/typed-map-brands-20261204/{before,after,merged-native}.log`、`manifest.json`。
 - 僅在明確呼叫 map mutator 時驗證；一般 CSS、layout、computed 讀取與逐幀動畫沒有新增檢查。本批不宣稱完整 Typed OM readonly／跨 realm 功能完成，也沒有重跑整類官方WPT或新增全局通過率估計。
+
+### DOMMatrix 品牌、重入與複製前置（2026-12-04）
+
+- 用模組私有 WeakMap 識別跨 realm 的真正矩陣，保留各 realm 獨立建構子／prototype；內部另存 readonly kind，mutable getter／setter／Self 方法不能借用到唯讀矩陣、Proxy 或偽造原型。原本的跨工廠 `isMatrix=false` 斷言改成接受真品牌，沒有允許共享可修改 prototype。
+- 建構子明確驗證 new.target，直接呼叫及數值／iterator 內建轉換錯誤使用定義介面的 TypeError，保留作者例外。setter 與 preMultiplySelf 在作者轉換完成後重取目前紀錄，避免參數 getter 呼叫 setMatrixValue 後寫入舊紀錄。host-only snapshot／hydrate 保存 mutable／readonly kind、非有限數值及 is2D 歷史，拒絕稀疏／不一致的快照，保留 placeholder 上已產生的 IDB key。
+- 原生前測重現 readonly 被 setter 修改及 constructor 錯誤 realm，既有 translate `[7,9,true]` 仍正常。v1 probe 錯把 SES 中已正確的 root prototype 當成負控制，故先停下；v2 只修診斷預期為正控制，生產 patch 未變，v1原始檔／失敗log保留。沒有把既有正確行為算成新增修復。
+- 原生 frozen v2 **8個新測試＋25個相鄰測試＝33/33、481斷言**；九頁官方 **199/199子項** 通過，包含前批七頁 Geometry 的保護性重測。合併e9c17d5後新八項與九頁再次全過。`../wpt-run/matrix-brands-v2-20261204/runs/native-{first,merged}/`；沒有量官方修前新增整頁數，因此不填全局通過率增量。
+- 沒有新增排程、IPC、磁碟或 layout 工作；新增檢查限 Matrix 顯式操作。此批仍未改 IDB codec／SQLite 格式，未涵蓋 inverse／flip、完整 IDL descriptors 或其他 Geometry 缺口。
