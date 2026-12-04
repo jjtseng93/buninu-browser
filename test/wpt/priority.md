@@ -37,7 +37,7 @@
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test 已補；超大 CTM、完整 dash／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
-| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
+| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；跨 Window 數值／transform／unparsed 值品牌已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
@@ -1271,3 +1271,19 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方Window structured-clone.any.html?101-last **24/25→25/25、整頁pass**，Worker維持 **24/24 pass**；新增一整頁，約固定清單0.0025百分點。真選檔器通道取得非空清單後，Window與Worker讀回File品牌、內容、metadata與別名；另以兩個全新host／renderer程序確認持久化，無外部網站依賴。
 - ABBA普通record中位CPU µs/op，flat write **18.151→15.192**、nested write **41.197→33.974**、flat read **5.412→5.167**、nested read **4.095→3.907**；wall分別 **14.771→14.243、33.972→32.810、4.768→4.847、3.847→3.796**。輸出fingerprint一致，flat read wall小幅上升；不以微測宣稱整頁效能提升。`../wpt-run/idb-file-list-v{1,2}-20261204/`保留全部負控制、固定hash、官方結果、compatibility與benchmark資料。
 - 一般structuredClone／postMessage的平台支援、IndexedDB其餘WPT與跨browser程序完整協調仍待續，沒有將整個IndexedDB標成完成。
+
+
+### 三次提交後原生完整驗證（2026-12-04，f4d32a4）
+
+- ImageData／FileList／IndexedDB FileList 三個 implementation commits 後，固定實體副本 `.wpt-idb-file-list-full-20261204` 的 2648 個 tracked files 逐檔相同，無 hardlinks。原生 Termux Android arm64 Bun 1.4.6 `eaeb8564c`，child env 移除 `BUN_JSC_useJIT`、保留 `BUNINU_IDLE_PRIORITY=1`，四個 worker。
+- **3423 pass／42 skip／0 fail，3465 tests／611 files、126168 斷言，283.25 秒**，exit 0。`../wpt-run/idb-file-list-full-20261204/{snapshot.json,source-hashes.json,state.json,full.log}` 保存固定來源與完整原始結果。前一輪 70edfee 的 1 fail 原始紀錄仍保留；本輪包含 7136263 的明確 QML handshake，該測試通過。
+- 首次 checkout 在啟動測試前因 inode 耗盡而失敗：原生端與 PRoot 均只餘 50 inode，儲存空間尚有約107GB。當次沒有跑 suite；已將本階段五份實驗副本封存成帶 SHA-256 manifest 的 ZIP，核對全部 bytes／CRC 後才移除展開副本。封存、失敗及各階段測試資料均保留。釋放後重新建立並核對副本才執行上述完整測試；後續以封存減少重複展開的 inode 消耗。
+
+
+### Typed OM 跨 Window 的值品牌（2026-12-04）
+
+- numeric／math／keyword／transform／unparsed／variable-reference 的私有值表由模組共用；同源 iframe 交付的真正物件可供另一個 Window 的算術、建構子、getter／setter 及 transform list 使用。保留來源物件身分及後續修改，結果物件與錯誤仍由被呼叫方法的 realm 建立，不修改來源原型。
+- 既有 image 與 DOMMatrix 已採用跨 realm 私有品牌。這次沿用同類方式，不以作者 prototype／constructor 判斷，偽造、包裹 genuine value 的 Proxy 及 revoked Proxy 仍拒絕；typed-interface 參數與 receiver 檢查不觸碰作者 traps。CSSStyleValue 的原始屬性關聯跨 realm 保留，不能將外來 margin opaque 值誤當字串接受為 padding。沒有放寬跨來源 iframe 存取、沒有新增公開內部資料入口。
+- 固定副本 `.typed-value-realms-20261204`：四個本機真 iframe 測試 **0/4 → 4/4**；相鄰 **41/41** 通過。六頁官方 WPT 修前修後均 **83/83** 子項全通過，未計入新增整頁。第六頁最初誤寫不存在的 inline/set.html，兩筆 incomplete 仍保存；正確 set.tentative.html 另跑 before／after，各15/15。`../wpt-run/typed-value-realms-20261204/` 保存負控制、固定來源 hash、原始日誌及對照摘要。
+- 四輪 ABBA，CPU µs/op 中位 numeric read **1.388→1.362**、numeric create **1.380→1.282**、transform matrix **13.919→13.318**；wall **1.048→1.042、1.138→1.025、13.219→12.572**，輸出 fingerprint 一致。未觀察到局部退步，不以此微測宣稱整頁加速。一般 CSS／layout 未增加分支，realm 建立少配置八個 WeakMap。
+- 此階段只修值物件的跨 realm 品牌；StylePropertyMap borrowed methods 的跨 realm 所有權、語言層 readonly exception realm、computed transform／插值及其餘 WPT 仍待處理。
