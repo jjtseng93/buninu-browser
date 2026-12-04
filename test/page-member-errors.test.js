@@ -1,0 +1,57 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+test('rewritten member operations throw the page intrinsic TypeError with native evaluation order',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.call('loadDocument',{url:'https://errors.test/',source:'<p>member error realms</p>'});
+  const result=await host.call('evaluate',`(()=>{
+   const IntrinsicTypeError=TypeError,errors=[],events=[];
+   const capture=operation=>{try{operation();errors.push(false)}catch(error){errors.push(error.constructor===IntrinsicTypeError && Object.getPrototypeOf(error)===IntrinsicTypeError.prototype)}};
+   capture(()=>"text".missing());
+   capture(()=>({method:3}).method(events.push('argument')));
+   capture(()=>({get method(){events.push('get');return null}}).method(...{*[Symbol.iterator](){events.push('spread');yield 1}}));
+   capture(()=>null[({[Symbol.toPrimitive](){events.push('unexpected null key coercion');return 'x'}})]);
+   capture(()=>undefined[events.push('key expression')]);
+   capture(()=>null.method(events.push('unexpected argument')));
+   const sentinel=new RangeError('author error');
+   let sameGetter=false,sameArgument=false,sameProxy=false,sameSpread=false;
+   try{({get method(){throw sentinel}}).method()}catch(error){sameGetter=error===sentinel}
+   try{({method:1}).method((()=>{throw sentinel})())}catch(error){sameArgument=error===sentinel}
+   try{new Proxy({},{get(){throw sentinel}}).method()}catch(error){sameProxy=error===sentinel}
+   try{({method:0}).method(...{[Symbol.iterator](){throw sentinel}})}catch(error){sameSpread=error===sentinel}
+   const oldTypeError=TypeError;
+   try{globalThis.TypeError=function(){throw sentinel};capture(()=>({method:false}).method());capture(()=>undefined.member)}finally{globalThis.TypeError=oldTypeError}
+   return {errors,events,preserved:[sameGetter,sameArgument,sameProxy,sameSpread]};
+  })()`);
+  expect(result.errors).toEqual(Array(8).fill(true));
+  expect(result.events).toEqual(['argument','get','spread','key expression']);
+  expect(result.preserved).toEqual([true,true,true,true]);
+ }finally{await host.close();}
+},30000);
+
+test('optional member calls retain short circuiting, receivers and required-call arguments',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.call('loadDocument',{url:'https://errors.test/',source:'<p>optional members</p>'});
+  const result=await host.call('evaluate',`(()=>{
+   const events=[],object={method(){return this===object;}};
+   const values=[
+    object.missing?.(events.push('unexpected missing argument')),
+    object?.missing?.(events.push('unexpected optional argument')),
+    null?.missing(events.push('unexpected null argument')),
+    undefined?.[events.push('unexpected key')](events.push('unexpected undefined argument')),
+    (object.missing)?.(events.push('unexpected grouped argument')),
+    null?.missing.next(events.push('unexpected chained argument')),
+    object.method?.(),
+    object?.method()
+   ];
+   let requiredError;
+   try{object?.missing(events.push('required argument'));}catch(error){requiredError=error.name;}
+   let outerError;
+   try{(null?.missing).next;}catch(error){outerError=error.constructor===TypeError;}
+   return {values:values.map(value=>value===undefined?'undefined':value),events,requiredError,outerError};
+  })()`);
+  expect(result).toEqual({values:[...Array(6).fill('undefined'),true,true],events:['required argument'],requiredError:'TypeError',outerError:true});
+ }finally{await host.close();}
+},30000);

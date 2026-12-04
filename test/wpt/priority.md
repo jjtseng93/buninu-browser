@@ -40,7 +40,7 @@
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值與 style maps 已提交；transform/image 等完整類別與更多 WPT 待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
-| 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 34 頁通過，例外 realm／跨 realm 回報仍待補 |
+| 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 待評估／實作 |
 
 第一批建議依序做 **1 → 2 → 3**，分別重跑對應 WPT，記錄實際新增通過數。
@@ -666,3 +666,19 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - `/tmp/xpath-parser-wpt.json` 3/3 頁通過，與首輪／跨 realm 身份修正合併為 34/36 頁；兩頁未過為 evaluator-constructor（測試內隱式 TypeError realm）與 resolver-callback-interface-cross-realm.tentative（跨 realm 錯誤回報）。
 - 暫存區實體副本 `.wpt-xpath-parser-2221`：21/21 測試、251 斷言通過，涵蓋 parser、detached Document、XPath wrapper/iterator。DOMParser XMLDocument 品牌與 DTD entity expansion 另待完整 DOMParser WPT 核對，不能宣稱已完整補齊所有 XML parser 功能。
 - 前輪完整測試 14 個失敗單獨重跑皆通過，每項 log 確認實際執行 1 個案例；`/tmp/wpt-forms-retry-results.json`。原平行結果仍是 14 fail，根因未確定。
+
+### 成員存取錯誤 realm（2026-12-04）
+
+- 改寫後的非 callable 成員呼叫及 null/undefined 成員讀取，使用頁面內建 TypeError；非 callable 呼叫仍在參數／spread 求值後拋錯。保留作者 getter、Proxy、參數與 iterator 拋出的原始例外，不遍歷 prototype 或改動一般成員讀取的物件。
+- 新增本機回歸：修正前 8 項例外身份檢查全部失敗，修正後全過；另測 optional chain 短路、求值順序與 this，2 項測試通過。6 項既有 member／SES boundary 測試通過。
+- `/tmp/xpath-member-wpt.json`：evaluator-constructor.html 通過，與前面保留的結果合併為 35/36 頁。這不是 36 頁重新跑過；剩餘 resolver-callback-interface-cross-realm.tentative 仍失敗。
+- 普通物件／陣列讀取交錯微測試，每組 3,000 萬次、12 組：修改前中位數 300.85 ms、修改後 287.64 ms（`/tmp/member-realm-bench-long-result.json`）。短版 300 萬次則有反向小差異，因此不宣稱整頁效能提升；未新增成功存取的 WeakMap／prototype 查詢。
+- callback 建立 realm 是獨立架構缺口：SES 共享 Object/Proxy 與 literal prototype，無法安全從任意物件（尤其 revoked Proxy）反查來源。Chromium 使用 VM creation-context API；不能靠讀取作者 constructor/prototype 或只包該測試用到的建構子冒充完整支援。
+- 固定副本 `.wpt-xpath-parser-2221` 的背景完整測試結束：2907 pass / 39 skip / 14 fail，710.16 秒；本輪不含本節新修改。失敗仍需逐項重跑，不能視為完整測試全綠。
+
+### 已驗證收益合併（2026-12-04）
+
+- 對照原始 results.jsonl，按案例 URL 去重：解碼 385、reset 58、舊編碼表單／URL 814、Typed OM 46、registered properties 12、IndexedDB／DOMStringList 38、XPath 35，共 **1,388 個原本未通過的整頁案例**。
+- 沿用本文件固定基準 6,438／39,877，可估算為 7,826／39,877：**16.14% → 19.63%，增加 3.48 個百分點；通過數相對增加 21.56%**。
+- 這是保留實作的分階段官方 WPT 證據合併，並非目前版本全清單重跑；已排除撤回後不可沿用的 cssMathValue.tentative.html，不計單元測試或頁內斷言數。
+- 原背景輪次停止前另外自然進展至 6,647 通過；此處仍使用固定 6,438，不混用較晚快照。稽核資料 `/tmp/wpt-priority-gain-20261204.json` 保存來源檔案與 SHA-256、URL 聯集、baseline 狀態及排除項。
