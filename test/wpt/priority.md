@@ -961,3 +961,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新 child fixture 在 context 仍 running、IIR 真實尾音衰減後完全停止拉取，只跨四個 timer/GC 再觀察 source/filter/gain。原版本 **0/1 → 修後 1/1**；舊版留下 filter/gain，修後全部回收。原有尾音 GC 測試沒有改 assertion／等待時間；只抽 biquad 還不足，新隔離 probe 曾抓出混音／gain 迴圈的殘留，失敗紀錄保留。
 - Termux 原生 Bun 1.4.6 eaeb8564c，預設 JIT，最終與合併後驗證均 **27/27、10502 斷言**：idle 1、原音訊 24、真實 SES／host renderer 2。`../wpt-run/audio-gc-fix-7a2ff5a/{final,merged}-validation.json` 與對應 fresh log；原完整輪次仍保留 3138/39/1，不冒稱重跑全綠。
 - 六個交錯獨立程序的持續播放微測（每聲道暖機4096／測16384 quanta）中位：mono 耗時 **217.80→191.55ms**、CPU **316.96→260.87ms**；stereo 耗時 **342.69→279.59ms**、CPU **420.58→389.08ms**。每組最終 PCM packet 指紋相同，既有 PCM／重接／automation／stereo／尾音測試也通過。這不是整頁效能保證；較短的256/2048 quanta測量，stereo CPU曾 **63.95→76.01ms**，因此不宣稱所有冷啟動情境都加速。兩份原始結果為 `bench-results.json`、`bench-sustained-results.json`。
+
+### 註冊自訂屬性動畫第一階段（2026-12-04）
+
+- CSS keyframes／Element.animate 共用既有時間線，加入 case-sensitive custom tracks；註冊 numeric、length/percentage、angle/time/resolution 與 legacy sRGB color 可插值，未註冊或不相容語法保持離散。重用既有註冊語法計算，不猜 percentage 的基準盒；重要宣告優先，keyframe !important 忽略。
+- 動畫值先更新 custom map、var alias 與原生屬性的 computed style，再處理繼承與後代。一般動畫不建立 custom context／複製 declaration map；有 custom tracks 才走新增路徑。時間線與事件只取樣一次，native tracks 也只套一次。
+- 合併複查另抓出混合 script/CSS animation 的 underlying 差異：custom branch 中缺省 CSS width 端點原誤用20，應沿用下層 script 動畫結果60；新增測試 **110（錯）→130（對）**。第一個 CSS op 前捕捉下層結果，同批 CSS 共用，保持現有 native pipeline 順序，不宣稱全部 composite-order 已完成。
+- 最終 v2 副本單元7、renderer2、相鄰17：**26/26、132斷言**；合併9fbe6b9後 Termux 原生同五檔也 **26/26、132斷言**。`/tmp/registered-animation-v2-final.json` 與 `../wpt-run/registered-animation-merged-9fbe6b9/state.json`。第一版引擎／頁面新增整合修前6 fail→6 pass，另外2個純helper tests修前已通過，未誤記全部從零增加。
+- 官方五頁於v1 **1/5→4/5整頁、4/26→13/26子項**；v2只修混合native底層順序並做上述合併回歸，沒有把未重跑官方頁稱作v2實測。普通style／native animation PRoot交錯微測差異信賴區間跨零，未觀察顯著退步但不宣稱整頁加速；原始數據 `/tmp/registered-animation-bench.json`。
+- 仍缺 WAAPI finish/setKeyframes/完整timing、document-task穩定時間線、transitions、add/accumulate、repeatable-list/transform/image 插值、animation-taint/字型依賴循環與動畫值影響 position-try 的重算，項目5尚未完成。全局去重收益尚未重算，不能把此13個子項直接加到整頁通過率。
