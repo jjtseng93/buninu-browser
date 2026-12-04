@@ -1207,3 +1207,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 同一副本未改測試單跑1/1；另外時間戳診斷再次重現舊斷言失敗：wall1.0049秒時currentTime0.816，約1.54ms後音訊回呼追到1.040。直接證明這次失敗可由斷言早於補送造成，不能把固定sleep當音訊完成條件。
 - 改為隔離子程序的可控clock／timer：五次140ms間隔各補1248frames，500ms間隔上限2000frames，普通批次512frames；檢查每批只保留一個timer、late yield為0、checkpoint、量化時鐘、PCM非靜音及關閉清理。重放48b6c91a以前的96ms政策時相同斷言失敗；現行實作24/24、10513斷言、686ms。不改生產排程，也不放寬為任意等待後通過。
 - `../wpt-run/audio-catchup-diagnostic-20261204/`保留原測試、時序、負控制、測試來源hash與結果；完整suite仍按原始3373/42/1記錄，下一次全測沿用三個實作commit週期。
+
+### Structured clone／IndexedDB 的 Error 接收 realm（2026-12-04）
+
+- 沿用既有clone結果圖的exposure走訪，將Bun原生Error的七種標準prototype換成接收Window／Worker初始化時捕獲的prototype。不讀作者name／constructor，不再次clone，不改message／stack／cause或共享身分；已還原的非enumerable cause仍沿同一圖處理。SQLite格式與舊資料不變。
+- 真實Window負控制兩項失敗，Worker一項原本就通過；修後新增6＋相鄰27項 **33/33、439斷言**。包含constructor被替換、Map／Set／array別名、循環cause與私有native Error品牌。正式合併後新增6項及官方兩頁再次得到相同結果。
+- 官方IndexedDB structured-clone的Window `?101-last` 從 **16/25→21/25**，Worker **21/24維持不變**。Window仍有FileList造成的重複測試名稱harness error，加上ImageData與不可clone平台物件缺口；因此只計新增5個子項，整頁／全局百分比不增加。`../wpt-run/clone-error-realms-20261204/`保存固定來源、負控制、所有官方原始結果與merged驗證。
+- 只在realm初始化建立七筆對照，及既有Error分支查一次Map；一般CSS／layout／render與普通clone圖分支沒有增加工作。這批沒有宣稱原生structuredClone已支援Error.cause，也未宣稱完整IDB serialization完成。
+
+### Canvas 變換數值邊界的未合併實驗（2026-12-04）
+
+- 實驗採Chromium的finite double→float saturation，補scale／translate／transform／setTransform的WebIDL轉換。真頁面兩項負控制重現缺口，但新增unit **3 pass／2 fail**，因此尚未合併或算通過增量。
+- 原生CanvasKit直接probe證實兩個額外缺口：極大scale之後resetTransform留下0.9999999403953552而非1；singular setTransform會因shim把null inverse交給PathBuilder而throw。不能以放寬matrix斷言掩蓋，需另處理底層目前路徑／CTM的狀態管理。`../wpt-run/canvas-transform-boundary-20261204/`與固定實驗副本保留原始失敗及probe；這批沒有進入正式版。
