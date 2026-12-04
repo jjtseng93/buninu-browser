@@ -30,6 +30,10 @@ done
 
 | Patch | Modified upstream file | Reason | Verification |
 |---|---|---|---|
+| `0020-selector-functions-and-sibling-query-order.patch` | `query-selector/SelectorParser.ts`, `query-selector/QuerySelector.ts` | Parse multiline pseudo arguments and preserve real subject tree order in sibling queries. | `bun test test/selector-query-order.test.js` |
+
+| Patch | Modified upstream file | Reason | Verification |
+|---|---|---|---|
 | `0001-use-bun-entity-adapter.patch` | `packages/happy-dom/src/utilities/XMLEncodeUtility.ts` | Route entity decoding through the project-owned `Bun.markdown.render()` adapter instead of installing the external `entities` package. | `bun test test/entities-adapter.test.js` |
 | `0002-use-bun-platform-adapters.patch` | `packages/happy-dom/src/file/FileReader.ts`, `packages/happy-dom/src/nodes/html-image-element/HTMLImageElement.ts`, `packages/happy-dom/src/web-socket/WebSocket.ts` | Route the remaining static package imports through project-owned adapters backed by Bun APIs, so importing the DOM tree does not require installing npm dependencies. | `bun test test/html-parser.test.js test/happy-dom-platform-adapters.test.js` |
 | `0003-defer-script-events-to-renderer.patch` | `packages/happy-dom/src/nodes/html-script-element/HTMLScriptElement.ts` | Suppress Happy DOM's synthetic load/error event when its own script loader is disabled; the renderer fetches and executes scripts and dispatches the real outcome itself. | `bun test test/page-scripts.test.js` (`page-inserted scripts run; innerHTML scripts do not; on* handlers fire`) |
@@ -100,3 +104,16 @@ Keep each local Happy DOM change in a separate numbered patch and add it to
 this table with its reason and focused test. When updating Happy DOM, regenerate
 and re-check the queue against the new pinned commit before changing the version
 record in `THIRD_PARTY_NOTICES.md`.
+
+### `0020`: multiline function arguments and sibling-query order
+
+Functional pseudo-class arguments accept CSS newlines and empty lists; the
+project parser then validates each function's grammar. The tokenizer no longer
+misreads `:is(\n.x)` as a simple `:is` pseudo.
+
+Queries containing sibling combinators visit subject elements in tree order
+and match the complete chain right-to-left. The former forward walk could reach
+a parent's following sibling before a matching nested child, fabricate sibling
+positions, duplicate results or leave an Element query's subtree. Existing
+compound/descendant-only paths are unchanged. Native dependency registration
+remains shared with matches(). Focused checks: `bun test test/selector-query-order.test.js`.

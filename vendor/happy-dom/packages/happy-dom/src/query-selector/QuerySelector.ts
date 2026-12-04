@@ -178,6 +178,13 @@ export default class QuerySelector {
 			return nodeList;
 		}
 
+		if (groups.some(group => group.some(item =>
+			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
+			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
+			for (const element of this.findInTreeOrder(node, scope, groups, cachedItem, false)) items.push(element);
+			return nodeList;
+		}
+
 		const matchesMap: Map<string, Element> = new Map();
 		const matchedPositions: string[] = [];
 		for (const selectorItems of groups) {
@@ -318,11 +325,16 @@ export default class QuerySelector {
 				: node;
 		const globalMatchFunction = this.globalMatchFunction;
 
-		for (const selectorItems of new SelectorParser({
-			window,
-			scope,
-			globalMatchFunction
-		}).getSelectorGroups(selector)) {
+		const groups = new SelectorParser({window, scope, globalMatchFunction}).getSelectorGroups(selector);
+		if (groups.some(group => group.some(item =>
+			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
+			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
+			const element = this.findInTreeOrder(node, scope, groups, cachedItem, true)[0] ?? null;
+			cachedItem.result = {element: element ? new WeakRef(element) : null};
+			return element;
+		}
+
+		for (const selectorItems of groups) {
 			const rootElement =
 				node[PropertySymbol.nodeType] === NodeTypeEnum.elementNode ||
 				(node[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode && (<any>node).host)
@@ -487,7 +499,7 @@ export default class QuerySelector {
 			scope: Element | Document | DocumentFragment | null;
 			element: Element | ShadowRoot;
 			selectorItems: SelectorItem[];
-			cachedItem: ICachedMatchesItem;
+			cachedItem: ICachedMatchesItem | ICachedQuerySelectorItem | ICachedQuerySelectorAllItem;
 			ignoreErrors?: boolean;
 		},
 		previousSelectorItem: SelectorItem | null = null,
@@ -621,6 +633,39 @@ export default class QuerySelector {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Sibling chains can reach a later node before a nested earlier match.
+	 * Visit candidate subjects in tree order, matching the chain right-to-left.
+	 * This also gives list union/deduplication the actual subject's position,
+	 * rather than a synthetic path assembled while following siblings.
+	 */
+	private static findInTreeOrder(
+		node: Element | Document | DocumentFragment,
+		scope: Element | DocumentFragment,
+		groups: SelectorItem[][],
+		cachedItem: ICachedQuerySelectorItem | ICachedQuerySelectorAllItem,
+		firstOnly: boolean
+	): Element[] {
+		const selectors = groups.map(group => group.slice().reverse());
+		const matches: Element[] = [];
+		this.affectsCache(<Element | DocumentFragment>node, cachedItem);
+		const pending = node[PropertySymbol.elementArray].slice().reverse();
+		while (pending.length) {
+			const child = pending.pop()!;
+			this.affectsCache(child, cachedItem);
+			for (const selectorItems of selectors) {
+				if (this.matchSelector({scope, element: child, selectorItems, cachedItem})) {
+					matches.push(child);
+					if (firstOnly) return matches;
+					break;
+				}
+			}
+			const children = child[PropertySymbol.elementArray];
+			for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+		}
+		return matches;
 	}
 
 	/**

@@ -1629,3 +1629,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方原始 API 頁 **1/15→15/15**。dialog 頁修前因未定義 constructor 而 harness error、零子項，原 runner 因此停止；保留該失敗，另以同一凍結來源續驗 after **3/3**、harness成功且無網路／基礎設施錯誤，不把修前零子項當成三個斷言失敗。本批兩個整頁變為成功，約 **+0.0050百分點**（39877分母），其中 API 頁有逐斷言對照。
 - 證據保存在 `../wpt-run/element-submit-behavior-v3-20261205/` 與 `../wpt-run/element-submit-behavior-v3-dialog-20261205/`；舊 v1 基線不符的 preflight 拒絕也完整保留。本批不宣稱加速，普通 layout／style 熱路徑不變；未 attach behavior 時一般 click 僅走快速返回。
 - 尚未完成 Enter／Space、隱式提交與預設按鈕、`:default`、預設 focusability／tabindex 及完整 AX，不能把這一階段當作整個項目7完成。
+
+
+### 文字方向選擇器、auto 更新與 sibling 查詢順序（2026-12-05）
+
+- 共用 HTML directionality 演算法提供 `:dir()`、UA computed direction 與表單 dirname：explicit dir、父節點／shadow host 繼承、bdi 隔離、tel 預設及 auto input／textarea／slot。文字首個 strong character 使用 Unicode17 官方 DerivedBidiClass 資料，Bun 產生器以固定SHA驗證、套用預設分類並逐codepoint檢查壓縮結果；附 Unicode V3 授權，runtime不下載資料。
+- auto 文字／屬性／控制值變更沿既有失效路徑更新；沒有方向規則或auto元素的一般頁面保持快速返回，未將普通 DOM 變動改成全頁重排。CSS direction 不會反過來影響 `:dir()` 或 dirname。
+- 第一版已修 part-dir，但官方查詢測試揭露原有通用問題：`div + *`／`div ~ *` 會先返回較晚的外層 sibling，querySelectorAll 也錯序；多行 `:is()` 等則被誤解析。含 sibling combinator 的查詢改以真正 subject 的 tree order 走訪，沿用 right-to-left matcher 與 cache 失效；普通 compound／descendant 路徑不改。多行 functional arguments 交給各偽類驗證。兩項 vendor 修改以 patch0020 登記。
+- native before probe 確認上述 query 問題不依賴 dir；修後新增10項＋相鄰48項，共 **58 tests／607斷言全過**，包括 scope、不跨shadow、結果去重與變更後cache。5頁官方 before／after 無既有成功退步，合計 **0/90→90/90**，5整頁全過，約 **+0.0125百分點**（39877分母）。含 part-dir 2/2、querySelector 4/4、form-associated 22/22、assorted 41/41、dynamic 21/21。
+- `../wpt-run/css-dir-selector-v2-20261205/` 保留凍結來源、before／after與restored紀錄；第一版官方失敗留在原 `css-dir-selector-20261205/`，未覆蓋。正式19檔逐byte等於已測候選；此為相容性修正，未宣稱量到整頁加速。項目7的焦點／其餘表單缺口仍待補。

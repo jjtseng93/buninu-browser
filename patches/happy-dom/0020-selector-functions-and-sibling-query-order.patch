@@ -1,0 +1,98 @@
+--- a/packages/happy-dom/src/query-selector/SelectorParser.ts
++++ b/packages/happy-dom/src/query-selector/SelectorParser.ts
+@@ -46,7 +46,7 @@
+  * Group 23: Pseudo element (e.g. "::after", "::-webkit-inner-spin-button").
+  */
+ const SELECTOR_REGEXP =
+-	/(\*)|((?:[a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|#(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|\.(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*("((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)')\s*(s|i){0,1}\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*(([a-zA-Z0-9\u00A0-\uFFFF_¤£-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\]|:([a-zA-Z-]+)\s*\(.+\)|:([a-zA-Z-]+)|::([a-zA-Z-]+)/g;
++	/(\*)|((?:[a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|#(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|\.(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*("((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)')\s*(s|i){0,1}\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*(([a-zA-Z0-9\u00A0-\uFFFF_¤£-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\]|:([a-zA-Z-]+)\s*\([\s\S]*\)|:([a-zA-Z-]+)|::([a-zA-Z-]+)/g;
+ 
+ /**
+  * Selector pseudo RegExp.
+--- a/packages/happy-dom/src/query-selector/QuerySelector.ts
++++ b/packages/happy-dom/src/query-selector/QuerySelector.ts
+@@ -178,6 +178,13 @@
+ 			return nodeList;
+ 		}
+ 
++		if (groups.some(group => group.some(item =>
++			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
++			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
++			for (const element of this.findInTreeOrder(node, scope, groups, cachedItem, false)) items.push(element);
++			return nodeList;
++		}
++
+ 		const matchesMap: Map<string, Element> = new Map();
+ 		const matchedPositions: string[] = [];
+ 		for (const selectorItems of groups) {
+@@ -318,11 +325,16 @@
+ 				: node;
+ 		const globalMatchFunction = this.globalMatchFunction;
+ 
+-		for (const selectorItems of new SelectorParser({
+-			window,
+-			scope,
+-			globalMatchFunction
+-		}).getSelectorGroups(selector)) {
++		const groups = new SelectorParser({window, scope, globalMatchFunction}).getSelectorGroups(selector);
++		if (groups.some(group => group.some(item =>
++			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
++			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
++			const element = this.findInTreeOrder(node, scope, groups, cachedItem, true)[0] ?? null;
++			cachedItem.result = {element: element ? new WeakRef(element) : null};
++			return element;
++		}
++
++		for (const selectorItems of groups) {
+ 			const rootElement =
+ 				node[PropertySymbol.nodeType] === NodeTypeEnum.elementNode ||
+ 				(node[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode && (<any>node).host)
+@@ -487,7 +499,7 @@
+ 			scope: Element | Document | DocumentFragment | null;
+ 			element: Element | ShadowRoot;
+ 			selectorItems: SelectorItem[];
+-			cachedItem: ICachedMatchesItem;
++			cachedItem: ICachedMatchesItem | ICachedQuerySelectorItem | ICachedQuerySelectorAllItem;
+ 			ignoreErrors?: boolean;
+ 		},
+ 		previousSelectorItem: SelectorItem | null = null,
+@@ -621,6 +633,39 @@
+ 		}
+ 
+ 		return null;
++	}
++
++	/**
++	 * Sibling chains can reach a later node before a nested earlier match.
++	 * Visit candidate subjects in tree order, matching the chain right-to-left.
++	 * This also gives list union/deduplication the actual subject's position,
++	 * rather than a synthetic path assembled while following siblings.
++	 */
++	private static findInTreeOrder(
++		node: Element | Document | DocumentFragment,
++		scope: Element | DocumentFragment,
++		groups: SelectorItem[][],
++		cachedItem: ICachedQuerySelectorItem | ICachedQuerySelectorAllItem,
++		firstOnly: boolean
++	): Element[] {
++		const selectors = groups.map(group => group.slice().reverse());
++		const matches: Element[] = [];
++		this.affectsCache(<Element | DocumentFragment>node, cachedItem);
++		const pending = node[PropertySymbol.elementArray].slice().reverse();
++		while (pending.length) {
++			const child = pending.pop()!;
++			this.affectsCache(child, cachedItem);
++			for (const selectorItems of selectors) {
++				if (this.matchSelector({scope, element: child, selectorItems, cachedItem})) {
++					matches.push(child);
++					if (firstOnly) return matches;
++					break;
++				}
++			}
++			const children = child[PropertySymbol.elementArray];
++			for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
++		}
++		return matches;
+ 	}
+ 
+ 	/**

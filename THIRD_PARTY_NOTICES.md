@@ -297,3 +297,15 @@ into source code; its complete text is retained in `lib/encoding-indexes/LICENSE
 `manifest.json` records source and generated-file SHA-256 hashes.
 Regenerate with `bun tools/generate-encoding-indexes.js`.
 The encoder algorithms in `lib/legacy-encoding.js` implement that standard.
+
+## Unicode bidirectional character data
+
+- Unicode Character Database 17.0.0, `extracted/DerivedBidiClass.txt`
+- Source: https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedBidiClass.txt
+- SHA-256: `4867b4b7f0731ed1bfcd34cc6251211ff1542541fce0734b6fbda139ee80b3a4`
+- Generated table: `lib/happy-dom/bidi-strong-data.js`
+- Reproducer: `bun scripts/generate-bidi-strong.js /path/to/DerivedBidiClass.txt`
+- Copyright © 2025 Unicode, Inc.; Unicode-3.0 license in `LICENSES/unicode-data.txt`.
+
+Only the L/R/AL classification and default ranges needed by HTML `dir=auto`
+are stored. The runtime does not download data or load a native library.
