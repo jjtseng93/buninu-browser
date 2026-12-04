@@ -1252,3 +1252,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方 `structured-clone.any.html?101-last` Window **23/25→24/25**，仍有FileList失敗及duplicate Array測試名的harness error；Worker **23/24→24/24、整頁pass**。只計一個新增整頁，約固定清單0.0025百分點。真正舊format2 writer→新migration→舊已開connection拒絕下一交易／舊新open拒絕→新reader成功，另有實際程式對照通過。
 - ABBA普通資料CPU中位µs/op：write flat **17.068→15.401**、write nested **36.649→35.612**、read flat **4.749→4.847**、read nested **4.086→3.852**；wall四者分別 **14.630→14.456、33.194→32.701、4.727→4.662、3.839→3.800**。四種輸出fingerprint一致，read flat約+2.1%而其他方向不同，不宣稱全面零成本或整頁加速。讀寫既有clone圖中增加私有品牌判斷，沒有第二次整圖走訪／每筆SQLite查詢。
 - `../wpt-run/idb-image-data-v2-20261204/`保留負控制和初始化失敗；v3保存固定source hashes、全部原生測試、官方結果、跨版本compatibility、ABBA樣本和merged驗證。FileList、其他平台serialization及跨程序完整協調等仍待續，IndexedDB整項尚未完成。
+
+### FileList 介面與 input 選取身分（2026-12-04）
+
+- 原本 input.files 是帶 own item 的凍結 Array，DataTransfer.files 每次產生新 Array。現在 Window／Worker 暴露非法公開建構的真正 FileList 介面；私有跨 realm 品牌、唯讀索引／length、item(unsigned long)、迭代及 ordinary expandos 分別遵守介面語意。input.files 可直接共用真清單，null／undefined 或非 file input 不改選取，偽造原型或 Proxy 不會取得選檔能力。
+- DOM 私有檔案陣列和公開物件分離；value=""／form.reset() 更換清單後 getter 更新，舊清單仍保留原來內容。頁面覆寫 length 不改表單提交資料。真實 HTMLDrag 和 synthetic DragEvent／ClipboardEvent 共用頁面的 DataTransfer 介面，以私有品牌驗證，未開放任何宿主檔案路徑，也未新增 DataTransferItemList 檔案拖入功能。
+- 原生三項真頁面負控制全失敗。修後新增7＋相鄰19項 **26 pass／0 fail、309斷言**（pointer 的 Chromium 對照仍依原設定 skip）。官方 FileAPI/filelist-section/filelist.html **3/7→7/7**、HTMLInputElement files.html **21/24→24/24**；新增兩整頁，約固定清單0.005百分點，非全量重跑估計。
+- v1 跨 iframe 斷言誤以 instanceof 能排除另一 realm；實際 probe 顯示它同時匹配兩邊，但 prototype 精準等於來源 iframe TypeError.prototype，故 v2 改為直接檢查 prototype。v3 靜態檢查另外發現新建構子與真拖曳物件身分不一致，補通用修正及回歸。`../wpt-run/file-list-interface-v{1,2,3}-20261204/` 保留負控制、失敗、固定來源hash與全部原始結果；v3 merged 保存正式合併再次驗證。
+- ABBA 在未變動的 FileList getter 路徑（v2/v3 同碼）反覆讀取0／8／128個選檔，CPU µs/read **0.229→0.253、0.576→0.245、6.138→0.263**；wall **0.250→0.235、0.731→0.237、6.198→0.262**。空清單 CPU 多約0.023µs，並未宣稱所有路徑更快；非空清單不用每次重新暴露每個 File。無 CSS/layout 熱路徑改動。
+- 這階段是 FileList 介面前置修正；IndexedDB FileList serialization、一般 structuredClone／postMessage、DataTransfer.items 仍待續，未算完成。
