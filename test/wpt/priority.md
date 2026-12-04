@@ -804,3 +804,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 驗證時發現既有 SourceBuffer 對沒有時間線的非空 append 提供 0.001 秒估計範圍，所以 buffered.length 不能當作是否取得可解碼音訊的證據。沒有把該估計值寫死在測試；這個 buffered API 缺口另外保留，未在此修改。
 - 影片像素比較仍要求完整 buffer 精確相等；改用 Bun.deepEquals，只有失敗時才掃描差異並回報 label／alpha／尺寸／首個位置和值。故意翻轉一個 byte，已確認輸出原始差異而不是被 SES 的 AssertionError 二次錯誤蓋掉（`/tmp/wpt-raster-diagnostic-verification.json`）。先前平行像素差異的根因仍未確定。
 - 僅含本次修改的實體副本 `.wpt-failure-review-20261204` 串行驗證共 **32/32**：raster 2、timeline／ended／WebVTT 21、頁面 MSE／字幕 3、音效失敗及遲到音訊 fallback 6。結果 `/tmp/wpt-failure-review-check-results.json`、`/tmp/wpt-failure-review-final-results.json`；前者保留首次新測試錯誤假設 buffered.length=0 的失敗紀錄，最終三項頁面驗證以後者為準。
+
+### IndexedDB 必要參數與 WebIDL 順序（2026-12-04）
+
+- ObjectStore add／put／get／delete／index／getKey、Index get／getKey、Cursor update／continuePrimaryKey 區分省略參數與明確傳入 undefined；依 brand → 必要參數 → conversion → IDB 演算法處理。advance 在作者數值轉換前檢查 receiver，正常呼叫不增加重複 WeakMap 查詢。
+- Index get／getKey 的 function.length 修為 1。新增 6 項回歸修前 0/6、修後 6/6；最終 5 檔共 **34/34、331 斷言**（`/tmp/idb-required-final-local.log`、`/tmp/idb-required-final-related.log`）。
+- 僅含此批修改的固定副本 `.wpt-idb-required-final-20261204` 官方 window／worker 共 **14/16 整頁通過**（`/tmp/idb-required-final-official.json`）。兩頁各剩一項 cursor advance 的 inactive／deleted 順序錯誤，保留為下一項缺口，未宣稱本批全部通過。
+- 前一階段完整本機 suite 固定副本 `22e9162`：**3019 pass／39 skip／2 fail，3060 tests／534 files，617.66 秒**，使用 `--parallel=4`。兩個失敗於原副本各自重跑皆通過，保留原始失敗結果；QML fixture 的第二階段由固定 600ms timer 啟動，有競爭，fragment 的跨通道 frame 通知仍需更多診斷。證據 `/tmp/wpt-failure-review-full.log`、`/tmp/wpt-post-full-checks.results.json`。
