@@ -818,3 +818,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 只替換本次 cascade 的 winner 記錄，不改作者 CSSOM 或共用 declaration cache。補上 font shorthand、跨 custom alias、fallback、root rem、移除循環後重新計算等本機回歸。
 - 最終 9 個相關檔案合併證據 **34/34、492 斷言**。首次放同一程序會在 host-mode 字型測試後污染 global Request，另外三檔初始化失敗；三檔分別在新程序重跑均通過，保留失敗紀錄而不改生產網路層（`/tmp/font-cycles-final-related.log`、`/tmp/font-cycles-final-isolated.json`）。
 - 官方 unit-cycles.html **6/27 → 19/27**；var-reference-unit-cycles 2/2、non-computed-unit-cycles 8/8（`/tmp/property-font-cycles-after.json`）。餘下八項為七個 lh／line-height 缺口及一個 ch 浮點序列化差異；不把部分成功算成整頁收益。cap/ic 等字型 metrics、完整本元素 font-family/weight context 與動畫仍未完成。
+
+### IndexedDB cursor 例外優先序（2026-12-04）
+
+- Cursor 操作依 transaction active → readonly（寫入）→ source deleted → position → key-only 檢查；store／index 的演算法保留其不同的原有順序。continuePrimaryKey 在 source／direction 驗證後才檢查 position，再轉換 key；不重複查 source 或 clone 作者值。
+- 對照 Chromium BSD 授權 idb_cursor.cc。四項本機回歸修前 2 pass／2 fail，修後與必要參數、clone、page API、交易生命週期和排程共 **44/44、389 斷言通過**，固定副本 `.idb-cursor-order-20261204` 只含這批修改。
+- 官方 idbcursor-advance-exception-order 的 window／worker 從各 2/3 子測試進至 **2/2 整頁、6/6 子測試**。與前一批 14/16 保留證據合併為 16/16，未重跑已成功的十四頁。證據 `/tmp/idb-cursor-order-before.log`、`/tmp/idb-cursor-order-fixed-tests.log`、`/tmp/idb-cursor-order-official.json`。
+- 以上未重新稽核整體 WPT 去重收益，故不直接增加上方通過率估計；完整 IndexedDB IDL、平台物件 clone 與其他既有缺口仍待完成。
