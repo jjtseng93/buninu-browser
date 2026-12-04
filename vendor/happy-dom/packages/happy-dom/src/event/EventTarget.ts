@@ -9,6 +9,14 @@ import type { TEventListenerObject } from './TEventListenerObject.js';
 import type { TEventListenerFunction } from './TEventListenerFunction.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
 
+// Listener selection is separate from exposed AT_TARGET eventPhase. A nested
+// synchronous dispatch saves/restores this scalar rather than allocating state
+// per listener. It is never exposed to page script.
+let captureDispatchEvent: Event | null = null;
+export function isCapturingEvent(event: Event): boolean {
+	return captureDispatchEvent === event;
+}
+
 /**
  * Handles events.
  */
@@ -211,55 +219,41 @@ export default class EventTarget {
 	 */
 	#goThroughDispatchEventPhases(event: Event): void {
 		const composedPath = event.composedPath();
-
-		// Capturing phase
-		event[PropertySymbol.eventPhase] = EventPhaseEnum.capturing;
-
-		for (let i = composedPath.length - 1; i >= 0; i--) {
-			event[PropertySymbol.currentTarget] = composedPath[i];
-
-			composedPath[i].dispatchEvent(event);
-
-			if (
-				event[PropertySymbol.propagationStopped] ||
-				event[PropertySymbol.immediatePropagationStopped]
-			) {
-				event[PropertySymbol.eventPhase] = EventPhaseEnum.none;
-				event[PropertySymbol.currentTarget] = null;
-				return;
+		// A host is a shadow-adjusted target only when the original target is
+		// inside its shadow tree. Slotted light DOM must not acquire host targets.
+		let shadowTargets: Set<EventTarget> | null = null;
+		if (event[PropertySymbol.composed]) {
+			let root = (<any>event[PropertySymbol.target])?.getRootNode?.();
+			while (root?.host) {
+				(shadowTargets ??= new Set()).add(root.host);
+				root = root.host.getRootNode();
 			}
 		}
-
-		// At target phase
-		event[PropertySymbol.eventPhase] = EventPhaseEnum.atTarget;
-		event[PropertySymbol.currentTarget] = (<any>this)[PropertySymbol.proxy] || this;
-		event[PropertySymbol.target]!.dispatchEvent(event);
-
-		// Bubbling phase
-		event[PropertySymbol.eventPhase] = EventPhaseEnum.bubbling;
-
-		if (
-			event[PropertySymbol.bubbles] &&
-			!event[PropertySymbol.propagationStopped] &&
-			!event[PropertySymbol.immediatePropagationStopped]
-		) {
-			for (let i = 1, max = composedPath.length; i < max; i++) {
+		const previousCapture = captureDispatchEvent;
+		captureDispatchEvent = event;
+		try {
+			for (let i = composedPath.length - 1; i >= 0; i--) {
+				event[PropertySymbol.eventPhase] = i === 0 || shadowTargets?.has(composedPath[i])
+					? EventPhaseEnum.atTarget : EventPhaseEnum.capturing;
 				event[PropertySymbol.currentTarget] = composedPath[i];
-
 				composedPath[i].dispatchEvent(event);
-
-				if (
-					event[PropertySymbol.propagationStopped] ||
-					event[PropertySymbol.immediatePropagationStopped]
-				) {
+				if (event[PropertySymbol.propagationStopped] || event[PropertySymbol.immediatePropagationStopped]) {
 					event[PropertySymbol.eventPhase] = EventPhaseEnum.none;
 					event[PropertySymbol.currentTarget] = null;
 					return;
 				}
 			}
+		} finally {
+			captureDispatchEvent = previousCapture;
 		}
-
-		// None phase (done)
+		for (let i = 0; i < composedPath.length; i++) {
+			const atTarget = i === 0 || shadowTargets?.has(composedPath[i]);
+			if (!atTarget && !event[PropertySymbol.bubbles]) continue;
+			event[PropertySymbol.eventPhase] = atTarget ? EventPhaseEnum.atTarget : EventPhaseEnum.bubbling;
+			event[PropertySymbol.currentTarget] = composedPath[i];
+			composedPath[i].dispatchEvent(event);
+			if (event[PropertySymbol.propagationStopped] || event[PropertySymbol.immediatePropagationStopped]) break;
+		}
 		event[PropertySymbol.eventPhase] = EventPhaseEnum.none;
 		event[PropertySymbol.currentTarget] = null;
 	}
@@ -272,7 +266,8 @@ export default class EventTarget {
 	#callDispatchEventListeners(event: Event): void {
 		const window = this[PropertySymbol.window];
 		const browserSettings = window ? new WindowBrowserContext(window).getSettings() : null;
-		const eventPhase = event.eventPhase === EventPhaseEnum.capturing ? 'capturing' : 'bubbling';
+		const capturing = isCapturingEvent(event);
+		const eventPhase = capturing ? 'capturing' : 'bubbling';
 
 		// We need to clone the arrays because the listeners may remove themselves while we are iterating.
 		const listeners = this[PropertySymbol.listeners][eventPhase].get(event.type)?.slice();
@@ -346,7 +341,7 @@ export default class EventTarget {
 			}
 		}
 
-		if (event.eventPhase !== EventPhaseEnum.capturing) {
+		if (!capturing) {
 			// Only call on* handlers if they are defined as part of the class interface (via
 			// propertyEventListeners or as an own property on a non-EventTarget class), not arbitrary
 			// properties assigned at runtime on plain EventTarget instances. (issue #1895)

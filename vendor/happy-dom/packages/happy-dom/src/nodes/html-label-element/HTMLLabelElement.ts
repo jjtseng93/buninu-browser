@@ -1,4 +1,5 @@
 import HTMLElement from '../html-element/HTMLElement.js';
+import { isCapturingEvent } from '../../event/EventTarget.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import type HTMLFormElement from '../html-form-element/HTMLFormElement.js';
 import type Event from '../../event/Event.js';
@@ -111,7 +112,7 @@ export default class HTMLLabelElement extends HTMLElement {
 		const returnValue = super.dispatchEvent(event);
 
 		if (
-			!event[PropertySymbol.defaultPrevented] &&
+			!event[PropertySymbol.defaultPrevented] && !isCapturingEvent(event) &&
 			event.type === 'click' &&
 			(event.eventPhase === EventPhaseEnum.atTarget ||
 				event.eventPhase === EventPhaseEnum.bubbling) &&

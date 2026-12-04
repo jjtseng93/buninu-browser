@@ -1645,3 +1645,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - lang、Behavior與dir三次提交後，固定88f436b的2743檔快照逐byte／mode核對、無hardlink，原生Termux四workers執行完整suite：**3713 pass／39 skip／0 fail，129595斷言，3752 tests／670 files，284.66秒**。來源前後hash、mode與symlink目標一致；原始結果於 `../wpt-run/directionality-full-20261205/`。不當作全部官方WPT重跑。
 - 隨後補上多行／空函式解析的語法邊界：除了允許空 forgiving list 的 `:is()`／`:where()`，其他 functional pseudos 必須先驗證有非空參數，不能等找到元素才拒絕。真實before為 `.absent:not()`／`.absent:nth-child()`／`.absent:has()`回傳null，且`:has()`未拋錯；after統一SyntaxError。匹配到元素時舊`:not()`已拋不精確的DOMException，因此第一個probe期待完全不拋錯並不成立，該失敗原樣保留，沒有當作生產修復證據。
 - v2要求匹配與無匹配、空fragment、不同CSS空白及forgiving branch皆正確，新增＋相鄰 **13 tests／338斷言全過**；正式2檔逐byte相同。`../wpt-run/selector-empty-functions-v2-20261205/`保存前後與還原證據，v1停止結果仍保留。本項只改parser cache miss的參數驗證，不改selector匹配／樣式熱迴圈。
+
+### Shadow DOM 焦點委派與事件目標階段（2026-12-05）
+
+- `delegatesFocus` 先選出真正可聚焦的 shadow descendant，再判斷 disabled／modal 限制；disabled FACE host 不會錯誤阻止其 shadow 內的可聚焦子元素。補上 ShadowRoot.activeElement 的 tree-scope retargeting、nested／closed root、blur host 與 slotted light-DOM 的區分。
+- composed 事件在 shadow-adjusted host 的 capture／bubble 回呼皆暴露 AT_TARGET，非 bubbling 事件也正確經過 host。私有 capture phase 與公開 eventPhase 分離，巢狀 dispatch 保存／還原；label 預設動作只執行一次。vendor 差異登記為 patch0021。
+- 原生修前 proof 確認普通 focus 正常、委派 focus 失敗；修後新增9項＋相鄰63項，共 **72 tests／413斷言全過**。官方 disabled-delegatesFocus **0/1→1/1**、blur-on-shadow-host **0/2→2/2**；event-composed 控制維持2/9，沒有原有成功倒退，但該頁仍未完成。原始項目7已有 **25/30頁成功證據**（分批、不同提交的證據，非同次完整重跑）。
+- 8個交錯 before／after process 的普通事件 dispatch：單 listener wall 中位數−3.77%、總和−1.44%；8 listeners 中位數−0.71%、總和−0.47%；renderer CPU 總和分別−0.88%／−0.69%。有反向配對波動，沒有一致退步，不宣稱顯著加速。
+- `../wpt-run/shadow-focus-delegation-v2-20261205/runs/native-focus-v2/` 保存 proof、全部測試、benchmark與hash／mode還原證據，正式8檔逐byte等於已驗證候選。v1因缺 ShadowRoot.activeElement 的真失敗原樣保留，v2補getter與第9項回歸後通過。
