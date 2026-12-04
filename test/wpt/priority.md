@@ -1673,3 +1673,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 訊息 getter 可重入並移走外層 transfer list 的 port；原先外層雖拋 DataCloneError，buffer 卻已被 detach。僅在 port／native transferable 混合路徑使用私有 envelope 的最後 getter 驗證 port 所有權，讓 native structuredClone 在最終 detach 前拒絕失效清單。正常成功仍保留稍後 getter 寫入的 bytes、cycles 及 view alias，不以提前複製 buffer 代替 native transfer。
 - 原生 Window／Worker before 均實際觀察到錯誤後 buffer 長度0；候選新增與相鄰共 **29 tests／99斷言通過**。正式路徑的新增6個unit＋1個真頁面再次 **7/7、31斷言通過**，來源前後hash一致。證據在 `../wpt-run/message-port-transfer-atomicity-v2-20261205/` 與 `../wpt-run/message-port-transfer-atomicity-shipping-20261205/`。
 - 8個交錯process的混合傳送中位數每1000次由2.0248變為2.5920ms（約+28%，每次+0.567微秒）；buffer-only總和−5.60%、中位+1.23%，沒有一致退步。CPU取樣受GC影響，不宣稱加速；這是必要的失敗語意修正，普通無混合transfer路徑保持不變。完整raw與summary保留於 `../wpt-run/message-port-transfer-atomicity-bench-20261205/runs/native-first/`。
+
+### Animation ready／pending 與空動畫的繪圖註冊（2026-12-05）
+
+- Element.animate 的待執行 play／pause 接入文件共用 frame service，在 rAF 前完成狀態及 ready microtasks；補上 lazy owner-realm ready Promise、取消拒絕與新一代 promise、seek／finish／updateTiming 互動及文件 dispose。內部服務沒有作者可取消的 rAF handle，不為每個動畫另外輪詢。
+- 邏輯動畫以 target-keyed WeakMap 保留，只有非空 effect 加入可列舉的繪圖清單；空動畫仍保持時間、完成通知及 getAnimations 行為，卻不必持續觸發全頁動畫掃描。只有 keyframe 轉換完成後的空／非空狀態改變才更新清單，重入清空／取消不會復活效果，也保留 composite 順序。
+- 整合v1原生新增與相鄰 **185 tests／1362斷言通過**，修前8個真頁面有明確 missing API 負控制。官方8頁合計 **360→365/397子項**：ready 1/4→4/4、pending 0/4→2/4，其餘原有成功沒有倒退；僅ready新增整頁成功，約+0.0025百分點。pending、startTime、finished、完整timing／composition仍未完成。
+- v2僅調整engine的清單更新與重入測試；外部生命週期25/25通過，最後正式整合另外 **18 tests／79斷言**及結構化renderer proof全過，其餘8份來源逐byte沿用已測v1。正式10檔對應 `../wpt-run/animation-pending-ready-visual-v2-20261205/` manifest，全部raw及來源還原證據保留。
+- 普通動畫sampler交錯測試未見一致退步；空動畫取樣總wall／CPU約−82.5%／−84.0%。早期短numeric replace曾有CPU退步，因此未立即採用；v2改完後以每block50萬操作、交換方向的長測驗證：相對正式版wall總和−0.41%、CPU−1.46%，沒有重現短樣本的退步，不宣稱一般動畫顯著加速。短測不利數據及長測均保留在 `../wpt-run/animation-ready-visual-v2-20261205/evidence-api-long.json`。
