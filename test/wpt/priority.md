@@ -1459,3 +1459,17 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 重用既有CSS token parser，DOMMatrix／ReadOnly／setMatrixValue正確接受大小寫、註解及跳脫後的單一none識別字。只有原始空DOMString可直接建立identity；純CSS空白、純註解、NBSP、分裂識別字、global keywords等保持SyntaxError。失敗不改矩陣，原始toString例外與轉換次數保留；Worker仍拒絕CSS字串，數值建構不變。
 - 原生凍結對照：unit **1 pass／3 fail→4 pass**，頁面 **1 pass／1 fail→2 pass**；含相鄰矩陣、realm、geometry與Typed OM，共 **32/32、832 assertions**。官方DOMMatrix-001 **130/138→138/138**；Worker CSS string **11/11→11/11**，逐項比對無倒退或刪除。新增 **1整頁，約+0.0025百分點**（39877分母）。
 - 僅改顯式矩陣字串解析入口；未改每幀CSS layout／sampler，不宣稱效能加速。`../wpt-run/dom-matrix-none-20261204/`保存修前失敗、完整前後結果與source manifest，正式4檔逐byte等於已測候選，無hardlinks。Canvas其餘極端矩陣／dash／filter／跨realm缺口仍未完成。
+
+
+### 三次提交後原生完整驗證（2026-12-05，74c6a24）
+
+- 對74c6a24建立獨立固定副本，2691個tracked檔逐byte／mode比對一致、nlink皆1。原生Termux、Bun1.4.6 `eaeb8564c`、`bun test --parallel=4`：**3579 pass／39 skip／0 fail，3618 tests／639 files／127556 assertions，298.55秒**。
+- 覆蓋bebf160的Path2D舊斷言修正、d8943d8的持久化IDB scope排程與74c6a24的DOMMatrix CSS語法。原生完整紀錄 `../wpt-run/persisted-matrix-full-20261205/`，修前失敗紀錄仍保留。音訊GC此輪通過，但不代表先前偶發失敗已找到根因。
+- 這是repo完整test suite，不是39877頁官方WPT重跑；priority1–7與完整IndexedDB目標仍有已列明的缺口。
+
+
+### 不存在全域變數的 ReferenceError realm（2026-12-05）
+
+- 改寫層的missing-global helper建立時擷取頁面ReferenceError，拋錯時使用該建構子；正常變數讀取、typeof undeclared、undefined／null及作者getter原例外維持原樣。事後竄改公開ReferenceError getter不會影響內部例外，未放寬SES／host globals或改寫規則。
+- 74c6a24固定對照Window重現constructor／prototype不符；Worker原本已符合，保留為正控制。新增unit與Window／Worker頁面加相鄰，共 **213/213、655 assertions**。官方 `idbkeyrange_incorrect.any.html` **6/7→7/7**，Worker **7/7→7/7**，新增 **1整頁，約+0.0025百分點**；實際根因是通用JS例外身份，不是SQLite。
+- 只有helper建立時多一次擷取、缺少名稱拋錯時改建構子，成功讀取路徑不增加工作；未做benchmark，不宣稱加速。`../wpt-run/reference-error-realm-20261205/runs/native-first/`保留before probe、官方前後與所有focused結果，正式4檔hash與已測候選一致。

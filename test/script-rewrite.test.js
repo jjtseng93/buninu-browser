@@ -374,3 +374,31 @@ test("computed members preserve array literal keys and bracketed comments", () =
   expect(Function("obj", "$buninu$member", "return " + code)({item:{value:42}}, (o,k)=>o[k])).toBe(42);
   expect(restoreSourceText(code)).toBe(source);
 });
+
+
+test('missing global reads use the captured realm ReferenceError without changing existing values', () => {
+  class RealmReferenceError extends ReferenceError {}
+  let constructorReads = 0;
+  const sentinel = {};
+  const global = {
+    get ReferenceError() { constructorReads++; return RealmReferenceError; },
+    presentUndefined: undefined,
+    presentNull: null,
+    get authorFailure() { throw sentinel; },
+  };
+  const read = referenceHelper(global);
+  Object.defineProperty(global, 'ReferenceError', { get() { constructorReads++; throw sentinel; } });
+  for (const name of ['missingFirst', 'missingAgain']) {
+    let caught;
+    try { read(name); } catch (error) { caught = error; }
+    expect(caught?.constructor).toBe(RealmReferenceError);
+    expect(Object.getPrototypeOf(caught)).toBe(RealmReferenceError.prototype);
+    expect(caught.message).toBe(`${name} is not defined`);
+  }
+  expect(constructorReads).toBe(1);
+  expect(read('presentUndefined')).toBeUndefined();
+  expect(read('presentNull')).toBeNull();
+  let authorError;
+  try { read('authorFailure'); } catch (error) { authorError = error; }
+  expect(authorError).toBe(sentinel);
+});
