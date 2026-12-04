@@ -1191,3 +1191,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 修正前Window／iframe三個真頁面負控制全數失敗；修後新增5＋相鄰36項 **41/41、312斷言**。正式合併ecc6088後新增5項再次通過。五頁官方共 **73/73** 子項前後均通過，未算新增整頁；`test/wpt/typed-om-conversion-cases.json` 保存範圍。
 - v1單元fixture將必要的declaration factory設為null；v2把可化簡成CSSUnitValue的add結果誤當CSSMathSum。先後改用實際CSS declaration及顯式CSSMathSum，保留所有原斷言並增加初值檢查，production沒有為了這兩個fixture失敗修改。負控制、失敗與修正後資料保留於 `../wpt-run/typed-om-conversion{,-v2,-v3}-20261204/`，合併結果在v3的merged目錄。
 - 沒有加入通用JS成員存取trampoline；一般CSS/layout不走這些API轉換。語言層readonly assignment的精確例外realm仍是獨立缺口，沒有宣稱本次解決。
+
+### 動畫 physical inset 與固定宣告取樣快取（2026-12-04）
+
+- top／right／bottom／left支援數值長度、百分比與affine calc、font-relative units、auto／initial／unset的離散切換；缺少端點時使用當下underlying inset。樣式相依長度與easing每次重新計算，不快取computed結果；不支援的端點保留整條underlying track，避免略過中間keyframe後伸展錯誤區段。支援paused setKeyframes立即更新真實layout，清除後還原。
+- 早期v1測試用了缺anchor-side的無效anchor()；v2改成有效語法並確認解析保留後，75項通過、官方setKeyframes由79/80→80/80。但v2兩組ABBA有排程／JIT雜訊，部分既有路徑CPU上升，因此未直接合併。所有舊結果保留，不挑掉慢樣本。
+- v3按immutable frame identity快取既有數值／discrete宣告的解析結果，避免每幀對所有屬性flatMap、regex與parse；補動態underlying endpoint回歸。修改keyframe或stylesheet產生新frame list，弱快取自然失效。**76/76相關測試、623斷言**；官方setKeyframes 80/80、getKeyframes 1/1，新增一整頁約固定清單0.0025百分點。
+- 暖機100000次後、重用同一fixture、不主動GC，每個方向七批100000次的ABBA中位CPU µs/sample：empty **0.446→0.114**、opacity **1.842→0.463**、numeric **2.280→0.932**、transform **4.062→1.689**。這是舊取樣路徑約58～75%下降，不包含DOM/layout/paint，也不把新增inset的工作量當成舊路徑加速。`../wpt-run/animation-insets{,-v2,-warm,-v3}-20261204/`保存分階段原始資料。
+- logical inset、shorthand、inherit／revert／var、percentage-dependent min/max/clamp、add／accumulate及完整transitions仍未補齊。
