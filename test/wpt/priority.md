@@ -705,3 +705,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - index 的既有 ConstraintError → SyntaxError 順序保持不變，與 createObjectStore 不同；不把二者合併成錯誤的共通順序。
 - 新增測試修正前 1 pass / 2 fail，修正後與 page API、schema 測試共 22/22、226 斷言通過。三頁官方 WPT 修正前後均 26/26 子測試通過（`/tmp/idb-index-arguments-before.json`、`/tmp/idb-index-arguments-after.json`），本區塊不計新增整頁通過數。
 - 累積三個 commit 後的完整測試已在固定副本 `.wpt-htmlconstructor-full-2315` 背景啟動；進度 `/tmp/wpt-htmlconstructor-full.state.json`，日誌 `/tmp/wpt-htmlconstructor-full.log`。該副本不含本節及後續未提交修改。
+
+### Typed OM transform 與頁面矩陣（2026-12-04）
+
+- 補上 translate／rotate／scale／skew／perspective／matrix 元件、可變 transform list、parse/reify、維度驗證與 toMatrix；重用既有純 JS 矩陣，內部 backing object 不暴露到頁面。
+- DOMMatrix／DOMMatrixReadOnly 採每頁面 wrapper 與捕捉的 intrinsics；轉換參數的作者例外保留，矩陣結果及 toJSON 使用頁面類型。NaN／Infinity 15 組完整係數與 is2D 對照本機 Chromium 一致（`/tmp/matrix-nonfinite-comparison.json`）。
+- 新增 8 項測試、201 斷言通過；代表官方 WPT 8 頁中 6 頁完整通過，兩頁各剩一個既有共通缺口：strict readonly 隱式 TypeError realm、CSSMath sum/product 序列化 canonicalization。`/tmp/typed-transform-extra-results.json` 保存代表結果。
+- Geometry Interfaces 尚缺 inverse、DOMPoint／transformPoint 等；不把此階段標記為整套 Geometry 或 Typed OM 完成。矩陣與 transform 運算不加入 layout 熱路徑；realm factory 微測新增約 0.07 ms，未據此宣稱整頁效能提升。
+- 暫存區實體副本 `.wpt-typed-transform-20261204`：transform、matrix、既有 Typed OM 與 registered-property Typed OM 共 16/16 測試、209 斷言通過；此副本不包含未提交的 ElementInternals。
