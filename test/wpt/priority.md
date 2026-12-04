@@ -759,3 +759,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 沿用 Bun clone／serialize；每次寫入不新增 serializer closure。其他交易仍可操作，作者 getter 的原始例外不替換，cursor 不重複 clone。
 - 新增本機測試修前 1 pass／5 fail；修後與既有 page API／transaction 測試 **35/35、273 斷言通過**。官方 structured-clone-transaction-state window／worker 兩頁從 0/2 進至 **2/2、6/6 子測試**（`/tmp/idb-clone-state-before.json`、`/tmp/idb-clone-state-after.json`）。
 - 對照 Chromium BSD 授權 idb_object_store.cc／idb_transaction.cc 與 IndexedDB clone-a-value 演算法，未移植 C++ 或引入原生元件。必要參數、完整 IDL、平台物件 clone、SharedWorker／ServiceWorker 與跨程序協調仍待補。
+
+### 同源純文字 iframe 的文件存取（2026-12-04）
+
+- 純文字回應原本已有 body，但因不是 markup 而沒有頁面 realm，導致同源 contentDocument 為 null、contentWindow.document 錯報 SecurityError。現在允許純文字文件建立 realm；回應仍以 textContent 放入，不解析 HTML，也不執行或抓取文字中的 script／image／link／style 資源。
+- 新增本機 GET／multipart POST 回歸確認修前失敗；修後與 sandbox、XML iframe 共 **19/19、102 斷言通過**（`/tmp/plaintext-frame-after.log`）。
+- 官方 ElementInternals-setFormValue.html 從 harness-error 進至 **整頁 55/55 子測試通過**（`/tmp/face-form-value-plaintext-after.json`）；與上一節保留證據合併為 FACE 代表頁 **14/15**，剩 table parser form pointer，並非 15 頁再次全跑。
+- 尚未擴大至 scripting-off 的文件 wrapper／一般純文字 contentType metadata；不把此修正當成完整 iframe navigation 或 MIME 支援。

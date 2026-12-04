@@ -29,3 +29,33 @@ test('POST to a named iframe preserves the parent and bypasses GET caches and PO
   expect(Buffer.from(requests[3].body).toString('latin1')).toContain('\r\n\r\n\xa4\xa4\xa4\xe5\r\n');
  }finally{await host.close();}
 },30000);
+
+test('same-origin text responses expose their iframe document without interpreting markup or fetching resources',async()=>{
+ const requests=[],navigations=[];
+ const text='<script>parent.injected=true</script><script src="/script.js"></script>'
+  +'<link rel="stylesheet" href="/sheet.css"><img src="/image.png">'
+  +'<style>body{background:url(/background.png)}</style>literal &amp; 中文';
+ const host=new RendererHost({timeout:15000,onNavigate:(...args)=>navigations.push(args),network:new NetworkService({fetch:async(url,init)=>{
+  requests.push([new URL(url).pathname,init.method]);
+  return new Response(new URL(url).pathname==='/initial'?'<p>initial</p>':text,{headers:{
+   'content-type':new URL(url).pathname==='/initial'?'text/html':'text/plain; charset=UTF-8',
+  }});
+ }})});
+ try{
+  await host.call('loadDocument',{url:'https://forms.test/',source:'<iframe id=frame name=result src=/initial></iframe><form id=form target=result action=/plain method=post enctype=multipart/form-data><input name=q value=x></form>'});
+  await host.call('whenLoaded');
+  for(const operation of ['form.submit()','frame.src="/plain-get"']){
+   expect(await host.call('evaluate',`new Promise(resolve=>{
+    frame.onload=()=>{
+     const d=frame.contentDocument,w=frame.contentWindow;let sameDocument;
+     try{sameDocument=w.document===d && d.defaultView===w}catch(error){sameDocument=error.name}
+     resolve({exists:!!d,text:d?.body?.textContent??null,scripts:d?.querySelectorAll('script').length??null,
+      sameDocument,readyState:d?.readyState??null,parentURL:location.href,injected:typeof globalThis.injected});
+    };
+    ${operation};
+   })`)).toEqual({exists:true,text,scripts:0,sameDocument:true,readyState:'complete',parentURL:'https://forms.test/',injected:'undefined'});
+  }
+  expect(navigations).toEqual([]);
+  expect(requests).toEqual([['/initial','GET'],['/plain','POST'],['/plain-get','GET']]);
+ }finally{await host.close();}
+},30000);
