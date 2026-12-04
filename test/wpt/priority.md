@@ -41,7 +41,7 @@
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
-| 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 待評估／實作 |
+| 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
 第一批建議依序做 **1 → 2 → 3**，分別重跑對應 WPT，記錄實際新增通過數。
 
@@ -740,3 +740,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - CSSOM 保留合法 ::part 規則，並正規化 :state/::part 的 identifier 轉義與空白。原本 state-pseudo-class.html 的兩項失敗已全部通過。
 - 代表官方七頁 6 pass / 1 fail（`/tmp/shadow-parts-wpt.json`）：multiple-scopes 剩餘 9 個失敗涉及尚未實作的 ::file-selector-button，本階段未列成功。既有 shadow focused 39/39、2326 斷言；最終 suffix 邊界與動態失效 7/7、58 斷言。
 - Element.part DOMTokenList、其他尚未渲染 pseudo-element 與 CSS nesting 仍待補，未把整個 shadow DOM 類別宣稱完整。
+
+### Form-associated custom elements：表單引擎與生命週期（2026-12-04）
+
+- ElementInternals 接入既有 form owner、collections、FormData、labels、validation、disabled 與 reset；setFormValue 使用 branded FormData entry list 的快照，不呼叫作者替代的 iterator。ValidityState 與 labels 保持 live identity；失敗的 setValidity 不留下部分更新。
+- form/id、fieldset、第一個 legend 及子樹移動使用定向 WeakMap／WeakRef 索引，避免每次 DOM 變動掃描整份文件。直接 new 的第一個 FACE 也初始化；註冊時捕捉 callback，不在每次變動重新查作者屬性。
+- reset API 在原生控制項和重入鎖完成後同步執行 callbacks；reset 按鈕先重設控制項、把 callback 放進微任務。owner／disabled 同次變動先整批排入，避免作者重入把通知順序倒置。
+- reportValidity 只在 invalid 未取消、host 仍連在原文件時報告；不可聚焦的 anchor 退回可聚焦 host，沿捕捉的 platform focus binding 保留 modal guard 與 focus 樣式失效，不呼叫作者 focus override。跨 realm 借用方法仍使用 internals 所屬文件的 hooks。
+- 固定暫存區副本 `.wpt-face-complete-v2-20261204` 的 11 個相關測試檔 **58/58、583 斷言通過**；最後跨 realm reporting 補測與既有 interface **6/6、147 斷言**。新增頁面整合與五種 lifecycle／validation／reset 缺口均有修正前失敗證據。
+- 官方 15 頁中 **13 頁通過**（`/tmp/wpt-face-complete-v2.json`）；其餘分別是同源純文字 iframe 沒有 document realm，以及 parser 的 table 非祖先 form owner，均記為獨立通用缺口。未把部分斷言通過算成整頁成功。
+- 仍缺完整 accessibility tree、驗證泡泡、delegatesFocus、navigation state restore，以及完整 CE reaction stack 的跨元素重入順序；優先項目 7 尚未宣稱完成。
+- 前輪固定副本 `.wpt-element-internals-20261204` 完整測試：2945 pass／39 skip／7 fail，742.38 秒。七個失敗在原副本逐項重跑各有實際 1 pass（`/tmp/wpt-element-internals-retry-results.json`），未認定平行失敗根因，不把原輪改記全綠。
+- 最終把 native hooks 延後到首個 FACE 才安裝；普通文件的熱路徑函式 identity 保持不變，connect/disconnect 不分配 rest args。獨立程序驗證延後安裝、只裝一次及保留其他 wrapper；固定副本 `.wpt-face-final-20261204` 六個受影響檔案 **35/35、325 斷言通過**。

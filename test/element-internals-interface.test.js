@@ -2,11 +2,12 @@ import {test, expect} from 'bun:test';
 import {runInNewContext} from 'node:vm';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {createElementInternalsInterface, hasCustomState} from '../lib/renderer/element-internals.js';
+import {customElementStates} from '../lib/happy-dom/custom-element-state.js';
 
 const natives = new WeakMap(), definitions = new WeakMap(), availableRoots = new WeakMap();
 function fixture() {
   const {window, document} = parseHTMLDocument('<!doctype html><body></body>');
-  const wrappers = new WeakMap(), stateChanges = [], ariaChanges = [];
+  const wrappers = new WeakMap(), stateChanges = [], ariaChanges = [], focusReports = [];
   const realm = {wrap(node) {
     if (node == null) return null;
     let wrapper = wrappers.get(node);
@@ -19,15 +20,30 @@ function fixture() {
   const api = createElementInternalsInterface({realm, nodeOf: value => natives.get(value),
     definitionOf: node => definitions.get(node), shadowRootOf: node => availableRoots.get(node) ?? null,
     customStateChanged: (node, key) => stateChanges.push([node, key]),
-    ariaChanged: (node, key) => ariaChanges.push([node, key])});
+    ariaChanged: (node, key) => ariaChanges.push([node, key]),
+    focusValidationAnchor: (node, anchor) => focusReports.push([node, anchor])});
   api.initialize(global); Object.assign(global, api.globals);
   const custom = (options = {}) => {
     const node = document.createElement('x-control');
     definitions.set(node, {state: 'custom', autonomous: true, disableInternals: false, ...options});
     return {node, wrapper: realm.wrap(node)};
   };
-  return {document, realm, global, api, custom, stateChanges, ariaChanges, close: () => window.happyDOM.close()};
+  return {document, realm, global, api, custom, stateChanges, ariaChanges, focusReports, close: () => window.happyDOM.close()};
 }
+
+test('borrowed form reporting uses the target internals document hooks', () => {
+  const a=fixture(),b=fixture();
+  try {
+    const {node,wrapper}=a.custom();
+    customElementStates.set(node,{state:'custom',autonomous:true,definition:{formAssociated:true}});
+    a.document.body.append(node);
+    const internals=a.api.attachInternals.call(wrapper);
+    internals.setValidity({customError:true},'invalid');
+    expect(b.global.ElementInternals.prototype.reportValidity.call(internals)).toBe(false);
+    expect(a.focusReports).toEqual([[node,node]]);
+    expect(b.focusReports).toEqual([]);
+  } finally {a.close();b.close();}
+});
 function errorName(callback, name, Constructor) {
   let caught;
   try {callback();} catch (error) {caught = error;}
@@ -158,8 +174,8 @@ test('ElementInternals ARIA defaults are nullable strings without attribute muta
     expect(() => {internals.role = Symbol();}).toThrow(a.global.TypeError);
     expect(internals.role).toBe('button');
     expect('ariaErrorMessageElement' in internals).toBeFalse();
-    expect('form' in internals).toBeFalse();
-    expect('setValidity' in internals).toBeFalse();
+    errorName(() => internals.form, 'NotSupportedError', a.global.DOMException);
+    errorName(() => internals.setValidity({}), 'NotSupportedError', a.global.DOMException);
   } finally {a.close();}
 });
 
