@@ -2,6 +2,15 @@ import {test,expect} from 'bun:test';
 import {createIDBKeyRange} from '../lib/indexeddb/key-range.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('key range illegal constructor calls throw in their supplied realm',()=>{
+ class PageTypeError extends TypeError {}
+ const {IDBKeyRange}=createIDBKeyRange({global:()=>({TypeError:PageTypeError,DOMException})});
+ expect(()=>IDBKeyRange()).toThrow(PageTypeError);
+ expect(()=>new IDBKeyRange()).toThrow(PageTypeError);
+ expect(IDBKeyRange.only(3).includes(3)).toBe(true);
+ expect(Object.getOwnPropertyDescriptor(IDBKeyRange,'prototype').writable).toBe(false);
+});
+
 test('key ranges preserve private bounds and reject invalid or empty ranges',()=>{
  const {IDBKeyRange:R,toRange}=createIDBKeyRange();
  const input=[new Date(10),new Uint8Array([1,2])],range=R.only(input);

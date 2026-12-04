@@ -1041,3 +1041,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定8537503控制與副本，Termux原生六項新回歸 **0/6 → 6/6**，相鄰六檔 **40/40**，修後合計 **46/46、279斷言**。官方IDL：Window **179/207 → 189/207**，Worker **102/207 → 183/207**；總共增加91個子項，兩頁都還沒全過，整頁通過增量仍為0。`../wpt-run/idb-idl-20261204/runs/native-{baseline,first}/`。
 - 合併Worker XHR正式版後，本批IDL、Worker XHR、IDB Blob renderer共 **20/20**；`merged-native.json`記錄來源hash與每檔結果。未重跑整份suite，依三個實作commit週期累積。
 - 剩餘Window18／Worker24個IDL失敗主要為非繼承建構子的Function.prototype身份、indexedDB全域屬性形狀、Worker建構子全域可列舉性、事件handler非法receiver與TypeError來源realm；後者已追到通用event binding，下一階段處理。這些不是SQLite交易或資料保存失敗，不能把metadata完成寫成IndexedDB全項完成。
+
+### IndexedDB 全域介面與事件品牌（2026-12-04）
+
+- 在每個 realm 初始化 IDB 建構子／方法的 Function.prototype 與全域 descriptors；Window 的 indexedDB 是 own readonly accessor，Worker 從實際 WorkerGlobalScope.prototype 繼承。SES 使用真正 compartment.globalThis，移除舊的 Worker Symbol.hasInstance 模擬；沒有修改共享 intrinsic 或賦予宿主權限。依 WebIDL，getter 的 null/undefined receiver 先替換成本 realm global。
+- 通用事件 getter 不再因為缺少選用 prepareHandler hook 而跳過 receiver 驗證；非法呼叫使用該 realm 的 TypeError。IDB handlers 另外先查私有 slots，拒絕 Window fallback、其他 IDB 介面、Proxy 與用 EventTarget 偽造的原型；真 IDB instance 改可見原型仍保留品牌。OpenDBRequest 由私有 open 標記識別，普通 Request 不可借用其 handler。
+- IDBKeyRange 改為明確拒絕呼叫／建構的普通 function，避免 class 在進入 body 前自動拋出 host TypeError。保留原來的 private bounds、static 方法、getter descriptors、名稱／參數長度與不可寫 prototype；沒有在每筆 CRUD 增加包裝，也未改 SQLite 格式或磁碟策略。
+- v3 固定副本、Termux 原生 Bun 1.4.6 eaeb8564c：五項負控制各自精確失敗，一項隔離正控制修前已過；修後新增 **6/6**、相鄰十檔 **82/82**，合計 **88/88、415斷言**。v2 原始失敗保留：Window null receiver 被錯認視窗；Worker 的 typeof require 檢查被測試宿主 Bun 預編為字串，改用真正動態的頁面檢查，沒有放寬沙箱預期。`../wpt-run/idb-idl-v3-20261204/runs/native-first/progress.json`。
+- 合併時新增 KeyRange 直呼的明確負控制 **0/1 → 1/1**，正式樹相關四檔 **31/31**。官方 IDL 同一環境 Window **189/207 → 207/207**、Worker **183/207 → 207/207**，兩頁現在完整通過，合計增加42個子項／2個整頁；不是整套 IndexedDB 已完成。`merged-native.json`、`merged-official-{window,worker}.json`、`key-range-before.log` 均保留，整體去重 WPT 統計尚未重算。
+- 剩餘 IndexedDB 平台物件 structured clone、跨程序協調及其他尚未重跑的語意測試仍需處理；WorkerGlobalScope 的完整 EventTarget 整合也不在本批範圍。完整專案 suite 依第三個實作 commit 的週期接著驗證。
