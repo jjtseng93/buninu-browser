@@ -845,3 +845,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 最後對照 Chromium 的 indexed getter，修正超出 live collection 的索引仍須沿 prototype 查找；支援中的索引維持優先且唯讀，item 仍只回 collection。新增回歸先失敗，修後索引／lazy accessor **9/9**（`/tmp/typed-index-prototype-{before,after}.log`），沒有修改共享 prototype。
 - 官方 computed map 目錄的 11 個 testharness 頁合併 **11/11 通過**（`/tmp/typed-computed-final-official.json` 原10/11，加 `/tmp/typed-computed-final-prefixed.json` 的剩餘一頁）；兩個 crashtest 未執行、未列成功。
 - 另五個 transform 官方頁 **3 pass／2 fail**（`/tmp/typed-transform-official-final.json`）。兩個失敗頁另與 0238eff 比較：transform property 6/33 → 7/33、computed interpolation 0/82 → 2/82，無已成功子項倒退（`/tmp/typed-transform-official-before.json`）。matrix3d／perspective／skew 等原 renderer parser 缺口、型別拒絕與完整插值仍待處理，不宣稱整個 Typed OM 完成。
+
+### HTML parser 的 form-element pointer（2026-12-04）
+
+- table 內的 form 元素保留在 table 並立即離開 open-elements stack，但 parser pointer 持續保留到適用的結束標籤；native controls 可關聯這個非祖先 form，FACE 仍依正常祖先／form 屬性規則。忽略巢狀 form 時先吃完完整屬性，避免引號內的 `>` 被當成文字。
+- 維護 incremental parsing、fragment 祖先、template 與 foreign-content 邊界。關聯在 attributes／insertion 前建立，因此 radio checked 分組能立即看到正確 owner；移動 control／form 到不同樹或設定 form 屬性永久解除 parser 關聯，整個共同祖先一起移動則保留，clone 不複製私有 owner。
+- 私有 owner 使用 WeakMap／WeakRef，只有實際產生非祖先關聯後才安裝 lifecycle hooks；不加文件掃描，一般 controls 不建立關聯記錄。
+- 固定副本 `.wpt-parser-form-20261204-0238eff`：新增 **13/13**，相鄰 **65/65**（含原十二項新測試），renderer FACE **9/9**。首輪原四項回歸 1 pass／3 fail，實作後十二項首跑發現 native input 舊 wrapper 導致 pending 未清，修正後全過。證據 `/tmp/buninu-parser-form-before.log`、`-after-v1.log`、`-subtree-before.log`、`-nearby.log`、`-page-nearby.log`；subtree-before 是最後新增祖先移動反例的檔名，實際結果為通過。
+- 官方相同十一頁 **4/11 → 8/11**，子項 **118/190 → 122/190**（`/tmp/buninu-parser-form-official-{before,after-v1}.json`）。table_2 修前後都失敗但首個斷言不同：table 內 script 被 foster-parenting 提前 return，腳本文字遺失且未執行；手動移除 form 與 incremental 回歸正常，這個既有 parser 缺口另拆修復。
+- 其餘 template scope、input clone 狀態的官方失敗保留；尚未完成全部 FACE／HTML parser 相容性，也未把四頁直接加進尚未重新去重稽核的整體收益。

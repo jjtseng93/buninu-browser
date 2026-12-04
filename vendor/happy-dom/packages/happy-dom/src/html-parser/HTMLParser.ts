@@ -128,6 +128,8 @@ export default class HTMLParser {
 	private startTagIndex = 0;
 	private markupRegExp: RegExp | null = null;
 	private nextElement: Element | null = null;
+	// Unlike open elements, this pointer survives a form popped inside a table.
+	private formElement: Element | null = null;
 	private currentNode: Node | null = null;
 	private readState: MarkupReadStateEnum = MarkupReadStateEnum.any;
 	private plaintext = false;
@@ -177,6 +179,16 @@ export default class HTMLParser {
 		this.nodeStack = [this.rootNode];
 		this.tagNameStack = [null];
 		this.currentNode = this.rootNode;
+		this.formElement = null;
+		if (!this.isTemplateDocumentFragment) {
+			for (let node: Node | null = this.rootNode; node; node = node.parentNode) {
+				if ((<Element>node)[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+					(<Element>node)[PropertySymbol.localName] === 'form') {
+					this.formElement = <Element>node;
+					break;
+				}
+			}
+		}
 		this.readState = <MarkupReadStateEnum>MarkupReadStateEnum.any;
 		this.plaintext = (<Element>this.rootNode)[PropertySymbol.namespaceURI] === NamespaceURI.html
 			&& (<Element>this.rootNode)[PropertySymbol.localName] === 'plaintext';
@@ -525,6 +537,15 @@ export default class HTMLParser {
 		const lowerTagName = tagName.toLowerCase();
 		const config = this.nextElement![PropertySymbol.namespaceURI] === NamespaceURI.html
 			? HTMLElementConfig[lowerTagName] : undefined;
+		if (config && lowerTagName === 'form' && !this.hasTemplateContext()) {
+			// Ignore nested forms only after consuming the complete attribute token.
+			if (this.formElement) {
+				this.startTagIndex = this.markupRegExp!.lastIndex;
+				this.readState = MarkupReadStateEnum.any;
+				return;
+			}
+			this.formElement = this.nextElement;
+		}
 		let previousCurrentNode: Node | null = null;
 
 		while (previousCurrentNode !== this.rootNode) {
@@ -569,6 +590,15 @@ export default class HTMLParser {
 					parentConfig.moveForbiddenDescendant &&
 					!parentConfig.moveForbiddenDescendant.exclude.includes(lowerTagName)
 				) {
+					if (lowerTagName === 'form') {
+						// In-table forms stay in the table but are immediately popped.
+						// Template contents retain this empty element too, without
+						// changing the outer parser's form-element pointer.
+						this.currentNode![PropertySymbol.appendChild](this.nextElement!, true);
+						this.startTagIndex = this.markupRegExp!.lastIndex;
+						this.readState = MarkupReadStateEnum.any;
+						return;
+					}
 					// We add the element before the first element that is not forbidden.
 					let before: Node | null = this.currentNode;
 					while (before) {
@@ -732,6 +762,22 @@ export default class HTMLParser {
 	 * @param tagName Tag name.
 	 */
 	private parseEndTag(tagName: string): void {
+		if (this.formElement && StringUtility.asciiLowerCase(tagName) === 'form' && !this.hasTemplateContext()) {
+			let htmlContext = true;
+			// A matching foreign <form> consumes its own end tag. Otherwise the
+			// foreign-content rules hand it back to HTML processing, including
+			// at foreignObject/MathML integration points. The parser's root is
+			// a context node, not an open element which an end tag can close.
+			for (let i = this.nodeStack.length - 1; i > 0; i--) {
+				const node = <Element>this.nodeStack[i];
+				if (node[PropertySymbol.namespaceURI] === NamespaceURI.html) break;
+				if (StringUtility.asciiLowerCase(node[PropertySymbol.localName] || '') === 'form') {
+					htmlContext = false;
+					break;
+				}
+			}
+			if (htmlContext) this.formElement = null;
+		}
 		// SVG elements are case-sensitive.
 		const name =
 			(<Element>this.currentNode)[PropertySymbol.namespaceURI] === NamespaceURI.html
@@ -753,6 +799,12 @@ export default class HTMLParser {
 			this.tagNameStack.splice(index, this.tagNameStack.length - index);
 			this.currentNode = this.nodeStack[this.nodeStack.length - 1] || this.rootNode;
 		}
+	}
+
+	private hasTemplateContext(): boolean {
+		return this.isTemplateDocumentFragment || this.nodeStack.some(node =>
+			(<Element>node)[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+			(<Element>node)[PropertySymbol.localName] === 'template');
 	}
 
 	/**
