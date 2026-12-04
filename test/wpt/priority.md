@@ -774,3 +774,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 定向測試 **27/27、355 斷言通過**。官方六頁 **3/6 整頁、37/48 子測試**（`/tmp/typed-iter-after.json`）；目前沒有新增整頁收益證據，不增加上方通過率估計。computed iterable 的三項與 readonly TypeError realm 八項仍保留失敗。
 - CPU 微測每輪 1 萬次 × 40 項：entries native 約 14–20 ms、facade 39–45 ms；values native 11–13 ms、facade 18–19 ms。這是結果 realm 正確性的成本，約每次 next 增加 20–65 ns，不宣稱效能優化；沒有把額外處理插入 layout／restyle。
 - SES Array literal 的既有共享 prototype、原生非法 receiver 與 readonly 的跨 realm TypeError 邊界仍未完成；保留 SES 對 Function.prototype.constructor 的拒絕，不以允許 host constructor 來取得相容性。
+
+### 已驗證收益更新（2026-12-04）
+
+- 把以上已保留的官方證據加入後，逐 URL／query 去重並串流核對原始 baseline，共 **1,434 個原本未通過的整頁案例**，比上一份 1,388 再增加 46，無撤回。
+- 固定基準仍為 6,438／39,877；合併估算 **7,872／39,877，16.14% → 19.74%，增加 3.60 個百分點，通過頁數相對增加 22.27%**。
+- 分項：解碼 385、reset 58、舊編碼表單／URL 814、Typed OM 52、registered properties 12、IndexedDB 49、XPath 35、ElementInternals／constructors 23、shadow parts 6。這些分類按 URL 去重後互不重複。
+- 只接受 done、harness status 0、classification pass 且所有子測試成功的原始報告；Typed OM 摘要另找原始 case 報告驗證，不把摘要當證據。FACE 固定副本刻意排除純文字 iframe 修正，該頁由包含正式修正的報告覆蓋，優先序依實作版本而非單看時間戳。
+- 新稽核檔 `/tmp/wpt-priority-gain-20261204-update-0940.json` 保留來源雜湊、前後聯集及排除理由，未覆寫舊稽核；iterator 修正未提供新增整頁證據，因此不另加頁數。
+- 這仍是分階段官方證據合併，不是目前版本全清單重跑，也無法扣除尚未重測區域可能的迴歸。完整本機測試在固定副本背景執行，新一輪排隊等待前輪結束，避免兩輪互搶資源。
