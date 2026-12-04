@@ -732,3 +732,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增本機回歸及既有相關測試 19/19、260 斷言通過。官方 transform serialization 22/22 子測試（前為21/22），直接 math serialization 25/25；`/tmp/typed-math-transform-after.json`、`/tmp/typed-math-direct-after.json`、桌面對照 `/tmp/typed-math-reference.out`。
 - Typed OM iterator 的頁面 Array/prototype 與 readonly 隱式例外 realm 尚待補齊，未把完整 Typed OM 標記完成。
 - 固定暫存區副本 `.wpt-typed-math-20261204` 另含 registered-property Typed OM 回歸：20/20 測試、261 斷言通過，與其他未提交表單／shadow 修改隔離。
+
+### CSS shadow parts 與 state selector 序列化（2026-12-04）
+
+- 實作 ::part(name...) 與多層 exportparts 名稱轉接，沿 exposing host 的 tree scope 匹配；支援 :host::part、狀態 suffix、before/after、內外層 normal/important/inline 的 encapsulation 優先序。
+- part 規則使用獨立 bucket，只有帶 part 的 shadow 元素追 host 鏈；普通 CSS 不增加全樹搜尋。不能透過 structural/class selector suffix 或 :is/:not 窺探 shadow 內部關係；DOM query 仍不穿透 shadow。
+- CSSOM 保留合法 ::part 規則，並正規化 :state/::part 的 identifier 轉義與空白。原本 state-pseudo-class.html 的兩項失敗已全部通過。
+- 代表官方七頁 6 pass / 1 fail（`/tmp/shadow-parts-wpt.json`）：multiple-scopes 剩餘 9 個失敗涉及尚未實作的 ::file-selector-button，本階段未列成功。既有 shadow focused 39/39、2326 斷言；最終 suffix 邊界與動態失效 7/7、58 斷言。
+- Element.part DOMTokenList、其他尚未渲染 pseudo-element 與 CSS nesting 仍待補，未把整個 shadow DOM 類別宣稱完整。
