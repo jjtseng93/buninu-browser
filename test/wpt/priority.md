@@ -37,7 +37,7 @@
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test 已補；超大 CTM、完整 dash／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
-| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；跨 Window 值品牌與 style map 來源／可寫性已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
+| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；跨 Window 值／map 品牌與 CSSNumericArray 唯讀索引已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
@@ -1296,3 +1296,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 四個本機真 iframe 負控制 **0/4 → 4/4**；相鄰 **45/45**。六頁官方 WPT 修前修後均 **85/85**，逐一比對名稱與結果，未算新增整頁。來源與測試 hashes、原始失敗、v1 production 與 v2 結果保存在 `../wpt-run/typed-map-realms{,-v2}-20261204/`。
 - 初版 microbenchmark 曾有讀值 CPU 上升，故沒有提交；改成合併私有 record 後再驗證。v2 分程序 ABBA 又觀察到 control 本身由約8降到4µs，整輪不可直接當成版本差異；原始資料保留。另採同程序雙版本充分暖機、15組短 ABBA／BAAB 相鄰取樣：CPU 配對中位差 read **−0.30%**、set **+0.47%**、append **+0.05%**；wall **−0.12%、+0.11%、+0.77%**。未觀察顯著局部退步，也未宣稱加速；保留此通用相容性修正。原始 CPU 中位µs/op為 **3.043→2.993、9.897→9.872、28.138→28.898**，分組配對比率和全體中位數屬不同統計，不混用。所有輸出 fingerprint 一致。
 - 此階段仍未完成 CSSNumericArray 唯讀 indexed 行為、完整 computed transform／插值及其餘 Typed OM WPT。
+
+
+### CSSNumericArray 唯讀索引與私有數學運算元（2026-12-04）
+
+- 按 [WebIDL indexed legacy platform object](https://webidl.spec.whatwg.org/#legacy-platform-objects) 與 [CSSNumericArray](https://drafts.css-houdini.org/css-typed-om/#cssnumericarray) 補正：length 是 prototype 上的 branded readonly getter；indexed descriptors 可 configurable，但拒絕所有 index 重定義與既有 index 刪除，拒絕 preventExtensions，仍允許普通 expandos。跨 realm 借用 getter 驗證私有真品牌，偽造／Proxy／revoked Proxy 失敗且不觸發作者 traps。參考本地 Chromium BSD 的 css_numeric_array.h／idl，未複製 GPL/LGPL 程式。
+- CSSMathValue 保留私有 operands，算術、轉換、比較、calculation 序列化只讀此陣列；第一次公開 values getter 才建立來源 realm 的 view，後續保留同一身分。作者改寫公開 iterator／length 只影響作者自己的迭代，不會竄改內部計算；operand 的 value 變更仍生效。一般 layout／CSS 核心計算不受影響。
+- 真正負控制 **0/4 → 4/4**，相鄰 **49/49**。六頁官方 WPT 前後皆 **147/154**：arithmetic、to、toSum、equals、parse 五頁全過，cssMathValue 仍16/23，剩7個readonly assignment TypeError realm舊問題，未隱藏或視為成功。首次v1測試fixture漏傳factory options，三項在setup提早失敗；改正測試與benchmark後v2重新跑全部before／after，production未變。原始失敗、hash、corrected negative controls與結果在 `../wpt-run/typed-numeric-array{,-v2}-20261204/`。
+- 同程序雙版本暖機、11組短ABBA／BAAB，CPU配對中位數 math create **−42.2%**、convert **−14.6%**、serialize **−23.9%**。完整公開readonly view有必要成本：create＋讀view **+22.2%**、重讀view **+87.6%**；整體CPU中位µs/op分別 **0.952→1.066**、**0.028→0.0525**，後者絕對增加約0.025µs。保留此通用正確性修復，但不聲稱所有微路徑更快。只算private math而不取公開view時免配置Proxy，全部輸出fingerprint一致。
+- review另外指出既有unit leaf的公開toString可影響CSSMath字串化；此階段未混入修正。完整computed transform／插值、readonly assignment exception realm等仍未完成。
