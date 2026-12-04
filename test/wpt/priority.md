@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow 與讀回限制已補；Path2D、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫第一階段已補；完整動畫 timing／composition／transitions、字型 metrics、descriptor／Worker 待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish 與共用 effect timing 已補；task 穩定時間線、composition／transitions、setKeyframes、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -1007,3 +1007,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 第一版官方 **34/34 頁**（`../wpt-run/canvas-layers-20261204/official-after.json`）；最後版未重跑該34頁，不混稱同一輪。與 `/usr/local/bin/chromium-headless-shell` 的67個畫布像素比較，premultiplied 最大差2，clip案例完全相同；另18個零長路徑組合也一致。未支援 Path2D 的案例如實排除並列為缺口，沒有當成通過。
 - 原生四組交錯程序、輸出像素一致：drawImage 中位 **5.493→5.014ms（−8.7%）**，save/restore **4.052→3.432ms（−15.3%）**，gradient **59.959→59.979ms**；path 最後五樣本合併耗時 **+0.18%**、CPU **+3.34%**，solid 的 JIT 波動大。全程序合計 **3202.67→3196.62ms**，無顯著啟動差異，不能宣稱全面加速或所有路徑零成本。`benchmark-summary.json`、`validation-bench.json`。
 - 仍缺 Path2D、實驗性 CanvasFilter 物件／序列 descriptors、字型／viewport 相對 filter 長度、SVG URL filter 與其餘 IDL。本批不重新估計全局去重 WPT 通過率。
+
+### Animation.finish 與共用 effect timing（2026-12-04）
+
+- 自然播放、currentTime seek 與 finish 共用相位／進度計算，包含 delay/endDelay、零或無限 duration、fractional iterations、iterationStart、方向及 fill；反向 steps 使用正確的 before flag。不能只把 finish 的最後一格硬設為100%，否則2.5次動畫在 pause 或相同時間 seek 後會跳回錯誤端點。
+- finish 同步更新時間與 computed style，完成事件排入 task，重複 finish 不多送；取消後可重新完成／播放，document dispose 取消待送事件。無限 effect end 明確丟 InvalidStateError 且不改原狀態；不對無限完成時間反覆建立 timer。常見單次正向動畫保留簡單算術分支，每個 effect 重用取樣輸出物件。
+- 原生 Termux Bun 1.4.6 eaeb8564c，固定副本新增 **0/13 → 13/13**，相鄰七檔 **33/33**，合計 **46/46、634斷言**。另外以未發布的「只改 finish 端點」草稿作兩個負控制，都精確失敗；最後確認 control 原始內容已恢復。`../wpt-run/animation-timing-20261204/runs/native-first/progress.json` 保存每個子程序／hash／斷言。
+- 同一原生環境四頁官方 WPT **0/4 → 1/4 整頁、6/31 → 13/31 子項**，沒有既有 pass 倒退；反向 step easing 整頁通過。其他失敗仍為 task 內時間漂移、setKeyframes、add/iterationComposite、transition 等，沒有跳過或改寫官方預期。`runs/native-official-first/progress.json` 及各頁 JSON。
+- 原生四組AB/BA微測保留全部資料／輸出指紋。v1短批次的wall差異不一致，CPU略增；因此增加暖機與單批工作量做v2。較完整的StyleEngine中位：無動畫 **23.667→23.364ms**、CPU **42.120→41.107ms**；paused單次動畫 **34.678→33.435ms**、CPU **68.455→70.124ms（+2.44%）**。直接sample仍受JIT雙峰影響，連沒有修改的無動畫路徑都出現大幅跳動，因此不宣稱數十百分比加速。未見一致的wall退步，但CPU小額成本及不能推論整頁效能的限制仍保留；`runs/native-bench-timing-v{1,2}/progress.json`。
+- 這是 effect timing 的一階段實作；ready/finished promises、playbackRate、完整 WebIDL/easing、極小數時間容差與上述剩餘項目仍待補，不能稱整個 Web Animations 或項目5已完成。
