@@ -1386,3 +1386,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - e5791a6 固定控制組與候選在原生 Termux、Bun 1.4.6／Android arm64 驗證：修前 5 個真頁面案例均在 missing updateTiming 負控制失敗；修後新增 6 unit＋5 page 與相鄰84個，共 **95 pass／0 fail、750 assertions**。官方 updateTiming **17/68→67/68，增加50個子測試**；剩1項依賴尚缺的 Animation.ready。getComputedTiming 26/41、constructor 172/175、setKeyframes 80/80、at-property-animation 14/19 均維持原結果；逐案例比對無 pass→fail，**新增整頁通過數為0**。
 - 原生 AB/BA 效能守門保留實測正負差：既有五種 sampler 的 CPU **+0.66%～+4.82%**、wall **+0.40%～+3.82%**；API preparation 十二組 CPU **−10.09%～+4.72%**、wall **−4.75%～+6.56%**。所有 sampler checksum 與 preparation invalidation／timer／clear 計數一致。sampler 程式未加入新的每幀轉換，但本輪量測仍有小幅正差，**不能宣稱全面變快或零成本**；這批是通用相容性補齊。
 - ready／finished promises、pending play/pause、公開 Animation／DocumentTimeline、playbackRate／反向播放、完整 effect ownership 等仍待補；不為過時 WPT 加入 getComputedTiming().startTime。證據：`../wpt-run/animation-update-timing-20261204/runs/native-first/`、`runs/native-bench-{ab,ba}/`、`benchmark-summary.json`；後續設計在 `../wpt-run/animation-pending-ready-20261204/design.md`。
+
+
+### Canvas line dash 的轉換、所有權與重入（2026-12-04）
+
+- setLineDash 完整走 iterable／WebIDL 數值轉換後才驗證非負有限值；錯誤保留作者例外，invalid value 維持原 dash。以私有陣列交付 CanvasKit，避免原本 odd array 被延長、even array 被保留引用，以及 frozen array 失敗。iterator／數值 getter 若 reset 或 resize 畫布，完成轉換後重新取得有效 context。
+- prototype setter 使用定義方法 Window 的 captured TypeError，getLineDash 使用該 Window 的 Array prototype 回傳新陣列，支援跨 Window 借用且不洩漏宿主權限。一般 cached drawing 路徑未增加分支；setLineDash 邊界只在該方法首次查找時選定。Worker factory realm 的既有缺口仍保留。
+- 固定 e5791a6 控制組與候選原生串行：四個真頁面負控制 **0/4→4/4**，新增9 unit＋5 page與相鄰119，合計 **133/133、52047斷言**。九頁官方 **8/9→9/9**，子項9/10→10/10；新增1整頁約固定39877清單 **+0.0025百分點**，沒有原pass退步。手動setLineDash頁的正控制／reset／scaled-dash hit-test均保留。
+- 額外官方WebIDL sequence頁 **2/8→4/8**，generator及自訂own Symbol.iterator兩項轉為成功。其餘三項Array prototype／iterator prototype／hole accessor及URLSearchParams錯誤realm仍失敗，原始結果保留，不算新增整頁。這批未做benchmark，不宣稱加速；完整多段dash hit-test、超大／奇異CTM、SVG錯誤恢復等仍待處理。
+- `../wpt-run/canvas-line-dash-20261204/{runs/native-line-dash-v1,extra-sequence/runs/native-sequence-v1}/` 保留固定hash、修前實際斷言失敗及全部官方前後結果；兩組來源均不在驗證中途切換。正式五個source/test檔逐byte使用測過的凍結版本。另發現roundRect／DOMMatrix先前錯誤呼叫IteratorClose，已獨立記錄，未混入此批。

@@ -1,0 +1,12 @@
+[
+  "/html/canvas/element/manual/line-styles/setLineDash.html",
+  "/html/canvas/element/reset/2d.reset.state.line_dash.html",
+  "/html/canvas/element/reset/2d.reset.state.line_dash_offset.html",
+  "/html/canvas/element/path-objects/2d.path.isPointInStroke.scaleddashes.html",
+  "/html/canvas/element/line-styles/2d.line.defaults.html",
+  "/html/canvas/offscreen/reset/2d.reset.state.line_dash.html",
+  "/html/canvas/offscreen/reset/2d.reset.state.line_dash_offset.html",
+  "/html/canvas/offscreen/path-objects/2d.path.isPointInStroke.scaleddashes.html",
+  "/html/canvas/offscreen/line-styles/2d.line.defaults.html",
+  "/webidl/ecmascript-binding/sequence-conversion.html"
+]
