@@ -1146,3 +1146,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 2D affine單獨求逆以保留精確結構係數，3D以部分主元消去法處理；避開vendored inverse用 `|| 0` 吞掉NaN的行為。flip與Chromium相同，只反轉對應欄位，不讓其他欄的非有限值污染結果。不改CSS/layout原有矩陣運算熱路徑，不加依賴。
 - 原生固定控制確認四個API缺失、原有算術仍正常；修後新12＋相鄰29項 **41/41、5131斷言**。七頁官方子項 **51/81 → 77/81**，五頁首次全過；餘下四項均是尚未支援的scaleNonUniform。合併a9c4832後新12項及七頁再次相同。證據 `../wpt-run/matrix-inverse-20261204/runs/native-matrix-inverse-v1/`、`merged/runs/native-merged/`。
 - 五個新整頁約固定清單 **0.013百分點**，沒有全局重跑統計。此為KeyframeEffect之後第三個實作commit（另有圖片同步test-only提交），接著執行原生四workers完整suite。
+
+### 三次提交後原生完整驗證（2026-12-04，4a8d8f3）
+
+- 包含 KeyframeEffect（b28e6e0）、Canvas hit-test（a9c4832）、Matrix inverse／flip（4a8d8f3），以及動態圖片等待條件（5d8465f）。獨立實體 worktree `.wpt-keyframe-path-matrix-full-20261204` 的2601個tracked files逐檔一致、regular files nlink=1；沒有hardlink。原生 Android Bun 1.4.6 eaeb8564c、四workers、預設JIT、BUNINU_IDLE_PRIORITY=1。
+- **3325 pass／42 skip／0 fail，3367 tests／582 files、124684斷言，297.28秒**。`../wpt-run/keyframe-path-matrix-full-20261204/{snapshot,source-hashes,state}.json` 與 `full.log` 保存證據；stdout／stderr共用單一log fd，避免兩個獨立寫入位置覆蓋輸出。
+- 本輪未包含後續scaleNonUniform、IndexedDB geometry或inset sampler候選。42個skip保持原條件，包含缺PulseAudio服務的三項真輸出測試；沒有將skip算作pass，也未混稱整份WPT完成。
+
+### DOMMatrix 非等比縮放補齊（2026-12-04）
+
+- scaleNonUniform(x=1,y=1) 重用既有私有scaleSelf算式，兩軸各自預設1，不能誤用scale(x)而讓y跟著x。與Chromium DOMMatrixReadOnly::scaleNonUniform相同，固定z=1、origin=0；不新增非標準scaleNonUniformSelf。
+- 補兩項focused，涵蓋readonly／mutable、新結果、獨立預設、argument轉換順序、重入、私有品牌、不同factory結果與自訂realm TypeError控制，保留非有限值。原生連同inverse相鄰測試 **14/14、4842斷言**；兩頁官方由前批 **33/37 → 37/37**，現在DOMMatrix-002／003整頁通過。`../wpt-run/matrix-scale-non-uniform-20261204/report.json`、log及官方JSON保存。
+- 兩個新整頁約固定清單 **0.005百分點**；與前批五頁的成功證據合起來涵蓋七頁，但本次只重跑這兩頁。沒有修改一般CSS/layout熱路徑。
