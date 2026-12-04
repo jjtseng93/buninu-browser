@@ -1166,3 +1166,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v2原生控制Window／Worker六品牌原先全數遺失，修後恢復；新增17＋相鄰65項 **82/82、711斷言**，獨立程序舊writer→新migration→舊reader拒絕→新reader成功亦通過。v1診斷腳本漏括號、v2官方選取漏SVG alias且遇既有重名harness-error，原失敗保留；沒有改瀏覽器來遷就診斷。`../wpt-run/idb-geometry-v2-20261204/runs/native-first/`。
 - v3普通codec微測有11.8%額外成本，未合併。v4只有真正geometry才配置side table與format2 envelope，普通值繼續format1；新增此回歸後 **18/18、192斷言**，正式合併0ee0eeb後也相同。ABBA微測中位：2000次codec **14.251→14.240ms**、500次交易 **0.486→0.504ms**、500次CRUD **4.871→4.959ms**、100次open **10.414→10.315ms**。保留交易guard的小固定成本，不宣稱全部路徑零成本或整頁加速。
 - 官方兩頁各六個geometry子項 **0/12→12/12**；Window全頁子項10/25→16/25、Worker15/24→21/24，既有pass無退步。Window仍是FileList被描述為Array造成duplicate name的harness-error，Worker仍有其他fail，**新整頁通過數0**。v4與正式合併均保存完整結果於 `../wpt-run/idb-geometry-v4-20261204/{runs/native-first,merged/runs/native-merged}/`；沒有把子項成功當成整頁成功。ImageData、Error realm、FileList與不可序列化平台物件等缺口待續。
+
+### 全域建構子別名的標準名稱（2026-12-04）
+
+- 原本markNativeApi依序處理global keys，SVGPoint／SVGRect別名會改寫共用DOMPoint／DOMRect函式的name及native字串。現在與既有member alias規則一致：若原名稱仍由同一global own data property指向該函式，保留canonical name；不用global getter推測，也不替原本不相干的implementation名稱保留假名。
+- Window／iframe真頁面負控制已重現，修後新增5＋相鄰及native masking35項 **40/40、171斷言**；Worker作原有正控制，不宣稱原先壞掉。正式合併9e7bfe5後新增5項再次通過；`../wpt-run/native-global-alias-20261204/runs/native-first/`、`merged/runs/native-merged/`。
+- 僅介面初始化時處理，常見name等於key直接短路；不改每次API呼叫或JS改寫熱路徑。這修正IDB WPT中的geometry標籤，但不是FileList變Array或其重複測試名稱的修正，不計額外整頁通過。
