@@ -1034,3 +1034,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方 **5/5頁、5/5子項**：IDB Blob content-type window／worker、Worker document responseType、responseXML不可用及close時取消XHR。先前IDB十頁中的最後一個Worker XHR阻擋點現在通過，但本輪未重跑其餘九頁，不把歷史證據冒稱同輪全十頁。
 - 合併正式版後，Worker XHR、iframe自身POST、document base、OffscreenCanvas、QML WebEngine、Blob API及既有Worker/fetch相關page scripts **53/53、403斷言**。`merged-native.json` 與各檔log。完整suite依三個實作commit的週期再跑，尚未將本批算入前節8537503的完整結果。
 - sync XHR、module workers、任意動態importScripts、真正平行Worker CPU、SharedWorker／ServiceWorker及其他IndexedDB IDL／平台clone／跨程序協調仍待完成。此批只解決非同步網路與對應IDB Blob測試缺口。
+
+### IndexedDB 介面 metadata 第一階段（2026-12-04）
+
+- realm-local IDB介面建立時補齊prototype不可寫、operation／getter／setter的標準名稱，以及IDBDatabase／IDBTransaction建構子對EventTarget的繼承。保持原函式與參數列表，不包裝每次CRUD呼叫或getter；不修改共享Object／Function intrinsic。
+- 固定8537503控制與副本，Termux原生六項新回歸 **0/6 → 6/6**，相鄰六檔 **40/40**，修後合計 **46/46、279斷言**。官方IDL：Window **179/207 → 189/207**，Worker **102/207 → 183/207**；總共增加91個子項，兩頁都還沒全過，整頁通過增量仍為0。`../wpt-run/idb-idl-20261204/runs/native-{baseline,first}/`。
+- 合併Worker XHR正式版後，本批IDL、Worker XHR、IDB Blob renderer共 **20/20**；`merged-native.json`記錄來源hash與每檔結果。未重跑整份suite，依三個實作commit週期累積。
+- 剩餘Window18／Worker24個IDL失敗主要為非繼承建構子的Function.prototype身份、indexedDB全域屬性形狀、Worker建構子全域可列舉性、事件handler非法receiver與TypeError來源realm；後者已追到通用event binding，下一階段處理。這些不是SQLite交易或資料保存失敗，不能把metadata完成寫成IndexedDB全項完成。
