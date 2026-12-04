@@ -29,7 +29,11 @@ try {
     node.style.cssText='width:77px;height:19px;color:rgb(12,34,56);--tone:first';
     window.savedStyle=getComputedStyle(node);
     window.readStyle=s=>[s.color,s.width,s.getPropertyValue('--tone'),s.length===0,s.item(0)===''];
-    window.savedKeys=Object.keys(savedStyle);
+    window.readNames=s=>Array.from({length:s.length},(_,i)=>s.item(i));
+    // Named accessors stay stable; live WebIDL numeric indexes appear only
+    // while the declaration is connected and grow with custom properties.
+    window.namedKeys=s=>Object.keys(s).filter(key=>!/^(0|[1-9][0-9]*)$/.test(key));
+    window.savedKeys=namedKeys(savedStyle);
     return {values:readStyle(savedStyle),accessors:['color','width','WebkitLineClamp','webkitLineClamp'].every(key=>key in savedStyle),
       aliases:[savedStyle.WebkitLineClamp,savedStyle.webkitLineClamp],absent:savedStyle.getPropertyValue('unknown-property')};
   })()`);
@@ -38,26 +42,30 @@ try {
 
   const connected = await renderer.evaluate(`(() => {
     document.body.appendChild(node);
-    window.normalNames=Array.from({length:savedStyle.length},(_,i)=>savedStyle.item(i));
+    window.normalNames=readNames(savedStyle).filter(name=>!name.startsWith('--'));
     return {values:readStyle(savedStyle),names:normalNames.includes('color')&&normalNames.includes('width'),
-      aliases:[savedStyle.WebkitLineClamp,savedStyle.webkitLineClamp],keysStable:savedKeys.join('|')===Object.keys(savedStyle).join('|')};
+      aliases:[savedStyle.WebkitLineClamp,savedStyle.webkitLineClamp],keysStable:savedKeys.join('|')===namedKeys(savedStyle).join('|'),
+      indexed:Object.hasOwn(savedStyle,'0'),customs:readNames(savedStyle).filter(name=>name.startsWith('--'))};
   })()`);
   assert.deepEqual(connected, { values: ["rgb(12, 34, 56)", "77px", "first", false, false],
-    names: true, aliases: ["2", "2"], keysStable: true });
+    names: true, aliases: ["2", "2"], keysStable: true, indexed: true, customs: ['--tone'] });
 
   const changes = await renderer.evaluate(`(() => {
     node.style.setProperty('--tone','second');node.style.setProperty('--later','new');
     const customChanged=readStyle(savedStyle);
-    const fixedNames=normalNames.join('|')===Array.from({length:savedStyle.length},(_,i)=>savedStyle.item(i)).join('|');
+    const fixedNames=normalNames.join('|')===readNames(savedStyle).filter(name=>!name.startsWith('--')).join('|');
+    const customs=readNames(savedStyle).filter(name=>name.startsWith('--')).sort();
     node.remove();const removed=readStyle(savedStyle),fresh=readStyle(getComputedStyle(node));
+    const removedKeys=savedKeys.join('|')===Object.keys(savedStyle).join('|');
     node.style.width='88px';node.style.color='rgb(78,90,12)';
     const changedDetached=readStyle(savedStyle);
     document.body.appendChild(node);const reattached=readStyle(savedStyle);
-    return {customChanged,fixedNames,removed,fresh,changedDetached,reattached,
-      keysStable:savedKeys.join('|')===Object.keys(savedStyle).join('|')};
+    return {customChanged,fixedNames,customs,removed,removedKeys,fresh,changedDetached,reattached,
+      keysStable:savedKeys.join('|')===namedKeys(savedStyle).join('|')};
   })()`);
   assert.deepEqual(changes, {
-    customChanged: ["rgb(12, 34, 56)", "77px", "second", false, false], fixedNames: true,
+    customChanged: ["rgb(12, 34, 56)", "77px", "second", false, false], fixedNames: true, customs: ['--later','--tone'],
+    removedKeys: true,
     removed: ["", "", "", true, true], fresh: ["", "", "", true, true],
     changedDetached: ["", "", "", true, true],
     reattached: ["rgb(78, 90, 12)", "88px", "second", false, false], keysStable: true,

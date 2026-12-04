@@ -854,3 +854,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定副本 `.wpt-parser-form-20261204-0238eff`：新增 **13/13**，相鄰 **65/65**（含原十二項新測試），renderer FACE **9/9**。首輪原四項回歸 1 pass／3 fail，實作後十二項首跑發現 native input 舊 wrapper 導致 pending 未清，修正後全過。證據 `/tmp/buninu-parser-form-before.log`、`-after-v1.log`、`-subtree-before.log`、`-nearby.log`、`-page-nearby.log`；subtree-before 是最後新增祖先移動反例的檔名，實際結果為通過。
 - 官方相同十一頁 **4/11 → 8/11**，子項 **118/190 → 122/190**（`/tmp/buninu-parser-form-official-{before,after-v1}.json`）。table_2 修前後都失敗但首個斷言不同：table 內 script 被 foster-parenting 提前 return，腳本文字遺失且未執行；手動移除 form 與 incremental 回歸正常，這個既有 parser 缺口另拆修復。
 - 其餘 template scope、input clone 狀態的官方失敗保留；尚未完成全部 FACE／HTML parser 相容性，也未把四頁直接加進尚未重新去重稽核的整體收益。
+
+### 第三次提交後的原生完整驗證（2026-12-04，a711622）
+
+- 固定實體副本 `.wpt-parser-full-a711622`，Termux 原生 Android Bun 1.4.6 `eaeb8564c`、4 workers：**3061 pass／39 skip／2 fail，3102 tests／540 files，399.73 秒**。`../wpt-run/parser-full-a711622/full.log` 與 `state.json` 保留原始結果。首次啟動與副本複製尾段重疊，已中止並保留 interrupted-snapshot-race 記錄；逐檔比對 2538 個 tracked files 完全一致且非 hardlink 後，才啟動此完整輪次。
+- 唯二失敗是 host／SES 共用的 computed-style-connectivity 舊斷言：要求連接前後全部 Object.keys 相同，以及新增 custom property 後全部 item 名稱不變。這與本批 live numeric indexes／custom enumeration 的正確行為衝突，不是時限或競爭問題。
+- fixture 保留具名 accessor 集合及標準屬性名稱穩定的斷言，另明確檢查連接時出現數字索引、custom 名稱會增加，detach 後索引消失。對照 Chromium CSSComputedStyleDeclaration::length/item 的行為；正式實作未改，也未放寬 style 值、detach、reattach 或零 layout 斷言。
+- 僅此 fixture 調整的固定 worktree `.wpt-connectivity-a711622`，同一原生 Termux 執行 connectivity／indexes／lazy accessor **11/11、37 斷言，2.64 秒**（`connectivity-after.log`、`connectivity.state.json`）。兩項原失敗都通過，完整輪次仍記為原始 2 fail，不冒稱重新全跑成功。
