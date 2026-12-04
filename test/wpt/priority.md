@@ -40,7 +40,7 @@
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready 已補；其他字型 metrics、descriptor／Worker 與動畫待完成 |
-| 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
+| 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
 第一批建議依序做 **1 → 2 → 3**，分別重跑對應 WPT，記錄實際新增通過數。
@@ -938,3 +938,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - live traversal、全 layout prepare、函式原型各自做單項回退負控制，分別出現 3／1／1 失敗；這些是明確 counterfactual，不是逐 byte 還原第一草稿。函式原型回退仍被 SES 擋住 host Function，失敗為 realm identity，沒有宣稱發現可利用逃逸。`/tmp/font-loading-negative-controls.json`。
 - 合併正式 `e7d9506` 後，原生 Termux 五個測試檔 **33/33、267 斷言**，包含新 API/renderer、registered serialization、font metrics 與 cycles。只補跑先前兩個未通過的 lh-unit-003／rlh-invalidation 官方頁，現在 **2/2 全過**；既有 unit-cycles 27/27 證據保留，不重跑已成功頁。`../wpt-run/font-merged-e7d9506/state.json`、各檔 `.log`、`results.json`。
 - 仍缺 CSSRule 與 FontFace descriptor 的完整雙向同步及 stylesheet 重寫後身份、完整 metrics overrides／variation／sizeAdjust／oblique angles、Worker FontFaceSource、inactive document 的 CSS 收集與其餘 IDL；CSP font-src 仍是既有政策缺口。本批不宣稱全部 Font Loading 規範完成，也未重新加總去重後的全局 WPT 收益或量測整體啟動效能。
+
+### XPath callback 的建立 realm 與錯誤回報（2026-12-04）
+
+- 新增私有弱引用來源紀錄，SES 的 Proxy／Proxy.revocable 與 Function constructor 所建 callback 保留建立 realm；XPath callback 缺少 callable、revoked Proxy 與字串轉換的實作錯誤在 callback realm 建立及回報。作者 getter／callback／轉換主動丟出的原例外保持身份，外層 Proxy 自行處理 revoked target 的 trap 仍正常。
+- Proxy 保留原生 constructor／revocable／revoke 形狀、名稱、長度與 prototype，runtime revoker 也標記 native toString。沒有替換共享 Object intrinsic，避免 Object.prototype.constructor 與 alias 身份退步；未登記的普通 object／literal／function 仍回退 API realm，不能把來源不明猜成已完成。
+- 固定副本 `.xpath-callback-impl-20261204`：renderer 最初 **1/3 → 3/3**；相關 **41/41、312 斷言**，builtins **7/7、12 斷言**。追加 revoker source 回歸修前 **0/1 → 1/1**，最終 focused **9/9、50 斷言**。`/tmp/xpath-callback-{before,final,related,builtins}.log`、`-revoker-{before,final}.log`。
+- 官方最後跨 realm 頁 **0/5 → 2/5 子項**，未新增整頁通過；普通 resolver **10/10**、轉換 **6/6** 保持通過。三個普通 object 來源案例仍失敗，未跳過。`/tmp/xpath-callback-official-{before,after,normal,conversion}.json`。
+- 與 `dc3c726` FontFace 合併後，原生 Termux 三個獨立測試程序 **14/14、61 斷言**，包括 callback 單元、真正 SES XPath 頁面及 FontFace renderer。`../wpt-run/callback-merged-dc3c726/state.json` 與各檔 log；先前 patch 未套成功的啟動保留為 `unapplied-*`，不計作驗證。
+- 沒有增加一般 member get/set 的成本；普通 Proxy 每次建立新增一筆 WeakMap 來源登記。PRoot 微測中位 **60.41ns → 239.18ns／次**（約 +179ns），這是已知局部成本，不宣稱加速或原生整頁無退步；`/tmp/xpath-callback-proxy-bench.json`。非 revocable Proxy 不分配撤銷 state。
