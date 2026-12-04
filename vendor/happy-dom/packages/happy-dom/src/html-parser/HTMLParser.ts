@@ -327,7 +327,7 @@ export default class HTMLParser {
 						if (this.nextElement) {
 							const attributeString = html.substring(
 								this.startTagIndex,
-								match[2] ? markupRegExp.lastIndex - 1 : match.index
+								match[2] ? markupRegExp.lastIndex - 1 : match.index + (match[7] ? 1 : 0)
 							);
 							const isSelfClosed = !!match[7];
 
@@ -482,6 +482,11 @@ export default class HTMLParser {
 					attributeMatch[9]
 				) {
 					// Valid attribute name and value.
+					// A slash immediately before '>' still belongs to an unquoted
+					// value. Only a slash outside that value self-closes foreign tags.
+					if (isSelfClosed && attributeMatch[1] && attributeRegexp.lastIndex === attributeString.length) {
+						isSelfClosed = false;
+					}
 					const name =
 						(attributeMatch[1] || attributeMatch[3] || attributeMatch[6] || attributeMatch[9] || '').replace(/\0/g, '\uFFFD');
 					const rawValue = attributeMatch[2] || attributeMatch[4] || attributeMatch[7] || '';

@@ -1419,3 +1419,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - roundRect 與 DOMMatrix／DOMMatrixReadOnly 的 sequence 轉換錯誤改為直接傳遞，不讀取 iterator.return。作者 getter／數值轉換失敗時，generator 保持暫停並可繼續；正常完成與 next 失敗亦不額外關閉。對照本機 Chromium BSD `native_value_traits_impl.h:858–887` 及 `script_iterator.cc:473–480`，同時修正兩個先前誤要求 IteratorClose 的測試，記錄修正斷言的原因。
 - 固定765df32控制組重現新增unit中的3個失敗及真頁面失敗；原生候選新增4 unit＋1 page與相鄰36項，合計 **41/41、346斷言**。頁面覆蓋 Canvas、OffscreenCanvas、Path2D 及兩種 DOMMatrix 共10組邊界情境。官方三頁前後不變：DOMMatrix **130/138**，element／offscreen roundRect badinput 各 **1/1**；沒有既有pass退步，**新增整頁0**，不增加全局通過率。
 - 正式六個source/test檔逐byte等於凍結候選；`../wpt-run/sequence-iterator-close-20261204/runs/native-sequence-close-v1/` 保存前後原始結果與 hashes。本批只移除錯誤的失敗路徑副作用，未做benchmark，不宣稱加速。Canvas完整dash、Array prototype跨realm橋接及DOMMatrix其餘八個官方失敗仍未完成。
+
+
+### HTML 未加引號的屬性尾端斜線（2026-12-04）
+
+- 表單base-target回歸測試發現既有tokenizer將 `<base href=/assets/>` 的最後斜線切掉，錯誤存成 `/assets`，相對action因此解析成 `/submit`。保留原fixture，修正HTML解析器：`/>`候選先把斜線留在attribute token；若未引號值完整吃到該字元，便不是self-close。引號／ASCII空白外的斜線仍保留foreign-content自閉合語意，重複屬性被忽略也不改token判定。一般`>`路徑未新增額外掃描。
+- 修前4個新unit中3項失敗、1項正控制通過，真頁面1項失敗；修後unit4＋page1及原base-target7全部通過。加上8個相鄰檔共 **53/53、626斷言**；涵蓋SVG／MathML、innerHTML、DOMParser及XML正控制。三頁官方前後均pass、共5子項不變，**新增整頁0**。
+- `../wpt-run/html-unquoted-slash-20261204/runs/native-unquoted-slash-v1/`保存原生before／after與來源hash。候選也含獨立base-target修正，兩批分開提交；parser三檔逐byte使用已測版本。未做解析速度benchmark，不宣稱加速。原base-target v1的兩個失敗日誌仍保留，未用修改引號或放寬網址斷言消除失敗。
