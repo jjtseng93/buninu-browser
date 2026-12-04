@@ -894,3 +894,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定實體 worktree `.wpt-image-full-20261204`，複製完成後才從 Termux 原生 Android Bun 啟動四 workers。**3086 pass／39 skip／2 fail，3127 tests／543 files，374.62 秒**；`../wpt-run/image-full-330b44c/full.log`、`state.json`。
 - 兩項單獨重跑都仍失敗（`retry.json`），不歸因於平行競爭。sizing 測試沿用「1lh 不支援」的舊斷言，已移入 ex/lh/rlh 正向支援檢查；同原生環境定點修前 **0/1 → 1/1、1332 斷言**（`fixed-sizing.log`），沒有改變 sizing production 行為。
 - audio GC 案例仍在追查：診斷確認 sources/tails 集合已清空，未連接與未播放物件可回收，但實際播放後 filter/gain 仍被保留。尚未證明根因，不放寬斷言或把該項改記通過。原始完整結果保留 2 fail。
+
+### 表格內 raw-text／template 解析（2026-12-04）
+
+- HTML table/tbody/thead/tfoot/tr 的 script、style 與 template 使用既有 raw-text／template 路徑，不走會提早 return 的一般 foster-parenting 分支；colgroup 保留 template，但遇 script/style 先結束 colgroup 再於 table 處理。限制為 HTML namespace，SVG 不受影響。
+- 實際頁面確認 scripts 依序且只執行一次、樣式生效；template 內 inline/external scripts 既不執行也不下載。表格腳本移除 form 後，後續 controls 不再錯認該 form。未放寬 inert parser 的執行權限。
+- `.wpt-table-330b44c` 最終新測試 **8/8** 通過（`/tmp/parser-next-local-after.log` 中的兩個 table 檔；同輪另一個 input clone failure 另批修正）。原始修前 1/8、修後 7/8 的 log 保留：`/tmp/parser-table-before-330b44c.log`、`-after-330b44c.log`。
+- 原 negative-control 另發現既存 scope 缺口：外層 div 包 table，而 table 內被搬出的 div 的 end tag 會錯關外層 div，遺失後續 row。此錯誤修前後都存在，最終 control 改成 table 直接在 body，驗證本批不影響一般 foster parenting；原問題仍待修，詳 `/tmp/parser-table-existing-scope-gap.txt`，未把它算已完成。
+- 官方五頁 **3/5 → 4/5 整頁通過，14/21 → 16/21 子項**，無既有 pass 倒退；表格 form 移除案例已全過。template clearing-stack 頁仍 1/6，屬其他 scope 邊界。完整 before/after 與逐項差異在 `/tmp/parser-next-official-{before,after,delta}.json`（另外包含下一批 input clone 頁，不能混計本批收益）。

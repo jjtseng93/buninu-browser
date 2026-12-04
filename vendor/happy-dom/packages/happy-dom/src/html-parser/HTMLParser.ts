@@ -561,6 +561,14 @@ export default class HTMLParser {
 
 			previousCurrentNode = this.currentNode;
 
+			// Table insertion modes process script/style as in-head and template
+			// with its own contents. Foster parenting them would bypass raw-text
+			// parsing or detach the template from the table's insertion context.
+			if (config && parentConfig &&
+				((parentConfig.moveForbiddenDescendant &&
+					(lowerTagName === 'script' || lowerTagName === 'style' || lowerTagName === 'template')) ||
+					(parentLowerTagName === 'colgroup' && lowerTagName === 'template'))) break;
+
 			// Some elements are not allowed to be nested (e.g. "<a><a></a></a>" is not allowed.).
 			// Therefore we need to auto-close tags with the same name matching the config, so that it become valid (e.g. "<a></a><a></a>").
 			if (
