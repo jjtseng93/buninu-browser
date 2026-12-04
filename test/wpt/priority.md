@@ -1541,3 +1541,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方原始static reftest 001/002/003/004/007以本機來源繪圖、與各自reference的PNG逐byte比較，由 **0/5→5/5**，不是放寬像素容差。五頁testharness選測逐子項比對無pass→fail，整頁通過仍3/5；不把reftest的新增5頁計入原39877個testharness分母。
 - ordinary sampler效能守門發現同程序第二組偏慢：交換新舊import／fixture順序後opacity與transform仍是第二組較慢，不能用第一方向宣稱production退步。正反方向等權幾何比率：opacity wall−4.23%／CPU−7.23%、numeric +1.57%／−1.11%、transform +1.04%／−0.18%、insets +0.37%／−1.79%。短empty樣本仍有偏差，另以每樣本200萬次、warmup200萬次正反測量，wall約+0.14%、CPU約+0.74%；全部輸出指紋一致。這些是微型量測及順序偏差診斷，未見穩定一般取樣退步，不宣稱整頁加速或統計等價。
 - 功能／raw來源hash在 `../wpt-run/css-matrix-computed-v2-20261205/runs/native-first/`；v1失敗及所有正反方向bench保留於 `../wpt-run/css-matrix-computed-20261205/`，含`benchmark-summary.json`。項目3與5仍未完成。
+
+### 繼承來源的iframe建立Dedicated Worker（2026-12-05）
+
+- 驗證Worker關閉時發現既有constructor以`new URL(document.URL).origin`判斷來源，使about:blank／srcdoc錯成null而拒絕父來源腳本。改在constructor取一次既有可信`documentOrigin()`，初始URL、redirect最終URL及worker儲存來源共用同一snapshot；data worker仍為opaque，sandbox不會因父文件來源取得權限。沒有變動一般事件、style或layout路徑。
+- 原生before probe確認blank／srcdoc錯誤拋SecurityError，同時opaque／cross-origin拒絕控制成立；after涵蓋blank/srcdoc直接載入與同源redirect、opaque sandbox拒絕且不fetch、跨源constructor／redirect拒絕、data worker不能存IDB。新增4項＋相鄰25項 **29/29、104斷言**。
+- 五頁官方Window／Worker Blob及XHR控制均harness完成、各1/1成功。runner最後因close-worker-with-xhr-in-progress的networkErrors而停；逐項查原測試在100ms後主動terminate，唯一錯誤正是其trickle圖片XHR的AbortError，屬預期取消。保留runner原failed狀態與raw，另外記錄人工分類，不將網路錯誤欄全數忽略，也不為此重跑已成功案例。
+- 證據：`../wpt-run/worker-inherited-origin-20261205/runs/native-first/`。Worker出站訊息清理與SharedWorker／ServiceWorker仍另批處理。
