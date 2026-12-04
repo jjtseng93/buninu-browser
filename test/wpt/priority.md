@@ -1733,3 +1733,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生修前新測試0/5，修後含相鄰 **31/31、966斷言**；正式位置再驗證8/8、695斷言。官方validation14/14、ARIA49/49維持，focused IDL **23/26→25/26**，新增2子項、無原有成功倒退；不計新增整頁，也不當作原始broad IDL結案。
 - 剩餘setlike測試期待 keys.name 為 keys，但[現行Web IDL §3.7.12.4](https://webidl.spec.whatwg.org/#es-setlike-keys)要求 keys 與 values 是同一函式，故保留規範行為。桌面 `/usr/local/bin/chromium-headless-shell` Chrome156實測 keys 不等於 values、keys.name 為 keys；同一官方頁亦25/26，但失敗的是setValidity.length。兩邊失敗不同，不能宣稱Chrome也在keys失敗；HTML現行IDL的flags已是optional。
 - 原始兩輪focused IDL失敗觸發停止政策，raw failed狀態保留；來源已還原核對，再套用已測4檔。證據在 `../wpt-run/element-internals-idl-boundary-v3-20261205/` 與 `../wpt-run/element-internals-idl-chromium-20261205/`，含規範對照；項目7仍26/30頁分批成功證據。
+
+### Window／Worker structuredClone 傳遞 options（2026-12-05）
+
+- 兩個入口原本只傳value，忽略第二參數，使transfer清單與其getter從未執行；現將optional options傳給啟動前捕獲的Bun內建structuredClone，仍經原有接收realm資料曝露，function.length維持1。沒有加catch重新包裝作者錯誤，也未引入另一套clone walker。
+- 本機Window／Worker修前真probe確認buffer仍4bytes、未引用transfer仍3bytes、transfer getter未執行且重複／非法transfer被忽略；修後驗證分離、共享backing／view identity、轉移時資料getter順序、失敗不分離、options／iterator／data getter原樣拋出falsey值。新增2項與相鄰13項合計 **15/15、95斷言**。證據 `../wpt-run/structured-clone-options-20261205/runs/`。
+- 這是IndexedDB late-detach案例暴露的通用前置缺口；原生codec單測本來就有執行真正transfer，但頁面包裝沒有。另保留診斷：Window的非法primitive transfer所拋TypeError原型仍屬宿主，Worker正確；既有一般clone的特殊平台物件／MessagePort完整支援也不在此兩行修改中，不宣稱整個structuredClone結案。本次沒有執行官方整頁，故不增加WPT整頁統計。
