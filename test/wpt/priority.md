@@ -947,3 +947,17 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方最後跨 realm 頁 **0/5 → 2/5 子項**，未新增整頁通過；普通 resolver **10/10**、轉換 **6/6** 保持通過。三個普通 object 來源案例仍失敗，未跳過。`/tmp/xpath-callback-official-{before,after,normal,conversion}.json`。
 - 與 `dc3c726` FontFace 合併後，原生 Termux 三個獨立測試程序 **14/14、61 斷言**，包括 callback 單元、真正 SES XPath 頁面及 FontFace renderer。`../wpt-run/callback-merged-dc3c726/state.json` 與各檔 log；先前 patch 未套成功的啟動保留為 `unapplied-*`，不計作驗證。
 - 沒有增加一般 member get/set 的成本；普通 Proxy 每次建立新增一筆 WeakMap 來源登記。PRoot 微測中位 **60.41ns → 239.18ns／次**（約 +179ns），這是已知局部成本，不宣稱加速或原生整頁無退步；`/tmp/xpath-callback-proxy-bench.json`。非 revocable Proxy 不分配撤銷 state。
+
+### 三次提交後原生完整驗證（2026-12-04，7a2ff5a）
+
+- 固定實體 worktree `.wpt-callback-full-20261204`，原生 Termux Android Bun 1.4.6 `eaeb8564c`，四 workers：**3138 pass／39 skip／1 fail，3178 tests／553 files，118540 斷言，390.94 秒**。`../wpt-run/callback-full-7a2ff5a/full.log`、`state.json`；不是全綠。
+- 唯一失敗為既有 `unreferenced finished filter graphs are collected after their real tails decay`，同固定副本／預設 JIT 單跑仍 **0/1**（`retry-audio.log`、`retry-audio.json`）。前節已有相同症狀及 JITWorkList heap root 證據；本批沒有修改音訊程式／放寬 GC 斷言，也不以間歇性為由改記成功。後續仍需處理 runtime 持有與非同步 GC 驗證界線。
+- 最初完整啟動意外繼承原生互動 shell 的診斷值 `BUN_JSC_useJIT=0`，Bun FFI／sandbox 出現初始化失敗；確認子程序環境後中止，保存 `jitless-aborted-state.json`／`jitless-aborted-full.log`，不算正式驗證。清除 shell 變數並讓 runner 顯式排除此值後，才取得上方結果；state 同時記錄測試環境。
+
+### 已完成音訊尾音 GC 修正（2026-12-04）
+
+- 音訊圖的 sources／tails 已清空仍不能回收，heap snapshot 將 filter 直接指向 JITWorkList；舊 pull 內的 source-completion closure 也會使 node 成為 captured lexical binding。對照目前 Bun 使用的 WebKit：非同步編譯的 plan 可在下一次 tier-up 發布前保留 OSR live values；空 timer／Bun.gc(true) 不保證發布它。這不是同一 job 的 WeakRef keep-alive，亦非以延長 GC timeout 解決。
+- source completion 改為 scope helper，保持 ended → sources.delete → disconnect → notify 順序。biquad、混音相加及增益相乘的熱樣本迴圈拆成只接收數值／typed arrays／獨立 DSP state 的 helper，避免把 AudioNode、graph iterator 或 context 帶進這些熱迴圈；不新增 copy、不關閉 JIT、不刻意暖機、不斷開合法的靜默連線。
+- 新 child fixture 在 context 仍 running、IIR 真實尾音衰減後完全停止拉取，只跨四個 timer/GC 再觀察 source/filter/gain。原版本 **0/1 → 修後 1/1**；舊版留下 filter/gain，修後全部回收。原有尾音 GC 測試沒有改 assertion／等待時間；只抽 biquad 還不足，新隔離 probe 曾抓出混音／gain 迴圈的殘留，失敗紀錄保留。
+- Termux 原生 Bun 1.4.6 eaeb8564c，預設 JIT，最終與合併後驗證均 **27/27、10502 斷言**：idle 1、原音訊 24、真實 SES／host renderer 2。`../wpt-run/audio-gc-fix-7a2ff5a/{final,merged}-validation.json` 與對應 fresh log；原完整輪次仍保留 3138/39/1，不冒稱重跑全綠。
+- 六個交錯獨立程序的持續播放微測（每聲道暖機4096／測16384 quanta）中位：mono 耗時 **217.80→191.55ms**、CPU **316.96→260.87ms**；stereo 耗時 **342.69→279.59ms**、CPU **420.58→389.08ms**。每組最終 PCM packet 指紋相同，既有 PCM／重接／automation／stereo／尾音測試也通過。這不是整頁效能保證；較短的256/2048 quanta測量，stereo CPU曾 **63.95→76.01ms**，因此不宣稱所有冷啟動情境都加速。兩份原始結果為 `bench-results.json`、`bench-sustained-results.json`。
