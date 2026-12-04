@@ -1661,3 +1661,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生 **5 tests／23斷言通過**，包含逐事件isTrusted、文字輸入、preventDefault、modifier／repeat與拒絕時無部分副作用。v1測試 fixture 把原生 fetch 的bytes本文直接交JSON.parse而失敗，v2改成與runner相同的文字解碼，原v1紀錄保留；沒有為fixture更改production。
 - 原始 disabled-keyboard 官方頁由26/30且有unsupported，變為 **29/30、harness成功、無network／infrastructure錯誤**。3項trusted事件全部成功；剩一項 untrusted shadow事件以 `{bubbles:true}` 建立卻期待穿越shadow，未設定composed。以 `/usr/local/bin/chromium-headless-shell`（Chrome156.0.8078.79）跑同一完整官方頁與鍵盤橋接，亦 **29/30且同一斷言失敗**。保留WPT失敗，不改預設composed迎合它，也不當作第26個整頁成功。
 - 證據在 `../wpt-run/wpt-keyboard-actions-v2-20261205/native-first/` 及 `chromium-result.json`。主工作樹採用已測試的3份source；此批純測試基礎設施，不增加普通瀏覽的runtime成本。
+
+### 三次提交後完整驗證：焦點、selector參數與WPT鍵盤橋接（2026-12-05）
+
+- 固定9a59f45的2749檔獨立副本逐byte／mode核對、全部regular files nlink=1；原生Termux執行 `bun test --parallel=4`：**3727 pass／39 skip／1 fail，129812斷言，3767 tests／673 files，288.60秒**。來源前後驗證一致；不能當作全綠。唯一失敗為 `audio-idle-gc`，running context中source已回收，但filter／gain當次GC尚未回收。
+- 同一固定來源、同一native Bun另外8個fresh test processes單獨重跑該檔全部成功，沒有重試至過才丟掉失敗。音訊實作與上次green版本相同，靜態檢查未找到新增長期引用；四次GC不保證JSC暫時根已清除，仍將本輪失敗保留為GC時機待追蹤，未為此改production或弱化斷言。
+- 完整原始結果在 `../wpt-run/focus-keyboard-full-20261205/`，單獨重跑在 `../wpt-run/audio-gc-recheck-9a59f45-20261205/`。為避免inode耗盡，上一個已結束且clean的directionality full副本已封存到其artifact的 `source-snapshot.tar`，逐檔內容／mode／symlink驗證後才釋放原副本inode；原始測試log與manifest完整保留。
+
+### MessagePort 與 ArrayBuffer 混合傳送的失敗原子性（2026-12-05）
+
+- 訊息 getter 可重入並移走外層 transfer list 的 port；原先外層雖拋 DataCloneError，buffer 卻已被 detach。僅在 port／native transferable 混合路徑使用私有 envelope 的最後 getter 驗證 port 所有權，讓 native structuredClone 在最終 detach 前拒絕失效清單。正常成功仍保留稍後 getter 寫入的 bytes、cycles 及 view alias，不以提前複製 buffer 代替 native transfer。
+- 原生 Window／Worker before 均實際觀察到錯誤後 buffer 長度0；候選新增與相鄰共 **29 tests／99斷言通過**。正式路徑的新增6個unit＋1個真頁面再次 **7/7、31斷言通過**，來源前後hash一致。證據在 `../wpt-run/message-port-transfer-atomicity-v2-20261205/` 與 `../wpt-run/message-port-transfer-atomicity-shipping-20261205/`。
+- 8個交錯process的混合傳送中位數每1000次由2.0248變為2.5920ms（約+28%，每次+0.567微秒）；buffer-only總和−5.60%、中位+1.23%，沒有一致退步。CPU取樣受GC影響，不宣稱加速；這是必要的失敗語意修正，普通無混合transfer路徑保持不變。完整raw與summary保留於 `../wpt-run/message-port-transfer-atomicity-bench-20261205/runs/native-first/`。
