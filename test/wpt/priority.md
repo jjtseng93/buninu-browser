@@ -724,3 +724,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - FACE 表單整合、完整 AX 與剩餘 custom-element registry 行為尚未完成，不將優先項目 7 標為完成。
 - 前一份完整測試 `.wpt-htmlconstructor-full-2315` 結束：2916 pass / 39 skip / 13 fail，720.69 秒；失敗正在同一副本單獨重跑 `/tmp/wpt-htmlconstructor-retry-results.json`，尚未認定平行失敗根因。
 - 固定暫存區副本 `.wpt-element-internals-20261204`：Internals／states、constructors、declarative shadow、selector traits/tokenizer、shadow styles、node move 共 **52/52 測試、507 斷言**通過。前輪完整測試 13 個失敗在原固定副本逐項重跑均通過，每個日誌確認實際 1 pass；保留原平行 fail 結果，不宣稱已確認競爭根因。
+
+### Typed OM calculation 字串化與矩陣參數（2026-12-04）
+
+- transform 內的 CSSMath 轉成 CSS calculation tree 後，使用 canonical 單位、穩定運算元排序與同類運算展平；直接 CSSMath.toString() 仍保留原本結構，原值與 values 的順序不修改。純 CSSUnitValue 保留快速路徑，不增加普通 restyle 工作。
+- DOMMatrix scale/scaleSelf 省略 y 時重用已轉換的 x，作者 valueOf 只呼叫一次；修正前 a=1/d=2、修正後與桌面 Chromium 的 a=d=1 一致。
+- 新增本機回歸及既有相關測試 19/19、260 斷言通過。官方 transform serialization 22/22 子測試（前為21/22），直接 math serialization 25/25；`/tmp/typed-math-transform-after.json`、`/tmp/typed-math-direct-after.json`、桌面對照 `/tmp/typed-math-reference.out`。
+- Typed OM iterator 的頁面 Array/prototype 與 readonly 隱式例外 realm 尚待補齊，未把完整 Typed OM 標記完成。
+- 固定暫存區副本 `.wpt-typed-math-20261204` 另含 registered-property Typed OM 回歸：20/20 測試、261 斷言通過，與其他未提交表單／shadow 修改隔離。

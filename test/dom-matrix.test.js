@@ -67,3 +67,21 @@ test('DOMMatrix preserves unrestricted doubles without discarding unaffected coe
   const skew=new DOMMatrix().skewX(value);expect(skew.a).toBe(1);expect(skew.e).toBe(0);expect(Number.isNaN(skew.c)).toBe(true);
  }
 });
+
+test('DOMMatrix scale defaults reuse the converted x value without converting author objects twice',()=>{
+ const {DOMMatrix}=createDOMMatrixInterfaces().interfaces;
+ for(const method of ['scale','scaleSelf']){
+  for(const args of [[],[undefined]]){
+   let calls=0;const x={valueOf(){return ++calls;}};
+   const result=new DOMMatrix()[method](x,...args);
+   expect(calls).toBe(1);expect(result.a).toBe(1);expect(result.d).toBe(1);
+  }
+  const order=[],value=name=>({valueOf(){order.push(name);return 2;}});
+  const result=new DOMMatrix()[method](...['x','y','z','ox','oy','oz'].map(value));
+  expect(order).toEqual(['x','y','z','ox','oy','oz']);expect(result.a).toBe(2);expect(result.d).toBe(2);
+  expect(new DOMMatrix()[method](2,null).d).toBe(0);
+  const matrix=new DOMMatrix(),sentinel=new Error('author');
+  expect(()=>matrix[method](2,{valueOf(){throw sentinel;}})).toThrow(sentinel);
+  expect(matrix.isIdentity).toBe(true);
+ }
+});
