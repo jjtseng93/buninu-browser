@@ -1424,6 +1424,10 @@ export default class HTMLInputElement extends HTMLElement {
 	public override [PropertySymbol.cloneNode](deep = false): HTMLInputElement {
 		const clone = <HTMLInputElement>super[PropertySymbol.cloneNode](deep);
 		clone[PropertySymbol.value] = this[PropertySymbol.value];
+		// Preserve null (pristine) separately from dirty true/false, without
+		// invoking the checked setter and changing either radio group.
+		clone[PropertySymbol.checked] = this[PropertySymbol.checked];
+		clone[PropertySymbol.indeterminate] = this[PropertySymbol.indeterminate];
 		clone[PropertySymbol.height] = this[PropertySymbol.height];
 		clone[PropertySymbol.width] = this[PropertySymbol.width];
 		clone[PropertySymbol.files] = <FileList>this[PropertySymbol.files].slice();

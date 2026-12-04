@@ -902,3 +902,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - `.wpt-table-330b44c` 最終新測試 **8/8** 通過（`/tmp/parser-next-local-after.log` 中的兩個 table 檔；同輪另一個 input clone failure 另批修正）。原始修前 1/8、修後 7/8 的 log 保留：`/tmp/parser-table-before-330b44c.log`、`-after-330b44c.log`。
 - 原 negative-control 另發現既存 scope 缺口：外層 div 包 table，而 table 內被搬出的 div 的 end tag 會錯關外層 div，遺失後續 row。此錯誤修前後都存在，最終 control 改成 table 直接在 body，驗證本批不影響一般 foster parenting；原問題仍待修，詳 `/tmp/parser-table-existing-scope-gap.txt`，未把它算已完成。
 - 官方五頁 **3/5 → 4/5 整頁通過，14/21 → 16/21 子項**，無既有 pass 倒退；表格 form 移除案例已全過。template clearing-stack 頁仍 1/6，屬其他 scope 邊界。完整 before/after 與逐項差異在 `/tmp/parser-next-official-{before,after,delta}.json`（另外包含下一批 input clone 頁，不能混計本批收益）。
+
+### input clone 的 checkedness 與 indeterminate（2026-12-04）
+
+- 原生 clone 步驟複製 checked slot 與 indeterminate，保留 null（未修改）和 dirty true/false 的區別；不呼叫 setter，避免複製時影響來源 radio group。radio adapter 另複製其獨立 dirty WeakSet 狀態，不能只憑非 null slot 推斷曾被作者修改。
+- 本機三項新回歸修前 **0/3**；只補 slot 時為 2/3，指出 radio adapter 遺漏；補齊後新測試加既有 element clone／radio group／form reset 共 **18/18、287 斷言**。涵蓋全部 input types、屬性後續變更、獨立來源與 clone、深複製及 form reset。`/tmp/input-clone-before-330b44c.log`、`/tmp/parser-next-local-after.log`、`/tmp/input-clone-after-330b44c.log`。
+- 官方 cloning-steps.html **2/68 → 68/68 整頁通過**，沒有修改官方案例；`/tmp/parser-next-official-delta.json`。其他五個表格頁的收益在前節分開記錄。
