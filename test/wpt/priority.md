@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製已補；Path2D hit-test／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、setKeyframes、字型 metrics、descriptor／Worker 待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -1110,3 +1110,19 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生 Termux Bun 1.4.6 eaeb8564c，修前真 RendererHost 確認 Path2D 不存在，修後 SVG 圖形像素正確。新增23項與相鄰90項合計 **113/113、51830斷言**。四頁官方 element／offscreen 的 fill／clip evenodd **0/4 → 4/4**；合併6aeaf0e後新23項及四頁再次通過。證據 `../wpt-run/path2d-core-20261204/runs/native-path2d-v1{,-extra}/`、`merged/runs/native-merged/`，來源與測試雜湊皆保存。
 - 普通 fillRect／current-path fill／fill-rule 混合微測沒有建立 Path2D，原生 AB/BA 四個獨立程序像素指紋一致。暖態每批中位 wall **304.952→299.444ms**、CPU **302.738→297.073ms**；全部暖態總 wall **−0.84%**、CPU **−0.75%**。包含冷批／暖機總 CPU **+0.54%**，未見一致退步，不把小幅波動稱為整頁加速。原始樣本與 `summary.json` 保留。
 - 尚缺 Path2D hit-test overload、非法 SVG 的有效前綴恢復及其餘 Canvas IDL；Worker OffscreenCanvas context 原有借用 parent realm 的問題也未混稱修好。這四頁新增約固定清單的 **0.010百分點**，不是全局去重重跑統計。
+
+### 三次提交後原生完整驗證（2026-12-04，bafa431）
+
+- 包含 Typed OM mutator 品牌（e9c17d5）、DOMMatrix 品牌／重入（6aeaf0e）、Path2D 核心（bafa431）。固定實體 worktree `.wpt-matrix-typed-path-full-20261204` 的2592個 tracked files逐檔一致且 nlink=1，沒有hardlink；原生 Android Bun 1.4.6 eaeb8564c，四workers、預設JIT、BUNINU_IDLE_PRIORITY=1。
+- 原始完整結果 **3283 pass／42 skip／1 fail，3326 tests／576 files，119665斷言，402.92秒**。`../wpt-run/matrix-typed-path-full-20261204/{snapshot,source-hashes,state}.json` 與 `full.log` 保留，沒有改記全綠。
+- 唯一失敗是既有 headless-shell 的 dynamic data-image 截圖：頁面10ms timer換src，測試固定睡150ms後拍到不同像素。同immutable snapshot、相同環境單跑未改測試 **1/1、48斷言**（2.14秒）；獨立事件診斷的首次截圖也已正確（timer約34ms、load約57ms），尚未重現原輪的具體停留階段。不能只憑單跑通過排除真錯誤。
+- 靜態流程確認換src還需資源IPC、解碼與下一幀，獨立compositor截圖不等待之後的timer更新，150ms不是完成條件。正在補以真實圖片完成狀態同步的測試，不延長任意sleep；此節不把診斷視為已修復。42個skip維持原條件，包含三個缺少PulseAudio服務的輸出整合測試。
+
+### KeyframeEffect 與動態替換 keyframes（2026-12-04）
+
+- Element.animate、KeyframeEffect 建構及 setKeyframes 共用 keyframe 轉換，接受 iterable／property-indexed 輸入，依規範讀取 dictionary 與支援的 enumerable CSS properties，保留 specifiedOffset 與 computedOffset。getKeyframes 回傳 realm-local 新物件；不洩漏內部 Map／engine callback，來源與回傳物件改動不會偷偷改動畫。
+- 完成所有作者 getter／iterator／字串轉換後才原子替換 frames；失敗不回滾作者已成功的重入操作。setKeyframes 保留播放時間及 paused／finished／canceled 狀態，只失效對應元素，不新增完成 timer，也不重啟 canceled 動畫。普通逐幀 sampler 未加新分支。
+- v2 發現每次 CSS manager／token 重建造成 API 準備成本增加，未合併該版本。v3 在作者轉換後重用有數目及字串長度上限的 primitive grammar cache；不快取作者物件或可變結果，linear easing 有直接路徑。另依 Chromium CSSOM 規則省略 border shorthand 的初始分量，全初始 public 字串可空，但 sampler 保留有效輸入；不改一般 CSSOM getter。
+- Termux 原生固定控制六項真頁面負控制 **0/6 → 6/6**；v3 新 parser/engine8＋page6 與相鄰50，共 **64/64、470斷言**。五頁官方子項 **13/180 → 174/180**，增加161；三頁首次全過，setKeyframes **79/80**、at-property-animation **14/19**。正式合併 bafa431 後新14項及五頁結果再次相同。`../wpt-run/keyframe-effects-v3-20261204/runs/native-first/`、`merged/runs/native-merged/` 保存完整證據。
+- API-entry AB/BA 微測仍有明確局部成本：共用 animate/cancel 每次 wall 中位 empty **1.610→2.670µs**、numeric **2.275→3.210µs**、custom **2.461→3.581µs**、mixed **4.116→5.141µs**；CPU 分別 **3.494→7.570、3.581→7.448、3.798→7.571、5.612→8.158µs**（含背景JIT／GC）。新增標準驗證與可觀察 snapshot 有成本，不能稱零退步；改善後較未合併v2的 numeric7.5–12.8µs／mixed20.7–25.1µs 明顯降低，但沒有整頁效能保證。原始所有樣本與 `runs/preparation-summary.json` 保留。
+- 剩餘六個官方失敗是一般 left 動畫插值，以及五項 registered-property transitions；完整 KeyframeEffect timing／target／effect assignment、composition／ownership 仍待補，不把本批寫成 WAAPI 完成。三個新整頁約固定清單 **0.008百分點**，未做全局去重重測。
