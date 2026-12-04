@@ -36,7 +36,7 @@
 | 順序 | 缺口 | 相關未通過數 | 預估提升上限（百分點） | 實作範圍與判斷 | 追蹤狀態 |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
-| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製已補；Path2D hit-test／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
+| 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers、絕對長度 filter／shadow、讀回限制及 Path2D 建構／繪製／hit-test 已補；超大 CTM、完整 dash／SVG 錯誤恢復、CanvasFilter descriptors、相對長度／SVG filter 與其餘 IDL 仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫、finish、共用 effect timing 與 task/rAF 穩定取樣已補；ESM／未包裝非同步與跨文件時間線、composition／transitions、完整 KeyframeEffect timing／ownership、字型 metrics、descriptor／Worker 待完成 |
@@ -1132,3 +1132,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - headless-shell 測試的 fixture 在 timer 換 src 後公開 image.decode() promise，截圖前等待它完成；移除固定150ms sleep，原有像素 hash 斷言不變。這是測試同步修正，沒有更動瀏覽器的圖片排程、解碼或截圖行為。
 - 原生 Termux 的受控本機 gate 實驗，來源未放行時原等待方式 **0 pass／1 fail／1斷言**，實際hash為2144746771946176461，與完整suite失敗相同；放行後等待decode **1 pass／0 fail／3斷言**，hash恢復13180946466078993112。證據 `../wpt-run/dynamic-image-readiness-20261204/native-{old,new}.log`、`runs/*/report.json` 與PNG。
 - 固定bafa431副本套測試修正，以及合併b28e6e0正式樹各 **1/1、49斷言**，耗時約1.86秒與2.72秒；`native-fixed.log`、`native-formal.log`。受控實驗證明固定等待不足，並未重現完整suite當次具體延遲來源，也不把原3283/42/1改記全綠。下次完整suite仍依三個實作commit週期執行。
+
+### Canvas 目前路徑及 Path2D 命中測試（2026-12-04）
+
+- 補齊 isPointInPath／isPointInStroke overload，含預設 fill rule、參數轉換順序、真正 Path2D 品牌、重入及 resize 後的 context。查詢點使用 canvas 座標，以反矩陣映射至路徑空間；不受 clip、alpha 或零尺寸 bitmap 限制。stroke 使用現有線寬、cap、join、miter 與原生 on/off dash，snapshot／outline 在所有出口釋放。
+- 既有 CanvasKit shim 的兩參數 isPointInPath 會拒絕呼叫，Path2D overload 讀取不存在的 copy()。原生真頁面負控制重現，修後新15項＋相鄰113項 **128/128、51897斷言**；10頁 WPT **0/10 → 6/10**，合併5d8465f正式樹新15項與10頁結果再次相同。證據 `../wpt-run/path2d-hit-test-20261204/runs/native-path-hit-v1/`、`merged/runs/native-merged/`。
+- 命中方法在首次取得時單獨快取，不為普通 fillRect/fill/stroke 增加每次呼叫分支。普通 drawing AB/BA 像素一致，暖態 wall 中位304.167→251.363ms、CPU269.926→250.222ms；控制組兩個程序差異很大，不能稱為效能提升，但未見一致退步。保留全部樣本及 benchmark-summary.json，不以刪去較慢樣本作結論。
+- 尚未解決的四頁是 element/offscreen 的超大 CTM basic case，以及 scaled dashes；前者 Number.MAX_VALUE transform 可能超出 CanvasKit float 範圍，不應誤稱一般邊界問題。任意多段 dash、SVG 有效前綴恢復及其餘 Canvas IDL 仍待補。六個新整頁約固定清單 **0.015百分點**，未重算全局去重通過率。
