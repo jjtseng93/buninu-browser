@@ -1739,3 +1739,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 兩個入口原本只傳value，忽略第二參數，使transfer清單與其getter從未執行；現將optional options傳給啟動前捕獲的Bun內建structuredClone，仍經原有接收realm資料曝露，function.length維持1。沒有加catch重新包裝作者錯誤，也未引入另一套clone walker。
 - 本機Window／Worker修前真probe確認buffer仍4bytes、未引用transfer仍3bytes、transfer getter未執行且重複／非法transfer被忽略；修後驗證分離、共享backing／view identity、轉移時資料getter順序、失敗不分離、options／iterator／data getter原樣拋出falsey值。新增2項與相鄰13項合計 **15/15、95斷言**。證據 `../wpt-run/structured-clone-options-20261205/runs/`。
 - 這是IndexedDB late-detach案例暴露的通用前置缺口；原生codec單測本來就有執行真正transfer，但頁面包裝沒有。另保留診斷：Window的非法primitive transfer所拋TypeError原型仍屬宿主，Worker正確；既有一般clone的特殊平台物件／MessagePort完整支援也不在此兩行修改中，不宣稱整個structuredClone結案。本次沒有執行官方整頁，故不增加WPT整頁統計。
+
+### CSS declaration 註解邊界與單次 delimiter 掃描（2026-12-05）
+
+- declaration／keyframe 語法檢查原先把註解裡的括號當成真實分隔符，會丟棄合法 matrix keyframe，也可能把未閉合的 calc 誤判為合法。現在只在遇到註解或可能被註解分隔的 var 名稱時做 token-aware 遮罩，保留字串、跳脫及 unquoted url 的字面 `/*`；註解轉空白，不能拼接兩個 identifier。
+- 普通路徑改為單次 delimiter switch，移除每字元兩次括號 includes 與配對物件建立；沒有額外全字串預掃。冷路徑沿用原 balance 規則，保留深度限制。原生修前新增測試1/4，修後新增與相鄰 **16/16、207斷言**通過，真實暫停動畫的合法 matrix 中點也恢復為 translate 20。沒有執行新的官方整頁範圍，不增加整頁成功數。
+- v1／v4 的普通字串效能退步，因此未採用；全部 raw 保留。v5 相同工作量、8個獨立process交錯ABBA／BAAB，short／functions／variables 的wall中位數分別 **−59.98%／−62.69%／−58.09%**，CPU **−55.81%／−61.62%／−57.42%**，各配對同方向。這是該語法函式的局部成本，不推論整頁加速同樣比例。
+- `../wpt-run/css-declaration-comment-balance-v5-20261205/`保存凍結來源、修前／修後、相鄰與benchmark原始結果；正式只採用一個production檔與四項新測試，未帶入尚未完成的transform-preparation候選。IndexedDB／ARIA實驗仍未提交，不在本批驗證範圍。
