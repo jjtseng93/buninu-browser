@@ -1519,3 +1519,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增Window／Worker各3種本機回歸：舊store刪除＋同名重建後abort、新store刪除＋同名重建後abort、刪除重建正常commit。檢查刪除當下、abort同步返回、事件與重開後的真實資料／schema；修前 **0/6→修後6/6**。連同相鄰共 **37/37、275斷言**，來源hash前後一致。
 - 官方index-metadata-revert Window／Worker **4/6→6/6**；multiple-metadata-revert Window **1/3→3/3**。相同multiple Worker修前harness逾時、修後3/3，原逾時保留，沒有把零斷言當成同根因重現。另6頁相鄰abort-order／large-results／store-metadata全部通過。本批明確斷言修復3整頁，額外Worker逾時轉綠不當作已證明因果的增量。
 - 後續deactivation-timing Window／Worker均4/5，剩「native event兩個listener之間的microtask checkpoint」；這是新定位的通用callback時序缺口，本批未混修。26頁生命週期清單目前只跑到12頁，剩14頁保留未測。證據 `../wpt-run/idb-deleted-store-indexes-20261205/` 與原始baseline `../wpt-run/priority4-idb-lifecycle-20261205/`。
+
+### IndexedDB 升級交易結束後的open request狀態（2026-12-05）
+
+- complete／abort的listener及其microtasks結束後，透過既有task cleanup清除open request的transaction並回到pending，不再等後端最終open回覆才清理。之後success／error仍在原排程送達，恢復done；不改一般交易／CRUD路徑，並釋放transaction對open controller的引用。
+- 六個Window／Worker本機案例涵蓋正常commit、主動abort、未處理request失敗造成abort。第一版修前 **0/6**，均明確在下一task仍讀到舊transaction；最終版加查兩層microtasks、第二listener、pending時result/error限制及最後done。最終新增6＋相鄰31，共 **37/37、275斷言**。
+- 原生官方6頁upgrade lifecycle＋4頁request result/error，共 **10頁、20子項全過**。其中5頁有本輪修前斷言失敗的證據（backend-aborted Window／Worker、committed Window／Worker、user-aborted Window），另user-aborted Worker只有after，不冒稱6頁全有before對照。沒有用暫停後尚未執行的清單補成功數。
+- 對照本機Chromium156的相同fixture：transaction、事件／microtask、pending及error時序一致；Chromium已快取過的result在pending仍可讀，raw保留。此處依其IDBRequest::result中的pending檢查及官方request-result測試保留InvalidStateError，不把CachedAttribute的觀察當成規範要求。未宣稱全部六種操作逐屬性與Chromium相同。
+- `../wpt-run/idb-upgrade-request-lifetime-20261205/`保留初版／v2／final來源hash、全部測試及Chromium結果。額外worker-termination-aborts-upgrade頁harness timeout／0子項，已定位`postMessage(); close()`丟棄已排出的訊息，獨立交由Worker修正；不算本批通過。callback之間checkpoint與versionchange/blocked時序仍待完成。
