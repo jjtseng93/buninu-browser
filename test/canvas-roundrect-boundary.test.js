@@ -52,14 +52,15 @@ test('roundRect rejects malformed iterator protocols with captured interface err
  expect(Object.getPrototypeOf(capture(()=>ctx.roundRect(0,0,10)))).toBe(LocalTypeError.prototype);
 });
 
-test('roundRect closes failed element conversions while preserving original author exceptions',()=>{
+test('roundRect propagates failed element conversions without closing the iterator',()=>{
+ // Web IDL does not perform IteratorClose here; the former close assertion was incorrect.
  for(const target of targets()){
   const sentinel={},events=[];
   const radii={ [Symbol.iterator](){events.push('iterator');return {
    next(){events.push('next');return {done:false,value:{get x(){events.push('x');throw sentinel;}}};},
-   get return(){events.push('return');throw Error('close should not replace conversion error');}
+   get return(){events.push('return');throw Error('return must not be read');}
   };}};
-  expect(capture(()=>target.roundRect(0,0,10,10,radii))).toBe(sentinel);expect(events).toEqual(['iterator','next','x','return']);
+  expect(capture(()=>target.roundRect(0,0,10,10,radii))).toBe(sentinel);expect(events).toEqual(['iterator','next','x']);
   let closed=false;
   const nextFailure={ [Symbol.iterator](){return {next(){throw sentinel;},return(){closed=true;return {};}};}};
   expect(capture(()=>target.roundRect(0,0,10,10,nextFailure))).toBe(sentinel);expect(closed).toBe(false);

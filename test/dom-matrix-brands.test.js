@@ -75,11 +75,12 @@ test('matrix snapshots retain readonly type, unrestricted doubles and dimensiona
  }
 });
 
-test('matrix sequence conversion closes on value conversion failure and preserves author errors',()=>{
+test('matrix sequence conversion preserves author errors without closing the iterator',()=>{
+ // Web IDL does not perform IteratorClose here; the former closed === 1 assertion was incorrect.
  const {DOMMatrix:M}=createDOMMatrixInterfaces().interfaces;
  const sentinel=new Error('author');let closed=0;
  const source={[Symbol.iterator](){return {next(){return {done:false,value:{valueOf(){throw sentinel;}}};},return(){closed++;throw new Error('close');}};}};
- expect(()=>new M(source)).toThrow(sentinel);expect(closed).toBe(1);
+ expect(()=>new M(source)).toThrow(sentinel);expect(closed).toBe(0);
  const values=[1,0,0,1,2,3];let nextReads=0;
  const good={[Symbol.iterator](){let i=0;return {get next(){nextReads++;return ()=>i<values.length?{value:values[i++],done:false}:{done:true};}};}};
  expect(new M(good).toString()).toBe('matrix(1, 0, 0, 1, 2, 3)');expect(nextReads).toBe(1);

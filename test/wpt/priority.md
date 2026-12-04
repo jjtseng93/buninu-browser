@@ -1404,3 +1404,18 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定765df32控制組與A候選原生串行，Bun1.4.6 `eaeb8564c`、SQLite **3.54.1**。新增15個真SQLite＋7個fault lifecycle，以及相鄰39，共 **61/61、387斷言**。外部writer及主writer提交不改舊snapshot，新lease能讀新值；舊lease拒用、identity/schema/version錯誤不自動修補、read-only與scope檢查、回收後無WAL鎖均通過。控制組真開庫證明原本沒有reader factory，兩邊原persisted FIFO正控制均保留。這批只完成底層，**無新增官方WPT整頁主張**。
 - 普通begin／CRUD方法本體不變。同程序雙版本長暖機（每模式每版本100000次）、15組交錯ABBA／BAAB、每樣本5000交易；配對CPU read **−2.05%**、write **+1.25%**，wall **+0.65%／+0.41%**。全部CPU中位µs/transaction **3.8784→3.9043、6.2562→6.1577**；配對比率與全體中位屬不同統計。未見明顯普通交易退步，不聲稱整頁加速。新lease checkout＋snapshot＋count＋commit 絕對中位 **9.113µs CPU／4.368µs wall**，沒有舊API對照，也不是持久化並行整體收益。
 - `../wpt-run/idb-persisted-readers-a-20261204/runs/native-first/` 保留來源hash、runtime source ID、before／after探針、所有測試與benchmark raw samples。正式4個source/test檔使用凍結相同bytes。Stage B仍需接上scope scheduler、實際頁面／Worker／WPT，以及只按scope查store的效能處理；跨browser-process blocked／versionchange協調不由WAL自動提供。
+
+
+### 三次提交後原生完整驗證（2026-12-04，5d17e6a）
+
+- updateTiming、Canvas line dash、持久化 IDB reader 底層三批之後，使用固定 `.wpt-readers-animation-full-20261204` 副本，2680個 tracked files 逐byte相同、regular files nlink=1，前後核對 SHA-256。原生 Android arm64 Bun1.4.6 `eaeb8564c`、預設 JIT、四 workers。
+- **3532 pass／42 skip／1 fail，3575 tests／630 files、126835斷言，297.85秒**。唯一失敗是既有間歇音訊 idle GC：source 已回收，filter／gain 在四個 GC 檢查時仍存在。本次完整結果保留為失敗，未以單獨重跑取代；也未確認屬於本批迴歸。
+- `../wpt-run/readers-animation-full-20261204/` 保存 state、來源 hashes 及完整日誌；相同固定來源在 `../wpt-run/audio-idle-recheck-5d17e6a-20261204/` 另跑30次原始fixture皆通過，20次加入失敗時 heap snapshot 的fixture亦未重現。這只能證明獨立執行未重現，不能宣稱已修復或排除 runtime／負載因素；並行診斷另記錄。
+- 四程序並行診斷第34例重現 filter／gain 未回收，同批其他三例結束後即停止（共36例，35通過、1重現）。離開 WeakRef 觀察job、再一次GC後的heap snapshot已無這些節點；證明該次保留是暫時的，尚未取得保留當下的root，不能據此更改測試期限或歸咎特定來源。
+
+
+### WebIDL sequence 失敗不關閉輸入 iterator（2026-12-04）
+
+- roundRect 與 DOMMatrix／DOMMatrixReadOnly 的 sequence 轉換錯誤改為直接傳遞，不讀取 iterator.return。作者 getter／數值轉換失敗時，generator 保持暫停並可繼續；正常完成與 next 失敗亦不額外關閉。對照本機 Chromium BSD `native_value_traits_impl.h:858–887` 及 `script_iterator.cc:473–480`，同時修正兩個先前誤要求 IteratorClose 的測試，記錄修正斷言的原因。
+- 固定765df32控制組重現新增unit中的3個失敗及真頁面失敗；原生候選新增4 unit＋1 page與相鄰36項，合計 **41/41、346斷言**。頁面覆蓋 Canvas、OffscreenCanvas、Path2D 及兩種 DOMMatrix 共10組邊界情境。官方三頁前後不變：DOMMatrix **130/138**，element／offscreen roundRect badinput 各 **1/1**；沒有既有pass退步，**新增整頁0**，不增加全局通過率。
+- 正式六個source/test檔逐byte等於凍結候選；`../wpt-run/sequence-iterator-close-20261204/runs/native-sequence-close-v1/` 保存前後原始結果與 hashes。本批只移除錯誤的失敗路徑副作用，未做benchmark，不宣稱加速。Canvas完整dash、Array prototype跨realm橋接及DOMMatrix其餘八個官方失敗仍未完成。
