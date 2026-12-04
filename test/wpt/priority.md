@@ -1548,3 +1548,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生before probe確認blank／srcdoc錯誤拋SecurityError，同時opaque／cross-origin拒絕控制成立；after涵蓋blank/srcdoc直接載入與同源redirect、opaque sandbox拒絕且不fetch、跨源constructor／redirect拒絕、data worker不能存IDB。新增4項＋相鄰25項 **29/29、104斷言**。
 - 五頁官方Window／Worker Blob及XHR控制均harness完成、各1/1成功。runner最後因close-worker-with-xhr-in-progress的networkErrors而停；逐項查原測試在100ms後主動terminate，唯一錯誤正是其trickle圖片XHR的AbortError，屬預期取消。保留runner原failed狀態與raw，另外記錄人工分類，不將網路錯誤欄全數忽略，也不為此重跑已成功案例。
 - 證據：`../wpt-run/worker-inherited-origin-20261205/runs/native-first/`。Worker出站訊息清理與SharedWorker／ServiceWorker仍另批處理。
+
+### Worker self.close保留已送出的訊息（2026-12-05）
+
+- 區分Worker自己的關閉與擁有者取消：`self.close()`停止後續Worker task、取消網路／XHR／IDB並清理仍由Worker持有的ports，但已送到擁有者queue的訊息繼續依序派送。`terminate()`及creator iframe移除仍會取消這些訊息。關閉後尚有出站task的Worker保持可被creator清理；已交給listener的port在作者立即再次轉送時不被舊task誤清除。
+- 丟棄的訊息會清理尚在轉移中的port及其排隊的巢狀transfer，不呼叫作者方法；使用迭代走訪避免大量transfer造成參數／遞迴限制。未變更普通layout／style路徑，未宣稱效能加速。
+- 真實before probe以獨立MessagePort見證Worker已執行及task barrier：不close收到兩則、self.close收到零則，並非把timeout當作訊息遺失。原生候選新增與相鄰 **45/45 tests、138斷言**，包含同一task／Promise checkpoint的後續訊息、立即再次轉送、外部terminate、iframe disposal與IDB startup取消。
+- 官方Worker close與IDB termination共5頁／9子項通過，補跑XHR terminate控制1頁／1子項通過。新增的port-termination控制仍harness timeout；固定4553d41舊版同樣timeout／零子項，且原始碼確認MessagePort事件target錯指Worker scope，另批修復，不把這一頁列為成功。原runner failed狀態、所有raw與後續補測分別保留於 `../wpt-run/worker-close-outgoing-20261205/v3/runs/native-first/`、`native-supplement/`，來源hash前後一致。
+- SharedWorker／ServiceWorker、callback之間的microtask checkpoint及其餘IDB生命週期仍待完成；本批為完整測試後第3次提交，接著在固定快照跑專案suite。
