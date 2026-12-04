@@ -1139,3 +1139,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 既有 CanvasKit shim 的兩參數 isPointInPath 會拒絕呼叫，Path2D overload 讀取不存在的 copy()。原生真頁面負控制重現，修後新15項＋相鄰113項 **128/128、51897斷言**；10頁 WPT **0/10 → 6/10**，合併5d8465f正式樹新15項與10頁結果再次相同。證據 `../wpt-run/path2d-hit-test-20261204/runs/native-path-hit-v1/`、`merged/runs/native-merged/`。
 - 命中方法在首次取得時單獨快取，不為普通 fillRect/fill/stroke 增加每次呼叫分支。普通 drawing AB/BA 像素一致，暖態 wall 中位304.167→251.363ms、CPU269.926→250.222ms；控制組兩個程序差異很大，不能稱為效能提升，但未見一致退步。保留全部樣本及 benchmark-summary.json，不以刪去較慢樣本作結論。
 - 尚未解決的四頁是 element/offscreen 的超大 CTM basic case，以及 scaled dashes；前者 Number.MAX_VALUE transform 可能超出 CanvasKit float 範圍，不應誤稱一般邊界問題。任意多段 dash、SVG 有效前綴恢復及其餘 Canvas IDL 仍待補。六個新整頁約固定清單 **0.015百分點**，未重算全局去重通過率。
+
+### DOMMatrix 反矩陣與翻轉（2026-12-04）
+
+- 補 inverse／invertSelf／flipX／flipY，沿用私有係數與跨realm真品牌，不讀可覆寫的public getter。readonly操作產生呼叫所在realm的新mutable matrix；invertSelf只修改真mutable receiver。奇異矩陣全NaN並將is2D設false；成功運算保留原is2D歷史。
+- 2D affine單獨求逆以保留精確結構係數，3D以部分主元消去法處理；避開vendored inverse用 `|| 0` 吞掉NaN的行為。flip與Chromium相同，只反轉對應欄位，不讓其他欄的非有限值污染結果。不改CSS/layout原有矩陣運算熱路徑，不加依賴。
+- 原生固定控制確認四個API缺失、原有算術仍正常；修後新12＋相鄰29項 **41/41、5131斷言**。七頁官方子項 **51/81 → 77/81**，五頁首次全過；餘下四項均是尚未支援的scaleNonUniform。合併a9c4832後新12項及七頁再次相同。證據 `../wpt-run/matrix-inverse-20261204/runs/native-matrix-inverse-v1/`、`merged/runs/native-merged/`。
+- 五個新整頁約固定清單 **0.013百分點**，沒有全局重跑統計。此為KeyframeEffect之後第三個實作commit（另有圖片同步test-only提交），接著執行原生四workers完整suite。
