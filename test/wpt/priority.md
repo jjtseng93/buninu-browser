@@ -1242,3 +1242,13 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原始結果 **3394 pass／42 skip／1 fail，3437 tests／601 files、125303斷言，540.26秒**。音訊測試已通過；唯一失敗為QML parentless測試預期0個tile卻看到1個。完整結果不改記全綠。`../wpt-run/clone-idb-image-full-20261204/`保留來源、環境和單一fd日誌；第一次因snapshot的hardlinks欄位誤用空陣列而被runner拒絕，修正為false後才真正執行，兩份啟動紀錄均保留。
 - 同一固定副本原parentless測試單跑1/1；受控加入650ms觀察延遲後，log明確顯示已到第2階段，舊斷言重現0/1。原fixture的400ms timer自動把tile重新接回，比對第1階段前就可能已跳過該狀態。
 - 改為觀察第1階段及offscreen文字量測後，才由測試觸發重新接回；保留原3個斷言並增加2個階段確認。同樣650ms延遲下 **1/1、5斷言**；不改QML生產排程或可見性，也不靠放寬預期值。`../wpt-run/qml-parentless-handshake-20261204/`保存原測試、前後延遲對照、固定來源hash及正式樹結果。全測仍按三次實作提交週期，不因test-only修正再全跑。
+
+### IndexedDB ImageData 與相容性格式 3（2026-12-04）
+
+- 8-bit ImageData 保存私有尺寸／色彩空間及像素，重複 image、Map key、Set、Error.cause 共享同一還原物件；像素與外部另存的data／buffer獨立。參考Chromium序列化的raw pixel語意，不複製C++實作；在訪問該image時即快照，不受後續getter改值／detach影響，子陣列只複製自身範圍。忽略作者expandos、prototype、tag、public data／length／buffer getter，拒絕detached及Proxy。
+- format-3 envelope只用於真正image，普通值維持format1、geometry-only維持format2。SQLite marker升為3；格式1／2遷移先取得寫入鎖、驗證schema和identity，再原子更新marker，不重寫舊bytes／keys／page版本。所有side tables完整驗證後才hydrate，重複或跨類別target、錯誤尺寸／pixel type均拒絕；host索引只見neutral placeholder。
+- Window使用捕獲factory恢復品牌／pixel prototype。Worker沿用現有與OffscreenCanvas配對的父factory，保留readback instanceof關係，不宣稱Worker獨立realm或一般structuredClone／postMessage已支援ImageData。沒有改持久化位置、預設啟用策略或Canvas讀回copy行為。
+- 原生Window／Worker／iframe三項負控制全失敗；v2 unit5/5後，真頁面抓到imageApi初始化先後錯誤而停止。v3把factory移至IDB接線之前，斷言不變；新11＋相鄰33項 **44/44、384斷言**，包含獨立程序持久化、legacy bytes原樣保存、identity rollback、generated key與錯誤record回滾。合併7136263後新增codec／page8項及官方兩頁再次一致。
+- 官方 `structured-clone.any.html?101-last` Window **23/25→24/25**，仍有FileList失敗及duplicate Array測試名的harness error；Worker **23/24→24/24、整頁pass**。只計一個新增整頁，約固定清單0.0025百分點。真正舊format2 writer→新migration→舊已開connection拒絕下一交易／舊新open拒絕→新reader成功，另有實際程式對照通過。
+- ABBA普通資料CPU中位µs/op：write flat **17.068→15.401**、write nested **36.649→35.612**、read flat **4.749→4.847**、read nested **4.086→3.852**；wall四者分別 **14.630→14.456、33.194→32.701、4.727→4.662、3.839→3.800**。四種輸出fingerprint一致，read flat約+2.1%而其他方向不同，不宣稱全面零成本或整頁加速。讀寫既有clone圖中增加私有品牌判斷，沒有第二次整圖走訪／每筆SQLite查詢。
+- `../wpt-run/idb-image-data-v2-20261204/`保留負控制和初始化失敗；v3保存固定source hashes、全部原生測試、官方結果、跨版本compatibility、ABBA樣本和merged驗證。FileList、其他平台serialization及跨程序完整協調等仍待續，IndexedDB整項尚未完成。

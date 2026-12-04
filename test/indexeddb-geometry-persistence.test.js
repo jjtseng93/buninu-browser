@@ -18,6 +18,6 @@ test('persistent geometry survives independent renderer and host processes with 
   expect(await run(dir,'write')).toEqual({written:true});
   expect(await run(dir,'read')).toEqual({brands:[true,true,true,true,true,true],matrix:[23,24,false],readonly:true});
   const files=readdirSync(dir).filter(name=>name.endsWith('.sqlite'));expect(files.length).toBe(1);
-  const sql=new Database(join(dir,files[0]),{readonly:true});try{expect(sql.query('PRAGMA user_version').get().user_version).toBe(2);}finally{sql.close();}
+  const sql=new Database(join(dir,files[0]),{readonly:true});try{expect(sql.query('PRAGMA user_version').get().user_version).toBe(3);}finally{sql.close();}
  }finally{rmSync(dir,{recursive:true,force:true});}
 },60000);

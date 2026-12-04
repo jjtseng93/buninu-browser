@@ -24,7 +24,7 @@ test('storage format migration preserves old value bytes and database versions w
  const dir=mkdtempSync(join(tmpdir(),'idb-migration-')),file=join(dir,'db.sqlite'),identity=key(['default','https://migration.test','db']);let db;
  try{
   const {store,bytes}=fixture(file,identity);db=new SQLiteIDBStore(file,identity);
-  expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(2);
+  expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(3);
   expect(db.version).toBe('7');db.begin();const row=db.get(store,key(1));db.commit();
   expect(Buffer.from(row.value).equals(bytes)).toBe(true);
   expect(readIDBValue(row.value)).toEqual({message:'legacy',date:new Date(5)});
@@ -49,7 +49,7 @@ test('identity and migration commit failures roll back the compatibility marker 
   expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(1);
   expect(raw(file,sql=>Buffer.from(sql.query('SELECT value FROM records').get().value).equals(bytes))).toBe(true);
   const migrated=new SQLiteIDBStore(file,identity);migrated.close();
-  expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(2);
+  expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(3);
  }finally{reader?.close();rmSync(dir,{recursive:true,force:true});}
 },20000);
 
@@ -61,11 +61,11 @@ test('unknown markers and changed markers on existing connections are rejected w
   expect(()=>SQLiteIDBStore.inspect(file)).toThrow('Unsupported IndexedDB storage format');
   expect(raw(file,sql=>sql.query('PRAGMA user_version').get().user_version)).toBe(99);
   raw(file,sql=>sql.run('PRAGMA user_version=1'));db=new SQLiteIDBStore(file);
-  for(const version of [1,99]){
+  for(const version of [1,2,99]){
    raw(file,sql=>sql.run('PRAGMA user_version='+version));
    for(const mode of ['readonly','readwrite']){expect(()=>db.begin(mode)).toThrow('Unsupported IndexedDB storage format');expect(db.mode).toBeNull();}
   }
-  raw(file,sql=>sql.run('PRAGMA user_version=2'));db.begin();expect(db.count(db.stores()[0].id)).toBe(1);db.commit();
+  raw(file,sql=>sql.run('PRAGMA user_version=3'));db.begin();expect(db.count(db.stores()[0].id)).toBe(1);db.commit();
  }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
 });
 
