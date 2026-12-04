@@ -73,7 +73,13 @@ test("top-level shell exposes the parsed document through Bun.WebView", async ()
         const dataUrl = `data:image/png;base64,${pixelPng.toString("base64")}`;
         const src = pathname === "/image" ? "/pixel.png" : pathname === "/data-image" ? dataUrl : "/missing.png";
         const script = pathname === "/dynamic-data-image"
-          ? `<script>setTimeout(() => { document.querySelector("img").src = ${JSON.stringify(dataUrl)}; }, 10)</script>`
+          ? `<script>window.dynamicImageReady = new Promise((resolve, reject) => {
+              setTimeout(() => {
+                const image = document.querySelector("img");
+                image.src = ${JSON.stringify(dataUrl)};
+                image.decode().then(() => resolve(true), reject);
+              }, 10);
+            });</script>`
           : "";
         return new Response(`<!doctype html><style>body{background:#222}</style><body><img src="${src}" width="80" height="40">${script}</body>`, {
           headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -179,7 +185,7 @@ test("top-level shell exposes the parsed document through Bun.WebView", async ()
     const withDataImage = await view.screenshot({ encoding: "buffer", format: "png" });
     expect(Bun.hash(withDataImage)).toBe(Bun.hash(withImage));
     await view.navigate(`http://127.0.0.1:${fixture.port}/dynamic-data-image`);
-    await Bun.sleep(150);
+    expect(await view.evaluate("window.dynamicImageReady")).toBe(true);
     const withDynamicDataImage = await view.screenshot({ encoding: "buffer", format: "png" });
     expect(Bun.hash(withDynamicDataImage)).toBe(Bun.hash(withImage));
     await view.navigate(`http://127.0.0.1:${fixture.port}/editor`);

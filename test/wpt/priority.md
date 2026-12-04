@@ -1126,3 +1126,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Termux 原生固定控制六項真頁面負控制 **0/6 → 6/6**；v3 新 parser/engine8＋page6 與相鄰50，共 **64/64、470斷言**。五頁官方子項 **13/180 → 174/180**，增加161；三頁首次全過，setKeyframes **79/80**、at-property-animation **14/19**。正式合併 bafa431 後新14項及五頁結果再次相同。`../wpt-run/keyframe-effects-v3-20261204/runs/native-first/`、`merged/runs/native-merged/` 保存完整證據。
 - API-entry AB/BA 微測仍有明確局部成本：共用 animate/cancel 每次 wall 中位 empty **1.610→2.670µs**、numeric **2.275→3.210µs**、custom **2.461→3.581µs**、mixed **4.116→5.141µs**；CPU 分別 **3.494→7.570、3.581→7.448、3.798→7.571、5.612→8.158µs**（含背景JIT／GC）。新增標準驗證與可觀察 snapshot 有成本，不能稱零退步；改善後較未合併v2的 numeric7.5–12.8µs／mixed20.7–25.1µs 明顯降低，但沒有整頁效能保證。原始所有樣本與 `runs/preparation-summary.json` 保留。
 - 剩餘六個官方失敗是一般 left 動畫插值，以及五項 registered-property transitions；完整 KeyframeEffect timing／target／effect assignment、composition／ownership 仍待補，不把本批寫成 WAAPI 完成。三個新整頁約固定清單 **0.008百分點**，未做全局去重重測。
+
+### 動態圖片截圖的完成條件（2026-12-04）
+
+- headless-shell 測試的 fixture 在 timer 換 src 後公開 image.decode() promise，截圖前等待它完成；移除固定150ms sleep，原有像素 hash 斷言不變。這是測試同步修正，沒有更動瀏覽器的圖片排程、解碼或截圖行為。
+- 原生 Termux 的受控本機 gate 實驗，來源未放行時原等待方式 **0 pass／1 fail／1斷言**，實際hash為2144746771946176461，與完整suite失敗相同；放行後等待decode **1 pass／0 fail／3斷言**，hash恢復13180946466078993112。證據 `../wpt-run/dynamic-image-readiness-20261204/native-{old,new}.log`、`runs/*/report.json` 與PNG。
+- 固定bafa431副本套測試修正，以及合併b28e6e0正式樹各 **1/1、49斷言**，耗時約1.86秒與2.72秒；`native-fixed.log`、`native-formal.log`。受控實驗證明固定等待不足，並未重現完整suite當次具體延遲來源，也不把原3283/42/1改記全綠。下次完整suite仍依三個實作commit週期執行。
