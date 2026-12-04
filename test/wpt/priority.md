@@ -1082,3 +1082,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 改為每個 page realm 保留尚未 settle 的 decode request。成功、錯誤、來源改變／移除、request throw 以及 realm dispose 都先釋放引用再 resolve／reject；dispose 也攔住尚未執行的檢查 microtask。保留原本的弱資源索引，沒有把全部圖片改成強集合，也沒有新增全域強 Map。
 - 同一 probe 修後確認 pending 圖片存活並完成、沒有 decode 的弱圖片仍被回收，完成後全部可回收。六項新測試涵蓋多個 request、來源取消、falsey throw、同步完成後再 throw、不同 realm scope 與 GC 清理；相鄰四檔一併通過，**13/13、59斷言**。合併 geometry 正式版後再跑相同五檔，仍 **13/13**。
 - 證據 `../wpt-run/image-decode-gc-20261204/runs/native-image-decode-v1/progress.json` 與 `merged-native.log`，包含 frozen 來源／測試 hash、before／after probe 與原生 Bun revision；沒有修改 CDP 五秒 timeout 或放寬既有 EncodingError 斷言。Chromium image_loader.cc 的 DecodeRequest 強持有與完成後清理提供了相同生命週期的參考；本批為本專案的獨立 JS 實作。
+
+### 三次提交後原生完整驗證（2026-12-04，84f0ff0）
+
+- 包含動畫 task／frame 時鐘（98165d2）、Geometry（a379dfd）、圖片 decode GC（84f0ff0）。固定實體 worktree `.wpt-clock-geometry-image-full-20261204` 的2585個 tracked files逐檔一致且無hardlink；SHA清單保存於 `../wpt-run/clock-geometry-image-full-20261204/source-hashes.json`。
+- Termux 原生 Android Bun 1.4.6 eaeb8564c，四workers、預設JIT、BUNINU_IDLE_PRIORITY=1：**3251 pass／42 skip／0 fail，3293 tests／571 files，119448斷言，237.24秒**。`snapshot.json`、`state.json`、`full.log` 保存完整原始結果；先前失敗的 image-decode 與新增 GC 壽命案例這輪都通過。
+- 42個skip沿用原環境限制，包含三項缺少PulseAudio服務的實際輸出；未放寬條件。這是專案完整suite，不是完整WPT，也沒有包含下面尚在下一輪週期的 Typed OM 修改。
+
+### Typed OM 可修改 property map 的品牌驗證（2026-12-04）
+
+- StylePropertyMap 的 set／append／delete／clear 現在先確認是真正可修改的 map，再執行作者的 property 名稱轉換。之前借用方法對 computed readonly map 的 clear 不會正確丟 TypeError，其他方法也會在拒絕錯誤 receiver 前執行 toString。新品牌用私有 WeakSet，不依賴 prototype／instanceof，真正 inline map 修改可見原型後仍可使用。
+- 固定 a379dfd 副本、原生 Termux 負控制 **1 pass／1 fail → 2/2**；連同既有 Typed OM／transform 共 **13/13、130斷言**。合併84f0ff0後新兩項再測通過。證據 `../wpt-run/typed-map-brands-20261204/{before,after,merged-native}.log`、`manifest.json`。
+- 僅在明確呼叫 map mutator 時驗證；一般 CSS、layout、computed 讀取與逐幀動畫沒有新增檢查。本批不宣稱完整 Typed OM readonly／跨 realm 功能完成，也沒有重跑整類官方WPT或新增全局通過率估計。
