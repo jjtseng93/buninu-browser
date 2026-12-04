@@ -37,7 +37,7 @@
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
-| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable 與 computed map 列舉已補；image、完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
+| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、font-size 與 line-height 的相依循環、lh/rlh 與失效更新已補；ch 序列化、其他字型 metrics/API 與動畫待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
@@ -871,3 +871,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 固定副本 `.lh-rlh-20261204`：前十四項新回歸 **0/14 → 14/14**，CSSOM setter 另有 **0/1 → 1/1**；最終單元 **15/15、184 斷言**，renderer **2/2**。實際 root setter 後幾何寬度 800→1600→1640；字型完成／移除後 geometry 與完整 pixels 均與 fresh render 一致。證據 `/tmp/lh-rlh-before.log`、`-cssom-before.log`、`-cssom-after.log`、`-renderer-final.log`。
 - 相關小組 119 項通過；另兩檔因既有同程序 global Request 污染初始化失敗，分別重跑 5/5、1/1；hidden lazy 4/4、integration 6/6。最早一輪遭 SIGTERM 中止未當成功，也未把初始化錯誤歸因於本功能。正式 HEAD 與本次 patch 合併後，獨立副本的行高／computed Typed OM／registered Typed OM 交叉檢查 **22/22、192 斷言**（`/tmp/lh-rlh-typed-merged.log`）。
 - 官方九頁 **6/9 整頁、48/51 子項**；unit-cycles **19/27 → 26/27**，root lh／rlh **8/8**（`/tmp/lh-rlh-official-final.json`）。餘三項：registered ch 與一般 CSSOM 序列化精度不同、FontFace 尚未暴露、document.fonts 尚未暴露；未修改官方預期，也未對 computed storage 提早取整來掩蓋精度差異。
+
+### Typed OM 圖片型別與 URL 基準（2026-12-04）
+
+- CSSImageValue 為不可直接建構的 opaque 型別；已支援 URL／gradient reification、跨 image property 傳遞、列表 append 與 -webkit-mask-image 別名。none、pending var、自訂屬性及 shorthand 保留原本型別；建立／讀值不下載或解碼圖片。
+- 圖片私有狀態記錄原始 URL 基準；跨文件／Typed OM realm／base 變更後轉交值時保留來源 URL，不採信作者覆寫的 toString。空 URL 與 fragment 沿用原有本地語意。API 路徑才處理，不加入一般 style/layout/paint 迴圈。
+- 固定實體副本 `.wpt-image-20261204` 本機新回歸 **0/8 → 8/8**，相關測試 **26/26** 與獨立程序 core **7/7**；包含不額外 fetch、URL base、跨 realm、失敗 append 原子性、prototype 無 host globals 外洩。證據 `/tmp/typed-image-before.log`、`-after.log`、`-related.log`。
+- 官方六頁 **0/6 → 4/6 整頁通過**，子項淨增 6、已通過子項零退步（`/tmp/typed-image-official-delta.json`）。normalize-image、cssImageValue serialization、background-image、mask-image 全過；list-style-image 與 border-image-source 仍各 **26/33**，屬原有 CSS property 支援缺口，沒有為提高數字假稱支援。gradient 依 WPT 的型別要求實作，未宣稱與 Chromium 目前內部 reification 完全相同。
+- 尚未將本節結果加入全局去重後收益數字，也未標記整個 Typed OM 完成。
