@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers 與實驗性 API 相關案例仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready 已補；其他字型 metrics、descriptor／Worker 與動畫待完成 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫第一階段已補；完整動畫 timing／composition／transitions、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -979,3 +979,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 官方window/worker十頁 **0/10→9/10**，修前 **4/19**、修後 **19/20** 回報子項（原失敗會提早中止，分母不可直接等同）。blob-contenttype.worker 的資料庫／Blob步驟已通過，剩既有 `XMLHttpRequest is not defined`，沒有冒稱worker XHR已實作。`official-baseline.json`／`official-cached.json`；全局去重收益尚未重算。
 - 整體 codec（快照＋clone＋serialize）原生暖態中位：重用單筆原版 **12.69µs**／未快取修版 **19.73µs**／快取修版 **12.78µs**；重用500筆 **2.329／4.363／2.317ms**。但全新單筆仍 **11.47→16.24µs**，全新500筆 **2.573→5.006ms**；首次brand檢查與WeakMap分配有成本，不能宣稱全面無退步。此為修正資料遺失所需的API邊界工作，未加入style/layout路徑，也未為性能改用可偽造判斷。`bench-cached.json` 同時保留reuse/fresh、冷/暖及未快取對照。
 - 預設仍為記憶體；只有 BUNINU_INDEXEDDB_DIR／indexedDBDirectory 指定目錄才啟用SQLite跨程序持久化。沒有默默新增使用者磁碟資料。IndexedDB全項仍未完成。
+
+### 三次提交後原生完整驗證（2026-12-04，d0bcab4）
+
+- 這輪包含音訊 GC（9fbe6b9）、註冊自訂屬性動畫（943e782）、IDB Blob/File（d0bcab4）。固定 worktree `.wpt-audio-animation-blob-full-20261204` 的2563個 tracked files逐檔比對一致且沒有hardlink，完成後才啟動測試。
+- Termux 原生 Android Bun 1.4.6 eaeb8564c、四 workers、預設JIT：**3156 pass／39 skip／0 fail，3195 tests／558 files，118702斷言，432.26秒**。`../wpt-run/audio-animation-blob-full-d0bcab4/{snapshot,state}.json`、`full.log`。
+- 舊音訊尾音GC、新停止拉取GC、混合CSS/script動畫端點與真頁面IDB Blob/File都在本輪通過，沒有靠單跑重試改寫完整結果。39個原有skip仍如實列出；這是專案測試，不是整份官方WPT全部通過。
+- 目前下一階段的Canvas layers/filter、Animation.finish與共用timing、iframe自己POST草稿都還在獨立副本，沒有混入此受測commit，也未算作完成。
