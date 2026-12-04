@@ -1328,3 +1328,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 座標／radius getter或iterator若重設畫布，所有作者hook結束後重新取得current context，再畫到新path；不繼續使用被刪的CanvasKit context。幾何body逐byte不變，未改CTM／dash，也未新增一般DOM/style/layout工作。
 - 原生本機兩個page負控制 **0/2→2/2**；新增unit7＋page3，加相鄰112，合計 **122/122**。十頁官方element/offscreen badinput、nonfinite、negative/empty radius、DOMPointInit **2/10→10/10**，新增8整頁，約固定39877清單 **+0.0201百分點**（只計這批，不是全量最新通過率）。每頁done及harness status正常，原有通過未減少。
 - `../wpt-run/canvas-roundrect-boundary-20261204/runs/native-roundrect-v1/`保留原始before/after、source hashes與逐頁JSON；正式合併使用測過的相同bytes。此批沒有跑效能benchmark，不聲稱加速。Worker的OffscreenCanvas inherited error realm、超大/奇異CTM等其餘Canvas缺口仍保留。
+
+
+### IndexedDB explicit commit 與 listener／backend 錯誤（2026-12-04）
+
+- 明確commit已開始後，success listener丟錯不再造成回滾；同一handler先commit再throw也保留提交。listener仍正常回報例外，沒有吞掉頁面error事件。未commit的running transaction仍因listener throw而abort。
+- dispatch前若已committing，晚到backend request error仍強制abort，之後error listener的preventDefault不能救回失敗寫入；若error已交給script，handler取消它再commit，則保留後續queued work。對照Chromium Blink request的handled-error計數與transaction finishing guard，只改lifecycle分支，不放寬SQLite transaction、IPC或序列化。
+- 原生Window／Worker各9個真SQLite情境：每realm原有4個錯誤結果＋5個保留正控制，修後 **18/18**，另讀新交易確認磁碟列資料符合commit／rollback。6unit＋2renderer＋43相鄰，合計 **51/51**。官方 `idb-explicit-commit-throw.any.html`／`.any.worker.html` **0/2→2/2**，新增2整頁，約固定清單 **+0.0050百分點**。
+- `../wpt-run/idb-explicit-commit-20261204/runs/native-first/`保存固定source hash、真正負控制與before／after官方結果；正式使用測過的相同bytes。本批不改非IDB熱路徑，未跑效能benchmark、不宣稱加速。完整`idb-explicit-commit.any`另有不同object store scope被單一SQLite queue串行化的既有互等缺口，仍需處理，未將整類標示完成。
