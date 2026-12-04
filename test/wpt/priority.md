@@ -1653,3 +1653,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生修前 proof 確認普通 focus 正常、委派 focus 失敗；修後新增9項＋相鄰63項，共 **72 tests／413斷言全過**。官方 disabled-delegatesFocus **0/1→1/1**、blur-on-shadow-host **0/2→2/2**；event-composed 控制維持2/9，沒有原有成功倒退，但該頁仍未完成。原始項目7已有 **25/30頁成功證據**（分批、不同提交的證據，非同次完整重跑）。
 - 8個交錯 before／after process 的普通事件 dispatch：單 listener wall 中位數−3.77%、總和−1.44%；8 listeners 中位數−0.71%、總和−0.47%；renderer CPU 總和分別−0.88%／−0.69%。有反向配對波動，沒有一致退步，不宣稱顯著加速。
 - `../wpt-run/shadow-focus-delegation-v2-20261205/runs/native-focus-v2/` 保存 proof、全部測試、benchmark與hash／mode還原證據，正式8檔逐byte等於已驗證候選。v1因缺 ShadowRoot.activeElement 的真失敗原樣保留，v2補getter與第9項回歸後通過。
+
+### WPT 鍵盤動作橋接及 Chromium 對照（2026-12-05）
+
+- 僅在 test runner 加入 `action_sequence` 的 key／none sources；透過既有 context.press 產生真實 trusted keydown／keyup，沒有用網頁 dispatchEvent 假造輸入。保留跨呼叫 pressed／modifier 狀態、repeat、未按下的keyup忽略、tick最大pause與串行執行；整個payload先驗證才派送。依 [WebDriver keyboard actions](https://w3c.github.io/webdriver/#keyboard-actions) 實作。
+- 此階段仍明確拒絕 pointer／wheel、跨 frame context、尚未列入的特殊鍵及多codepoint字串，記為 infrastructure gap，不把824項全部算已解決；也未接 send_keys／click。測試端路由不會進入發行版瀏覽器。
+- 原生 **5 tests／23斷言通過**，包含逐事件isTrusted、文字輸入、preventDefault、modifier／repeat與拒絕時無部分副作用。v1測試 fixture 把原生 fetch 的bytes本文直接交JSON.parse而失敗，v2改成與runner相同的文字解碼，原v1紀錄保留；沒有為fixture更改production。
+- 原始 disabled-keyboard 官方頁由26/30且有unsupported，變為 **29/30、harness成功、無network／infrastructure錯誤**。3項trusted事件全部成功；剩一項 untrusted shadow事件以 `{bubbles:true}` 建立卻期待穿越shadow，未設定composed。以 `/usr/local/bin/chromium-headless-shell`（Chrome156.0.8078.79）跑同一完整官方頁與鍵盤橋接，亦 **29/30且同一斷言失敗**。保留WPT失敗，不改預設composed迎合它，也不當作第26個整頁成功。
+- 證據在 `../wpt-run/wpt-keyboard-actions-v2-20261205/native-first/` 及 `chromium-result.json`。主工作樹採用已測試的3份source；此批純測試基礎設施，不增加普通瀏覽的runtime成本。

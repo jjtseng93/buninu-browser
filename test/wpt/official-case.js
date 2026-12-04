@@ -1,3 +1,4 @@
+import {createKeyboardActionDriver,keyboardDriverScript,keyboardActionPath} from './keyboard-actions.js';
 import {createBrowser} from '../../lib/headless-shell.js';
 import {NetworkService} from '../../lib/network/network-service.js';
 import http2 from 'node:http2';
@@ -10,11 +11,16 @@ const domains=new Set(domainConfig.domains),missingDomains=new Set(domainConfig.
 const driverProbe=`;(()=>{const visit=(object,prefix)=>{for(const key of Object.keys(object)){const value=object[key],name=prefix+key;if(typeof value==='function')object[key]=function(){(globalThis.__buninuWptUnsupported??=[]).push('testdriver: '+name);fetch('/__buninu_wpt__/unsupported',{method:'POST',body:'testdriver: '+name}).catch(()=>{});throw new Error('WPT adapter has no automation command: '+name);};else if(value&&typeof value==='object')visit(value,name+'.');}};if(globalThis.test_driver_internal){visit(globalThis.test_driver_internal,'');globalThis.test_driver_internal.in_automation=true;}})();`;
 
 let browser;
+const keyboardActions=createKeyboardActionDriver((...args)=>browser.context.press(...args));
 const result={url,results:[],done:false};
 const started=performance.now();
 try {
  const network=new NetworkService({fetch:async(input,init={})=>{
   const original=new URL(input), target=new URL(input);
+  if(original.pathname===keyboardActionPath){
+   try{const body=typeof init.body==='string'?init.body:new TextDecoder().decode(init.body);await keyboardActions(JSON.parse(body));return Response.json({});}
+   catch(error){const message=String(error);infrastructure.push(message);return Response.json({error:message});}
+  }
   if(original.pathname==='/__buninu_wpt__/unsupported'){infrastructure.push(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));return new Response('ok');}
   if(missingDomains.has(original.hostname)||original.hostname.endsWith('.invalid'))throw new TypeError('Expected nonexistent test domain');
   if(!domains.has(original.hostname)&&!['127.0.0.1','localhost','[::1]'].includes(original.hostname)) {
@@ -26,7 +32,7 @@ try {
    const response=await fetch(target,{...init,headers,redirect:'manual',tls:{rejectUnauthorized:false}});
    if(['/resources/testharness.js','/resources/testdriver.js'].includes(original.pathname)){
     const h=new Headers(response.headers);h.delete('content-length');h.delete('content-encoding');
-    return new Response(await response.text()+(original.pathname.endsWith("testdriver.js")?driverProbe:collector),{status:response.status,headers:h});
+    return new Response(await response.text()+(original.pathname.endsWith("testdriver.js")?driverProbe+keyboardDriverScript:collector),{status:response.status,headers:h});
    }
    return response;
   } catch(error){networkErrors.push({url:String(input),error:String(error)});throw error;}
