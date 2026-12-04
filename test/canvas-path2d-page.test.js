@@ -23,6 +23,7 @@ test('worker Path2D builds and draws into OffscreenCanvas with its own realm bra
 },30000);
 
 test('Path2D constructor and roundRect iterator protocol errors use the caller interface realm',async()=>{
+  // WebIDL sequence element conversion propagates the original error without IteratorClose.
   expect(await page(`(()=>{
     const p=new Path2D(),check=fn=>{try{fn();return false}catch(e){return Object.getPrototypeOf(e)===TypeError.prototype}};
     const protocol=[{[Symbol.iterator](){return 1}},{[Symbol.iterator](){return {next:1}}},{[Symbol.iterator](){return {next(){return 1}}}}];
@@ -30,7 +31,7 @@ test('Path2D constructor and roundRect iterator protocol errors use the caller i
     const sequence={[Symbol.iterator](){return {next(){return {value:{get x(){throw sentinel}},done:false}},return(){closed=true;throw Error('closing')}}}};
     try{p.roundRect(0,0,8,8,sequence)}catch(e){same=e===sentinel}
     return [check(()=>Path2D()),...protocol.map(value=>check(()=>p.roundRect(0,0,8,8,value))),closed,same];
-  })()`)).toEqual([true,true,true,true,true,true]);
+  })()`)).toEqual([true,true,true,true,false,true]);
 },30000);
 
 test('Path2D cloning rejects before MessagePort transfer detaches a buffer',async()=>{

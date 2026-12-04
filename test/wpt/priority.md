@@ -1433,3 +1433,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 保留submitter formtarget優先於form target；選定值為空時，採文件tree order第一個HTML namespace的base[target]。該base的target即使空字串也停止搜尋；href與target可由不同base提供。每次提交讀取最新狀態，包括formdata事件中的修改／移除／重排；不因外來namespace的base而改變目的地。
 - 7項本機GET／POST回歸在修前均失敗。修後保留未引號base網址案例，與前一批parser修正共同驗證 **7/7**；連同parser及相鄰共 **53/53、626斷言**。檢查Big5實際query/body、Referer、Origin及目的iframe，包含opaque目的frame仍用提交來源的Origin。三頁官方前後均通過、5子項不變，**新增整頁0**。
 - 只改目標名稱的選取，不擴張既有導航權限或重用目的frame的來源權限。`_parent`／`_top`／sibling及新視窗仍需獨立處理initiator、sandbox與user activation，不算本批完成。依據與邊界在 `../wpt-run/form-base-target-20261204/routing-boundaries.md`，原始before/after日誌及最終成功結果分別保留在base-target與html-unquoted-slash artifacts。正式兩檔逐byte等於已測候選；未宣稱效能收益。
+
+
+### 完整驗證與 Path2D sequence 舊斷言修正（2026-12-05）
+
+- 固定 e1ab17d 副本在原生 Termux、Bun 1.4.6 `eaeb8564c`、`bun test --parallel=4` 完成：**3552 pass／39 skip／1 fail，3592 tests／635 files／127119 assertions，329.55 秒**。原始結果保存在 `../wpt-run/parser-form-full-20261204/`，不改寫為全綠。
+- 唯一失敗是 `canvas-path2d-page.test.js` 漏改的舊斷言：fdaa843 已依 WebIDL 正確移除元素轉換拋錯時的 IteratorClose，但此頁仍期待 `iterator.return()` 被呼叫。Chromium `native_value_traits_impl.h` 的 `CreateIDLSequenceFromIterator` 也是直接傳回轉換例外，不關閉 iterator。其餘四個介面 realm TypeError 與原始 sentinel 身分均正確。
+- 只修正該項預期為 false，保留例外、realm 與其餘正控制，不改 production。原生重跑該檔及兩個 sequence 回歸檔 **10/10 通過**，執行前後 source hash 一致，證據 `../wpt-run/path2d-sequence-assertion-20261205/`。
+- 音訊 GC 測試本輪通過；先前偶發失敗仍保留待查，不能用本輪通過認定根因已修復。
