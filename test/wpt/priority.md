@@ -1583,3 +1583,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增7個 unit、4個真頁面回歸，加相鄰共 **73/73、167斷言**；修前負控制確實有到件與錯誤順序。官方 deactivation-timing Window／Worker **4/5→5/5**，upgrade 時序各3/3維持，共4頁16子項全過，新增 **2整頁（約+0.0050百分點）**。只為IDB接上此明確事件入口，不宣稱所有非同步DOM事件或全部IDB語意已完成。
 - v3／v4普通八listener派送取樣總時間分別+6.76%／+3.30%，因此未合併。v5將checkpoint接入既有realm callback包裝，原生8個交錯獨立process各測一／八listener、每例262144次：頁內取樣中位−20.87%／−9.16%，總和−18.34%／−6.20%；八listener CPU取樣總和仍+3.69%，含同工作量暖機則−6.34%，CPU中位不變。未見一致整體退步，但不聲稱CPU穩定加速或整頁收益。
 - `../wpt-run/event-callback-checkpoint-20261205/v5/runs/native-checkpoint-v5/` 保存所有raw、source hash/mode與review-summary；v3／v4原始結果保留。正式7檔與v5凍結測試來源一致，函式時序修正沒有新增layout／afterTask工作。
+
+### 文件替換後的動畫 finish 通知（2026-12-05）
+
+- renderer 重用動畫engine時，dispose 原先永久設為disposed，後續新文件動畫雖能到finished狀態，卻不再送finish事件。改用generation辨認排程所屬文件：舊microtask失效，新動畫正常派送；不改一般動畫sample、插值或frame排程。
+- 新增真實KeyframeEffect.updateTiming回歸，同時要求丟棄舊通知、新動畫狀態／opacity正確及只收到new:finish。原生修前0/1，結構化證據為events空陣列而finished／opacity已正確；修後1/1，加相鄰共 **32/32、330斷言**。沒有新增官方整頁成功數或聲稱效能收益。
+- `../wpt-run/animation-engine-generation-v2-20261205/runs/native-first/`保存before／after與來源hash。獨立runner以兩份engine搭配同一組相鄰依賴，未修改正式樹；正式套入2檔與已測候選逐byte一致。這是ready動畫後續整合需要的獨立生命週期修正，ready及其餘動畫語意仍未結案。
