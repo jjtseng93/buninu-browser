@@ -1927,7 +1927,7 @@ test("ImageData and createImageBitmap work with canvas as in a browser", async (
         out.put = [px(ctx, 2, 3), px(ctx, 3, 3), copy.width, copy.height, Array.from(copy.data).join("")];
         const more = [];
         for (const make of [() => new ImageData({}, 1), () => new ImageData(1, 1, { colorSpace: "rec2020" }), () => new ImageData(1, 1, 5)]) {
-          try { make(); more.push("none"); } catch (e) { more.push(e instanceof TypeError ? e.name : "foreign " + e.name); }
+          try { make(); more.push("none"); } catch (e) { more.push(e instanceof TypeError || e instanceof DOMException ? e.name : "foreign " + e.name); }
         }
         more.push(new ImageData(1, 1, { colorSpace: "display-p3" }).colorSpace);
         out.more = more;
@@ -1986,7 +1986,7 @@ test("ImageData and createImageBitmap work with canvas as in a browser", async (
   expect(out.errors).toEqual(["IndexSizeError", "InvalidStateError", "IndexSizeError", "IndexSizeError"]);
   expect(out.readback).toEqual([true, true]);
   expect(out.put).toEqual(["255,0,0,255", "0,255,0,255", 2, 1, "00000000"]);
-  expect(out.more).toEqual(["TypeError", "TypeError", "TypeError", "display-p3"]);
+  expect(out.more).toEqual(["IndexSizeError", "TypeError", "TypeError", "display-p3"]);
   expect(out.fromData).toEqual([true, 2, 1, "[object ImageBitmap]"]);
   expect(out.drawn).toEqual(["255,0,0,255", "0,255,0,255"]);
   expect(out.cropped).toEqual([2, 2, "0,255,0,255"]);

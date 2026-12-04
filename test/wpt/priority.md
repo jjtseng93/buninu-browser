@@ -1227,3 +1227,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 真Window／Worker／iframe三項負控制全失敗，修後新增5＋相鄰22項 **27/27、272斷言**。合併後五項、兩頁官方再次通過相同子項，既有MessageChannel／Worker移轉測試也通過。官方Window `?101-last` **21/25→23/25**（仍有FileList重複名稱harness error），Worker **21/24→23/24**；新增4子項，仍不算新增整頁。
 - ABBA普通儲存微測的合併CPU中位µs/op：flat **16.627→16.726（+0.6%）**，nested **37.066→37.815（+2.0%）**；兩個方向漲跌相反，輸出fingerprint相同。Wall flat各輪約14～15µs；nested控制32.5／34.9、候選164.0／31.4，有一段wall大幅超過CPU的等待，保留而未排除，不能宣稱整體零退步或加速。`../wpt-run/idb-uncloneable-platform-20261204/{runs,benchmark,merged}/`保存原數據。
 - 一般structuredClone／postMessage對這些JS平台物件的拒絕仍待另外補齊；本批只修IDB的serialization contract，沒有宣稱全部平台型別完成。
+
+### ImageData 私有品牌、跨 Window 與參數轉換（2026-12-04）
+
+- 抽出共用私有品牌，外框架的真 ImageData 可交給本頁 accessor／createImageBitmap，不接受 prototype／toStringTag 偽造。buffer／length 使用 Bun 原生品牌及 native accessor；拒絕 shared／resizable backing，遵守轉換順序與 detached buffer 錯誤，捕獲 Window intrinsics 避免作者覆寫全域建構子。
+- 對照 Chromium 的 overload generator、image_data.cc 及 WPT，修正兩／三參數 unmatched object 的 numeric fallback、四參數的 buffer-only overload，以及 signed dimension 上限；既有 page-scripts 將 `new ImageData({},1)` 誤期待 TypeError，改成 IndexSizeError 並保留 realm 檢查。v1/v2 的相關錯誤測試預期保留在實驗證據，沒有算成標準符合。
+- v3 真頁面負控制四項全失敗；v4 新10項全通過，正式合併再次10/10，既有 readback／putImageData／bitmap／Worker 整合2/2。三頁官方 **2/3→3/3（8/9→9/9 子項）**，新增一整頁約固定清單0.0025百分點；早期版本相鄰66項曾通過，最終版本完整suite接著按三次實作提交週期驗證。
+- v1/v3 微測發現 allocation 分支約增加0.06µs CPU，未直接採用。v4 普通 constructor 重用JS已配置的this，避免額外Object.create；readback仍沿用原像素陣列、沒有新增pixel copy。ABBA合併CPU中位µs/op：readback **0.1327→0.1310**、supplied pixels **0.2855→0.1255**、allocated pixels **0.1984→0.1726**；wall分別 **0.0950→0.0935、0.2352→0.1063、0.1028→0.1012**。小數值及GC有波動，不宣稱整頁加速；所有版本、負控制、來源hash和原樣本保留在 `../wpt-run/image-data-brands{,-v2,-v3,-v4}-20261204/`。
+- 本批只補8-bit ImageData；float pixel formats、完整 structuredClone／IDB serialization 未完成。Worker 暫沿用原來與 OffscreenCanvas 配對的介面，不單獨換掉 constructor 導致 readback instanceof 回歸。
