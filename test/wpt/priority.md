@@ -38,7 +38,7 @@
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 與一般 element 29/29 通過；layers 與實驗性 API 相關案例仍待處理 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化、iterable、computed map 列舉與 image 值已補；完整 computed transform／插值、readonly 例外 realm 與其他 WPT 仍待完成 |
-| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
+| 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 target 與 iframe 自己的導航已補，保留 opaque 來源及取消／移除攔截；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、字型/行高相依循環、lh/rlh、失效更新與數值序列化已補，unit-cycles 27/27 通過；FontFace／document.fonts 核心載入及 ready、註冊數值／色彩動畫第一階段已補；完整動畫 timing／composition／transitions、字型 metrics、descriptor／Worker 待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過；Proxy／Function constructor callback realm 已補，最後跨 realm 頁 2/5 子項通過，普通 object 建立來源仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
@@ -986,3 +986,14 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Termux 原生 Android Bun 1.4.6 eaeb8564c、四 workers、預設JIT：**3156 pass／39 skip／0 fail，3195 tests／558 files，118702斷言，432.26秒**。`../wpt-run/audio-animation-blob-full-d0bcab4/{snapshot,state}.json`、`full.log`。
 - 舊音訊尾音GC、新停止拉取GC、混合CSS/script動畫端點與真頁面IDB Blob/File都在本輪通過，沒有靠單跑重試改寫完整結果。39個原有skip仍如實列出；這是專案測試，不是整份官方WPT全部通過。
 - 目前下一階段的Canvas layers/filter、Animation.finish與共用timing、iframe自己POST草稿都還在獨立副本，沒有混入此受測commit，也未算作完成。
+
+
+### iframe 自身 POST 與導航攔截資料（2026-12-04）
+
+- 子頁 requestNavigation 原先只轉交前三個參數，丟掉 POST body，導致 iframe 自己提交表單時變成 GET。現在保留第四個參數，包含 srcdoc、三種 enctype／Big5、連續提交與帶 fragment 的 POST；父頁位置不改變，也不借用 GET 資源快取。
+- 子頁的 opaque origin 只以既有布林降權通道傳遞，請求使用 Origin:null 且不借用父頁 Referer；父頁向 opaque named target 提交仍保留真正發起者的父頁來源。沒有允許 renderer 指定任意可信來源，沒有放寬原本跨來源 iframe 載入限制。
+- embedder 的導航事件如果取消或同步移除 iframe，停止後續 fetch。回歸另抓出既有 CustomEvent 的 host detail 沒進 binding：dispatch 可明確接收安全 payload，導航只傳無 prototype、無 callable 的 URL record，SES 與直接 QML listener 都可取得 URL，不把任意 host event.detail 自動暴露。
+- 固定副本 PRoot Bun 1.4.6 25c4fca9e：原始轉交負控制 **0/2**；只轉交 POST 並補 event payload、但沒有來源／存活檢查的對照 **1 pass／3 fail**，分別精確重現兩種 opaque Origin 錯誤與移除後多送一筆 POST。修後新增 **9/9、78斷言**，相鄰四檔 **22/22、158斷言**，合計 **31/31、236斷言**。`../wpt-run/form-self-post-review-20261204/validation-proot-v2.json` 與 `proot-v2-*.log`；finally 已確認恢復副本 source bytes。
+- 合併222ded2後的正式樹，再逐檔獨立程序驗證自身POST、註冊動畫頁面、IDB Blob renderer 與 QML WebEngine：**18/18 全過**。`merged-proot.json` 記錄三個變動檔案 SHA256 與各檔結果。這是 PRoot 正確性證據，不是原生效能數據；本輪未重跑整份官方 WPT，不新增全局通過率估算。
+- 最初原生草稿為7/9，失敗正是 event detail 遺失；runner 的負控制 regex 另包含一個原已成功案例，原預期通過數寫0而提前停止。原紀錄保存在 `v1-evidence/`，沒有改寫為成功；v2 明確核對1 pass／3 fail及實際斷言位置。
+- 同源子頁 Referer 的 pathname 目前仍沿用頂層 URL，完整跨 browsing-context target／導航流程仍待補；項目4尚未宣稱全部完成。
