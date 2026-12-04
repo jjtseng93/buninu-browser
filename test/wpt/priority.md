@@ -39,7 +39,7 @@
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
 | 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化與 iterable 已補；image、computed map 列舉、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
-| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
+| 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM、font-size 的 em/ex/ch 與根 rem 循環已補；lh/rlh、其他字型 metrics 與動畫待完成 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
 | 7 | ElementInternals／`attachInternals()` | 30 個相關案例 | +0.08（30 個） | 涉及自訂元素、表單與可及性，不適合當第一批 | 基礎 internals、state／ARIA defaults、FACE 表單提交／validation／lifecycle 已補；完整 AX、驗證 UI、狀態還原及跨元素 reactions 等仍待完成 |
 
@@ -811,3 +811,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - Index get／getKey 的 function.length 修為 1。新增 6 項回歸修前 0/6、修後 6/6；最終 5 檔共 **34/34、331 斷言**（`/tmp/idb-required-final-local.log`、`/tmp/idb-required-final-related.log`）。
 - 僅含此批修改的固定副本 `.wpt-idb-required-final-20261204` 官方 window／worker 共 **14/16 整頁通過**（`/tmp/idb-required-final-official.json`）。兩頁各剩一項 cursor advance 的 inactive／deleted 順序錯誤，保留為下一項缺口，未宣稱本批全部通過。
 - 前一階段完整本機 suite 固定副本 `22e9162`：**3019 pass／39 skip／2 fail，3060 tests／534 files，617.66 秒**，使用 `--parallel=4`。兩個失敗於原副本各自重跑皆通過，保留原始失敗結果；QML fixture 的第二階段由固定 600ms timer 啟動，有競爭，fragment 的跨通道 frame 通知仍需更多診斷。證據 `/tmp/wpt-failure-review-full.log`、`/tmp/wpt-post-full-checks.results.json`。
+
+### Registered properties 字型相對單位循環（2026-12-04）
+
+- 將 font-size 納入 registered-property 的相依堆疊；em/ex/ch 與根元素 rem 可回到 font-size，循環中的 native declaration 視為 unset，registered value 回 initial/inherited 規則。無 registry 的一般路徑不變；viewport 與子元素 rem 不求本元素字型，其他字型 context 仍延後到需要時才建立。
+- 只替換本次 cascade 的 winner 記錄，不改作者 CSSOM 或共用 declaration cache。補上 font shorthand、跨 custom alias、fallback、root rem、移除循環後重新計算等本機回歸。
+- 最終 9 個相關檔案合併證據 **34/34、492 斷言**。首次放同一程序會在 host-mode 字型測試後污染 global Request，另外三檔初始化失敗；三檔分別在新程序重跑均通過，保留失敗紀錄而不改生產網路層（`/tmp/font-cycles-final-related.log`、`/tmp/font-cycles-final-isolated.json`）。
+- 官方 unit-cycles.html **6/27 → 19/27**；var-reference-unit-cycles 2/2、non-computed-unit-cycles 8/8（`/tmp/property-font-cycles-after.json`）。餘下八項為七個 lh／line-height 缺口及一個 ch 浮點序列化差異；不把部分成功算成整頁收益。cap/ic 等字型 metrics、完整本元素 font-family/weight context 與動畫仍未完成。
