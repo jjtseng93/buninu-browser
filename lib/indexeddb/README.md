@@ -84,7 +84,10 @@ roll back another transaction's writer. A failed SQL restart or uncertain rollba
 closes the queue; a writer already committed successfully remains successful.
 The ordinary single-transaction path skips conflict scans and round-robin work.
 
-This policy is **memory-only**. Persisted databases still use FIFO on one SQLite
-connection. Restarting their read transaction could expose external writes, so
-disk concurrency needs independent snapshots before enabling the same scheduling.
+Persisted databases use independent readonly WAL snapshots with the same scope
+ordering, while one writer uses the primary connection. Each reader verifies
+the storage identity, format and database version inside its snapshot; a writer
+commit never restarts an active reader. SQLite versions without the required
+WAL fixes, or stores where WAL is unavailable, retain the single-connection FIFO
+fallback. Identity and I/O errors remain errors rather than selecting that fallback.
 Cross-browser-process connection/versionchange coordination also remains pending.

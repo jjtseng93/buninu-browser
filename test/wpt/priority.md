@@ -1473,3 +1473,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 改寫層的missing-global helper建立時擷取頁面ReferenceError，拋錯時使用該建構子；正常變數讀取、typeof undeclared、undefined／null及作者getter原例外維持原樣。事後竄改公開ReferenceError getter不會影響內部例外，未放寬SES／host globals或改寫規則。
 - 74c6a24固定對照Window重現constructor／prototype不符；Worker原本已符合，保留為正控制。新增unit與Window／Worker頁面加相鄰，共 **213/213、655 assertions**。官方 `idbkeyrange_incorrect.any.html` **6/7→7/7**，Worker **7/7→7/7**，新增 **1整頁，約+0.0025百分點**；實際根因是通用JS例外身份，不是SQLite。
 - 只有helper建立時多一次擷取、缺少名稱拋錯時改建構子，成功讀取路徑不增加工作；未做benchmark，不宣稱加速。`../wpt-run/reference-error-realm-20261205/runs/native-first/`保留before probe、官方前後與所有focused結果，正式4檔hash與已測候選一致。
+
+### IndexedDB 數值參數的 realm 與版本上限（2026-12-05）
+
+- 沿用既有 `geometryNumber` 的 WebIDL ToNumber，補上 open(version)、bulk count、cursor.advance 和 DOMStringList.item 的 primitive／boxed BigInt、Symbol 與 ToPrimitive 錯誤；內部 TypeError 在介面初始化時擷取，作者 getter／轉換函式拋出的原值不替換。數值輸入保留 inline truncation／range，DOMStringList 的 unsigned-long wrapping 不變。
+- 依 Blink 的 unsigned-long-long EnforceRange 與官方測試，open 的版本上限由不正確的 2**64 改為 Number.MAX_SAFE_INTEGER；2**53 同步拋錯，MAX_SAFE_INTEGER 實際可開啟。內部 SQLite 格式與舊資料不變，沒有對一般 put/get、clone、排程或 layout 加入工作；顯式數值 API 多 typeof guard，未做 benchmark，不聲稱零成本。
+- 固定74c6a24負控制確認兩個 realm 的版本上限錯誤及 Window 轉換例外身份。原生 Termux 新增2項加相鄰26項 **28/28、286斷言**；官方14頁 **81/84→84/84子項、12/14→14/14整頁**，Window open 27/29→29/29、Worker 28/29→29/29，其餘12頁維持全過。新增 **2整頁，約+0.0050百分點**，未重算全局去重比例。
+- `../wpt-run/idb-number-boundary-20261205/runs/native-first/` 保留修前正負控制、全部官方前後結果與來源 hashes；正式4檔與凍結候選一致。同步修正文檔仍稱 persisted FIFO 的過期描述；跨程序協調、sequence 邊界與其餘 IndexedDB 語意仍待完成。
