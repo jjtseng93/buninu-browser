@@ -45,10 +45,10 @@ test('matrix composes in noncommuting list order and leaves percentages for the 
  expect(matrix('rotate(90deg) matrix(2,0,0,3,10,20)')).toEqual({a:0,b:2,c:-3,d:0,e:-20,f:10});
 });
 
-test('unsupported matrix suffixes and singular endpoints keep the complete list discrete',()=>{
+test('unsupported 3D neighbors and singular endpoints keep the complete list discrete',()=>{
  const engine=createCSSAnimations({now:()=>0,invalidate(){},setTimer:()=>0,clearTimer(){}});
  const element={isConnected:true},style={transform:parseTransform('translate(4px,5px)',16)};
- const from='translate(10px,20px) matrix(2,0,0,3,0,0)',to='matrix(4,0,0,5,6,8) rotate(90deg)';
+ const from='matrix(2,0,0,3,0,0) rotateX(30deg)',to='matrix(4,0,0,5,6,8) rotateX(60deg)';
  try{
   const animation=engine.animate(element,[{transform:from},{transform:to}],{duration:1000,fill:'both'},{},()=>{});animation.pause();
   for(const [time,text]of [[0,from],[250,from],[499,from],[500,to],[750,to],[1000,to]]){

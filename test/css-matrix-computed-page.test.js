@@ -61,16 +61,43 @@ test('computed matrix map snapshots remain independent and borrowed methods use 
  })()`))).toEqual({realm:[true,true,true],values:['matrix(2, 0, 0, 3, 10, 20)','matrix(2, 0, 0, 3, 10, 20)','matrix(4, 0, 0, 5, 6, 8)'],native:['string','undefined:undefined']});
 },25000);
 
-test('matrix animation fallback keeps complete endpoint lists and never produces NaN',async()=>{
- expect(await page(host=>host.call('evaluate',`(()=>{
+test('mismatched matrix suffix interpolates complete ordered lists with finite coefficients',async()=>{
+ const rows=await page(host=>host.call('evaluate',`(()=>{
   const box=document.getElementById('box'),animation=box.animate([
    {transform:'translate(10px,20px) matrix(2,0,0,3,0,0)'},
    {transform:'matrix(4,0,0,5,6,8) rotate(90deg)'}],{duration:1000,fill:'both'});
   animation.pause();const values=[];
   for(const time of [250,750]){animation.currentTime=time;
-   const value=box.computedStyleMap().get('transform'),used=getComputedStyle(box).transform;
-   values.push([String(value),!used.includes('NaN')]);}
+   const value=box.computedStyleMap().get('transform'),matrix=value.toMatrix(),used=getComputedStyle(box).transform;
+   values.push({singleMatrix:value.length===1&&value[0] instanceof CSSMatrixComponent,is2D:value[0].is2D,
+    matrix:[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f],
+    used:used.slice(7,-1).split(',').map(Number)});}
   animation.cancel();return values;
- })()`))).toEqual([['translate(10px, 20px) matrix(2, 0, 0, 3, 0, 0)',true],
-  ['matrix(4, 0, 0, 5, 6, 8) rotate(90deg)',true]]);
+ })()`));
+ expect(Array.isArray(rows)).toBe(true);expect(rows.length).toBe(2);
+ // Endpoints are T(10,20)*S(2,3) and T(6,8)*S(4,5)*R(90deg).
+ // Their decompositions are (translate 10,20; scale 2,3; rotate 0) and
+ // (translate 6,8; scale 5,4; rotate pi/2), without shear.
+ for(const [index,t]of [.25,.75].entries()){
+  const angle=t*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),sx=2+3*t,sy=3+t;
+  const expected=[c*sx,s*sx,-s*sy,c*sy,10-4*t,20-12*t],row=rows[index];
+  expect(row.singleMatrix).toBe(true);expect(row.is2D).toBe(false);
+  expect(row.matrix.length).toBe(6);expect(row.used.length).toBe(6);
+  for(let i=0;i<6;i++){expect(row.matrix[i]).toBeCloseTo(expected[i],10);expect(row.used[i]).toBeCloseTo(expected[i],5);}
+ }
+},25000);
+
+test('unsupported 3D matrix animation fallback keeps complete endpoint lists',async()=>{
+ const result=await page(host=>host.call('evaluate',`(()=>{
+  const box=document.getElementById('box'),endpoints=[
+   'translate(10px,20px) matrix(2,0,0,3,0,0) rotateX(30deg)',
+   'matrix(4,0,0,5,6,8) rotate(90deg) rotateX(60deg)'];
+  const animation=box.animate(endpoints.map(transform=>({transform})),{duration:1000,fill:'both'});
+  animation.pause();const read=()=>[String(box.computedStyleMap().get('transform')),getComputedStyle(box).transform];
+  const samples=[];for(const time of [250,750]){animation.currentTime=time;samples.push(read());}
+  animation.cancel();const references=[];for(const transform of endpoints){box.style.transform=transform;references.push(read());}
+  return {samples,references};
+ })()`));
+ expect(result.samples).toEqual(result.references);
+ for(const sample of result.samples){expect(sample[1]).not.toBe('none');expect(sample[1]).not.toMatch(/NaN|Infinity/);}
 },25000);

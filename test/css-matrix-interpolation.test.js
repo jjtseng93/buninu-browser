@@ -46,9 +46,8 @@ test('singular matrix endpoint keeps the entire transform list discrete',()=>{
   expect(sample(499)).toEqual(parseTransform(from,16));expect(sample(500)).toEqual(parseTransform(to,16));
  });
 });
-test('mismatching suffixes and 3D neighbors remain explicit unsupported discrete paths',()=>{
+test('3D neighbors remain explicit unsupported discrete paths',()=>{
  for(const [from,to]of [
-  ['matrix(2,0,0,2,0,0) translate(10px,20px)','rotate(30deg) matrix(4,0,0,4,0,0)'],
   ['matrix(2,0,0,2,0,0) rotateX(30deg)','matrix(4,0,0,4,0,0) rotateX(60deg)']]){
   withAnimation(from,to,sample=>{
    expect(sample(250)).toEqual(parseTransform(from,16));expect(sample(750)).toEqual(parseTransform(to,16));

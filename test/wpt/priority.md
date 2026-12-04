@@ -1600,3 +1600,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 依WebIDL sequence轉換與Chromium NativeValueTraits的直接例外傳遞，移除element轉換失敗時多餘的IteratorClose。保持先驗證receiver、只讀一次next、原本反射陣列與作者拋出的0／null／物件不變；沒有更動普通繪圖／樣式路徑或新增依賴。
 - 原有interface單元錯誤期待generator已關閉，此輪更正該斷言並保留修前來源／測試成功原始log。獨立結構化負控制實際觀察到return getter被讀及generator提前關閉；新增unit修前2/4、真頁面1/2，修後新增與相鄰 **14/14、196斷言**。另查borrowed setter的例外realm、各iterator階段作者例外及成功snapshot，沒有僅靠反轉舊斷言宣稱修好。
 - 官方shadow-including-root **7/7**、accessibility-values **49/49**前後均過，新增官方整頁數0。`../wpt-run/aria-sequence-iterator-close-20261205/runs/native-aria-sequence-v1/`保存全部前後、官方與hash／mode復原紀錄；正式4檔與已測候選一致。
+
+### 不同 transform 函式的二維矩陣後綴插值（2026-12-05）
+
+- 相同前綴仍逐函式插值，保留多圈 rotate；第一個不同函式起，依原順序合成其餘二維矩陣再分解插值。百分比 translate 延後到已知參照框時求值，computed Typed OM 使用零尺寸參照；CSSOM used value、繪製與命中共用現有 resolver，resize／transform-origin 不會鎖住舊尺寸。奇異或溢位的端點回退整個列表，3D／perspective 仍另待實作。
+- 固定來源修前：新增 engine 2/7、page 1/3；更新的原 computed-page 測試 4/5。修後含相鄰測試 **64/64、539斷言通過**，涵蓋非交換順序、前綴轉圈、百分比 resize、origin、geometry／hit-test、截圖像素、奇異與溢位回退。舊測試期待尚未支援的 mismatch 採離散值已過期，改為同輸入的解析式係數斷言，另保留真正不支援的3D整列回退測試。
+- 官方六頁逐子項對照無原有成功退步：list-interpolation **12/76→24/76**；computed 4/82、inline 0/41、Typed OM transform 30/33、normalization 28/28、interpolated map 1/1維持。**新增12子項、整頁0**；不把局部成功當完整transform支援。
+- `../wpt-run/css-matrix-suffix-v4-20261205/runs/native-first/`保存 before／after、來源hash與還原結果；正式8檔逐byte等於已測候選。v2的舊期待失敗與v3誤納入launch log的harness失敗均保留，v4只白名單凍結輸入。本批沒有benchmark，不宣稱加速；新合成僅走先前不支援的mismatch分支，一般translate／scale／rotate resolver不變。
