@@ -1556,3 +1556,16 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 真實before probe以獨立MessagePort見證Worker已執行及task barrier：不close收到兩則、self.close收到零則，並非把timeout當作訊息遺失。原生候選新增與相鄰 **45/45 tests、138斷言**，包含同一task／Promise checkpoint的後續訊息、立即再次轉送、外部terminate、iframe disposal與IDB startup取消。
 - 官方Worker close與IDB termination共5頁／9子項通過，補跑XHR terminate控制1頁／1子項通過。新增的port-termination控制仍harness timeout；固定4553d41舊版同樣timeout／零子項，且原始碼確認MessagePort事件target錯指Worker scope，另批修復，不把這一頁列為成功。原runner failed狀態、所有raw與後續補測分別保留於 `../wpt-run/worker-close-outgoing-20261205/v3/runs/native-first/`、`native-supplement/`，來源hash前後一致。
 - SharedWorker／ServiceWorker、callback之間的microtask checkpoint及其餘IDB生命週期仍待完成；本批為完整測試後第3次提交，接著在固定快照跑專案suite。
+
+### 三次提交後的完整測試（22b8e75，2026-12-05）
+
+- 在2711個tracked檔案逐byte／mode核對、無hardlink的獨立快照，由原生Termux Bun 1.4.6執行 `bun test --parallel=4`：**3635 pass、39 skip、0 fail，128830斷言，3674 tests／651 files，261.74秒**。執行前後來源hash一致，記錄位於 `../wpt-run/worker-close-full-20261205/`。
+- 包含二維matrix畫面／computed整合、繼承來源Worker與self.close訊息修正；尚未包含callback checkpoint、MessagePort target及動畫插值候選。這是專案suite，不是官方WPT全量重跑，skip未計入成功。
+
+### 二維matrix動畫真正插值（2026-12-05）
+
+- `matrix()`不再只在兩個endpoint之間離散切換。獨立純JS數學helper按Chromium BSD gfx與CSS Transforms的分解方式，插值平移、帶正負號的縮放、shear及最短旋轉，再組回矩陣；不是直接對六個係數線性相加。保留相鄰transform順序、明寫rotate的角度路徑、缺少function時的identity補齊、百分比與transform-origin對即時盒尺寸的依賴。奇異endpoint保留整串離散；可逆endpoint之間的反射允許中間scale為零。
+- 修前真頁面probe確認static矩陣已正常，只有動畫中點錯成endpoint；engine四項與三個頁面斷言確實失敗，另外兩項既有離散邊界維持成功。候選新增、舊matrix與相鄰合計 **53 tests／388斷言全過**，包含computed Typed OM、實際geometry／hit-test、截圖像素、resize、zoom及反射。
+- 官方computed interpolation由 **2/82→4/82**；inline **0/41**、Typed OM transform **7/33**、normalization **28/28**、interpolated map **1/1**保持不變，沒有既有成功子項退步。新增2子項，**新增整頁0**；unmatched suffix、3D／perspective及其餘動畫語意仍待完成。
+- 原生正反兩個fresh process同時交換module與fixture順序，普通sampler每批50萬次，empty每批300萬次；warmup同量，每側每方向8個measured樣本，全部狀態／輸出指紋一致。等權平衡後median wall／CPU變化：opacity **+0.57%／−0.95%**、numeric **−0.61%／−0.73%**、普通transform **−2.41%／−1.36%**、insets **−1.35%／−1.66%**、empty **−0.64%／+1.18%**；未見穩定普通取樣退步。這是舊workload微型量測，不宣稱新增矩陣分解無成本或整頁加速。
+- 原始結果、所有正反方向樣本、hash／mode還原紀錄在 `../wpt-run/css-matrix-interpolation-20261205/runs/native-first/`、`bench-native-first/`。正式6檔逐byte等於已驗證候選；暫時離散的舊none測試改為奇異endpoint，並新增none到可逆matrix必須插值的相反控制，未放寬斷言。

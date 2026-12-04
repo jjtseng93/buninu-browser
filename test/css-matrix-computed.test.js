@@ -45,7 +45,7 @@ test('matrix composes in noncommuting list order and leaves percentages for the 
  expect(matrix('rotate(90deg) matrix(2,0,0,3,10,20)')).toEqual({a:0,b:2,c:-3,d:0,e:-20,f:10});
 });
 
-test('matrix animations use whole discrete endpoints until decomposition is implemented',()=>{
+test('unsupported matrix suffixes and singular endpoints keep the complete list discrete',()=>{
  const engine=createCSSAnimations({now:()=>0,invalidate(){},setTimer:()=>0,clearTimer(){}});
  const element={isConnected:true},style={transform:parseTransform('translate(4px,5px)',16)};
  const from='translate(10px,20px) matrix(2,0,0,3,0,0)',to='matrix(4,0,0,5,6,8) rotate(90deg)';
@@ -56,9 +56,10 @@ test('matrix animations use whole discrete endpoints until decomposition is impl
    expect(resolveAffine(engine.sample(element,style).transform.affine,40,20)).toEqual(matrix(text));
   }
   animation.cancel();
-  const empty=engine.animate(element,[{transform:'none'},{transform:to}],{duration:1000,fill:'both'},{},()=>{});empty.pause();
+  const singular='matrix(0,0,0,1,6,8) rotate(90deg)';
+  const empty=engine.animate(element,[{transform:'none'},{transform:singular}],{duration:1000,fill:'both'},{},()=>{});empty.pause();
   empty.currentTime=250;expect(engine.sample(element,style).transform).toBeNull();
-  empty.currentTime=750;expect(resolveAffine(engine.sample(element,style).transform.affine,40,20)).toEqual(matrix(to));
+  empty.currentTime=750;expect(resolveAffine(engine.sample(element,style).transform.affine,40,20)).toEqual(matrix(singular));
  }finally{engine.dispose();}
 });
 
