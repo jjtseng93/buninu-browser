@@ -1016,3 +1016,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 同一原生環境四頁官方 WPT **0/4 → 1/4 整頁、6/31 → 13/31 子項**，沒有既有 pass 倒退；反向 step easing 整頁通過。其他失敗仍為 task 內時間漂移、setKeyframes、add/iterationComposite、transition 等，沒有跳過或改寫官方預期。`runs/native-official-first/progress.json` 及各頁 JSON。
 - 原生四組AB/BA微測保留全部資料／輸出指紋。v1短批次的wall差異不一致，CPU略增；因此增加暖機與單批工作量做v2。較完整的StyleEngine中位：無動畫 **23.667→23.364ms**、CPU **42.120→41.107ms**；paused單次動畫 **34.678→33.435ms**、CPU **68.455→70.124ms（+2.44%）**。直接sample仍受JIT雙峰影響，連沒有修改的無動畫路徑都出現大幅跳動，因此不宣稱數十百分比加速。未見一致的wall退步，但CPU小額成本及不能推論整頁效能的限制仍保留；`runs/native-bench-timing-v{1,2}/progress.json`。
 - 這是 effect timing 的一階段實作；ready/finished promises、playbackRate、完整 WebIDL/easing、極小數時間容差與上述剩餘項目仍待補，不能稱整個 Web Animations 或項目5已完成。
+
+### 三次提交後原生完整驗證（2026-12-04，8537503）
+
+- 包含 iframe 自身 POST（d39b450）、Canvas layers/filter（e1dd881）、動畫 finish/timing（8537503）。固定實體 worktree `.wpt-forms-canvas-timing-full-20261204` 的2569個 tracked files逐檔一致、nlink皆為1，無hardlink；沒有包含未驗證的Worker XHR草稿。
+- Termux 原生 Android Bun 1.4.6 eaeb8564c，四workers、預設JIT、BUNINU_IDLE_PRIORITY=1：**3201 pass／42 skip／0 fail，3243 tests／563 files，119195斷言，248.37秒**。`../wpt-run/forms-canvas-timing-full-20261204/{snapshot,state}.json`、`full.log`。這是專案完整suite，不是全WPT。
+- 相比上次39個skip，多出的3個皆為實際PulseAudio輸出整合（不同sample rate、127.0.0.1:4713播放、獨立audio文件）；本輪沒有可用的該音訊服務，未修改skip條件或冒稱音訊輸出已驗證。尾音GC／停止拉取回收仍通過。其餘原有skip清單相同。
+- 動畫長樣本的全部暖態合計，paused StyleEngine wall為−0.18%、CPU為+4.93%，與前節「各程序中位再取中位」不同；兩者都保留，不能選擇較好數字冒稱產品加速。詳 `../wpt-run/animation-timing-20261204/runs/native-bench-timing-v2/summary.json`。
