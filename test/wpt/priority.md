@@ -1576,3 +1576,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 以Bun.JSON5從Chromium BSD css_properties.json5產生191個property／10組mask的4.5KB表；查詢Map於首次numeric assignment才建立，普通CSS layout／style計算不查表。補完整BSD授權、來源commit／hash、產生器及NOTICE。原生產生器輸出與候選metadata逐byte相同；此項不宣稱整頁效能加速。
 - 原生修前真probe確認錯誤numeric transform被接受且改掉原值，字串transform正控制仍正常；修後新增與相鄰 **25 tests／209斷言全過**，含跨realm品牌／例外、作者getter、unitless zero與維度、shorthand／custom property、變動與拋錯的參數coercion。正式runtime／generator／授權逐byte等於候選，兩個測試僅移除過期draft標頭註解。
 - 六頁官方逐名比對無成功回歸：transform **7/33→30/33**、width **80/95→83/95**、margin **140/161→153/161**；opacity **28/31**、animation-duration **30/32**、display **43/60**維持。共新增 **39子項、0整頁**，未把其他reification或序列化缺口標為完成。原始before／after／generator結果與hash保留於 `../wpt-run/typed-property-type-boundary-20261205/runs/native-typed-types-v1/`。
+
+### IndexedDB native callback 之間的 microtask checkpoint（2026-12-05）
+
+- 原先只在整個 task 結束清理交易，第二個事件 listener 看不到第一個 listener 排入的 microtasks，新建交易也沒有及時失效。現在只有內部明確標記的 native task event 會在完整 callback（含 onhandler return-false、例外回報及來源 context 還原）後 checkpoint；同步 dispatchEvent／click／reset 與巢狀作者事件保持同步，不用 isTrusted 猜測。頁面與同 agent iframe 共用待清理交易集合，DedicatedWorker 保持獨立，dispose 會移除 owner。
+- 新增7個 unit、4個真頁面回歸，加相鄰共 **73/73、167斷言**；修前負控制確實有到件與錯誤順序。官方 deactivation-timing Window／Worker **4/5→5/5**，upgrade 時序各3/3維持，共4頁16子項全過，新增 **2整頁（約+0.0050百分點）**。只為IDB接上此明確事件入口，不宣稱所有非同步DOM事件或全部IDB語意已完成。
+- v3／v4普通八listener派送取樣總時間分別+6.76%／+3.30%，因此未合併。v5將checkpoint接入既有realm callback包裝，原生8個交錯獨立process各測一／八listener、每例262144次：頁內取樣中位−20.87%／−9.16%，總和−18.34%／−6.20%；八listener CPU取樣總和仍+3.69%，含同工作量暖機則−6.34%，CPU中位不變。未見一致整體退步，但不聲稱CPU穩定加速或整頁收益。
+- `../wpt-run/event-callback-checkpoint-20261205/v5/runs/native-checkpoint-v5/` 保存所有raw、source hash/mode與review-summary；v3／v4原始結果保留。正式7檔與v5凍結測試來源一致，函式時序修正沒有新增layout／afterTask工作。
