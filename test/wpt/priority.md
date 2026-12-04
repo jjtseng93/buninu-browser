@@ -1336,3 +1336,19 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - dispatch前若已committing，晚到backend request error仍強制abort，之後error listener的preventDefault不能救回失敗寫入；若error已交給script，handler取消它再commit，則保留後續queued work。對照Chromium Blink request的handled-error計數與transaction finishing guard，只改lifecycle分支，不放寬SQLite transaction、IPC或序列化。
 - 原生Window／Worker各9個真SQLite情境：每realm原有4個錯誤結果＋5個保留正控制，修後 **18/18**，另讀新交易確認磁碟列資料符合commit／rollback。6unit＋2renderer＋43相鄰，合計 **51/51**。官方 `idb-explicit-commit-throw.any.html`／`.any.worker.html` **0/2→2/2**，新增2整頁，約固定清單 **+0.0050百分點**。
 - `../wpt-run/idb-explicit-commit-20261204/runs/native-first/`保存固定source hash、真正負控制與before／after官方結果；正式使用測過的相同bytes。本批不改非IDB熱路徑，未跑效能benchmark、不宣稱加速。完整`idb-explicit-commit.any`另有不同object store scope被單一SQLite queue串行化的既有互等缺口，仍需處理，未將整類標示完成。
+
+
+### 三次提交後原生完整驗證（2026-12-04，80d4860）
+
+- Typed OM leaf 序列化、Canvas roundRect、IndexedDB explicit commit 三批之後，固定副本 `.wpt-canvas-idb-full-20261204` 的2658個tracked files與正式HEAD逐byte一致，regular files均nlink=1；執行前後都核對SHA-256。原生Termux Android arm64 Bun1.4.6 `eaeb8564c`，預設JIT、BUNINU_IDLE_PRIORITY=1、四workers。
+- **3455 pass／42 skip／0 fail，3497 tests／619 files、126391斷言，612.54秒**。本輪音訊idle GC回歸通過；不將前輪31be1f7的間歇失敗紀錄覆寫，也不據此宣稱已確定其根因。這是專案suite，並非全量WPT通過率。
+- `../wpt-run/canvas-idb-full-20261204/`保留snapshot／source-hashes／state與單一fd完整日誌。已完成的roundRect及explicit-commit候選副本分別封存到其artifact的`candidate-source.zip`，驗證CRC／SHA-256 manifest後才移除展開副本；此輪full副本保持固定，供下一批負控制使用。
+
+
+### IndexedDB keyPath 陣列身分與 schema 隔離（2026-12-04）
+
+- IDBObjectStore／IDBIndex的陣列keyPath改為每個wrapper懶建立一份公開快取，使用初始化時捕捉的realm Array。同一wrapper重複讀取保持身分，不同交易的wrapper彼此獨立；公開陣列仍可修改，私有schema／key extraction不受影響。string／null原路徑不變；升級abort還原metadata後，舊wrapper仍保持公開快取身分。
+- Window／Worker各三種情境及iframe，共七項真頁面負控制均重現；修後新增7＋相鄰34項 **41/41、297斷言**。驗證升級中與普通write後重新開啟資料庫，主鍵及索引鍵均使用原schema。偽造／Proxy／revoked Proxy在觸碰作者trap前拒絕，getter反射不洩漏宿主權限。
+- 官方object-store及index keyPath各Window／Worker四頁 **0/4→4/4**，子項 **4/8→8/8**，新增4整頁約固定39877清單 **+0.0100百分點**。原本成功的index單元素／多元素array key控制均保留。
+- v1診斷曾誤把Window及iframe陣列realm當成既有正控制，實測它們也使用了host原型；v2只修正before預期觀察，正式候選及after斷言不變。兩輪來源hash、原始結果與修復前後證據保留於 `../wpt-run/idb-keypath{,-v2}-20261204/`，沒有把診斷腳本的預期錯誤算成產品回歸。
+- 不更改一般CRUD、codec、SQLite格式或交易佇列；新陣列僅在首次keyPath getter時建立，沒有每筆資料的複製。此批未做benchmark，不宣稱加速；不同store scope互等與持久化並行隔離仍待續。
