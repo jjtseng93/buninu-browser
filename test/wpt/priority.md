@@ -970,3 +970,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 最終 v2 副本單元7、renderer2、相鄰17：**26/26、132斷言**；合併9fbe6b9後 Termux 原生同五檔也 **26/26、132斷言**。`/tmp/registered-animation-v2-final.json` 與 `../wpt-run/registered-animation-merged-9fbe6b9/state.json`。第一版引擎／頁面新增整合修前6 fail→6 pass，另外2個純helper tests修前已通過，未誤記全部從零增加。
 - 官方五頁於v1 **1/5→4/5整頁、4/26→13/26子項**；v2只修混合native底層順序並做上述合併回歸，沒有把未重跑官方頁稱作v2實測。普通style／native animation PRoot交錯微測差異信賴區間跨零，未觀察顯著退步但不宣稱整頁加速；原始數據 `/tmp/registered-animation-bench.json`。
 - 仍缺 WAAPI finish/setKeyframes/完整timing、document-task穩定時間線、transitions、add/accumulate、repeatable-list/transform/image 插值、animation-taint/字型依賴循環與動畫值影響 position-try 的重算，項目5尚未完成。全局去重收益尚未重算，不能把此13個子項直接加到整頁通過率。
+
+### IndexedDB 頁面 Blob／File 與 Error.cause（2026-12-04）
+
+- codec 原先用 host instanceof Blob 判斷；頁面的隔離 prototype 使真正 Blob/File 被當普通物件儲存，讀出後失去 bytes／MIME／File metadata。改以捕捉的原生 getter 檢查不可偽造的 slots，不讀作者 getter、Symbol.toStringTag 或 constructor。Error.cause 的非 enumerable 圖邊也納入接收端 Blob/File prototype 還原，保持共享 identity／循環。
+- 原生品牌結果使用私有 WeakMap；真 Blob 改 prototype 不會失去 slots，普通物件不能藉 prototype/tag 取得品牌，Proxy（包含 revoke 前後）仍拒絕且不執行其 traps。弱鍵不額外延長物件生命，沒有新增 page 權限或磁碟位置設定。
+- 修前 codec、真頁面、獨立 Error.cause 三個負控制皆確實失敗；最終副本 Termux 原生 **62 tests／685斷言全過**。涵蓋頁面、dedicated worker、跨獨立程序持久化、index/cursor/getAll、metadata、圖共享與安全 constructor chain。合併943e782後再收緊安全探針，僅 constructor 呼叫本身的 TypeError 可算被阻擋，非函式結果或執行錯誤不算成功；正式樹 **12/12、143斷言**。`../wpt-run/idb-blobs-7a2ff5a/{cached-validation,merged-state}.json`。
+- 官方window/worker十頁 **0/10→9/10**，修前 **4/19**、修後 **19/20** 回報子項（原失敗會提早中止，分母不可直接等同）。blob-contenttype.worker 的資料庫／Blob步驟已通過，剩既有 `XMLHttpRequest is not defined`，沒有冒稱worker XHR已實作。`official-baseline.json`／`official-cached.json`；全局去重收益尚未重算。
+- 整體 codec（快照＋clone＋serialize）原生暖態中位：重用單筆原版 **12.69µs**／未快取修版 **19.73µs**／快取修版 **12.78µs**；重用500筆 **2.329／4.363／2.317ms**。但全新單筆仍 **11.47→16.24µs**，全新500筆 **2.573→5.006ms**；首次brand檢查與WeakMap分配有成本，不能宣稱全面無退步。此為修正資料遺失所需的API邊界工作，未加入style/layout路徑，也未為性能改用可偽造判斷。`bench-cached.json` 同時保留reuse/fresh、冷/暖及未快取對照。
+- 預設仍為記憶體；只有 BUNINU_INDEXEDDB_DIR／indexedDBDirectory 指定目錄才啟用SQLite跨程序持久化。沒有默默新增使用者磁碟資料。IndexedDB全項仍未完成。
