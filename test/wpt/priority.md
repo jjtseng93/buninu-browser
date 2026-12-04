@@ -37,7 +37,7 @@
 | ---: | --- | --- | --- | --- | --- |
 | 1 | HTML iframe 按正確 charset 解碼 | 385 個舊編碼解碼案例 | +0.97（385 個） | 最優先。Bun 已有解碼器，主要需接好載入流程、編碼判定與優先順序；目前 HTML iframe 使用預設 UTF-8 | 已實作；385/385 舊失敗案例通過 |
 | 2 | Canvas 2D `reset()` | 64 個案例明確碰到缺少方法；offscreen reset 目錄有 58 個未通過 | +0.16（64 個；不另加 58 個） | 範圍集中；需正確重設繪圖狀態、路徑及畫布，不能只補空方法 | reset 已實作；offscreen 58/58 通過，其他相關案例待核對 |
-| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值與 style maps 已提交；transform/image 等完整類別與更多 WPT 待完成 |
+| 3 | CSS Typed OM 基礎值與 StylePropertyMap | 255 個案例報 `CSSKeywordValue`；Typed OM 分類共 395 個未通過 | +0.64（255 個）；整類上限 +0.99（395 個） | 分階段補類別、解析、序列化及 style map；僅定義類別不足以讓整頁通過 | 基礎值、style maps、transform／matrix、calculation 字串化與 iterable 已補；image、computed map 列舉、readonly 例外 realm 與其他 WPT 仍待完成 |
 | 4 | 舊編碼表單與 URL 編碼 | 表單 584 個；href／其他 encoder 232 個 | +2.05（816 個：表單 +1.46、其餘 +0.58；分項四捨五入） | 潛在收益大，但需反向編碼及表單 target 導航；工作量高於解碼 | encoder/table、URL 與表單編碼整合已提交；有 814 項既有組合成功證據；legacy multipart 已補；POST 同名 iframe 導航已補；跨 context target 與更多提交語意待核對 |
 | 5 | `CSS.registerProperty`／`@property` | 97 個案例提到 registerProperty；該分類共 109 個未通過 | +0.24（97 個）；整類上限 +0.27（109 個） | 可先補基本註冊與驗證；繼承、計算值及動畫需更多工作 | 註冊/cascade/CSSOM 已提交；動畫與相對單位循環待補 |
 | 6 | XPath API | 24 個案例報 `XPathResult` | +0.06（24 個） | 先確認底層 XPath 能力，不能只新增常數 | 核心與頁面 API 已提交；36 頁 WPT 合併驗證 35 頁通過，callback 建立 realm 與跨 realm 錯誤回報仍待補 |
@@ -766,3 +766,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增本機 GET／multipart POST 回歸確認修前失敗；修後與 sandbox、XML iframe 共 **19/19、102 斷言通過**（`/tmp/plaintext-frame-after.log`）。
 - 官方 ElementInternals-setFormValue.html 從 harness-error 進至 **整頁 55/55 子測試通過**（`/tmp/face-form-value-plaintext-after.json`）；與上一節保留證據合併為 FACE 代表頁 **14/15**，剩 table parser form pointer，並非 15 頁再次全跑。
 - 尚未擴大至 scripting-off 的文件 wrapper／一般純文字 contentType metadata；不把此修正當成完整 iframe navigation 或 MIME 支援。
+
+### Typed OM iterable／頁面 Array iterator（2026-12-04）
+
+- CSSNumericArray／CSSUnparsedValue／CSSTransformValue 共用頁面的 Array iterable 方法；iterator 即時讀取索引，forEach 保留起始長度但可看到尚未走訪項目的新值。StylePropertyMap 使用宣告快照；只先保存文字，走到值時才 reify，keys 不建立值物件。
+- 頁面 Array facade 的 iterator 委派原生內部 slot／LengthOfArrayLike，只調整結果物件及 entries pair 的 realm；不修改共享 Array.prototype。跨 realm 借用 next、array-valued elements、作者 getter/callback 例外身份均有測試。
+- 定向測試 **27/27、355 斷言通過**。官方六頁 **3/6 整頁、37/48 子測試**（`/tmp/typed-iter-after.json`）；目前沒有新增整頁收益證據，不增加上方通過率估計。computed iterable 的三項與 readonly TypeError realm 八項仍保留失敗。
+- CPU 微測每輪 1 萬次 × 40 項：entries native 約 14–20 ms、facade 39–45 ms；values native 11–13 ms、facade 18–19 ms。這是結果 realm 正確性的成本，約每次 next 增加 20–65 ns，不宣稱效能優化；沒有把額外處理插入 layout／restyle。
+- SES Array literal 的既有共享 prototype、原生非法 receiver 與 readonly 的跨 realm TypeError 邊界仍未完成；保留 SES 對 Function.prototype.constructor 的拒絕，不以允許 host constructor 來取得相容性。
