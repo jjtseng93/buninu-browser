@@ -1452,3 +1452,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 另外以每交易確實改變資料、持續計數並重開庫驗證，三版本各 **2300筆**、FULL設定不變。9組輪替ABC/CBA全保留：原DELETE／舊WAL／新WAL單筆wall中位數 **1288.361／116.317／106.537 µs**，CPU **306.845／74.965／72.795 µs**。新／原paired wall −91.14%、CPU −74.65%；新／同WAL paired wall −7.87%、CPU −5.31%。後半方向相同，但仍只是本機小交易測量，不外推整頁或大型資料收益。先前same-value put結果未當作真變更寫入，原紀錄保留。
 - Scope validation獨立測量：scope1、總store1／100／1000，wall約 **8.107→7.817／42.048→7.630／390.502→7.420 µs**；只說明移除無關schema列舉，不外推瀏覽器啟動。
 - 證據分別在 `../wpt-run/idb-persisted-scopes-20261204/`、`../wpt-run/idb-persisted-scopes-performance-20261204/`、`../wpt-run/idb-persisted-scopes-changing-write-20261204/`。正式8個source/test/list檔逐byte等於已測凍結候選，均為獨立檔案（nlink=1）。
+
+
+### DOMMatrix CSS none 與空白語法（2026-12-05）
+
+- 重用既有CSS token parser，DOMMatrix／ReadOnly／setMatrixValue正確接受大小寫、註解及跳脫後的單一none識別字。只有原始空DOMString可直接建立identity；純CSS空白、純註解、NBSP、分裂識別字、global keywords等保持SyntaxError。失敗不改矩陣，原始toString例外與轉換次數保留；Worker仍拒絕CSS字串，數值建構不變。
+- 原生凍結對照：unit **1 pass／3 fail→4 pass**，頁面 **1 pass／1 fail→2 pass**；含相鄰矩陣、realm、geometry與Typed OM，共 **32/32、832 assertions**。官方DOMMatrix-001 **130/138→138/138**；Worker CSS string **11/11→11/11**，逐項比對無倒退或刪除。新增 **1整頁，約+0.0025百分點**（39877分母）。
+- 僅改顯式矩陣字串解析入口；未改每幀CSS layout／sampler，不宣稱效能加速。`../wpt-run/dom-matrix-none-20261204/`保存修前失敗、完整前後結果與source manifest，正式4檔逐byte等於已測候選，無hardlinks。Canvas其餘極端矩陣／dash／filter／跨realm缺口仍未完成。
