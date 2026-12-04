@@ -1620,3 +1620,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生 before proof 確認普通 selector／`:empty` 已正確，只有語言匹配與樣式錯誤；修後證據、17 個本機／相鄰測試及 **142 斷言全過**。官方 part-lang **0/2→2/2**、disconnected **0/1→1/1**、singleton matching **2/10→10/10**，無既有成功倒退；**新增 3 整頁、11 子項，約 +0.0075 百分點**（39877 分母）。完整凍結來源與 raw 在 `../wpt-run/css-lang-selector-20261205/`。
 - 此階段涵蓋元素屬性語言；HTTP Content-Language／meta 語言後備尚待補。`:dir()` 與焦點委派繼續保留在項目 7 缺口，不把這三頁成功視為項目 7 結案。
 - `../wpt-run/css-matrix-suffix-v4-20261205/runs/native-first/`保存 before／after、來源hash與還原結果；正式8檔逐byte等於已測候選。v2的舊期待失敗與v3誤納入launch log的harness失敗均保留，v4只白名單凍結輸入。本批沒有benchmark，不宣稱加速；新合成僅走先前不支援的mismatch分支，一般translate／scale／rotate resolver不變。
+
+
+### ElementInternals 自訂提交按鈕的核心行為（2026-12-05）
+
+- 實作 ElementBehavior／HTMLSubmitButtonBehavior 的私有跨 realm 品牌、behaviors 所有權及唯讀 FrozenArray；依 WebIDL 轉換順序處理重入／例外，不呼叫作者覆寫的 getter 取得內部狀態。接上既有表單 validation、requestSubmit、FormData、GET／POST／target 覆寫和 dialog 關閉，包含取消點擊、disabled fieldset 及巢狀原生按鈕的優先順序。依 Chromium BSD 原始碼獨立實作，未引入 native 或外部依賴。
+- 原生修前 probe 先確認普通表單可提交，再確認 Behavior API 確實缺失；修後新增14項及相鄰35項，共 **49 tests／618斷言全部通過**。正式11檔逐byte／mode等於已驗證 v3 候選，沒有再改來源。
+- 官方原始 API 頁 **1/15→15/15**。dialog 頁修前因未定義 constructor 而 harness error、零子項，原 runner 因此停止；保留該失敗，另以同一凍結來源續驗 after **3/3**、harness成功且無網路／基礎設施錯誤，不把修前零子項當成三個斷言失敗。本批兩個整頁變為成功，約 **+0.0050百分點**（39877分母），其中 API 頁有逐斷言對照。
+- 證據保存在 `../wpt-run/element-submit-behavior-v3-20261205/` 與 `../wpt-run/element-submit-behavior-v3-dialog-20261205/`；舊 v1 基線不符的 preflight 拒絕也完整保留。本批不宣稱加速，普通 layout／style 熱路徑不變；未 attach behavior 時一般 click 僅走快速返回。
+- 尚未完成 Enter／Space、隱式提交與預設按鈕、`:default`、預設 focusability／tabindex 及完整 AX，不能把這一階段當作整個項目7完成。
