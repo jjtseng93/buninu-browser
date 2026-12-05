@@ -581,3 +581,20 @@ test("takeRecords exposes read-only records with stable static NodeLists", async
       record.removedNodes instanceof NodeList && record.removedNodes.length === 0;
   })()`)).toBe(true);
 });
+
+test("MutationObserver prototype methods work on observer subclasses and reject unrelated receivers", async () => {
+  await load("<main></main>");
+  expect(await evaluate(`(() => {
+    class Observer extends MutationObserver {}
+    const observer = new Observer(() => {}), proto = MutationObserver.prototype;
+    if (!(observer instanceof Observer) || observer.observe !== proto.observe) return false;
+    const target = document.querySelector("main");
+    proto.observe.call(observer, target, {attributes:true});
+    target.id = "changed";
+    if (proto.takeRecords.call(observer)[0]?.target !== target) return false;
+    proto.disconnect.call(observer);
+    try { proto.takeRecords.call(Object.create(proto)); }
+    catch (error) { return error instanceof TypeError; }
+    return false;
+  })()`)).toBe(true);
+});
