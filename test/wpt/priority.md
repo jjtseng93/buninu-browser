@@ -1873,3 +1873,18 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - `bench-threads-summary.json`與逐程序threadTicks保存於ownership-v3 artifact。結合前輪wall下降、這輪main／process CPU沒有持續退步證據，採用v3。新功能的ownership lookup只在顯式替換，sampler仍直接讀frames/timing。
 - 正式來源重新驗證 **40 pass／237斷言**（`final.log`、`final-state.json`、`final-test-hashes.json`）。四頁官方逐名稱無成功回歸：effect 0/2→1/2、startTime3/6、finished22/22、getComputedTiming26/41。新增1子項、0整頁；未宣稱公開Animation建構子完成。
 - 本批為上次完整suite後第2個commit；下一個commit後跑完整suite。未接受的IndexedDB測試仍排除。下一階段需接Animation constructor及null／custom timeline，不可把null timeline當文件預設timeline。
+
+### KeyframeEffect target migration（2026-12-05）
+
+- 補公開 target getter/setter；回傳 effect 所屬 realm 的元素 wrapper，接受 null／undefined 清除，錯誤 receiver／非 Element 在修改狀態前拒絕。沿用既有 effect ownership migration 更新視覺目標，不重設播放時間或 ready 狀態；相同 target 不產生任何失效通知，未綁定的 effect 不觸發排版。
+- 檢視 Chromium `KeyframeEffect::setTarget`／`RefreshTarget` 的目標刷新設計，未複製程式碼。公開 accessor 使用頁面 Function prototype，沒有暴露 host constructor。
+- 原生 Termux 修前新增五項 0/5，修後含跨 realm getter 新案例及相鄰測試 **19/19、93 斷言**。頁面測試確認 50% 播放進度換目標、清空及重新接回時，舊／新元素 computed opacity 正確，時間維持 500ms。
+- 官方 target.html 前後 **1/24 → 1/24**，無既有通過退步、無網路／基礎設施錯誤；未新增整頁通過數。其餘仍受公開 Animation constructor、marginLeft 插值、pseudoElement 等缺口阻擋，不宣稱此官方頁或 WAAPI 已完成。原始結果保留 `../wpt-run/keyframe-target-20261205/`。
+- 本批是第三個累積 commit；接著對固定 tracked snapshot 跑完整 suite，排除未接受的 IndexedDB 候選。
+
+### 第三次提交後完整 suite 與個別重跑（2026-12-05）
+
+- 固定 `588b9a3811516dc680cbd79ec47c97d91bc6a17d` tracked snapshot，共2806 entries，執行前後驗證內容雜湊、mode、symlink與nlink1；未採用的IndexedDB實驗檔不納入。原生Termux `bun test --parallel=4`：**3920 pass／42 skip／8 fail，131633斷言，714檔，681.15秒**。runner state記錄child exit 1，不以外層runner exit 0誤報成功。
+- 八個失敗全位於page-scripts.test.js：七個媒體／MSE案例、一個動態stylesheet載入。保留原始失敗；同一固定副本單獨重跑整檔 **172 pass／0 fail，441斷言，22.16秒，exit 0**，八項皆通過。
+- 兩輪均可見PulseAudio 127.0.0.1:4713 ECONNREFUSED；未啟動音訊服務的重跑仍通過，不能斷言缺音訊即根因，亦未證明一定是競爭。沒有修改斷言或放寬timeout來消除失敗。
+- 原始snapshot／source-hashes／state／full.log／retry-page-scripts.log保留於 `../wpt-run/keyframe-target-full-20261205/`。動畫本批測試無失敗；本次完整suite週期已跑，下一週期從零計算，以上不冒稱完整suite零失敗。
