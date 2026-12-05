@@ -705,3 +705,23 @@ test("SVG filter light sources expose live animated numbers", async () => {
     return true;
   })()`)).toBe(true);
 });
+
+test("SVG filter numeric parameters coexist with animated input and result strings", async () => {
+  await load("<svg><feOffset/><feDisplacementMap/><feSpecularLighting/></svg>");
+  expect(await evaluate(`(() => {
+    for (const [tag, keys, initial] of [["feOffset", ["dx","dy"], 0],
+      ["feDisplacementMap", ["scale"], 0], ["feSpecularLighting", ["specularConstant","specularExponent","surfaceScale"], 1]]) {
+      const el = document.querySelector(tag);
+      if (!(el.in1 instanceof SVGAnimatedString) || !(el.result instanceof SVGAnimatedString)) return false;
+      for (const key of keys) {
+        const value = el[key];
+        if (!(value instanceof SVGAnimatedNumber) || value.baseVal !== initial) return false;
+        value.baseVal = 2.5;
+        if (el.getAttribute(key) !== "2.5") return false;
+        el.removeAttribute(key);
+        if (el[key] !== value || value.animVal !== initial) return false;
+      }
+    }
+    return true;
+  })()`)).toBe(true);
+});
