@@ -188,3 +188,21 @@ test('an unused fallback does not introduce a cycle between aliases', () => {
     expect(engine.get(document.querySelector('span'))).toMatchObject({width:1,height:1});
   } finally {window.happyDOM.close();}
 });
+
+test('empty substitution pieces preserve adjacent token boundaries and dependency reads', () => {
+  const variables=new Map([['--empty',''],['--word','abc'],['--number','12']]);
+  for(const [input,expected] of [
+    ['var(--empty)',''],
+    ['var(--empty, fallback)',''],
+    ['var(--missing,)',''],
+    ['var(--empty)var(--word)','abc'],
+    ['var(--word)var(--empty)','abc'],
+    ['var(--number)var(--empty)px','12 px'],
+    ['#var(--empty)var(--word)','# abc'],
+    ['var(--word)var(--empty)字','abc 字'],
+    ['left var(--empty) right','left  right'],
+  ])expect(resolveVariables(input,variables)).toBe(expected);
+  const dependencies={};
+  expect(resolveVariables('var(--empty,var(--word))',variables,undefined,dependencies)).toBe('');
+  expect([...dependencies.variableReads]).toEqual(['--empty']);
+});
