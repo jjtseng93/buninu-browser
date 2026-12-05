@@ -787,6 +787,22 @@ test("media state and srcObject accessors reject non-media receivers", async () 
   })()`)).toEqual([]);
 });
 
+test("canPlayType validates the receiver and converts its required MIME string once", async () => {
+  await load("<video></video><audio></audio>");
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), method = video.canPlayType;
+    let conversions = 0;
+    const type = {toString() { conversions++; return "video/mp4"; }};
+    const errors = [() => method.call(document.body, type), () => method.call(video),
+      () => method.call(video, Symbol())].map(call => {
+      try { call(); } catch (error) { return error instanceof TypeError; }
+      return false;
+    });
+    return [...errors, method.call(document.querySelector("audio"), type), conversions,
+      method.call(video, undefined)];
+  })()`)).toEqual([true, true, true, "maybe", 1, ""]);
+});
+
 test("audio and video share reflected playback attributes on HTMLMediaElement", async () => {
   await load("<video></video><audio></audio>");
   expect(await evaluate(`(() => {
