@@ -1431,3 +1431,19 @@ test("WebVTT accepts open-ended cues and preserves the end time on failed writes
     return [...results, cue.endTime === Infinity, cue.startTime === 0];
   })()`)).toEqual(Array(9).fill(true));
 });
+
+test("ClipboardItem snapshots representation names and resolves page Blobs", async () => {
+  await load('');
+  expect(await evaluate(`(async () => {
+    const blob = new Blob(["hello"], {type:"application/custom"});
+    const source = {"text/plain":"", "application/custom":Promise.resolve(blob)};
+    const item = new ClipboardItem(source, {presentationStyle:"inline"});
+    delete source["text/plain"];
+    const empty = await item.getType("text/plain");
+    let missing;
+    try { await item.getType("unknown"); } catch (e) { missing = e.name; }
+    return [item.types.join(","), item.types instanceof Array, Object.isFrozen(item.types),
+      item.presentationStyle, empty instanceof Blob, empty.type, await empty.text(),
+      await item.getType("application/custom") === blob, missing];
+  })()`)).toEqual(["text/plain,application/custom",true,true,"inline",true,"text/plain","",true,"NotFoundError"]);
+});
