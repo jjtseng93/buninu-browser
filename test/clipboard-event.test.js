@@ -39,3 +39,14 @@ test('clipboard event constructor rejects absent type and invalid data', async (
   ].map(action => { try { action(); return 'accepted'; } catch (e) { return e.name; } }))`);
   expect(JSON.parse(result)).toEqual(['TypeError', 'TypeError', 'TypeError']);
 });
+
+test('drag types are frozen page arrays cached until a representation changes', async () => {
+  expect(await host.call('evaluate', `(() => {
+    const d=new DataTransfer(), empty=d.types;
+    d.setData("text","one"); d.setData("url","two");
+    const old=d.types; d.clearData("missing"); const stable=old===d.types;
+    d.setData("text","three");
+    return [empty instanceof Array, Object.isFrozen(old), d.effectAllowed, stable,
+      old.join(), d.types.join(), d.types===d.types, empty.length];
+  })()`)).toEqual([true,true,"none",true,"text/plain,text/uri-list","text/uri-list,text/plain",true,0]);
+});
