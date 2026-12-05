@@ -1962,3 +1962,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 證據在 `../wpt-run/animation-reverse-20261205/`；前後來源 hash、還原後正式來源與 nlink1 已核對。這是完整 suite 後第2個提交，下個提交再跑全量。
 - 後續缺口：Chromium animation.idl 的 timeline 是可寫屬性，目前只有 getter，需補轉換、時鐘切換與 pending task 語義；style-change-events 另一失敗涉及 prototype 屬性清單。未宣稱動畫或整體1–7／IndexedDB完成。
 - 11個尚未採用的IndexedDB候選依使用者要求搬出repo至 `../wpt-run/indexeddb-unaccepted-experiments-20261205/`，manifest記錄原路徑與SHA256；未丟棄，未納入正式suite。
+
+
+### Animation.timeline setter（2026-12-05）
+
+- 更正先前只有getter的缺口：依Chromium BSD animation.idl／Animation::setTimeline接入可寫timeline。保留對外startTime，依新origin換算內部時間；已解析start清除舊finished hold並重算狀態。保留paused hold；pending play/pause改由新時間線服務，沿用ready promise；null／inactive不偷用文件時鐘。
+- 引數先以內部品牌驗證，相同timeline不做失效或重排。作者覆寫currentTime不會被當引擎時鐘；setter realm/receiver能力有回歸測試。普通未切換動畫仍沿用原採樣函式，只有顯式切換改動clock。
+- 三項負控制修前0/3；加入品牌與作者getter案例後原生相鄰 **38/38、164斷言、5檔、12.29秒**。官方 setting-the-timeline **0/16→16/16**、style-change-events **11/13→12/13**；無lost、無infrastructure/networkErrors。新增 **17子項、1整頁**；剩餘style-change-events為prototype屬性清單，尚未完成ScrollTimeline等進度型時間線。
+- 八程序ABBA/BAAB、每樣本500萬次opacity採樣：wall中位數710.785→653.868ms、CPU827.833→761.319ms，沒有觀察到整體退步。但程序之間波動大，不將差異宣稱為此setter帶來的固定加速。保留所有raw、暖機、thread CPU及前後來源hash於 `../wpt-run/timeline-setter-20261205/`。
+- 正式來源還原與hash/nlink1核對完成。本批是完整suite後第三個commit，接著執行固定tracked snapshot完整suite；結果尚待取得，不將相鄰成功誤當完整suite成功。
