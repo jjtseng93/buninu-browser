@@ -1917,3 +1917,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 剩餘CSS transitions目前只實作少量allow-discrete屬性，尚未建立一般可插值transition或完整CSSTransition控制器；pseudoElement亦缺，不能以新增114子項宣稱上述三個官方頁完成。
 - 原始資料、每輪來源及SHA256保留animation-box-v3／v4-20261205；之前v1／v2亦保留。
 - v4最終opacity既有路徑八程序交錯wall105.491→103.971ms、CPU115.519→115.464ms；未見退步。來源hash已確認為after，採用本批。這是前次完整suite後第2個commit，下個小階段提交再跑完整suite。
+
+### 分段 linear() easing（2026-12-05）
+
+- 原本只接受linear()語法卻當普通直線取樣；現在建立有序輸入／輸出點，補缺省百分比、雙百分比平臺、遞減位置clamp、重複位置跳躍及區間外線性外插。取樣用binary search，解析沿用有界easing cache，不增加DOM遍歷。一般linear關鍵字及cubic／steps保持原路徑。
+- 語法至少需要兩個stop，百分比必須相鄰，可在數字前或後；specified／computed序列化包含math及非有限值標準化。參考Chromium BSD ui/gfx/animation/keyframe/timing_function.cc的區間選取規則，獨立實作JS。
+- 修前新增三項皆失敗；最終原生與相鄰回歸26 pass／208斷言／6檔／2.41秒。官方output2/5→5/5、syntax16/35→35/35、percentage-first2/11→11/11，cubic-bezier output4/4保持；新增31子項、3整頁，逐名稱無成功退步，無infrastructure／networkErrors。
+- 八程序ABBA／BAAB既有opacity sampler wall105.782→102.551ms、CPU118.845→113.228ms；未見退步，不承諾固定改善幅度。來源hash／官方／本機／全部暖機與效能raw保留../wpt-run/linear-easing-v2-20261205，首輪缺calc(NaN)序列化的資料也保留。
+- 此為前次完整suite後第3個commit，接著建立固定tracked snapshot跑完整suite，未採用IndexedDB候選仍排除；完整目標1–7與IndexedDB尚未全部完成。
