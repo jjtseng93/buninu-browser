@@ -537,3 +537,18 @@ test("SVG filter input and result strings retain identity and reflect their own 
     });
   })()`)).toBe(true);
 });
+
+test("convolution preserveAlpha exposes a live, branded SVGAnimatedBoolean", async () => {
+  await load("<svg><filter><feConvolveMatrix/></filter></svg>");
+  expect(await evaluate(`(() => {
+    const e = document.querySelector("feConvolveMatrix"), flag = e.preserveAlpha;
+    if (!(flag instanceof SVGAnimatedBoolean) || flag.baseVal !== false) return false;
+    flag.baseVal = "false";
+    if (e.getAttribute("preserveAlpha") !== "true" || flag.animVal !== true) return false;
+    e.setAttribute("preserveAlpha", "false");
+    if (flag !== e.preserveAlpha || flag.baseVal !== false) return false;
+    try { Object.getOwnPropertyDescriptor(SVGAnimatedString.prototype,"baseVal").get.call(flag); }
+    catch (error) { return error instanceof TypeError; }
+    return false;
+  })()`)).toBe(true);
+});
