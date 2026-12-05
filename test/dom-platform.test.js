@@ -1198,3 +1198,21 @@ test("gradient stop offset reflects numbers and percentages through a live scala
     return [...values, stop.offset === offset, offset.baseVal];
   })()`)).toEqual([true, 0, 0.25, 2.5, -0.5, 0.5, 0, 0, 0, 0, "0.75", true, 0]);
 });
+
+test("ShadowRoot onslotchange receives slot assignment events and preserves listener order", async () => {
+  await load('<div id="host"></div>');
+  await evaluate(`(() => {
+    const host = document.querySelector("#host"), root = host.attachShadow({mode:"open"});
+    const slot = document.createElement("slot");
+    root.appendChild(slot);
+    window.slotEvents = [];
+    if (Object.getPrototypeOf(root) !== ShadowRoot.prototype || root.onslotchange !== null) throw Error("prototype");
+    root.onslotchange = () => slotEvents.push("old");
+    root.addEventListener("slotchange", () => slotEvents.push("listener"));
+    root.onslotchange = function(event) { slotEvents.push(this === root && event.target === slot ? "new" : "wrong target"); };
+    host.appendChild(document.createElement("span"));
+  })()`);
+  await eventually('slotEvents.join(",")', "new,listener");
+  await evaluate('document.querySelector("#host").shadowRoot.onslotchange = null; document.querySelector("#host").firstChild.remove()');
+  await eventually('slotEvents.join(",")', "new,listener,listener");
+});
