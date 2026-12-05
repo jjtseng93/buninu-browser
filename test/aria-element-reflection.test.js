@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {runInNewContext} from 'node:vm';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
-import {installAriaElementReflection} from '../lib/renderer/aria-element-reflection.js';
+import {installElementReflection} from '../lib/renderer/aria-element-reflection.js';
 import {ariaElementAttributes} from '../lib/happy-dom/aria-element-references.js';
 
 const nativeOf=new WeakMap(),ownerOf=new WeakMap();
@@ -13,7 +13,7 @@ function fixture(){
   if(!wrapped.has(node)){const value=Object.create(prototype);wrapped.set(node,value);nativeOf.set(value,node);ownerOf.set(value,realm);}
   return wrapped.get(node);
  }};
- installAriaElementReflection(prototype,realm,value=>nativeOf.get(value),value=>ownerOf.get(value));
+ installElementReflection(prototype,realm,value=>nativeOf.get(value),value=>ownerOf.get(value));
  const element=document.createElement('div'),target=document.createElement('span');target.id='target';document.body.append(element,target);
  return {window,document,element,target,value:realm.wrap(element),ref:realm.wrap(target),realm,globals,prototype,close:()=>window.happyDOM.close()};
 }
