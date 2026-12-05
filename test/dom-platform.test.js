@@ -884,3 +884,23 @@ test("body and frameset share the owner window's hashchange handler", async () =
     return [shared, inert.onhashchange === null, other.onhashchange === null, calls];
   })()`)).toEqual([true, true, true, 1]);
 });
+
+test("inline body window handlers follow attribute replacement and removal", async () => {
+  await renderer.call("loadDocument", {url:"https://page.test/", contentType:"text/html",
+    source:'<body onhashchange="window.calls=(window.calls||0)+1"></body>'});
+  await renderer.call("whenLoaded");
+  expect(await evaluate(`(() => {
+    const fire = () => window.dispatchEvent(new Event("hashchange"));
+    fire();
+    const other = document.createElement("body");
+    const code = "window.calls+=10";
+    other.setAttribute("onhashchange", code);
+    fire();
+    window.onhashchange = () => window.calls += 100;
+    other.setAttribute("onhashchange", code);
+    fire();
+    other.removeAttribute("onhashchange");
+    fire();
+    return [window.calls, window.onhashchange === null];
+  })()`)).toEqual([21, true]);
+});
