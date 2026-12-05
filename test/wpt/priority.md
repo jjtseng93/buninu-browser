@@ -1822,3 +1822,31 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v3–v5的建立／取消與seek退步資料保留，未接受。v6共用引擎時鐘／速率helper，描述子先由DefineProperties轉成內部快照，再處理target；finally清空函式引用，重入與拋錯有測試。普通unit-rate numeric seek保留快速路徑。
 - 原生8程序ABBA／BAAB，取消通知實際清空、全部樣本保留：sample wall中位數+0.12%／CPU−1.09%，seek +0.05%／−1.09%，create-cancel −7.82%／−10.24%。read wall+1.74%／CPU−0.96%，單區塊約4ms且配對方向不一，不宣稱讀取加速或整頁收益。舊不清空timer的量測也保留，不用新結果刪除舊失敗。
 - 證據：`../wpt-run/animation-rate-start-time-v6-20261205/`。此為第三個提交，完整suite待執行；未提交的IndexedDB候選不納入。
+
+### 三次提交後完整驗證（2026-12-05，d6c2387）
+
+- 原生 Termux Bun 1.4.6 eaeb8564c、`bun test --parallel=4`：**3901 pass／39 skip／0 fail，131526斷言，706檔，343.99秒**。固定2794個tracked檔案的內容、實際mode、symlink目標與nlink1已於執行前後核對；未提交IndexedDB候選排除。
+- `../wpt-run/animation-rate-full-20261205/`保存snapshot、source-hashes、state與full.log。首次建副本遇ENOSPC；清理可由Git與雜湊清單重建的舊副本後，寫入稍後恢復，未把失敗嘗試算作測試。完整測試週期重新從零計算。
+- 音訊GC本輪通過；不據單輪成功宣稱已修復先前間歇性根因。整體1–7與IndexedDB目標仍未完成。
+
+### DocumentTimeline 整合候選（2026-12-05，尚未接受）
+
+- 原生 draft 負控制缺少公開 API；接線後 3/4 頁面測試通過，第四項揭露父頁讀 iframe 時間線沒有共享 task 時間。iframe 移除後 inactive 本身已正確。失敗 raw 保留於 `../wpt-run/document-timeline-draft-20261205/`。
+- v2 候選以惰性、同步 task 範圍共用 host timestamp，保留各文件 time origin；沒有動畫讀取的 task 不讀時鐘。DocumentTimeline 四項真頁面與十五項相鄰動畫測試全過；巢狀跨 Window 清理／零讀取兩項單元測試全過。
+- `../wpt-run/document-timeline-integration-v2-20261205/` 保存來源 hash、負控制、修後與相鄰 raw；runner 已驗證還原正式 page-realm 與 animation-clock。新 module／page tests 暫留未追蹤候選，尚未提交、尚無官方 WPT 新增整頁數，效能與更完整 frame／跨文件驗證仍待進行。完整 Animation 建構子／effect ownership 仍在目標內。
+
+### DocumentTimeline 官方擴測與效能閘門（2026-12-05，未接受）
+
+- v2 官方 constructor 0/4→4/4、duration 0/1→1/1；ready 4/4、pending 2/4不退步。style-change-events仍0/2，缺Animation建構子。
+- v3 補frame task入口傳遞既有取樣時間，避免先讀其他Window時產生另一個時間戳；四頁面＋十五相鄰＋三單元全通過。擴測Document.timeline 1/1，但document-timelines 2/3，實際失敗為rAF 140.5與timeline 140.508177不相等。
+- v4公開timeline改用既有performance clock.relative，內部動畫時鐘仍保留raw precision。四官方頁全過（4＋1＋1＋3＝9子項，原正式版四頁均未通過）；這是候選證據，尚未算入正式完成數。
+- 兩版均做八程序原生ABBA／BAAB頁面對照，每頁ordinary／animation各400000次讀取、checksum一致。v4啟動中位數642.00→642.53ms、ordinary wall355.24→355.83ms、animation367.69→375.48ms；renderer CPU raw ticks ordinary19→21、animation29.5→31.5。v3 CPU則12.5→13、21→21。跨輪baseline本身也變慢，尚不能分離環境波動與候選成本；因此未接受、未提交，正式來源已hash驗證還原。
+- v2最初clock微測試反覆讀取缺少的module export，導致不合理巨大速度差；保留raw但不採信。將函式預先捕獲後，無動畫task／animation讀取大致持平，frame百萬次多約1.2ms，仍需後續診斷。不可用有缺陷的第一次微測試宣稱加速。
+- artifact：`../wpt-run/document-timeline-integration-v2-20261205/`、`../wpt-run/document-timeline-integration-v3-20261205/`、`../wpt-run/document-timeline-integration-v4-20261205/`。新正式路徑單元測試仍為未追蹤候選，不能掃入其他commit。
+
+### DocumentTimeline 接受與提交前驗證（2026-12-05）
+
+- 補做相同候選v4的原生暖機診斷：八個新renderer交錯ABBA／BAAB，每類兩輪暖機、四輪量測，每輪100萬次讀取。所有checksum一致；每程序先取中位數再跨程序取中位數。ordinary CPU ticks14.25→14（−1.75%）、animation13.25→13.25；wall180.57→181.64ms（+0.59%）、186.80→187.77ms（+0.52%），callback執行時間130.80→127.15ms與65.40→64.425ms。沒有穩定的持續執行退步證據，不宣稱加速。
+- 冷啟動本輪648.61→665.25ms（+2.56%）；前一輪642.00→642.53ms，保留波動、不宣稱改善。原生telemetry顯示CPU policy頻率上限低於硬體最大值（例如policy6為2246400／4320000kHz），無法僅據此斷言限制原因。前面所有raw與不利結果仍保留。`page-warm-summary.json`與各程序初末環境在v4 artifact。
+- 正式採用v4三個production檔；公開時鐘沿用既有0.1ms精度，內部計算維持raw。新增四個單元、三個task-clock、四個真頁面測試；與相鄰合計 **26 pass／78斷言**，精度斷言改為與rAF嚴格相等。`final-state.json`、`final-test-hashes.json`、`final.log`保存正式來源驗證。
+- 官方新增 **4整頁／9子項**（約+0.0100百分點，以39877為分母）；style-change-events仍缺Animation建構子，加入追蹤清單而非標成完成。未攜入未接受IndexedDB候選。此批為上次完整suite後第1個commit，依約累積3個再跑完整suite。
