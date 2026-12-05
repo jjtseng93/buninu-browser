@@ -828,7 +828,7 @@ test("crossOrigin reflects nullable CORS keywords on resource elements", async (
   await load("");
   expect(await evaluate(`(() => {
     const elements = ["audio", "video", "img", "script", "link"].map(tag => document.createElement(tag));
-    for (const tag of ["image", "script"]) elements.push(document.createElementNS("http://www.w3.org/2000/svg", tag));
+    for (const tag of ["image", "script", "feImage"]) elements.push(document.createElementNS("http://www.w3.org/2000/svg", tag));
     for (const el of elements) {
       if (el.crossOrigin !== null) return false;
       for (const raw of ["UsE-CredentiaLs", "", "unknown", "Anonymous"]) {
