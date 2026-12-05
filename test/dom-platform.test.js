@@ -865,3 +865,22 @@ test("window lifecycle handlers receive dispatched events and can be cleared", a
     return failures;
   })()`)).toEqual([]);
 });
+
+test("body and frameset share the owner window's hashchange handler", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const body = document.body, other = document.createElement("body");
+    const frameset = document.createElement("frameset");
+    const inert = document.implementation.createHTMLDocument("").body;
+    let calls = 0;
+    function listener() { if (this === window) calls++; }
+    other.onhashchange = listener;
+    const shared = body.onhashchange === listener && frameset.onhashchange === listener &&
+      window.onhashchange === listener;
+    inert.onhashchange = listener;
+    window.dispatchEvent(new Event("hashchange"));
+    frameset.onhashchange = null;
+    window.dispatchEvent(new Event("hashchange"));
+    return [shared, inert.onhashchange === null, other.onhashchange === null, calls];
+  })()`)).toEqual([true, true, true, 1]);
+});
