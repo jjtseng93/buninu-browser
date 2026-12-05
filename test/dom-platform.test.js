@@ -1568,3 +1568,18 @@ test("SVG shape lengths resolve percentages against the viewBox and write throug
   })()`)).toEqual([true,true,100,50,"20%",40,96,"NoModificationAllowedError"]);
   expect(await renderer.call("screenshot")).not.toBe(before);
 });
+
+test("SVG filter number lists update from markup and detach removed items", async () => {
+  await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
+  expect(await evaluate(`(() => {
+    const el=document.querySelector('feColorMatrix'), pair=el.values, list=pair.baseVal, animated=pair.animVal;
+    const result=[pair instanceof SVGAnimatedNumberList,list instanceof SVGNumberList,animated[2].value];
+    list[1].value=5; result.push(el.getAttribute('values'),animated[1].value);
+    const removed=list.removeItem(1);removed.value=9;
+    result.push(el.getAttribute('values'),list.appendItem(removed)===removed);
+    el.setAttribute('values','10 11');removed.value=42;
+    result.push(list.length,list[0].value,el.getAttribute('values'));
+    try{animated[1].value=12}catch(e){result.push(e.name)}
+    return result;
+  })()`)).toEqual([true,true,3,"1 5 3",5,"1 3",true,2,10,"10 11","NoModificationAllowedError"]);
+});
