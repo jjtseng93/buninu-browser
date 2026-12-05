@@ -75,12 +75,12 @@ test("inline loadedmetadata receives local video dimensions before playback", as
   await Bun.write(file, `<!doctype html><video id="clip"
     ondurationchange="this.dataset.events=event.type"
     onresize="this.dataset.events+=','+event.type"
-    onloadedmetadata="this.dataset.events+=','+event.type;window.info=[event.target===this,this.videoWidth,this.videoHeight,this.paused]"
+    onloadedmetadata="this.dataset.events+=','+event.type;window.info=[event.target===this,this.videoWidth,this.videoHeight,this.paused,this.clientWidth,this.clientHeight]"
     src="${videoURL}"></video>`);
   await browser.context.navigate(Bun.pathToFileURL(file).href);
   await evaluate("document.getElementById('clip').load()");
   await until("Array.isArray(window.info)");
-  expect(await evaluate("window.info")).toEqual([true, 32, 24, true]);
+  expect(await evaluate("window.info")).toEqual([true, 32, 24, true, 32, 24]);
   expect(await evaluate("document.getElementById('clip').dataset.events")).toBe("durationchange,resize,loadedmetadata");
 });
 
