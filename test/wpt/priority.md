@@ -1900,3 +1900,20 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 最後sampler測量首次短暖機出現70.49→293.38ms、CPU83.22→128.16ms，不排除此失敗資料。將暖機與樣本各加到8區塊後，八程序wall158.57→160.89ms（+1.46%）、CPU166.90→169.69ms（+1.67%）、主thread ticks中位數15→15，未重現數倍差距；仍有小幅波動，不聲稱零成本或把成因直接歸給JIT／GC。所有raw保留v4及v4-long資料夾。
 - 最終來源雜湊、官方與本機結果保存 `../wpt-run/animation-constructor-v4-20261205/`；早期v1–v3亦保留。此為完整suite後第1個commit，按既定每3個commit再跑完整。
 - 尚缺可寫timeline遷移、reverse／persist／commitStyles／其餘完整Animation IDL、pseudoElement、margin／其他屬性插值及composition等；不宣稱WAAPI或優先項目5已完成。
+
+### 四邊 margin／padding 動畫與 easing 外插候選（2026-12-05，未提交）
+
+- 將既有 inset tracks 擴充到 physical margin／padding，快取 immutable keyframe 結構；相對長度仍依當下 computed style 解析。支援 shorthand 展開、longhand 覆蓋、缺少端點採 underlying、auto 離散插值及 padding 非負範圍。尚未包含 logical properties 或完整 CSS-wide cascade。
+- 第一輪官方比較出現兩個原本偶然通過的 margin 案例退步：effect easing 超出 [0,1] 後被 segment linear easing 截斷。修正共用 sampleEasing 的 linear／cubic endpoint 外插，對照 Chromium BSD cubic_bezier.cc 的切線規則，不做網站或測試特判。第一輪失敗 raw 保留 animation-box-20261205。
+- 第二輪原生官方逐名稱比較：target 1/24→5/24、margin-interpolation 18/144→72/144、padding-interpolation 16/144→72/144；無原有通過退步、無 infrastructure／networkErrors。新增114子項、0整頁。剩餘失敗涉及 transitions 與 pseudoElement 等，完整目標未完成。
+- 本機與相鄰回歸23 pass／190斷言／5檔／2.54秒，包含真頁面 layout、target migration 及 effect easing overshoot 後 padding clamp。原始修前 box 六項全失敗。
+- 八程序 ABBA／BAAB：既有 opacity sampler wall105.605→104.752ms、CPU117.424→117.003ms；既有 inset sampler wall23.582→23.853ms（+1.15%）、CPU29.080→30.130ms（+3.61%）。不隱藏成本、尚未接受提交；繼續以10倍工作量確認 inset。所有暖機／樣本／thread CPU／來源hash保留 ../wpt-run/animation-box-v2-20261205/。
+
+### box tracks 固定端點優化與最終驗證（2026-12-05）
+
+- v2十倍工作量仍為wall224.620→233.672ms、CPU261.955→271.290ms，確認不能直接採用；失敗資料完整保留。
+- v3僅將有限的純px端點在建立track時解析一次；font／viewport／percentage／math／underlying等仍保留動態解析。八程序ABBA／BAAB長測wall226.092→163.438ms（−27.71%）、CPU262.347→195.358ms（−25.54%），改善原有inset路徑。不是跳過動畫或延遲重繪。
+- v4在固定padding端點建立時亦維持原本非負範圍處理，採樣熱路徑不變。最終官方仍為target5/24、margin72/144、padding72/144，相對HEAD逐名稱無既有通過退步、無基礎設施錯誤。本機23/23、190斷言、2.38秒。
+- 剩餘CSS transitions目前只實作少量allow-discrete屬性，尚未建立一般可插值transition或完整CSSTransition控制器；pseudoElement亦缺，不能以新增114子項宣稱上述三個官方頁完成。
+- 原始資料、每輪來源及SHA256保留animation-box-v3／v4-20261205；之前v1／v2亦保留。
+- v4最終opacity既有路徑八程序交錯wall105.491→103.971ms、CPU115.519→115.464ms；未見退步。來源hash已確認為after，採用本批。這是前次完整suite後第2個commit，下個小階段提交再跑完整suite。

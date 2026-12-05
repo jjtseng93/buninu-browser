@@ -73,6 +73,22 @@ test('step sampling implements boundary limits and all four jump positions',()=>
   expect(sampleEasing(.5,'cubic-bezier(0, 0, 1, 1)')).toBeCloseTo(.5,4);
 });
 
+test('linear and cubic easing extrapolate endpoint tangents outside the active interval',()=>{
+  expect(sampleEasing(-.5,'linear')).toBe(-.5);
+  expect(sampleEasing(1.5,'linear')).toBe(1.5);
+  for(const [curve,start,end] of [
+    ['cubic-bezier(.25,.5,.75,.5)',-1,2],
+    ['cubic-bezier(0,0,.5,1)',-1,1],
+    ['cubic-bezier(.5,0,1,1)',0,2],
+    ['cubic-bezier(0,1,1,0)',0,1],
+    ['cubic-bezier(0,0,0,0)',-.5,1.5],
+    ['cubic-bezier(1,1,1,1)',-.5,1.5],
+  ]) {
+    expect(sampleEasing(-.5,curve)).toBeCloseTo(start,8);
+    expect(sampleEasing(1.5,curve)).toBeCloseTo(end,8);
+  }
+});
+
 test('nested easing math stays one longhand or shorthand component and samples its resolved curve',()=>{
   const easing='steps(max(2, sign(100em - 1px)), start)';
   expect(animationLists(`${easing}, ease`)).toEqual([easing,'ease']);
