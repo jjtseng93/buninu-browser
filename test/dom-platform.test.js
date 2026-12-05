@@ -725,3 +725,19 @@ test("SVG filter numeric parameters coexist with animated input and result strin
     return true;
   })()`)).toBe(true);
 });
+
+test("video poster and playsInline reflect markup and follow document base changes", async () => {
+  await load('<base href="/first/"><video poster="cover.jpg" playsinline></video>');
+  expect(await evaluate(`(() => {
+    const v = document.querySelector("video"), base = document.querySelector("base");
+    if (v.poster !== "https://page.test/first/cover.jpg" || v.playsInline !== true) return false;
+    v.playsInline = false;
+    v.poster = "next cover.jpg";
+    base.href = "/second/";
+    if (v.hasAttribute("playsinline") || v.getAttribute("poster") !== "next cover.jpg" ||
+        v.poster !== "https://page.test/second/next%20cover.jpg") return false;
+    v.removeAttribute("poster");
+    return v.poster === "" && !("poster" in document.createElement("audio")) &&
+      !("playsInline" in document.createElement("div"));
+  })()`)).toBe(true);
+});
