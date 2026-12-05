@@ -53,6 +53,10 @@ test('reinsertion gets a fresh child and stale tasks/load events cannot revive t
       frame.onload = () => loads++;
       holder.append(frame);
       globalThis.old = frame.contentWindow;
+      const before = [old.closed, old.opener, window.closed];
+      old.opener = null;
+      const retainedSetter = typeof Object.getOwnPropertyDescriptor(old, 'opener').set;
+      old.opener = 'assigned';
       old.marker = 'old';
       old.document.body.textContent = 'old';
       old.setTimeout(() => calls.push('old'), 0);
@@ -61,8 +65,8 @@ test('reinsertion gets a fresh child and stale tasks/load events cannot revive t
       fresh.document.body.textContent = 'fresh';
       fresh.document.body.style.background = 'rgb(0, 255, 0)';
       fresh.setTimeout(() => calls.push('fresh'), 0);
-      [old !== fresh, old.marker, fresh.document.body.textContent];
-    `)).toEqual([true, 'old', 'fresh']);
+      [old !== fresh, old.marker, fresh.document.body.textContent, before, retainedSetter, old.closed, old.opener, fresh.closed, fresh.opener];
+    `)).toEqual([true, 'old', 'fresh', [false, null, false], 'function', true, 'assigned', false, null]);
     await Bun.sleep(180);
     expect(await host.call('evaluate', '[calls, loads, frame.contentWindow === fresh]'))
       .toEqual([['fresh'], 1, true]);
