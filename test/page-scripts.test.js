@@ -2661,10 +2661,10 @@ test("compareDocumentPosition, document.styleSheets and user timing with Perform
     <div id="outer"><p id="first">a</p><p id="second">b</p></div><script>
     window.$ = (id) => document.getElementById(id);
     window.observed = [];
-    new PerformanceObserver((list) => observed.push(...list.getEntries().map((entry) => entry.entryType + ":" + entry.name)))
+    new PerformanceObserver((list) => { window.timingList = list; observed.push(...list.getEntries().map((entry) => entry.entryType + ":" + entry.name)); })
       .observe({ entryTypes: ["mark", "measure"] });
-    performance.mark("start");
-    performance.mark("end");
+    performance.mark("start", { startTime: 1 });
+    performance.mark("end", { startTime: 2 });
     performance.measure("span", "start", "end");
   </script>`);
   expect(await evaluate(`[
@@ -2678,7 +2678,10 @@ test("compareDocumentPosition, document.styleSheets and user timing with Perform
     .toEqual([1, null, null, "STYLE"]);
   await waitFor("window.observed.length === 3");
   expect(await evaluate(`[observed, performance.getEntriesByType("measure").length, PerformanceObserver.supportedEntryTypes]`))
-    .toEqual([["mark:start", "mark:end", "measure:span"], 1, ["mark", "measure"]]);
+    .toEqual([["mark:start", "measure:span", "mark:end"], 1, ["mark", "measure"]]);
+  expect(await evaluate(`[timingList instanceof PerformanceObserverEntryList,
+    timingList.getEntriesByName("span", "measure")[0].name,
+    performance.getEntries().map(entry => entry.name)]`)).toEqual([true, "span", ["start", "span", "end"]]);
   expect(await evaluate(`performance.clearMarks(), performance.clearMeasures("span"), performance.getEntries().length`)).toBe(0);
 });
 
