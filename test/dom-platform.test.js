@@ -966,3 +966,25 @@ test("gamepad connection handlers share the window listener through body and fra
     return seen;
   })()`)).toEqual(["gamepadconnected", true, "gamepaddisconnected", true]);
 });
+
+test("motion and orientation handlers are window-only in secure contexts", async () => {
+  for (const protocol of ["https", "http"]) {
+    await renderer.call("loadDocument", {url: protocol + "://device.test/", contentType: "text/html", source: "<body>"});
+    await renderer.call("whenLoaded");
+    expect(await evaluate(`(() => {
+      const failures = [];
+      for (const type of ["devicemotion", "deviceorientation", "deviceorientationabsolute"]) {
+        const key = "on" + type;
+        if ((key in window) !== isSecureContext || key in document.body) failures.push(key);
+        if (!isSecureContext) continue;
+        let count = 0;
+        window[key] = function(event) { if (event.target === window && this === window) count++; };
+        window.dispatchEvent(new Event(type));
+        window[key] = null;
+        window.dispatchEvent(new Event(type));
+        if (count !== 1) failures.push(type);
+      }
+      return failures;
+    })()`)).toEqual([]);
+  }
+});
