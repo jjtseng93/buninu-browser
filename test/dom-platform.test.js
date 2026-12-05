@@ -938,3 +938,15 @@ test("global input and pointer handlers on window receive bubbling element event
     return failures;
   })()`)).toEqual([]);
 });
+
+test("command handlers receive the event as it bubbles through element, document and window", async () => {
+  await load('<div oncommand="window.calls.push(this===event.target)"></div>');
+  expect(await evaluate(`(() => {
+    window.calls = [];
+    const target = document.querySelector("div");
+    document.oncommand = function(event) { calls.push(this === document && event.target === target); };
+    window.oncommand = function(event) { calls.push(this === window && event.target === target); };
+    target.dispatchEvent(new Event("command", {bubbles:true}));
+    return calls;
+  })()`)).toEqual([true, true, true]);
+});
