@@ -1782,3 +1782,18 @@ test("SVG text length lists use the viewport axis and keep item edits live", asy
     return [...result,list[0].value,text.getAttribute("dx")];
   })()`)).toEqual([50,25,"10% 3",20,"NoModificationAllowedError",7,"7"]);
 });
+
+test("picture-in-picture requests and exits reject asynchronously without a display backend", async () => {
+  await load("<video></video>");
+  await evaluate(`(async () => {
+    const video = document.querySelector("video");
+    const request = video.requestPictureInPicture();
+    const again = video.requestPictureInPicture();
+    const calls = [request, again, document.exitPictureInPicture(),
+      video.requestPictureInPicture.call(document), document.exitPictureInPicture.call(video)];
+    const outcomes = await Promise.allSettled(calls);
+    globalThis.pipResult = JSON.stringify([request !== again, ...outcomes.map(r => r.reason?.name)]);
+  })(); void 0`);
+  await eventually("globalThis.pipResult", JSON.stringify([true, "NotSupportedError", "NotSupportedError",
+    "InvalidStateError", "TypeError", "TypeError"]));
+});
