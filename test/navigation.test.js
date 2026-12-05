@@ -90,6 +90,7 @@ test("writing a location component navigates and preserves the other components"
   }});
   try {
     for (const [field, value, expected] of [
+      ["protocol", "h\ntTp:ignored", origin + "/events?old#top"],
       ["pathname", "/q?x", origin + "/q%3Fx?old#top"],
       ["search", "new=a#b", origin + "/events?new=a%23b#top"],
       ["port", String(other.port), `http://127.0.0.1:${other.port}/events?old#top`],
