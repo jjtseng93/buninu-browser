@@ -1248,3 +1248,21 @@ test("video picture-in-picture preference reflects markup and its handlers are v
     return results;
   })()`)).toEqual([true, false, false, "", null, false, true, null, false, true]);
 });
+
+test("documents and shadow roots report the unavailable picture-in-picture backend", async () => {
+  await load("<div></div>");
+  expect(await evaluate(`(() => {
+    const root = document.querySelector("div").attachShadow({mode:"closed"});
+    const results = [document.pictureInPictureEnabled, document.pictureInPictureElement, root.pictureInPictureElement];
+    for (const [prototype, key, other] of [
+      [Document.prototype, "pictureInPictureEnabled", root],
+      [Document.prototype, "pictureInPictureElement", root],
+      [ShadowRoot.prototype, "pictureInPictureElement", document],
+    ]) {
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, key);
+      results.push(descriptor.set === undefined);
+      try { descriptor.get.call(other); results.push(false); } catch(e) { results.push(e instanceof TypeError); }
+    }
+    return results;
+  })()`)).toEqual([false, null, null, true, true, true, true, true, true]);
+});
