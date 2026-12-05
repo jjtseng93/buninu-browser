@@ -1514,3 +1514,22 @@ test("changing viewBox.baseVal moves the painted SVG viewport", async () => {
   await evaluate('document.querySelector("svg").setAttribute("viewBox","0 0 100 100")');
   expect(await renderer.call("screenshot")).toBe(before);
 });
+
+test("SVG point lists repaint after point edits and detach removed coordinates", async () => {
+  await load('<svg width="100" height="100"><polygon points="0,0 80,0 0,80"/></svg>');
+  const before=await renderer.call("screenshot");
+  expect(await evaluate(`(() => {
+    const el=document.querySelector("polygon"), list=el.points, animated=el.animatedPoints;
+    const p=list.getItem(1); p.x=20;
+    return [list instanceof SVGPointList,list[1]===p,animated[1].x,el.getAttribute("points")];
+  })()`)).toEqual([true,true,20,"0,0 20,0 0,80"]);
+  expect(await renderer.call("screenshot")).not.toBe(before);
+  expect(await evaluate(`(() => {
+    const el=document.querySelector("polygon"),list=el.points;
+    const p=list.removeItem(1); p.x=80;list.insertItemBefore(p,1);
+    const copy=list.appendItem(p);list.removeItem(3);
+    let err;try {el.animatedPoints[0].x=1} catch(e){err=e.name}
+    return [list.length,list[1]===p,copy!==p,err];
+  })()`)).toEqual([3,true,true,"NoModificationAllowedError"]);
+  expect(await renderer.call("screenshot")).toBe(before);
+});
