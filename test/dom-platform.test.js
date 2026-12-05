@@ -1486,3 +1486,31 @@ test("SVG preserveAspectRatio exposes stable live base and readonly animated val
     return true;
   })()`)).toBe(true);
 });
+
+test("SVG viewBox retains live base and readonly animated rectangles across attribute changes", async () => {
+  await load('<svg></svg>');
+  expect(await evaluate(`(() => {
+    for (const tag of ["svg","view","symbol","pattern","marker"]) {
+      const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      const pair=el.viewBox, base=pair.baseVal, animated=pair.animVal;
+      if (!(pair instanceof SVGAnimatedRect) || !(base instanceof DOMRect) || base===animated) return tag;
+      el.setAttribute("viewBox","1,2 3e1 40");
+      if (animated.right!==31 || base.toJSON().bottom!==42) return tag;
+      base.width={valueOf(){el.setAttribute("viewBox","3 4 5 6"); return 12;}};
+      if (el.getAttribute("viewBox")!=="3 4 12 6" || animated.width!==12) return tag;
+      try { animated.height=9; return tag; } catch(e) { if(e.name!=="NoModificationAllowedError") return tag; }
+      el.removeAttribute("viewBox");
+      if (el.viewBox!==pair || pair.baseVal!==base || base.width!==0) return tag;
+    }
+    return true;
+  })()`)).toBe(true);
+});
+
+test("changing viewBox.baseVal moves the painted SVG viewport", async () => {
+  await load('<svg width="100" height="100" viewBox="0 0 100 100"><rect width="50" height="100" fill="red"/></svg>');
+  const before = await renderer.call("screenshot");
+  await evaluate('document.querySelector("svg").viewBox.baseVal.x = 50');
+  expect(await renderer.call("screenshot")).not.toBe(before);
+  await evaluate('document.querySelector("svg").setAttribute("viewBox","0 0 100 100")');
+  expect(await renderer.call("screenshot")).toBe(before);
+});
