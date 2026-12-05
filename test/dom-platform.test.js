@@ -510,3 +510,15 @@ test("anchor and area stringifiers read the current hyperlink URL", async () => 
     })()`)).toBe(JSON.stringify(["", "https://links.test/first", "https://links.test/docs/second#here"]));
   }
 });
+
+test("SVG script type reflects the attribute in both directions", async () => {
+  await load("<svg><script></script></svg>");
+  expect(await evaluate(`(() => {
+    const script = document.querySelector("svg script");
+    const initial = script.type;
+    script.type = "application/json";
+    const assigned = script.getAttribute("type");
+    script.setAttribute("type", "text/plain");
+    return JSON.stringify([initial, assigned, script.type]);
+  })()`)).toBe(JSON.stringify(["", "application/json", "text/plain"]));
+});
