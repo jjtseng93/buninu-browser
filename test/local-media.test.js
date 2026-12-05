@@ -90,6 +90,22 @@ test("inline loadedmetadata receives local video dimensions before playback", as
   })()`)).toEqual(["", 0, 0, 300, 150]);
 });
 
+test("one explicit video dimension follows the loaded aspect ratio only while metadata exists", async () => {
+  const file = join(directory, "video-aspect.html");
+  await Bun.write(file, `<video width="120"></video><video height="80"></video>`);
+  await browser.context.navigate(Bun.pathToFileURL(file).href);
+  await evaluate("window.clips=Array.from(document.querySelectorAll('video'))");
+  const boxes = "clips.map(v => [v.clientWidth, v.clientHeight])";
+  expect(await evaluate(boxes)).toEqual([[120,150],[300,80]]);
+  await evaluate(`for (const v of clips) { v.src=${JSON.stringify(videoURL)}; v.load(); }`);
+  await until("clips.every(v => v.videoWidth === 32)");
+  expect(await evaluate(boxes)).toEqual([[120,90],[107,80]]);
+  await evaluate("for (const v of clips) { v.removeAttribute('src'); v.load(); }");
+  expect(await evaluate(boxes)).toEqual([[120,150],[300,80]]);
+  await evaluate("clips[0].width=60; clips[1].height=40");
+  expect(await evaluate(boxes)).toEqual([[60,150],[300,40]]);
+});
+
 test("a standalone file audio document decodes and seeks without requiring an output server", async () => {
   await browser.context.navigate(audioURL);
   expect(await evaluate("document.querySelector('audio').src")).toBe(audioURL);
