@@ -358,3 +358,22 @@ test('WebGL context events retain their status message when dispatched at a canv
     })()`)).toEqual(['converted',true,true,'lost',true,false,'',true]);
   } finally { await host.close(); }
 });
+
+test('BlobEvent retains the original payload and validates its required dictionary before conversion', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://blob.test/',contentType:'text/html',source:'<body></body>'});
+    expect(await host.call('evaluate', `(() => {
+      const blob = new Blob(["payload"]), e = new BlobEvent("dataavailable",{data:blob,timecode:1.25});
+      let same = false;
+      document.addEventListener(e.type, event => same = event.data === blob);
+      document.dispatchEvent(e);
+      const result = [BlobEvent.length,same,e.timecode,Number.isNaN(new BlobEvent("x",{data:blob}).timecode)];
+      for (const make of [()=>new BlobEvent({toString(){throw Error("unexpected conversion")}}),
+        ()=>new BlobEvent("x",{data:Object.create(Blob.prototype)}),()=>new BlobEvent("x",{data:blob,timecode:Infinity})]) {
+        try {make();result.push(false);} catch(error) {result.push(error instanceof TypeError);}
+      }
+      return result;
+    })()`)).toEqual([2,true,1.25,true,true,true,true]);
+  } finally { await host.close(); }
+});
