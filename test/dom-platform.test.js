@@ -624,3 +624,15 @@ test("MediaQueryListEvent reflects its init dictionary and dispatches as an Even
       seen instanceof MediaQueryListEvent && seen.media === "42" && seen.matches === true;
   })()`)).toBe(true);
 });
+
+test("window and document expose the same branded Location with an illegal constructor", async () => {
+  await load("<p>location</p>");
+  expect(await evaluate(`(() => {
+    if (document.location !== location || Object.getPrototypeOf(location) !== Location.prototype ||
+        !(location instanceof Location) || Object.prototype.toString.call(location) !== "[object Location]" ||
+        String(location) !== document.URL) return false;
+    try { new Location(); }
+    catch (error) { return error instanceof TypeError; }
+    return false;
+  })()`)).toBe(true);
+});
