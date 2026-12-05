@@ -1797,3 +1797,24 @@ test("picture-in-picture requests and exits reject asynchronously without a disp
   await eventually("globalThis.pipResult", JSON.stringify([true, "NotSupportedError", "NotSupportedError",
     "InvalidStateError", "TypeError", "TypeError"]));
 });
+
+test("remote playback reports unavailable devices after the promise settles", async () => {
+  await load("<video></video><audio></audio>");
+  await evaluate(`(async () => {
+    const v=document.querySelector("video"), remote=v.remote, order=[];
+    const done = new Promise(resolve => {
+      remote.watchAvailability(available => { order.push(available); resolve(); })
+        .then(() => order.push("settled"));
+    });
+    await done;
+    await remote.cancelWatchAvailability();
+    const errors = await Promise.allSettled([remote.prompt(), remote.cancelWatchAvailability(12)]);
+    v.disableRemotePlayback=true;
+    errors.push(...await Promise.allSettled([remote.prompt(), remote.watchAvailability(()=>{}),
+      remote.cancelWatchAvailability()]));
+    globalThis.remoteResult=JSON.stringify([remote===v.remote, remote instanceof RemotePlayback,
+      remote!==document.querySelector("audio").remote, remote.state,...order,...errors.map(r=>r.reason.name)]);
+  })(); void 0`);
+  await eventually("globalThis.remoteResult", JSON.stringify([true,true,true,"disconnected","settled",false,
+    "InvalidAccessError","NotFoundError","InvalidStateError","InvalidStateError","InvalidStateError"]));
+});
