@@ -318,3 +318,25 @@ test('video text track list delivers trusted TrackEvents with the original track
     })()`)).toEqual([true,true,true,true,true,true,null,true]);
   } finally { await host.close(); }
 });
+
+test('changing subtitle mode and entering a cue produce trusted events', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://tracks.test/',contentType:'text/html',source:'<video></video>'});
+    expect(await host.call('evaluate', `(async () => {
+      const video = document.querySelector('video'), list = video.textTracks;
+      const track = video.addTextTrack('subtitles'), cue = new VTTCue(0, 5, 'caption');
+      const events = [];
+      list.onchange = e => events.push([e.type,e.isTrusted,e.target === list,'track' in e]);
+      cue.onenter = e => events.push([e.type,e.isTrusted,e.target === cue]);
+      track.oncuechange = e => events.push([e.type,e.isTrusted,e.target === track]);
+      track.mode = 'showing';
+      track.addCue(cue);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      track.mode = 'showing';
+      await new Promise(resolve => setTimeout(resolve, 20));
+      list.dispatchEvent(new Event('change'));
+      return events;
+    })()`)).toEqual([['enter',true,true],['cuechange',true,true],['change',true,true,false],['change',false,true,false]]);
+  } finally { await host.close(); }
+});
