@@ -1216,3 +1216,14 @@ test("ShadowRoot onslotchange receives slot assignment events and preserves list
   await evaluate('document.querySelector("#host").shadowRoot.onslotchange = null; document.querySelector("#host").firstChild.remove()');
   await eventually('slotEvents.join(",")', "new,listener,listener");
 });
+
+test("window screen coordinates expose the virtual origin and independently replaceable aliases", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const initial = [screenX, screenLeft, screenY, screenTop];
+    window.scrollTo(0, 50);
+    window.screenX = 11;
+    window.screenTop = 23;
+    return [...initial, screenX, screenLeft, screenY, screenTop];
+  })()`)).toEqual([0, 0, 0, 0, 11, 0, 0, 23]);
+});
