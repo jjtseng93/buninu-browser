@@ -1051,3 +1051,10 @@ test("video percentage height constraints use the containing height", async () =
   expect(await evaluate('Array.from(document.querySelectorAll("video"), v => v.clientHeight)'))
     .toEqual([60, 60]);
 });
+
+test("a video maximum preserves a definite opposite dimension", async () => {
+  await load('<video style="width:200px;height:100px;aspect-ratio:2;max-height:50px"></video>' +
+    '<video style="width:200px;height:100px;aspect-ratio:2;max-width:80px"></video>');
+  expect(await evaluate('Array.from(document.querySelectorAll("video"), v => [v.clientWidth, v.clientHeight])'))
+    .toEqual([[200, 50], [80, 100]]);
+});
