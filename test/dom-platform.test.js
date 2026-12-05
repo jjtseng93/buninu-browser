@@ -1071,3 +1071,20 @@ test("SVG viewportElement follows the nearest viewport through reparenting", asy
     return [initial, moved, path.viewportElement === null, outer.viewportElement === null];
   })()`)).toEqual([true, true, true, true]);
 });
+
+test("HTML and SVG images reflect decoding keywords without rewriting attribute text", async () => {
+  await load('<img><svg><image/></svg>');
+  expect(await evaluate(`(() => {
+    const failures = [];
+    for (const image of document.querySelectorAll("img, image")) {
+      if (image.decoding !== "auto") failures.push("default");
+      for (const raw of ["AsYnC", "SYNC", "auto", "", "unrecognized"]) {
+        image.decoding = raw;
+        const keyword = raw.toLowerCase();
+        if (image.getAttribute("decoding") !== raw ||
+            image.decoding !== (keyword === "async" || keyword === "sync" ? keyword : "auto")) failures.push(raw);
+      }
+    }
+    return failures;
+  })()`)).toEqual([]);
+});
