@@ -1601,6 +1601,21 @@ test("SVG filter and mask regions restore percentage defaults after attribute re
   })()`)).toBe(true);
 });
 
+test("SVG paint server and marker lengths use their DOM defaults and viewport axes", async () => {
+  await load('<svg viewBox="0 0 240 80"><linearGradient/><radialGradient cx="20%"/><pattern/><marker/></svg>');
+  expect(await evaluate(`(() => {
+    const [linear,radial,pattern,marker] = document.querySelector("svg").children;
+    const result = [linear.x2.baseVal.value, radial.fx.baseVal.value, radial.fr.baseVal.valueAsString,
+      pattern.width.baseVal.value, marker.markerWidth.baseVal.value];
+    for (const key of ["refX","refY","markerWidth","markerHeight"]) {
+      marker[key].baseVal.valueAsString = "25%";
+      result.push(marker[key].animVal.value);
+    }
+    radial.fr.baseVal.valueAsString = "50%";
+    return [...result, radial.fr.animVal.value === radial.r.baseVal.value];
+  })()`)).toEqual([240,120,"0%",0,3,60,20,60,20,true]);
+});
+
 test("SVG filter number lists update from markup and detach removed items", async () => {
   await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
   expect(await evaluate(`(() => {
