@@ -741,3 +741,16 @@ test("video poster and playsInline reflect markup and follow document base chang
       !("playsInline" in document.createElement("div"));
   })()`)).toBe(true);
 });
+
+test("video layout dimensions reflect HTML integers independently of decoded dimensions", async () => {
+  await load('<video width=" +320px" height="&#160;240"></video>');
+  expect(await evaluate(`(() => {
+    const v = document.querySelector("video");
+    const result = [v.width, v.height, v.videoWidth, v.videoHeight];
+    v.width = -1;
+    v.height = 4294967303;
+    result.push(v.getAttribute("width"), v.getAttribute("height"));
+    try { v.height = 2n; } catch (error) { result.push(error instanceof TypeError); }
+    return result;
+  })()`)).toEqual([320, 0, 0, 0, "0", "7", true]);
+});
