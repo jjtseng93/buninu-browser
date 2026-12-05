@@ -950,3 +950,19 @@ test("command handlers receive the event as it bubbles through element, document
     return calls;
   })()`)).toEqual([true, true, true]);
 });
+
+test("gamepad connection handlers share the window listener through body and frameset", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const frameset = document.createElement("frameset"), seen = [];
+    for (const type of ["gamepadconnected", "gamepaddisconnected"]) {
+      const key = "on" + type;
+      document.body[key] = function(event) { seen.push(event.type, this === window); };
+      if (frameset[key] !== window[key] || window[key] !== document.body[key]) return [];
+      window.dispatchEvent(new Event(type));
+      frameset[key] = null;
+      window.dispatchEvent(new Event(type));
+    }
+    return seen;
+  })()`)).toEqual(["gamepadconnected", true, "gamepaddisconnected", true]);
+});
