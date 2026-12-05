@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {createBrowser} from '../lib/headless-shell.js';
-import {applyQmlMediaGain} from '../lib/qml/media-renderer.js';
+import {applyPcmGain} from '../lib/audio/pcm.js';
 test('QML MP4/MP3 reuse HTML decoding, metadata, pause and millisecond seek',async()=>{
  const dir=mkdtempSync(join(tmpdir(), 'qml-media-'));let browser;
  try {
@@ -50,9 +50,9 @@ Rectangle {width:320;height:240;color:"black"
 
 test('QML PCM gain scales the output chunk without requiring a new audio backend',()=>{
  const pcm=Buffer.alloc(6);pcm.writeInt16LE(-2000,0);pcm.writeInt16LE(1000,2);pcm.writeInt16LE(32767,4);
- applyQmlMediaGain(pcm,0.5);
+ applyPcmGain(pcm,0.5);
  expect([pcm.readInt16LE(0),pcm.readInt16LE(2),pcm.readInt16LE(4)]).toEqual([-1000,500,16384]);
- applyQmlMediaGain(pcm,0);expect([...pcm]).toEqual([0,0,0,0,0,0]);
+ applyPcmGain(pcm,0);expect([...pcm]).toEqual([0,0,0,0,0,0]);
 });
 
 
