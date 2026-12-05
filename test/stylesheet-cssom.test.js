@@ -12,11 +12,15 @@ test('live CSSOM rules mutate rendering without rewriting style text nodes',asyn
    s.insertRule('#box {height:31px}');r.push(list.length,list[0].style.height,getComputedStyle(box).height);
    s.deleteRule(0);r.push(list.length,getComputedStyle(box).height);
    list[1].cssRules[0].style.width='55px';r.push(getComputedStyle(box).width);
+   const rule=list[1],media=rule.media;
+   rule.media='print';r.push(getComputedStyle(box).width!=='55px');
+   media.appendMedium('screen');media.deleteMedium('print');
+   r.push(rule.media===media,media[0],rule.conditionText,getComputedStyle(box).width);
    s.disabled=true;r.push(getComputedStyle(box).color,el.disabled);el.disabled=false;r.push(getComputedStyle(box).color);
    el.textContent='#box {color:green}';r.push(el.sheet!==s,getComputedStyle(box).color);
    el.remove();r.push(sheets.length,el.sheet===null);return r;
   })()`);
-  expect(result).toEqual([true,true,true,true,2,true,true,true,'rgb(255, 0, 0)','rgb(0, 0, 255)',true,3,'31px','31px',2,'19px','55px','rgb(0, 0, 0)',true,'rgb(0, 0, 255)',true,'rgb(0, 128, 0)',0,true]);
+  expect(result).toEqual([true,true,true,true,2,true,true,true,'rgb(255, 0, 0)','rgb(0, 0, 255)',true,3,'31px','31px',2,'19px','55px',true,true,'screen','screen','55px','rgb(0, 0, 0)',true,'rgb(0, 0, 255)',true,'rgb(0, 128, 0)',0,true]);
  }finally{await host.close();}
 });
 
