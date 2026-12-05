@@ -30,9 +30,14 @@ try{
   await renderer.loadDocument({url:'https://selection.test/',contentType:'text/html',source:
     '<base href="https://selection.test/first/"><video id=v></video>'});
   await renderer.whenLoaded();
-  await evaluate(`globalThis.v=document.getElementById('v');v.src='clip.mp4';void v.play();`);
+  await evaluate("globalThis.v=document.getElementById('v')");
+  assert.equal(await evaluate('v.currentSrc'),'');
+  if(action==='load')await evaluate(`const s=document.createElement('source');s.src='clip.mp4';v.append(s);`);
+  else await evaluate("v.src='clip.mp4'");
+  await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
   await evaluate(`document.querySelector('base').href='https://selection.test/second/';`);
+  assert.equal(await evaluate('v.currentSrc'),'https://selection.test/first/clip.mp4');
   finishProbe();
   await waitFor(()=>evaluate('v.duration===10'));
   assert.deepEqual(fetches,['https://selection.test/first/clip.mp4'],
@@ -49,6 +54,7 @@ try{
   assert.equal(await evaluate('v.paused'),true);
   if(action!=='load')await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
+  assert.equal(await evaluate('v.currentSrc'),'https://selection.test/second/clip.mp4');
   assert.deepEqual(fetches,['https://selection.test/first/clip.mp4','https://selection.test/second/clip.mp4']);
   finishProbe();
   await waitFor(()=>evaluate('v.duration===10'));
@@ -73,6 +79,7 @@ try{
     await waitFor(()=>evaluate('v.readyState>=3'));
     assert.equal(fetches.length,3);
     assert.equal(await evaluate('v.srcObject===ms'),true);
+    assert.equal(await evaluate('v.currentSrc'),'');
 
     // Revocation is harmless until an explicit load starts a new selection.
     await evaluate(`v.srcObject=null;globalThis.other=new MediaSource();v.src=URL.createObjectURL(other);append(other);`);
