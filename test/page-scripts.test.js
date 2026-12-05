@@ -3334,3 +3334,29 @@ test("a style preload can promote itself to a stylesheet after load", async () =
   expect(phases[1]).toEqual(['stylesheet', true, 'rgb(255, 0, 0)']);
   expect(requests.slice(start).filter(r => r.url.endsWith('/slow.css'))).toHaveLength(1);
 });
+
+test('function member fast reads retain local fallback, coercion and callable proxy traps',async()=>{
+ await load('<p>function member reads</p>');
+ expect(await evaluate(`(() => {
+   const events=[],symbol=Symbol('method');
+   const target=function(a){};
+   target.present=7; target.shadowed=undefined;
+   Object.defineProperty(Function.prototype,'fallback',{configurable:true,get(){events.push('fallback');return this===proxy?19:20;}});
+   Function.prototype.shadowed=99;
+   target[symbol]=function(value){events.push(this===proxy?'receiver':'wrong');return value;};
+   const proxy=new Proxy(target,{
+     get(t,k,r){events.push('get:'+String(k));return Reflect.get(t,k,r);},
+     getOwnPropertyDescriptor(t,k){events.push('own:'+String(k));return Reflect.getOwnPropertyDescriptor(t,k);}
+   });
+   const present=proxy.present, fallback=proxy.fallback, shadowed=proxy.shadowed;
+   const key={[Symbol.toPrimitive](hint){events.push('key:'+hint);return symbol;}};
+   const called=proxy[key]((events.push('argument'),42));
+   const marker={};let same=false;
+   try{proxy[{[Symbol.toPrimitive](){throw marker;}}];}catch(e){same=e===marker;}
+   let argument=false;try{proxy.missing((argument=true));}catch(e){events.push(e.name);}
+   const revoked=Proxy.revocable(function(){},{});revoked.revoke();
+   let revokedError;try{revoked.proxy.name;}catch(e){revokedError=e.name;}
+   return {present,fallback,shadowed:shadowed===undefined,called,same,argument,revokedError,events};
+ })()`)).toEqual({present:7,fallback:19,shadowed:true,called:42,same:true,argument:true,revokedError:'TypeError',
+ events:['get:present','get:fallback','own:fallback','fallback','get:shadowed','own:shadowed','key:string','get:Symbol(method)','argument','receiver','get:missing','own:missing','TypeError']});
+});
