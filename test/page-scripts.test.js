@@ -2692,6 +2692,22 @@ test("compareDocumentPosition, document.styleSheets and user timing with Perform
   expect(await evaluate(`performance.clearMarks(), performance.clearMeasures("span"), performance.getEntries().length`)).toBe(0);
 });
 
+test("user timing snapshots structured detail before recording an entry", async () => {
+  await load("<p>Timing</p>");
+  expect(await evaluate(`(() => {
+    const detail = { values: [1] };
+    detail.self = detail;
+    const mark = performance.mark("sample", { detail });
+    detail.values.push(2);
+    const measure = performance.measure("duration", { start: 0, detail });
+    detail.values.push(3);
+    let error;
+    try { performance.mark("invalid", { detail: () => 0 }); } catch (reason) { error = reason.name; }
+    return [mark.detail.values, measure.detail.values, mark.detail.self === mark.detail,
+      measure.toJSON().detail === measure.detail, error, performance.getEntriesByName("invalid").length];
+  })()`)).toEqual([[1], [1, 2], true, true, "DataCloneError", 0]);
+});
+
 test("selectors with CSS escapes parse, in type selectors and around combinators too", async () => {
   await load(`<div id="a:b" class="x,y 1x"><span class="p(q)" data-k='a"b'>1</span><p id="123">2</p></div><my-el>3</my-el>`);
   const selectors = [String.raw`style\=\"\"`, String.raw`#a\:b`, String.raw`.x\,y > span`, String.raw`.p\(q\)`,
