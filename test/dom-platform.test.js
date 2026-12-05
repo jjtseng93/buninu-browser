@@ -1109,3 +1109,21 @@ test("SVG href wrappers stay live across plain and XLink attribute changes", asy
     });
   })()`)).toBe(true);
 });
+
+test("component transfer functions share live animated numbers across color channels", async () => {
+  await load("<svg></svg>");
+  expect(await evaluate(`(() => {
+    for (const tag of ["feFuncR", "feFuncG", "feFuncB", "feFuncA"]) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, initial] of Object.entries({slope:1, intercept:0, amplitude:1, exponent:1, offset:0})) {
+        const number = el[key];
+        if (!(number instanceof SVGAnimatedNumber) || number.baseVal !== initial) return false;
+        number.baseVal = 0.25;
+        if (el.getAttribute(key) !== "0.25" || number.animVal !== 0.25) return false;
+        el.removeAttribute(key);
+        if (el[key] !== number || number.animVal !== initial) return false;
+      }
+    }
+    return true;
+  })()`)).toBe(true);
+});
