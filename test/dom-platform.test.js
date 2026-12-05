@@ -808,7 +808,7 @@ test("audio and video share reflected playback attributes on HTMLMediaElement", 
   expect(await evaluate(`(() => {
     for (const tag of ["video", "audio"]) {
       const el = document.querySelector(tag);
-      for (const key of ["autoplay", "controls", "loop"]) {
+      for (const key of ["autoplay", "controls", "loop", "disableRemotePlayback"]) {
         if (!Object.hasOwn(HTMLMediaElement.prototype, key) || key in document.body) return false;
         el[key] = {};
         if (!el.hasAttribute(key) || !el[key]) return false;
