@@ -904,3 +904,18 @@ test("inline body window handlers follow attribute replacement and removal", asy
     return [window.calls, window.onhashchange === null];
   })()`)).toEqual([21, true]);
 });
+
+test("media event content attributes run on their element and follow DOM edits", async () => {
+  await load('<video onloadedmetadata="this.dataset.seen=event.type"></video><audio></audio>');
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), audio = document.querySelector("audio");
+    video.dispatchEvent(new Event("loadedmetadata"));
+    const source = "this.dataset.seen=event.type";
+    audio.setAttribute("onplaying", source);
+    audio.onplaying = () => { audio.dataset.seen = "replacement"; };
+    audio.setAttribute("onplaying", source);
+    audio.dispatchEvent(new Event("playing"));
+    audio.removeAttribute("onplaying");
+    return [video.dataset.seen, audio.dataset.seen, audio.onplaying === null];
+  })()`)).toEqual(["loadedmetadata", "playing", true]);
+});
