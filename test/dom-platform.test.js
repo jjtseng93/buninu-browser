@@ -1616,6 +1616,18 @@ test("SVG paint server and marker lengths use their DOM defaults and viewport ax
   })()`)).toEqual([240,120,"0%",0,3,60,20,60,20,true]);
 });
 
+test("SVG textPath startOffset resolves percentages against viewport width", async () => {
+  await load('<svg viewBox="0 0 240 80"><text><textPath/></text></svg>');
+  expect(await evaluate(`(() => {
+    const path = document.querySelector("textPath"), pair = path.startOffset;
+    const result = [pair.baseVal.valueAsString];
+    path.setAttribute("startOffset", "50%");
+    result.push(pair.animVal.value);
+    pair.baseVal.value = 60;
+    return [...result, path.getAttribute("startOffset"), path.startOffset === pair];
+  })()`)).toEqual(["0",120,"25%",true]);
+});
+
 test("SVG filter number lists update from markup and detach removed items", async () => {
   await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
   expect(await evaluate(`(() => {
