@@ -846,3 +846,22 @@ test("crossOrigin reflects nullable CORS keywords on resource elements", async (
     return true;
   })()`)).toBe(true);
 });
+
+test("window lifecycle handlers receive dispatched events and can be cleared", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const failures = [];
+    for (const type of ["afterprint", "beforeprint",
+      "languagechange", "messageerror", "pagehide", "pageshow", "storage"]) {
+      const key = "on" + type;
+      let called = 0;
+      if (window[key] !== null) failures.push(key);
+      window[key] = function(event) { if (this === window && event.type === type) called++; };
+      window.dispatchEvent(new Event(type));
+      window[key] = null;
+      window.dispatchEvent(new Event(type));
+      if (called !== 1) failures.push(type);
+    }
+    return failures;
+  })()`)).toEqual([]);
+});
