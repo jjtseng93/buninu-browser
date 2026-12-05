@@ -1533,3 +1533,22 @@ test("SVG point lists repaint after point edits and detach removed coordinates",
   })()`)).toEqual([3,true,true,"NoModificationAllowedError"]);
   expect(await renderer.call("screenshot")).toBe(before);
 });
+
+test("media rate setters preserve values on failed conversion and queue one event per change", async () => {
+  await load('<video></video>');
+  expect(await evaluate(`(() => {
+    const video=document.querySelector("video");
+    window.rateEvents=0;
+    video.onratechange=() => rateEvents++;
+    for(const key of ["defaultPlaybackRate","playbackRate"]) {
+      video[key]="2";
+      video[key]=2;
+      for(const value of [NaN,Infinity,1n]) {
+        try { video[key]=value; return false; } catch(e) { if(!(e instanceof TypeError)) return false; }
+      }
+      if(video[key]!==2) return false;
+    }
+    return rateEvents===0;
+  })()`)).toBe(true);
+  await eventually('rateEvents',2);
+});
