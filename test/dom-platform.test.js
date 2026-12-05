@@ -1754,3 +1754,16 @@ test("window resize requests convert arguments and preserve frontend-owned tab a
     return true;
   })()`)).toBe(true);
 });
+
+test("OverconstrainedError retains its DOMException brand and read-only constraint", async () => {
+  await load("<iframe></iframe>");
+  expect(await evaluate(`(() => {
+    const e=new OverconstrainedError("width","unsupported"), other=document.querySelector("iframe").contentWindow;
+    const get=Object.getOwnPropertyDescriptor(other.OverconstrainedError.prototype,"constraint").get;
+    const result=[e instanceof DOMException,e.name,e.message,e.code,get.call(e),new OverconstrainedError("height").message];
+    for(const make of [()=>new OverconstrainedError(),()=>new OverconstrainedError(Symbol()),()=>get.call({})]){
+      try{make();result.push("accepted");}catch(error){result.push(error.name);}
+    }
+    return result;
+  })()`)).toEqual([true,"OverconstrainedError","unsupported",0,"width","","TypeError","TypeError","TypeError"]);
+});
