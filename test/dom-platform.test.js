@@ -1227,3 +1227,24 @@ test("window screen coordinates expose the virtual origin and independently repl
     return [...initial, screenX, screenLeft, screenY, screenTop];
   })()`)).toEqual([0, 0, 0, 0, 11, 0, 0, 23]);
 });
+
+test("video picture-in-picture preference reflects markup and its handlers are video-specific", async () => {
+  await load("<video disablepictureinpicture></video><audio></audio>");
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), audio = document.querySelector("audio");
+    const results = [video.disablePictureInPicture, "disablePictureInPicture" in audio];
+    video.disablePictureInPicture = false;
+    results.push(video.hasAttribute("disablepictureinpicture"));
+    video.disablePictureInPicture = "false";
+    results.push(video.getAttribute("disablepictureinpicture"));
+    for (const type of ["enterpictureinpicture", "leavepictureinpicture"]) {
+      const key = "on" + type;
+      results.push(video[key], key in audio);
+      video[key] = function(e) { results.push(this === video && e.target === video); };
+      video.dispatchEvent(new Event(type));
+      video[key] = null;
+      video.dispatchEvent(new Event(type));
+    }
+    return results;
+  })()`)).toEqual([true, false, false, "", null, false, true, null, false, true]);
+});
