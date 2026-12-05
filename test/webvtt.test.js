@@ -176,3 +176,16 @@ test('cue text decodes named and numeric references once without interpreting de
     })()`)).toEqual(['© Ada','∲¬it; € � <b>&lt;',0]);
   } finally { await host.close(); }
 });
+
+test('cue start tags preserve annotation whitespace, class separators and implicit end of input', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://video.test/',contentType:'text/html',source:'<video></video>'});
+    expect(await host.call('evaluate', `(() => {
+      const parse = text => new VTTCue(0,1,text).getCueAsHTML().firstChild;
+      return [parse('<b').localName, parse('<c.').hasAttribute('class'),
+        parse('<v..one..two.   Ada  >').className, parse('<v..one..two.   Ada  >').title,
+        parse('<lang en\\n US >').lang, parse('<c.a b>').className];
+    })()`)).toEqual(['b',false,'one  two ','  Ada  ','en\n US ','a b']);
+  } finally { await host.close(); }
+});
