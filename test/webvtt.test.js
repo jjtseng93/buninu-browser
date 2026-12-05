@@ -151,3 +151,16 @@ test('indexed textTracks delivers add, mode change and removal events',async()=>
     expect(await host.call('evaluate','log.slice().sort()')).toEqual(['changed','element','removed element','script']);
   } finally {await host.close();}
 });
+
+test('cue fragments preserve inline WebVTT timestamps within voice and language spans', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://video.test/',contentType:'text/html',source:'<video></video>'});
+    expect(await host.call('evaluate', `(() => {
+      const fragment = new VTTCue(0, 5, '<v.speaker Ada><lang en>Hello<00:01.250> there<60:00.000><001:02:03.004').getCueAsHTML();
+      const voice = fragment.firstChild, lang = voice.firstChild;
+      return [voice.title, voice.className, lang.lang, [...lang.childNodes].map(node =>
+        node.nodeType === 7 ? [node.target,node.data] : node.textContent)];
+    })()`)).toEqual(['Ada','speaker','en',['Hello',['timestamp','00:00:01.250'],' there',['timestamp','01:02:03.004']]]);
+  } finally { await host.close(); }
+});
