@@ -82,6 +82,12 @@ test("inline loadedmetadata receives local video dimensions before playback", as
   await until("Array.isArray(window.info)");
   expect(await evaluate("window.info")).toEqual([true, 32, 24, true, 32, 24]);
   expect(await evaluate("document.getElementById('clip').dataset.events")).toBe("durationchange,resize,loadedmetadata");
+  expect(await evaluate(`(() => {
+    const v = document.getElementById("clip");
+    v.removeAttribute("src");
+    v.load();
+    return [v.currentSrc, v.videoWidth, v.videoHeight, v.clientWidth, v.clientHeight];
+  })()`)).toEqual(["", 0, 0, 300, 150]);
 });
 
 test("a standalone file audio document decodes and seeks without requiring an output server", async () => {
