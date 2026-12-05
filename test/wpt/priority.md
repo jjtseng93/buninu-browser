@@ -1773,3 +1773,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - ARIA官方頁卡住的獨立根因：底層Event.composedPath讀公開parentNode，走到Window後可讀到同名元素並返回文件形成循環。改讀既有內部parentNode／shadow host欄位；不新增visited Set、不禁止合法ID、不特判網站。
 - 修前有界getter測試直接失敗；修後含shadow、非Node EventTarget、load與相鄰事件行為 **27/27、35斷言**。三div最小頁原本逾15秒被停止，修後680ms；完整未改寫ARIA測試頁834ms完成、5/27通過。其餘22項仍屬待補ARIA功能，不能把能跑完當作整頁通過。
 - 全部縮減與失敗證據保留在 `../wpt-run/aria-element-reflection-callback-diagnostic-v1-20261205/`；初版diagnostic漏installLog的錯誤亦保留註記。正式只提交內部事件路徑與兩項本機回歸測試，ARIA候選未納入。
+
+### Element ARIA 元素引用完成此批（2026-12-05）
+
+- 新增8個Element ARIAMixin元素引用屬性，弱explicit引用、live tree scope、receiver-realm FrozenArray快取與同步attribute失效；屬性改回同值仍正確清除explicit引用，conversion失敗保留原狀態與作者例外。一般未使用ARIA引用的renderer只走boolean guard，不配置逐元素狀態或觸發layout。原創實作，未複製LGPL程式碼。
+- 原生本機及相鄰38項／465斷言通過，正式路徑13項／152斷言通過。官方主要頁5/27→27/27、disconnected頁0/2→2/2、ElementInternals控制49/49維持；新增24子項、2整頁，並未完成完整accessible-name／AX範圍。
+- 8個獨立renderer交錯量測：attribute／create／innerHTML wall中位數−2.98%／+0.39%／−0.74%，CPU中位數−10.06%／−2.16%／−6.00%；無一致退步，CPU計數10ms粒度，不推論整頁加速。來源與完整raw在 `../wpt-run/aria-element-reflection-v2-20261205/runs/event-fixed-v2/`。
