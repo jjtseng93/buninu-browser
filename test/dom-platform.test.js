@@ -1266,3 +1266,25 @@ test("documents and shadow roots report the unavailable picture-in-picture backe
     return results;
   })()`)).toEqual([false, null, null, true, true, true, true, true, true]);
 });
+
+test("SVG animation targets follow parent, local fragments, and changes of tree scope", async () => {
+  await load('<svg><g><animate/></g><rect id="x y"/></svg><div id="host"></div>');
+  expect(await evaluate(`(() => {
+    const a = document.querySelector("animate"), group = a.parentElement, rect = document.querySelector("rect");
+    const result = [a.targetElement === group];
+    a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", "#x%20y");
+    result.push(a.targetElement === rect);
+    a.setAttribute("href", "https://other.test/#x%20y");
+    result.push(a.targetElement === null);
+    a.setAttribute("href", "#host");
+    result.push(a.targetElement === null);
+    a.setAttribute("href", "");
+    result.push(a.targetElement === group);
+    const root = document.querySelector("#host").attachShadow({mode:"closed"});
+    root.appendChild(group); a.removeAttribute("href");
+    result.push(a.targetElement === null);
+    root.appendChild(rect); result.push(a.targetElement === rect);
+    group.remove(); result.push(a.targetElement === null);
+    return result;
+  })()`)).toEqual(Array(8).fill(true));
+});
