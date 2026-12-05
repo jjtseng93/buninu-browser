@@ -97,3 +97,32 @@ test('a slow clipboard read cannot overwrite a newer local copy',async()=>{
  finish(0);
  expect(await pending).toBe('new copy');
 });
+
+test('ClipboardItem text operations use the same trusted clipboard bridge as readText and writeText',async()=>{
+ const writes=[];
+ const host=new RendererHost({clipboardRead:async()=>'原文',clipboardWrite:async text=>{writes.push(text);}});
+ try {
+  await host.call('resize',400,200,1);
+  await host.call('loadDocument',{url:'https://clipboard.test/',contentType:'text/html',source:`<body style="margin:0"><button style="width:200px;height:60px">Clipboard</button>
+    <script>document.querySelector('button').onclick=async()=>{
+      try {
+        if(window.cachedBlob){await navigator.clipboard.write([new ClipboardItem({"text/plain":window.cachedBlob})]);window.statusResult="written";return;}
+        const [item]=await navigator.clipboard.read();
+        const blob=await item.getType("text/plain");
+        window.cachedBlob=blob;
+        window.statusResult=[item instanceof ClipboardItem,blob.type,await blob.text()];
+      } catch(e) {window.statusResult=e.name;}
+    }</script>`});
+  await host.call('whenLoaded');
+  await host.call('evaluate',"document.querySelector('button').click()");
+  for(let i=0;i<40&&!await host.call('evaluate','window.statusResult');i++)await Bun.sleep(25);
+  expect(await host.call('evaluate','window.statusResult')).toBe('NotAllowedError');
+  await host.call('evaluate','window.statusResult=null');
+  await host.call('click',30,25);
+  for(let i=0;i<40&&!await host.call('evaluate','window.statusResult');i++)await Bun.sleep(25);
+  expect(await host.call('evaluate','window.statusResult')).toEqual([true,'text/plain','原文']);
+  await host.call('click',30,25);
+  for(let i=0;i<40&&!writes.length;i++)await Bun.sleep(25);
+  expect(writes).toEqual(['原文']);
+ } finally {host.close();}
+},20000);
