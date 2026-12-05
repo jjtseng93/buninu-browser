@@ -769,6 +769,24 @@ test("intrinsic video dimension getters require an HTML video receiver", async (
   })()`)).toBe(true);
 });
 
+test("media state and srcObject accessors reject non-media receivers", async () => {
+  await load("<video></video><audio></audio>");
+  expect(await evaluate(`(() => {
+    const invalid = [document.body, document.createElementNS("urn:test", "audio"), {}];
+    const failures = [];
+    for (const key of ["readyState", "networkState", "error", "seekable", "played", "buffered", "srcObject"]) {
+      const {get, set} = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, key);
+      for (const accessor of set ? [get, set] : [get]) {
+        for (const receiver of invalid) {
+          try { accessor.call(receiver, null); } catch (e) { if (e instanceof TypeError) continue; }
+          failures.push(key);
+        }
+      }
+    }
+    return failures;
+  })()`)).toEqual([]);
+});
+
 test("audio and video share reflected playback attributes on HTMLMediaElement", async () => {
   await load("<video></video><audio></audio>");
   expect(await evaluate(`(() => {
