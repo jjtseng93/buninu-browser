@@ -1813,3 +1813,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生Termux八個單版本獨立程序ABBA／BAAB，所有樣本保留：transform穩態取樣四組配對均更快；配對幾何平均wall中位數 **−87.30%**、CPU **−84.81%**，總量 **−76.38%／−84.08%**。這不是整頁或冷啟動速度；首個sample多做一次靜態端點準備並保留快取。
 - 額外opacity／numeric／transform／insets／matrix AB與BA控制按實際module hash正規化，兩方向CPU與wall中位數均無退步；個別wall總量有大波動，全數保留，未以混合匯入結果取代獨立程序門檻。
 - 證據 `../wpt-run/css-transform-components-v8-20261205/runs/native-current/`、`native-isolated-current/`、`native-ordinary-current/normalized-summary.json` 與外部formal.log。先前v6的退步資料仍保留。
+
+### Animation playbackRate／startTime 與 seamless rate 更新（2026-12-05）
+
+- 新增有限 playbackRate、document-relative startTime、updatePlaybackRate；支援零速率保持、負向完成邊界與 fill、pending ready 世代及重入。Typed OM 時間只讀內部槽，例外由定義 realm 建構。仍缺 Animation／DocumentTimeline 公開建構子等，不宣稱完整 WAAPI。
+- 原生修前負控制成立；修後21項及相鄰38項通過，另2項共用時鐘／描述子重入隔離通過。正式3檔23/23、169斷言。rAF量化為0.1ms，連續性斷言按速率縮放此誤差；離散狀態仍精確比較。
+- 官方finished修前harness timeout僅回報11/13，修後22/22整頁通過；startTime 0/6→3/6（剩3項缺Animation建構子），ready 4/4、pending 2/4維持；逐名稱無原成功退步。不能把修前未完成分母當同批22項已跑完。
+- v3–v5的建立／取消與seek退步資料保留，未接受。v6共用引擎時鐘／速率helper，描述子先由DefineProperties轉成內部快照，再處理target；finally清空函式引用，重入與拋錯有測試。普通unit-rate numeric seek保留快速路徑。
+- 原生8程序ABBA／BAAB，取消通知實際清空、全部樣本保留：sample wall中位數+0.12%／CPU−1.09%，seek +0.05%／−1.09%，create-cancel −7.82%／−10.24%。read wall+1.74%／CPU−0.96%，單區塊約4ms且配對方向不一，不宣稱讀取加速或整頁收益。舊不清空timer的量測也保留，不用新結果刪除舊失敗。
+- 證據：`../wpt-run/animation-rate-start-time-v6-20261205/`。此為第三個提交，完整suite待執行；未提交的IndexedDB候選不納入。
