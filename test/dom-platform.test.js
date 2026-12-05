@@ -1031,3 +1031,9 @@ test("search and secure raw pointer handlers follow their interface and context"
     })()`)).toEqual([true, false, protocol === "https" ? 1 : 0, 3]);
   }
 });
+
+test("videos preserve zero dimensions from HTML attributes and CSS", async () => {
+  await load('<video width="0"></video><video height="0"></video><video style="width:0;height:0"></video>');
+  expect(await evaluate('Array.from(document.querySelectorAll("video"), v => [v.clientWidth, v.clientHeight])'))
+    .toEqual([[0, 150], [300, 0], [0, 0]]);
+});
