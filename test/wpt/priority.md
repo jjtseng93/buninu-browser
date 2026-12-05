@@ -2011,3 +2011,12 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 完整派送v3八程序ABBA/BAAB：數字wall200.664→198.831ms、ticks26→26；字典218.552→214.894ms、27.5→27；有listener262.008→338.591ms、36.5→38，因此不接受此版。
 - v4讓wrapEvent一次選好原型，避免逐事件第二次換原型。原生功能5/5；八程序數字204.783→204.601ms、ticks26→26；字典213.536→214.855ms、26→27；有listener266.459→280.784ms、34.5→35.5。仍有可見成本，候選未提交，需繼續調查，不能宣稱零退步。
 - repo外證據：`../wpt-run/animation-playback-event-v3-20261205/`、`../wpt-run/animation-playback-event-v4-20261205/`。來源已還原候選after並驗SHA256/nlink1；所有失敗版本和暖機數據保留。本紀錄不是實作commit，不增加完整suite週期計數。
+
+### 暫停收尾與目標數量估算（2026-12-05）
+
+- 目標已暫停；動畫事件候選未採納、未計入正式完成數。v5–v7量測及診斷保留在repo外同名目錄；v6修正事件時間未沿用公開timeline精度的問題，v7合併listener查詢與派送，v8另試空capture階段略過不必要的browser settings讀取。
+- v8原生相鄰 **37 pass／0 fail、65斷言、6檔、15.93秒**。效能量測在第一個完整樣本產出前因暫停而中止，沒有可採納的v8效能結論；先前版本仍有listener路徑成本疑慮。不能以功能通過宣稱此候選已完成。
+- 候選完整保存在 `../wpt-run/animation-playback-event-v8-20261205/`：`plan.json`與`files/`保存來源及前後hash；`shelved/`保存新module與最終測試；`pause-state.json`記錄封存狀態。已核對nlink1及SHA256，正式tracked來源回到3455fd8的HEAD，新檔移出repo；已確認沒有本輪量測／renderer程序殘留。
+- **數量口徑：WPT整頁URL案例，不是頁內子測試或本機bun test數。** 原定擴大範圍1–7為1,823，IndexedDB舊失敗清單818，合計約2,641（未重新去重）。最近一次完整收益稽核為1,434個原先失敗整頁；它包含少量額外範圍，近期新增成果也尚未全部重新整合。因此對話中的「約1,400–1,500已有成功證據、約1,100–1,200待補或重驗證」僅為量級估算，不能作精確相減或目前HEAD通過率。
+- IndexedDB最近盤點的819個URL中，114頁有歷史整頁成功證據；其餘約705頁待結案：370頁涉及未提供的SharedWorker／ServiceWorker環境、335頁缺較新驗證。705不是目前已確認失敗數，亦不直接與上述收益帳相加。
+- 主要缺口仍為Canvas filter／極端CTM／SVG與IDL、Typed OM computed／插值／realm、動畫替換生命週期／composition／transitions等、XPath最後跨realm案例，以及ElementInternals剩餘約4頁與相關行為。編碼優先項目1與4原定範圍已有完成證據。尚未完成整體目標，也未重新執行全域WPT統計；暫停期間不再啟動測試。
