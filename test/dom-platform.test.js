@@ -1644,6 +1644,23 @@ test("SVG filter component pairs read and update a shared attribute", async () =
   })()`)).toEqual([2,0,6,"6","6 8",true,2,2]);
 });
 
+test("SVG convolution order separates attribute parsing from signed-long writes", async () => {
+  await load('<svg><filter><feConvolveMatrix/></filter></svg>');
+  expect(await evaluate(`(() => {
+    const el=document.querySelector("feConvolveMatrix"), x=el.orderX, y=el.orderY;
+    const result=[x instanceof SVGAnimatedInteger,x.baseVal,y.animVal];
+    el.setAttribute("order","5.9+7,");
+    result.push(x.baseVal,y.baseVal);
+    x.baseVal=-2;
+    result.push(el.getAttribute("order"),x.animVal);
+    el.setAttribute("order",el.getAttribute("order"));
+    result.push(x.baseVal,y.baseVal);
+    y.baseVal=16777217;
+    result.push(y.animVal);
+    return result;
+  })()`)).toEqual([true,3,3,5,7,"-2 7",-2,3,3,16777217]);
+});
+
 test("SVG filter number lists update from markup and detach removed items", async () => {
   await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
   expect(await evaluate(`(() => {
