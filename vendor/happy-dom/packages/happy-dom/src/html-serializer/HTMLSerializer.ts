@@ -61,6 +61,30 @@ export default class HTMLSerializer {
 		}
 	}
 
+	/** Serializes the contents of an element or document fragment. */
+	public serializeContents(root: Element | DocumentFragment): string {
+		let html = '';
+		let children = root[PropertySymbol.nodeArray];
+		if (root[PropertySymbol.nodeType] === NodeTypeEnum.elementNode) {
+			const element = <Element>root;
+			const shadow = element[PropertySymbol.shadowRoot];
+			if (shadow && (this.options.allShadowRoots ||
+				(this.options.serializableShadowRoots && shadow.serializable) ||
+				this.options.shadowRoots?.includes(shadow)) &&
+				!this.options.excludeShadowRootTags?.includes(element.tagName.toLowerCase())) {
+				html += `<template shadowrootmode="${shadow.mode}"`;
+				if (shadow.delegatesFocus) html += ' shadowrootdelegatesfocus=""';
+				if (shadow.serializable) html += ' shadowrootserializable=""';
+				if (shadow.clonable) html += ' shadowrootclonable=""';
+				html += '>' + this.serializeContents(shadow) + '</template>';
+			}
+			if (element.namespaceURI === 'http://www.w3.org/1999/xhtml' && element.localName === 'template')
+				children = (<HTMLTemplateElement>element).content[PropertySymbol.nodeArray];
+		}
+		for (const child of children) html += this.serializeToString(child);
+		return html;
+	}
+
 	/**
 	 * Renders an element as HTML.
 	 *
@@ -80,39 +104,7 @@ export default class HTMLSerializer {
 					return `<${tagName}${this.getAttributes(element)}>`;
 				}
 
-				let innerHTML = '';
-
-				// TODO: Should we include closed shadow roots? We are currently only including open shadow roots.
-				if (
-					element.shadowRoot &&
-					(this.options.allShadowRoots ||
-						(this.options.serializableShadowRoots &&
-							element.shadowRoot[PropertySymbol.serializable]) ||
-						this.options.shadowRoots?.includes(element.shadowRoot)) &&
-					(!this.options.excludeShadowRootTags ||
-						!this.options.excludeShadowRootTags.includes(tagName))
-				) {
-					innerHTML += `<template shadowrootmode="${element.shadowRoot[PropertySymbol.mode]}"${
-						element.shadowRoot[PropertySymbol.serializable] ? ' shadowrootserializable=""' : ''
-					}>`;
-
-					for (const node of (<ShadowRoot>element.shadowRoot)[PropertySymbol.nodeArray]) {
-						innerHTML += this.serializeToString(node);
-					}
-
-					innerHTML += '</template>';
-				}
-
-				const childNodes =
-					tagName === 'template'
-						? (<DocumentFragment>(<HTMLTemplateElement>root).content)[PropertySymbol.nodeArray]
-						: (<DocumentFragment>root)[PropertySymbol.nodeArray];
-
-				for (const node of childNodes) {
-					innerHTML += this.serializeToString(node);
-				}
-
-				return `<${tagName}${this.getAttributes(element)}>${innerHTML}</${tagName}>`;
+				return `<${tagName}${this.getAttributes(element)}>${this.serializeContents(element)}</${tagName}>`;
 			case Node.DOCUMENT_FRAGMENT_NODE:
 			case Node.DOCUMENT_NODE:
 				let html = '';
