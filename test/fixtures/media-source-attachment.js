@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert';
 import {createPageRenderer} from '../../lib/renderer/page-renderer.js';
 
 const sleep=Bun.sleep, probes=[],errors=[],fetches=[];
-let finishProbe;
+let finishProbe, probedWidth=20;
 const renderer=await createPageRenderer({
   fetchResource:async url=>{
     fetches.push(url);const body=new Uint8Array(1024);body[8]=10;
@@ -13,7 +13,7 @@ const renderer=await createPageRenderer({
     async probe(bytes) {
       probes.push(bytes[8]);
       if(bytes[8]===8||bytes[8]===10)await new Promise(resolve=>{finishProbe=resolve;});
-      return {duration:bytes[8]*100,video:{width:20,height:12}};
+      return {duration:bytes[8]*100,video:{width:probedWidth,height:12}};
     },
     async decode() {return {width:20,height:12,fps:10,close(){},seek(){},nextFrame:()=>new Uint8Array(20*12*4)};},
   },
@@ -128,6 +128,19 @@ try {
   await waitFor(async()=>await duration()===1000);
   assert.deepEqual(fetches,['https://attachment.test/first/clip.mp4']);
   assert.equal(await evaluate('document.getElementById("v").paused'),false);
+
+  await evaluate(`const video=document.getElementById('v');video.pause();globalThis.sizes=[];
+    video.onresize=()=>sizes.push(video.videoWidth);
+    globalThis.adaptive=makeSource();video.srcObject=adaptive;append(adaptive,1);`);
+  await waitFor(()=>evaluate('sizes.length===1'));
+  probedWidth=40;
+  await evaluate('append(adaptive,2)');
+  await waitFor(()=>evaluate('document.getElementById("v").videoWidth===40'));
+  assert.equal(await evaluate('sizes.join(",")'),'20,40');
+  const count=probes.length;
+  await evaluate('append(adaptive,3)');
+  await waitFor(()=>probes.length>count);
+  assert.equal(await evaluate('sizes.join(",")'),'20,40');
 
   // Old document callbacks must not create a new hidden media state in the
   // replacement document. Keep only the original source/append closures.
