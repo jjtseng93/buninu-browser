@@ -4,10 +4,11 @@ import {createPageRenderer,loadGraphics} from '../lib/renderer/page-renderer.js'
 test('rounded composite gradient mask snapshots preserve uncached pixels across content changes',async()=>{
  const {CanvasKit:kit}=await loadGraphics();
  const original=kit.Surface.prototype.makeImageSnapshot;
- let caching=false,snapshots=0;
+ let caching=false,snapshots=0,dimensions=[];
  kit.Surface.prototype.makeImageSnapshot=function(...args){
   snapshots++;
-  return caching?original.apply(this,args):null;
+  if(!caching)return null;
+  const image=original.apply(this,args);dimensions.push([image.width(),image.height()]);return image;
  };
  async function frames(scale,composite,gradient,position){
   const renderer=await createPageRenderer({});
@@ -28,8 +29,12 @@ test('rounded composite gradient mask snapshots preserve uncached pixels across 
  try{
   for(const position of [[221.2,180.03125],[-31.2,-15.75],[20,20]])for(const scale of [1,1.25,2])for(const composite of ['add','subtract','intersect','exclude'])for(const gradient of ['linear-gradient(#fff 0 0)','linear-gradient(35deg,transparent,#000)']){
    caching=false;const reference=await frames(scale,composite,gradient,position);
-   caching=true;snapshots=0;const actual=await frames(scale,composite,gradient,position);
+   caching=true;snapshots=0;dimensions=[];const actual=await frames(scale,composite,gradient,position);
    expect(snapshots).toBe(1);
+   if(position[0]===221.2){
+    expect(dimensions[0][0]).toBeLessThanOrEqual(Math.ceil(125.96*scale)+5);
+    expect(dimensions[0][1]).toBeLessThanOrEqual(Math.ceil(40*scale)+5);
+   }
    expect(Bun.deepEquals(actual,reference)).toBe(true);
   }
  }finally{kit.Surface.prototype.makeImageSnapshot=original;}
