@@ -1058,3 +1058,16 @@ test("a video maximum preserves a definite opposite dimension", async () => {
   expect(await evaluate('Array.from(document.querySelectorAll("video"), v => [v.clientWidth, v.clientHeight])'))
     .toEqual([[200, 50], [80, 100]]);
 });
+
+test("SVG viewportElement follows the nearest viewport through reparenting", async () => {
+  await load('<svg id="outer"><symbol id="symbol"><g><path id="path"/></g></symbol><image id="image"/></svg>');
+  expect(await evaluate(`(() => {
+    const outer = document.getElementById("outer"), symbol = document.getElementById("symbol");
+    const image = document.getElementById("image"), path = document.getElementById("path");
+    const initial = path.viewportElement === symbol && path.ownerSVGElement === outer;
+    image.appendChild(path);
+    const moved = path.viewportElement === image && image.viewportElement === outer;
+    path.remove();
+    return [initial, moved, path.viewportElement === null, outer.viewportElement === null];
+  })()`)).toEqual([true, true, true, true]);
+});
