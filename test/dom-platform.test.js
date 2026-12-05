@@ -611,3 +611,16 @@ test("Selection methods operate on the document selection through its public pro
     return false;
   })()`)).toBe(true);
 });
+
+test("MediaQueryListEvent reflects its init dictionary and dispatches as an Event", async () => {
+  await load("<main></main>");
+  expect(await evaluate(`(() => {
+    const initial = new MediaQueryListEvent("other");
+    if (initial.media !== "" || initial.matches || initial.type !== "other") return false;
+    const event = new MediaQueryListEvent("change", {media:42, matches:1, cancelable:true});
+    let seen;
+    document.addEventListener("change", e => { seen = e; e.preventDefault(); });
+    return !document.dispatchEvent(event) && seen === event && seen instanceof Event &&
+      seen instanceof MediaQueryListEvent && seen.media === "42" && seen.matches === true;
+  })()`)).toBe(true);
+});
