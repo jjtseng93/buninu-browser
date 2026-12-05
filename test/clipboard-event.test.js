@@ -50,3 +50,16 @@ test('drag types are frozen page arrays cached until a representation changes', 
       old.join(), d.types.join(), d.types===d.types, empty.length];
   })()`)).toEqual([true,true,"none",true,"text/plain,text/uri-list","text/uri-list,text/plain",true,0]);
 });
+
+test('item edits update retained file lists and string callbacks receive the captured data', async () => {
+  const result=await host.call('evaluate',`(async()=>{
+    const d=new DataTransfer(),files=d.files,file=new File(["abc"],"a.txt");
+    const item=d.items.add(file), text=d.items.add("original","TEXT/PLAIN");
+    const received=new Promise(resolve=>text.getAsString(resolve));
+    d.setData("text","updated");
+    const before=[files===d.files,files[0]===file,item.getAsFile()===file,[...d.items].length,text.kind];
+    d.clearData();d.items.remove(0);
+    return [...before,files.length,item.type,await received];
+  })()`);
+  expect(result).toEqual([true,true,true,2,"",0,"","original"]);
+});
