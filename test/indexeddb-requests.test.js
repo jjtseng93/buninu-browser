@@ -80,6 +80,18 @@ test('request propagation stop retains error default action and open requests ha
  expect(open.fail(new DOMException('bad','AbortError')).canceled).toBe(false);expect(events).toEqual(['tx']);
 });
 
+test('platform event parents survive author parentNode properties and detach internally',()=>{
+ const api=interfaces(),db=new api.EventTarget(),tx=new api.EventTarget();api.setParent(tx,db);
+ const c=api.create({transaction:tx}),events=[];
+ for(const target of [db,tx,c.request])Object.defineProperty(target,'parentNode',{get(){throw Error('author parentNode');}});
+ db.addEventListener('error',event=>{events.push('db');event.preventDefault();});
+ expect(c.fail(new DOMException('bad','DataError')).canceled).toBe(true);
+ expect(events).toEqual(['db']);expect(()=>api.setParent(db,tx)).toThrow(TypeError);
+ api.setParent(tx,null);
+ expect(c.fail(new DOMException('bad','DataError')).canceled).toBe(false);
+ expect(events).toEqual(['db']);
+});
+
 test('request listener failures are reported even if canceled; nested event errors are separate',()=>{
  const api=interfaces(),c=api.create(),error=new Error('listener failed');
  c.request.onerror=e=>{e.preventDefault();throw error;};

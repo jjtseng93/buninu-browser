@@ -1779,3 +1779,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 新增8個Element ARIAMixin元素引用屬性，弱explicit引用、live tree scope、receiver-realm FrozenArray快取與同步attribute失效；屬性改回同值仍正確清除explicit引用，conversion失敗保留原狀態與作者例外。一般未使用ARIA引用的renderer只走boolean guard，不配置逐元素狀態或觸發layout。原創實作，未複製LGPL程式碼。
 - 原生本機及相鄰38項／465斷言通過，正式路徑13項／152斷言通過。官方主要頁5/27→27/27、disconnected頁0/2→2/2、ElementInternals控制49/49維持；新增24子項、2整頁，並未完成完整accessible-name／AX範圍。
 - 8個獨立renderer交錯量測：attribute／create／innerHTML wall中位數−2.98%／+0.39%／−0.74%，CPU中位數−10.06%／−2.16%／−6.00%；無一致退步，CPU計數10ms粒度，不推論整頁加速。來源與完整raw在 `../wpt-run/aria-element-reflection-v2-20261205/runs/event-fixed-v2/`。
+
+### 三次提交後完整驗證與非 DOM 事件父節點修復（2026-12-05）
+
+- 固定 `605aa4f` 的 2787 個 tracked 檔案副本，原生 Termux `bun test --parallel=4`：**3855 pass／39 skip／4 fail，131221 斷言，699 files，360.78 秒**。不是全綠；原始結果保留於 `../wpt-run/aria-reflection-full-20261205/`。
+- 四個失敗均為 IndexedDB 錯誤事件冒泡／取消。`c4c9fbb` 將 Event 路徑改讀內部 parent slot，但 bindings 的非 DOM `setParent` 還寫公開 `parentNode`。統一 setter 及循環檢查使用同一內部 slot，保留 Window 同名元素修復，不恢復公開 getter 路徑。
+- 新增作者 parentNode getter、內部 detach／cycle 控制；修前 requests **7 pass／3 fail**，修後 requests／page API／Event 路徑／接收 realm **30/30、209 斷言**。另真實 Window／Worker explicit-commit、transaction lifecycle、ARIA page **15/15、67 斷言**。未新增逐事件掃描或資料複製；沒有宣稱整頁加速。
+- 本輪音訊 GC 未失敗，但不據單輪成功宣稱先前 JSC JITWorkList 保留根因已修好。未提交的快照候選仍排除於完整測試；原完整失敗不能被局部重跑覆蓋。
