@@ -13,7 +13,7 @@ function setup(){
  }
  const api=textCueInterfaces({EventTarget:PageEventTarget,Event,TrackEvent:Event,dispatchTrusted:(list,event)=>list.dispatchEvent(event),DOMException,mediaPrototype:Media.prototype,trackPrototype:{},
   defineHandler(){},registerIndexedTarget:(target,proxy)=>indexedTargets.set(proxy,target),queueTask:fn=>tasks.push(fn),document:{},fetchResource:()=>{throw Error('Unexpected fetch');},
-  nodeOf:node=>node,wrap:node=>node,observe:()=>({observe(){}}),isDisposed:()=>false,captionsChanged:(node,lines)=>captions.push(lines)});
+  mediaReceiver:node=>node,nodeOf:node=>node,wrap:node=>node,observe:()=>({observe(){}}),isDisposed:()=>false,captionsChanged:(node,lines)=>captions.push(lines)});
  const media=new Media(),track=media.addTextTrack('subtitles'),events=[];
  track.mode='showing';track.addEventListener('cuechange',()=>events.push('change'));
  const add=(start,end,id,{pause=false}={})=>{

@@ -1346,3 +1346,19 @@ test("subtitle lists convert lookup IDs once before searching and distinguish em
     return results;
   })()`)).toEqual([true,1,true,true,true,true,true,true,true]);
 });
+
+test("addTextTrack validates its receiver and converts arguments before adding a track", async () => {
+  await load("<video></video>");
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), reads = [], errors = [];
+    const value = text => ({ toString() { reads.push(text); return text; } });
+    for (const run of [()=>video.addTextTrack(), ()=>video.addTextTrack.call(document.body,value("invalid receiver")),
+      ()=>video.addTextTrack("other",value("invalid kind")), ()=>video.addTextTrack("metadata",Symbol(),value("invalid label"))]) {
+      try { run(); errors.push(false); } catch(e) { errors.push(e instanceof TypeError); }
+    }
+    const before = video.textTracks.length;
+    const track = video.addTextTrack(value("subtitles"),value("Subs"),value("en"));
+    const other = video.addTextTrack("metadata",null,undefined);
+    return [errors, before, reads, track.kind, track.label, track.language, other.label, other.language];
+  })()`)).toEqual([[true,true,true,true],0,["subtitles","Subs","en"],"subtitles","Subs","en","null",""]);
+});
