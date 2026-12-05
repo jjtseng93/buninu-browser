@@ -15,7 +15,7 @@ test('live CSSOM rules mutate rendering without rewriting style text nodes',asyn
    const rule=list[1],media=rule.media;
    rule.media='print';r.push(getComputedStyle(box).width!=='55px');
    media.appendMedium('screen');media.deleteMedium('print');
-   r.push(rule.media===media,media[0],rule.conditionText,getComputedStyle(box).width);
+   r.push(media instanceof MediaList && s.media instanceof MediaList && rule.media===media,media[0],rule.conditionText,getComputedStyle(box).width);
    s.disabled=true;r.push(getComputedStyle(box).color,el.disabled);el.disabled=false;r.push(getComputedStyle(box).color);
    el.textContent='#box {color:green}';r.push(el.sheet!==s,getComputedStyle(box).color);
    el.remove();r.push(sheets.length,el.sheet===null);return r;
