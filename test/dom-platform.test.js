@@ -1044,3 +1044,10 @@ test("videos overflow narrow containers unless CSS constrains their width", asyn
   expect(await evaluate('Array.from(document.querySelectorAll("video"), v => [v.clientWidth, v.clientHeight])'))
     .toEqual([[200, 80], [100, 80]]);
 });
+
+test("video percentage height constraints use the containing height", async () => {
+  await load('<div style="width:400px;height:120px"><video style="height:100px;max-height:50%"></video>' +
+    '<video style="height:20px;min-height:50%"></video></div>');
+  expect(await evaluate('Array.from(document.querySelectorAll("video"), v => v.clientHeight)'))
+    .toEqual([60, 60]);
+});
