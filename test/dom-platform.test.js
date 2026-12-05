@@ -1466,3 +1466,23 @@ test("SVG conditional processing lists are live, indexed and preserve their attr
     return result;
   })()`)).toEqual([true,true,"zh-TW","fr,zh-TW","a b c",1,"de","0,1,2","en","en","en","en","en","en","IndexSizeError"]);
 });
+
+test("SVG preserveAspectRatio exposes stable live base and readonly animated values", async () => {
+  await load('<svg></svg>');
+  expect(await evaluate(`(() => {
+    for (const tag of ["svg","image","feImage","view","symbol","marker","pattern"]) {
+      const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      const pair=el.preserveAspectRatio, base=pair.baseVal, anim=pair.animVal;
+      if (!(pair instanceof SVGAnimatedPreserveAspectRatio) || !(base instanceof SVGPreserveAspectRatio) ||
+        pair!==el.preserveAspectRatio || base===anim || base.align!==6 || base.meetOrSlice!==1) return tag;
+      base.align=base.SVG_PRESERVEASPECTRATIO_XMAXYMIN;
+      base.meetOrSlice=base.SVG_MEETORSLICE_SLICE;
+      if (el.getAttribute("preserveAspectRatio")!=="xMaxYMin slice" || anim.align!==4 || anim.meetOrSlice!==2) return tag;
+      el.setAttribute("preserveAspectRatio","none");
+      if (base.align!==1 || anim.meetOrSlice!==1) return tag;
+      try { anim.align=2; return tag; } catch(e) { if(e.name!=="NoModificationAllowedError") return tag; }
+      try { base.align=0; return tag; } catch(e) { if(e.name!=="NotSupportedError") return tag; }
+    }
+    return true;
+  })()`)).toBe(true);
+});
