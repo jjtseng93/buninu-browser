@@ -754,3 +754,24 @@ test("video layout dimensions reflect HTML integers independently of decoded dim
     return result;
   })()`)).toEqual([320, 0, 0, 0, "0", "7", true]);
 });
+
+test("audio and video share reflected playback attributes on HTMLMediaElement", async () => {
+  await load("<video></video><audio></audio>");
+  expect(await evaluate(`(() => {
+    for (const tag of ["video", "audio"]) {
+      const el = document.querySelector(tag);
+      for (const key of ["autoplay", "controls", "loop"]) {
+        if (!Object.hasOwn(HTMLMediaElement.prototype, key) || key in document.body) return false;
+        el[key] = {};
+        if (!el.hasAttribute(key) || !el[key]) return false;
+        el[key] = false;
+        if (el.hasAttribute(key)) return false;
+      }
+      el.preload = "MeTaDaTa";
+      if (el.preload !== "metadata" || el.getAttribute("preload") !== "MeTaDaTa") return false;
+      el.preload = "unknown";
+      if (el.preload !== "auto" || "preload" in document.body) return false;
+    }
+    return true;
+  })()`)).toBe(true);
+});
