@@ -257,3 +257,24 @@ test('TransitionEvent retains CSS transition data through page dispatch', async 
     })()`)).toEqual(['',0,'',true,true,'opacity',0.25,'::before',true]);
   } finally { await host.close(); }
 });
+
+test('fresh navigation dispatches a trusted pageshow after load with a document target', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://event.test/', contentType:'text/html', source:`<script>
+      window.seen = [];
+      window.onload = () => seen.push("load");
+      window.onpageshow = e => {
+        seen.push(e instanceof PageTransitionEvent, e.persisted, e.isTrusted, e.target === document,
+          e.currentTarget === window, e.bubbles, e.cancelable);
+        window.saved = e;
+      };
+    </script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate', `(() => {
+      document.body.dispatchEvent(saved);
+      return [...seen.slice(0,8), saved.target === document.body, saved.isTrusted,
+        new PageTransitionEvent("pagehide",{persisted:1}).persisted];
+    })()`)).toEqual(['load',true,false,true,true,true,true,true,true,false,true]);
+  } finally { await host.close(); }
+});
