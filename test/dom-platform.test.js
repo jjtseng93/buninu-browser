@@ -1582,6 +1582,25 @@ test("SVG image, use and foreignObject expose live viewport-relative lengths", a
     }))`)).toBe(true);
 });
 
+test("SVG filter and mask regions restore percentage defaults after attribute removal", async () => {
+  await load('<svg viewBox="0 0 240 80"><filter><feFlood/><feMerge><feMergeNode/></feMerge></filter><mask/></svg>');
+  expect(await evaluate(`(() => {
+    const svg = document.querySelector("svg");
+    for (const el of svg.querySelectorAll("filter, mask, feFlood, feMerge")) {
+      const outer = el.localName === "filter" || el.localName === "mask";
+      for (const [i,key] of ["x","y","width","height"].entries()) {
+        const pair = el[key], pct = i < 2 ? (outer ? -10 : 0) : (outer ? 120 : 100);
+        if (pair.baseVal.valueAsString !== pct + "%" || el.hasAttribute(key)) return false;
+        pair.baseVal.valueAsString = "7px";
+        if (el.getAttribute(key) !== "7px" || pair.animVal.value !== 7) return false;
+        el.removeAttribute(key);
+        if (pair.animVal.value !== pct * (i % 2 ? 80 : 240) / 100) return false;
+      }
+    }
+    return !("width" in svg.querySelector("feMergeNode"));
+  })()`)).toBe(true);
+});
+
 test("SVG filter number lists update from markup and detach removed items", async () => {
   await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
   expect(await evaluate(`(() => {
