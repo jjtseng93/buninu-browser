@@ -9,14 +9,14 @@ test('rounded composite gradient mask snapshots preserve uncached pixels across 
   snapshots++;
   return caching?original.apply(this,args):null;
  };
- async function frames(scale,composite,gradient){
+ async function frames(scale,composite,gradient,position){
   const renderer=await createPageRenderer({});
   try{
    renderer.resize(480*scale,280*scale,scale);
    const output=[];
    for(const color of ['red','blue','red']){
     await renderer.loadDocument({url:'https://mask-cache.test/',contentType:'text/html',source:
-     '<style>body{margin:0;background:#def}#m{position:absolute;left:221.2px;top:180.03125px;width:125.96px;height:40px;box-sizing:border-box;padding:.5px;border-radius:20px;background:'+color+';mask-image:'+gradient+',linear-gradient(23deg,#f00,#000);mask-origin:content-box,border-box;mask-clip:content-box,border-box;mask-composite:'+composite+'}</style><div id=m></div>'});
+     '<style>body{margin:0;background:#def}#m{position:absolute;left:'+position[0]+'px;top:'+position[1]+'px;width:125.96px;height:40px;box-sizing:border-box;padding:.5px;border-radius:20px;background:'+color+';mask-image:'+gradient+',linear-gradient(23deg,#f00,#000);mask-origin:content-box,border-box;mask-clip:content-box,border-box;mask-composite:'+composite+'}#m:after{content:"";position:absolute;left:-190px;top:-160px;width:400px;height:260px;background:inherit}</style><div id=m></div>'});
     await renderer.whenLoaded();
     output.push((await renderer.screenshot({format:'rgba'})).pixels);
    }
@@ -26,9 +26,9 @@ test('rounded composite gradient mask snapshots preserve uncached pixels across 
   }finally{renderer.dispose();}
  }
  try{
-  for(const scale of [1,1.25,2])for(const composite of ['add','subtract','intersect','exclude'])for(const gradient of ['linear-gradient(#fff 0 0)','linear-gradient(35deg,transparent,#000)']){
-   caching=false;const reference=await frames(scale,composite,gradient);
-   caching=true;snapshots=0;const actual=await frames(scale,composite,gradient);
+  for(const position of [[221.2,180.03125],[-31.2,-15.75],[20,20]])for(const scale of [1,1.25,2])for(const composite of ['add','subtract','intersect','exclude'])for(const gradient of ['linear-gradient(#fff 0 0)','linear-gradient(35deg,transparent,#000)']){
+   caching=false;const reference=await frames(scale,composite,gradient,position);
+   caching=true;snapshots=0;const actual=await frames(scale,composite,gradient,position);
    expect(snapshots).toBe(1);
    expect(Bun.deepEquals(actual,reference)).toBe(true);
   }
