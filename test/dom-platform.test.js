@@ -1569,6 +1569,19 @@ test("SVG shape lengths resolve percentages against the viewBox and write throug
   expect(await renderer.call("screenshot")).not.toBe(before);
 });
 
+test("SVG image, use and foreignObject expose live viewport-relative lengths", async () => {
+  await load('<svg viewBox="0 0 240 80"><image/><use/><foreignObject/></svg>');
+  expect(await evaluate(`Array.from(document.querySelector("svg").children).every(element =>
+    ["x","y","width","height"].every(key => {
+      const pair = element[key];
+      if (!(pair instanceof SVGAnimatedLength) || pair !== element[key]) return false;
+      element.setAttribute(key, "25%");
+      if (pair.animVal.value !== (key === "x" || key === "width" ? 60 : 20)) return false;
+      pair.baseVal.valueAsString = "12px";
+      return element.getAttribute(key) === "12px" && pair.animVal.value === 12;
+    }))`)).toBe(true);
+});
+
 test("SVG filter number lists update from markup and detach removed items", async () => {
   await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
   expect(await evaluate(`(() => {
