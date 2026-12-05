@@ -399,3 +399,23 @@ test('Web Audio events preserve actual channel buffers and convert processing fi
     })()`)).toEqual([['input','output','time'],0.25,true,true,true,0.5,true]);
   } finally { await host.close(); }
 });
+
+test('CookieChangeEvent copies cookie dictionaries and keeps each frozen list across dispatch', () => {
+  const f = fixture(), insecure = fixture(false);
+  try {
+    const source = {name:'a', value:'\ud800', secure:1, domain:null, ignored:true};
+    const event = new f.CookieChangeEvent('change', {changed:new Set([source])});
+    source.name = 'later';
+    const changed = event.changed;
+    expect(changed).toEqual([{name:'a', value:'\ufffd', secure:true, domain:null}]);
+    expect(Object.isFrozen(changed)).toBe(true);
+    expect(event.deleted).toEqual([]);
+    const target = new f.EventTarget();
+    let observed;
+    target.addEventListener('change', e => { observed = e.changed; });
+    target.dispatchEvent(event);
+    expect(observed).toBe(changed);
+    expect(() => new f.CookieChangeEvent('change', {deleted:[{sameSite:'other'}]})).toThrow(f.PageTypeError);
+    expect(insecure.CookieChangeEvent).toBeUndefined();
+  } finally { f.close(); insecure.close(); }
+});
