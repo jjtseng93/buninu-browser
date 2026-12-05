@@ -1996,3 +1996,18 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v2建立／取消1萬次、八程序ABBA/BAAB：數字wall99.483→99.001ms、renderer ticks16.5→15.5；字典wall100.443→103.739ms、ticks14.5→16，因此未接受。最早1千次量測的cpu是controller自身，不能當renderer CPU；raw仍保留。
 - v3省去預設id／timeline的暫存options物件與wrapper，只對非預設值保存metadata。最終八程序數字wall100.793→98.410ms、renderer ticks17→17；字典wall102.489→100.807ms、ticks14.75→14。未見退步，不承諾固定速度提升。資料在 `../wpt-run/animation-options-v3-20261205/`；v1/v2失敗與量測保留 `../wpt-run/animation-options-20261205/`。
 - 正式來源hash/nlink1已驗證。這是本輪第3個提交，接著固定新snapshot執行完整suite，包含前次play可建構修正；尚未取得結果。
+
+### 第三次提交後完整 suite 與固定副本逐檔重跑（2026-12-05）
+
+- 固定72980bf9e43433caafb5ae7f6006506405f5e6fd，2819 entries前後hash/mode/symlink/nlink1驗證；原生 `bun test --parallel=4` 得 **3886 pass／41 skip／61 fail、另1 unhandled error，131581斷言，725檔，341.43秒**。child/runner exit1，不宣稱全量通過。
+- 多個失敗呈現renderer startup退出(code0)、CDP closed、ECONNRESET及exit141，橫跨動畫、表單、字型和Canvas。未依症狀直接斷言是資源競爭或OOM；當時MemAvailable約8GB也不能排除其他資源限制。
+- 等全量結束後，以完全相同snapshot、逐檔獨立程序重跑 **31檔：146 pass／1 skip／0 fail**，再驗snapshot hash/mode/nlink1一致。具名案例依來源名稱定位；四個unnamed失敗依當時交錯log的前一檔案標頭選擇，這部分歸屬仍是間接證據，不聲稱61個失敗都已逐項證明根因。
+- `../wpt-run/animation-options-full-20261205/` 保留full.log、state、failure-map（含歸屬依據）、逐檔retry logs與retry-state；未修改斷言、未刪原失敗。新AnimationPlaybackEvent候選不在該snapshot內，其驗證等上述重跑結束後才執行。完整suite週期重新計算，後續若再遇startup中斷應加IPC生命週期診斷。
+
+### AnimationPlaybackEvent 候選與量測修正（2026-12-05，尚未採納）
+
+- 候選包含 CSSNumberish 時間、頁面 realm／品牌、finish／cancel 快照及晚加入 listener。v3 相鄰原生24/24，官方constructor 0/2→2/2；尚未提交功能，不計入正式完成數。
+- 發現先前建立／取消 benchmark 的同步 evaluate 返回時，未必已派送所有 cancel 事件；該 wall 數據不能代表完整事件生命週期。新增等待最後 cancel 事件的量測，CPU仍讀renderer子程序ticks，保留舊raw不覆蓋。
+- 完整派送v3八程序ABBA/BAAB：數字wall200.664→198.831ms、ticks26→26；字典218.552→214.894ms、27.5→27；有listener262.008→338.591ms、36.5→38，因此不接受此版。
+- v4讓wrapEvent一次選好原型，避免逐事件第二次換原型。原生功能5/5；八程序數字204.783→204.601ms、ticks26→26；字典213.536→214.855ms、26→27；有listener266.459→280.784ms、34.5→35.5。仍有可見成本，候選未提交，需繼續調查，不能宣稱零退步。
+- repo外證據：`../wpt-run/animation-playback-event-v3-20261205/`、`../wpt-run/animation-playback-event-v4-20261205/`。來源已還原候選after並驗SHA256/nlink1；所有失敗版本和暖機數據保留。本紀錄不是實作commit，不增加完整suite週期計數。
