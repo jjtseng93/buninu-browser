@@ -646,3 +646,23 @@ test("window numeric indices return the same child windows as frames and content
       0 in self && self[2] === undefined;
   })()`)).toBe(true);
 });
+
+test("HTML boolean attributes reflect on their element interfaces", async () => {
+  await load("");
+  expect(await evaluate(`[
+    ["ol","reversed"], ["img","isMap"], ["form","noValidate"],
+    ["script","noModule"], ["script","defer"]
+  ].every(([tag, key]) => {
+    const el = document.createElement(tag);
+    const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), key);
+    if (!descriptor || el[key] !== false) return false;
+    el[key] = "false";
+    if (el.getAttribute(key) !== "" || !el[key]) return false;
+    el[key] = 0;
+    if (el.hasAttribute(key)) return false;
+    el.setAttribute(key, "false");
+    if (!el[key]) return false;
+    try { descriptor.get.call(document.body); } catch (e) { return e instanceof TypeError; }
+    return false;
+  })`)).toBe(true);
+});
