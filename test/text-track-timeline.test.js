@@ -11,7 +11,7 @@ function setup(){
   children=[];currentTime=0;paused=false;pauses=0;localName='video';
   pause(){this.paused=true;this.pauses++;}
  }
- const api=textCueInterfaces({EventTarget:PageEventTarget,Event,DOMException,mediaPrototype:Media.prototype,trackPrototype:{},
+ const api=textCueInterfaces({EventTarget:PageEventTarget,Event,TrackEvent:Event,dispatchTrusted:(list,event)=>list.dispatchEvent(event),DOMException,mediaPrototype:Media.prototype,trackPrototype:{},
   defineHandler(){},registerIndexedTarget:(target,proxy)=>indexedTargets.set(proxy,target),queueTask:fn=>tasks.push(fn),document:{},fetchResource:()=>{throw Error('Unexpected fetch');},
   nodeOf:node=>node,wrap:node=>node,observe:()=>({observe(){}}),isDisposed:()=>false,captionsChanged:(node,lines)=>captions.push(lines)});
  const media=new Media(),track=media.addTextTrack('subtitles'),events=[];

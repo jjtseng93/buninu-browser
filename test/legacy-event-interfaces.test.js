@@ -298,3 +298,23 @@ test('replacing a shown document dispatches pagehide once to the outgoing window
       .toEqual(['1',true,true,false,true,true,'/first']);
   } finally { await host.close(); }
 });
+
+test('video text track list delivers trusted TrackEvents with the original track', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://tracks.test/',contentType:'text/html',source:'<video></video>'});
+    expect(await host.call('evaluate', `(async () => {
+      const video = document.querySelector("video"), list = video.textTracks;
+      const next = type => new Promise(resolve => list.addEventListener(type, resolve, {once:true}));
+      const added = next("addtrack"), el = document.createElement("track");
+      video.appendChild(el);
+      const a = await added, removed = next("removetrack");
+      el.remove();
+      const b = await removed;
+      let invalid = false;
+      try { new TrackEvent("x", {track:{}}); } catch(e) { invalid = e instanceof TypeError; }
+      return [a instanceof TrackEvent, a.track === el.track, a.isTrusted, b instanceof TrackEvent,
+        b.track === a.track, b.isTrusted, new TrackEvent("x").track, invalid];
+    })()`)).toEqual([true,true,true,true,true,true,null,true]);
+  } finally { await host.close(); }
+});
