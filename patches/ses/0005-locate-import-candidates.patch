@@ -1,0 +1,59 @@
+diff --git a/dist/ses.mjs b/dist/ses.mjs
+index 14d8b152..956c13b1 100644
+--- a/dist/ses.mjs
++++ b/dist/ses.mjs
+@@ -9020,7 +9020,7 @@ const sourceMetaEntriesRegExp = freezeRegexp(
+ })()
+ ,
+ // === 35. ses ./src/transforms.js ===
+-({imports:$h͏_imports,liveVar:$h͏_live,onceVar:$h͏_once,import:$h͏_import,importMeta:$h͏____meta})=>(function(){'use strict';let FERAL_REG_EXP,SyntaxError,freezeRegexp,regexpReplace,regexpSearch,sealRegexp,stringIncludes,stringSlice,stringSplit,freeze,getSourceURL;$h͏_imports([["./commons.js", [["FERAL_REG_EXP",[$h͏_a => (FERAL_REG_EXP = $h͏_a)]],["SyntaxError",[$h͏_a => (SyntaxError = $h͏_a)]],["freezeRegexp",[$h͏_a => (freezeRegexp = $h͏_a)]],["regexpReplace",[$h͏_a => (regexpReplace = $h͏_a)]],["regexpSearch",[$h͏_a => (regexpSearch = $h͏_a)]],["sealRegexp",[$h͏_a => (sealRegexp = $h͏_a)]],["stringIncludes",[$h͏_a => (stringIncludes = $h͏_a)]],["stringSlice",[$h͏_a => (stringSlice = $h͏_a)]],["stringSplit",[$h͏_a => (stringSplit = $h͏_a)]],["freeze",[$h͏_a => (freeze = $h͏_a)]]]],["./get-source-url.js", [["getSourceURL",[$h͏_a => (getSourceURL = $h͏_a)]]]]]);
++({imports:$h͏_imports,liveVar:$h͏_live,onceVar:$h͏_once,import:$h͏_import,importMeta:$h͏____meta})=>(function(){'use strict';let FERAL_REG_EXP,SyntaxError,freezeRegexp,regexpReplace,regexpSearch,sealRegexp,regexpExec,stringIndexOf,stringIncludes,stringSlice,stringSplit,freeze,getSourceURL;$h͏_imports([["./commons.js", [["FERAL_REG_EXP",[$h͏_a => (FERAL_REG_EXP = $h͏_a)]],["SyntaxError",[$h͏_a => (SyntaxError = $h͏_a)]],["freezeRegexp",[$h͏_a => (freezeRegexp = $h͏_a)]],["regexpReplace",[$h͏_a => (regexpReplace = $h͏_a)]],["regexpSearch",[$h͏_a => (regexpSearch = $h͏_a)]],["sealRegexp",[$h͏_a => (sealRegexp = $h͏_a)]],["regexpExec",[$h͏_a => (regexpExec = $h͏_a)]],["stringIndexOf",[$h͏_a => (stringIndexOf = $h͏_a)]],["stringIncludes",[$h͏_a => (stringIncludes = $h͏_a)]],["stringSlice",[$h͏_a => (stringSlice = $h͏_a)]],["stringSplit",[$h͏_a => (stringSplit = $h͏_a)]],["freeze",[$h͏_a => (freeze = $h͏_a)]]]],["./get-source-url.js", [["getSourceURL",[$h͏_a => (getSourceURL = $h͏_a)]]]]]);
+ 
+ 
+ 
+@@ -9135,6 +9135,27 @@ const importPattern = sealRegexp(
+   new FERAL_REG_EXP('(^|[^.]|\\.\\.\\.)\\bimport(\\s*(?:\\(|/[/*]))', 'g'),
+ );
+ 
++const importCandidatePattern = sealRegexp(
++  new FERAL_REG_EXP('(^|[^.]|\\.\\.\\.)\\bimport(\\s*(?:\\(|/[/*]))', 'y'),
++);
++// Locate the literal with a native substring search; only test the original
++// pattern at its possible prefix. A positive result still uses the established
++// replacement/rejection path. Captured intrinsics cannot be replaced by pages.
++function mayMatchImport(src) {
++  let from = 0, candidates = 0;
++  for (;;) {
++    const index = stringIndexOf(src, 'import', from);
++    if (index < 0) return false;
++    // Dense keyword-like text is cheaper for the original native regexp.
++    if (++candidates > 32 && index < candidates * 256) return true;
++    from = index + 6;
++    const start = index === 0 ? 0 : src[index - 1] === '.' ? index - 3 : index - 1;
++    if (start < 0) continue;
++    importCandidatePattern.lastIndex = start;
++    if (regexpExec(importCandidatePattern, src) !== null) return true;
++  }
++}
++
+ /**
+  * Conservatively reject the source text if it may contain a dynamic
+  * import expression. To reject without parsing, `rejectImportExpressions` will
+@@ -9168,7 +9189,7 @@ const importPattern = sealRegexp(
+        const rejectImportExpressions = src => {
+   // The pattern requires the literal keyword, even with unusual whitespace.
+   // Use the captured intrinsic: page changes to String.prototype cannot bypass checks.
+-  if (!stringIncludes(src, 'import')) return src;
++  if (!mayMatchImport(src)) return src;
+   const lineNumber = getLineNumber(src, importPattern);
+   if (lineNumber < 0) {
+     return src;
+@@ -9197,7 +9218,7 @@ const importPattern = sealRegexp(
+  * @returns {string}
+  */$h͏_once.rejectImportExpressions(rejectImportExpressions);
+        const evadeImportExpressionTest = src => {
+-  if (!stringIncludes(src, 'import')) return src;
++  if (!mayMatchImport(src)) return src;
+   const replaceFn = (_, p1, p2) => `${p1}__import__${p2}`;
+   return regexpReplace(importPattern, src, replaceFn);
+ };

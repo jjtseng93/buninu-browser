@@ -41,7 +41,7 @@ The renderer calls `lockdown()` and runs page scripts in SES compartments
 Local changes (RegExp instance overrides, embedder hooks and cached sloppy
 evaluators) are recorded in [`patches/ses/`](patches/ses/README.md). The
 patched bundle's SHA-256 is
-`04a604b6a83c0cc5dfce029eac2e3d0c2047825c0905a776a9c4f80326b94d54`.
+`2dff7ebe07e02f61f8a699ecf431130a08f047481a3b80056e511467d0eea68b`.
 
 ## Acorn
 
