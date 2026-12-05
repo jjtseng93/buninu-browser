@@ -264,7 +264,7 @@ export default <
 	},
 	iframe: {
 		className: 'HTMLIFrameElement',
-		contentModel: HTMLElementConfigContentModelEnum.anyDescendants
+		contentModel: HTMLElementConfigContentModelEnum.rawText
 	},
 	ins: {
 		className: 'HTMLModElement',
@@ -470,7 +470,7 @@ export default <
 	td: {
 		className: 'HTMLTableCellElement',
 		contentModel: HTMLElementConfigContentModelEnum.noForbiddenFirstLevelDescendants,
-		forbiddenDescendants: ['td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
+		forbiddenDescendants: ['caption', 'td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
 		permittedParents: ['tr']
 	},
 	tfoot: {
@@ -483,7 +483,7 @@ export default <
 	th: {
 		className: 'HTMLTableCellElement',
 		contentModel: HTMLElementConfigContentModelEnum.noForbiddenFirstLevelDescendants,
-		forbiddenDescendants: ['td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
+		forbiddenDescendants: ['caption', 'td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
 		permittedParents: ['tr']
 	},
 	thead: {

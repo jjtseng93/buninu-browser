@@ -1,0 +1,45 @@
+diff --git a/vendor/happy-dom/packages/happy-dom/src/config/HTMLElementConfig.ts b/vendor/happy-dom/packages/happy-dom/src/config/HTMLElementConfig.ts
+index 85f2ca75..cde3415d 100644
+--- a/vendor/happy-dom/packages/happy-dom/src/config/HTMLElementConfig.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/config/HTMLElementConfig.ts
+@@ -264,7 +264,7 @@ export default <
+ 	},
+ 	iframe: {
+ 		className: 'HTMLIFrameElement',
+-		contentModel: HTMLElementConfigContentModelEnum.anyDescendants
++		contentModel: HTMLElementConfigContentModelEnum.rawText
+ 	},
+ 	ins: {
+ 		className: 'HTMLModElement',
+@@ -470,7 +470,7 @@ export default <
+ 	td: {
+ 		className: 'HTMLTableCellElement',
+ 		contentModel: HTMLElementConfigContentModelEnum.noForbiddenFirstLevelDescendants,
+-		forbiddenDescendants: ['td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
++		forbiddenDescendants: ['caption', 'td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
+ 		permittedParents: ['tr']
+ 	},
+ 	tfoot: {
+@@ -483,7 +483,7 @@ export default <
+ 	th: {
+ 		className: 'HTMLTableCellElement',
+ 		contentModel: HTMLElementConfigContentModelEnum.noForbiddenFirstLevelDescendants,
+-		forbiddenDescendants: ['td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
++		forbiddenDescendants: ['caption', 'td', 'th', 'tr', 'tbody', 'tfoot', 'thead'],
+ 		permittedParents: ['tr']
+ 	},
+ 	thead: {
+diff --git a/vendor/happy-dom/packages/happy-dom/src/html-parser/HTMLParser.ts b/vendor/happy-dom/packages/happy-dom/src/html-parser/HTMLParser.ts
+index 3b4db621..1f654c86 100755
+--- a/vendor/happy-dom/packages/happy-dom/src/html-parser/HTMLParser.ts
++++ b/vendor/happy-dom/packages/happy-dom/src/html-parser/HTMLParser.ts
+@@ -988,7 +988,8 @@ export default class HTMLParser {
+ 			return document.createElementNS(NamespaceURI.svg, 'svg', registryOptions);
+ 		}
+ 
+-		if (namespaceURI === NamespaceURI.svg) {
++		if (namespaceURI === NamespaceURI.svg &&
++			!['foreignObject', 'desc', 'title'].includes((<Element>parent)[PropertySymbol.localName])) {
+ 			return document.createElementNS(
+ 				NamespaceURI.svg,
+ 				SVGElementConfig[lowerTagName]?.localName || tagName, registryOptions

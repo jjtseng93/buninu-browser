@@ -988,7 +988,8 @@ export default class HTMLParser {
 			return document.createElementNS(NamespaceURI.svg, 'svg', registryOptions);
 		}
 
-		if (namespaceURI === NamespaceURI.svg) {
+		if (namespaceURI === NamespaceURI.svg &&
+			!['foreignObject', 'desc', 'title'].includes((<Element>parent)[PropertySymbol.localName])) {
 			return document.createElementNS(
 				NamespaceURI.svg,
 				SVGElementConfig[lowerTagName]?.localName || tagName, registryOptions
