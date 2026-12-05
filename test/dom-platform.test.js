@@ -1010,3 +1010,24 @@ test("extended global handlers bubble while installation handlers belong to wind
     return failures;
   })()`)).toEqual([]);
 });
+
+test("search and secure raw pointer handlers follow their interface and context", async () => {
+  for (const protocol of ["http", "https"]) {
+    await renderer.call("loadDocument", {url: protocol + "://input.test/", contentType:"text/html",
+      source:'<div onpointerrawupdate="window.rawHits++"></div>'});
+    await renderer.call("whenLoaded");
+    expect(await evaluate(`(() => {
+      window.rawHits = 0;
+      const html = document.querySelector("div"), foreign = document.createElementNS("urn:test", "x");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const math = document.createElementNS("http://www.w3.org/1998/Math/MathML", "math");
+      const exposed = [window, document, html, svg, math].every(o => ("onpointerrawupdate" in o) === isSecureContext);
+      html.dispatchEvent(new Event("pointerrawupdate"));
+      let hits = 0;
+      for (const target of [foreign, document, window]) target.onsearch = () => hits++;
+      document.body.appendChild(foreign);
+      foreign.dispatchEvent(new Event("search", {bubbles:true}));
+      return [exposed, "onpointerrawupdate" in foreign, rawHits, hits];
+    })()`)).toEqual([true, false, protocol === "https" ? 1 : 0, 3]);
+  }
+});
