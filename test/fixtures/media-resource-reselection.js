@@ -32,7 +32,13 @@ try{
   await renderer.whenLoaded();
   await evaluate("globalThis.v=document.getElementById('v')");
   assert.equal(await evaluate('v.currentSrc'),'');
-  if(action==='load')await evaluate(`const s=document.createElement('source');s.src='clip.mp4';v.append(s);`);
+  if(action==='load')await evaluate(`
+    const fallback=document.createElement('div'), nested=document.createElement('source');
+    nested.src='nested.mp4';fallback.append(nested);v.append(fallback);
+    const foreign=document.createElementNS('urn:test','source');foreign.setAttribute('src','foreign.mp4');v.append(foreign);
+    const empty=document.createElement('source');empty.src='';v.append(empty);
+    const s=document.createElement('source');s.src='clip.mp4';v.append(s);
+  `);
   else await evaluate("v.src='clip.mp4'");
   await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
