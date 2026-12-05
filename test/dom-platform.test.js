@@ -1362,3 +1362,20 @@ test("addTextTrack validates its receiver and converts arguments before adding a
     return [errors, before, reads, track.kind, track.label, track.language, other.label, other.language];
   })()`)).toEqual([[true,true,true,true],0,["subtitles","Subs","en"],"subtitles","Subs","en","null",""]);
 });
+
+test("WebVTT accepts open-ended cues and preserves the end time on failed writes", async () => {
+  await load("<video></video>");
+  expect(await evaluate(`(() => {
+    const cue = new VTTCue(0, Infinity, "caption");
+    const track = document.querySelector("video").addTextTrack("subtitles");
+    track.addCue(cue);
+    const results = [cue.endTime === Infinity, track.activeCues[0] === cue];
+    cue.endTime = 2;
+    cue.endTime = {valueOf() { return Infinity; }};
+    for (const change of [()=>{cue.endTime = NaN}, ()=>{cue.endTime = -Infinity}, ()=>{cue.startTime = Infinity},
+      ()=>new VTTCue(0, 1n, "x"), ()=>new VTTCue(0, 1, Symbol())]) {
+      try { change(); results.push(false); } catch(e) { results.push(e instanceof TypeError); }
+    }
+    return [...results, cue.endTime === Infinity, cue.startTime === 0];
+  })()`)).toEqual(Array(9).fill(true));
+});
