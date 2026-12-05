@@ -666,3 +666,22 @@ test("HTML boolean attributes reflect on their element interfaces", async () => 
     return false;
   })`)).toBe(true);
 });
+
+test("requestSubmit reads formNoValidate from the chosen submit control", async () => {
+  await load('<form><input required><button></button><input type="submit"></form>');
+  expect(await evaluate(`(() => {
+    const form = document.querySelector("form"), submissions = [];
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      submissions.push(event.submitter.localName);
+    });
+    for (const control of form.querySelectorAll('button, input[type=submit]')) {
+      if (!Object.hasOwn(Object.getPrototypeOf(control), "formNoValidate")) return ["missing interface"];
+      control.formNoValidate = { toString() { throw new Error("Boolean conversion invoked toString"); } };
+      form.requestSubmit(control);
+      control.formNoValidate = false;
+      form.requestSubmit(control);
+    }
+    return submissions;
+  })()`)).toEqual(["button", "input"]);
+});
