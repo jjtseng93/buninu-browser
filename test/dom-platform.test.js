@@ -1326,3 +1326,23 @@ test("SVG geometry elements inherit a live pathLength with strict number parsing
     return failures;
   })()`)).toEqual([]);
 });
+
+test("subtitle lists convert lookup IDs once before searching and distinguish empty cue IDs", async () => {
+  await load("<video></video>");
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), list = video.textTracks, results = [];
+    const track = video.addTextTrack("subtitles"), cue = new VTTCue(0,1,"caption");
+    track.addCue(cue);
+    const el = document.createElement("track");
+    let reads = 0;
+    const key = {toString() { reads++; el.id = "next"; video.appendChild(el); return "next"; }};
+    results.push(list.getTrackById(key) === el.track, reads, list[0] === el.track, list.getTrackById("") === track);
+    results.push(track.cues.getCueById("") === null);
+    cue.id = "same";
+    results.push(track.cues.getCueById("same") === cue);
+    for (const bad of [()=>list.getTrackById(), ()=>track.cues.getCueById(Symbol()), ()=>list.getTrackById.call(track.cues,"same")]) {
+      try { bad(); results.push(false); } catch(e) { results.push(e instanceof TypeError); }
+    }
+    return results;
+  })()`)).toEqual([true,1,true,true,true,true,true,true,true]);
+});
