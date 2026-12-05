@@ -84,3 +84,15 @@ test('seamless frame service preserves old-speed time and commits before a reent
   }finally{a.cancel();}
  `)).toEqual({queued:[1,true,true],same:true,continuous:true,frame:[4,false],observed:[3,false],replaced:[3,true,true],latest:[5,false]});
 },25000);
+
+test('animation persistence survives cancel and replay, with per-instance remove handlers',async()=>{
+ expect(await page(`
+  const a=new Animation(), b=new Animation(), states=[a.replaceState];
+  a.persist(); a.persist(); states.push(a.replaceState);
+  a.cancel(); states.push(a.replaceState); a.play(); states.push(a.replaceState,b.replaceState);
+  let count=0; a.onremove=()=>count++; b.dispatchEvent(new Event('remove'));
+  a.dispatchEvent(new Event('remove')); a.onremove=null; a.dispatchEvent(new Event('remove'));
+  a.cancel();
+  return [...states,count];
+ `)).toEqual(['active','persisted','persisted','persisted','active',1]);
+});
