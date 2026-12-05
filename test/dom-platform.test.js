@@ -1307,3 +1307,22 @@ test("SVG animation handler properties listen to the corresponding SMIL event na
     return calls;
   })()`)).toEqual(["beginEvent","listener","listener","repeatEvent","listener","listener","endEvent","listener","listener"]);
 });
+
+test("SVG geometry elements inherit a live pathLength with strict number parsing", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const failures = [];
+    for (const tag of ["path","line","rect","circle","ellipse","polygon","polyline"]) {
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      const length = shape.pathLength;
+      if (!(length instanceof SVGAnimatedNumber) || length.baseVal !== 0) failures.push(tag);
+      for (const [raw, value] of [[" -4 ",-4],["3e1",30],["10%",0],["2x",0],["1e99",0]]) {
+        shape.setAttribute("pathLength", raw);
+        if (length.animVal !== value) failures.push(raw);
+      }
+      length.baseVal = 2.5;
+      if (shape.getAttribute("pathLength") !== "2.5" || shape.pathLength !== length) failures.push(tag);
+    }
+    return failures;
+  })()`)).toEqual([]);
+});

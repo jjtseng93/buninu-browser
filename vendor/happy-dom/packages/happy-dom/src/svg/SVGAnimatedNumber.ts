@@ -7,6 +7,7 @@ import type BrowserWindow from '../window/BrowserWindow.js';
  * @see https://developer.mozilla.org/en-US/docs/Web/API/SVGAnimatedNumber
  */
 export default class SVGAnimatedNumber {
+	readonly #allowPercentage: boolean;
 	// Internal properties
 	public [PropertySymbol.window]: BrowserWindow;
 	public [PropertySymbol.getAttribute]: () => string | null;
@@ -30,12 +31,14 @@ export default class SVGAnimatedNumber {
 			getAttribute: () => string | null;
 			setAttribute: (value: string) => void;
 			defaultValue?: number;
+			allowPercentage?: boolean;
 		}
 	) {
 		if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor) {
 			throw new TypeError('Illegal constructor');
 		}
 
+		this.#allowPercentage = options.allowPercentage ?? false;
 		this[PropertySymbol.window] = window;
 
 		this[PropertySymbol.getAttribute] = options.getAttribute;
@@ -73,13 +76,11 @@ export default class SVGAnimatedNumber {
 			return this[PropertySymbol.defaultValue];
 		}
 
-		const value = parseFloat(attributeValue);
-
-		if (isNaN(value)) {
-			return this[PropertySymbol.defaultValue];
-		}
-
-		return value;
+		const match = /^[\t\n\r ]*([+-]?(?:\d*\.\d+|\d+)(?:[eE][+-]?\d+)?)(%?)[\t\n\r ]*$/.exec(attributeValue);
+		if (!match || (match[2] && !this.#allowPercentage)) return this[PropertySymbol.defaultValue];
+		const value = Math.fround(Number(match[1]));
+		if (!Number.isFinite(value)) return this[PropertySymbol.defaultValue];
+		return match[2] ? Math.fround(value / 100) : value;
 	}
 
 	/**
