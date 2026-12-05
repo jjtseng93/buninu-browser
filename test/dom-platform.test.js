@@ -496,3 +496,17 @@ test("audio and video expose a live controlsList on the shared media prototype",
     });
   })()`)).toBe(true);
 });
+
+test("anchor and area stringifiers read the current hyperlink URL", async () => {
+  await load('<base href="https://links.test/docs/">');
+  for (const tag of ["a", "area"]) {
+    expect(await evaluate(`(() => {
+      const link = document.createElement(${JSON.stringify(tag)});
+      const empty = String(link);
+      link.href = "../first";
+      const first = String(link);
+      link.setAttribute("href", "second#here");
+      return JSON.stringify([empty, first, String(link)]);
+    })()`)).toBe(JSON.stringify(["", "https://links.test/first", "https://links.test/docs/second#here"]));
+  }
+});
