@@ -919,3 +919,22 @@ test("media event content attributes run on their element and follow DOM edits",
     return [video.dataset.seen, audio.dataset.seen, audio.onplaying === null];
   })()`)).toEqual(["loadedmetadata", "playing", true]);
 });
+
+test("global input and pointer handlers on window receive bubbling element events", async () => {
+  await load("<input>");
+  expect(await evaluate(`(() => {
+    const input = document.querySelector("input"), failures = [];
+    for (const type of ["input", "beforeinput", "pointerdown", "mousedown", "contextmenu", "wheel", "submit"]) {
+      const key = "on" + type;
+      let calls = 0;
+      window[key] = function(event) {
+        if (this === window && event.target === input && event.currentTarget === window) calls++;
+      };
+      input.dispatchEvent(new Event(type, {bubbles:true}));
+      window[key] = null;
+      input.dispatchEvent(new Event(type, {bubbles:true}));
+      if (calls !== 1) failures.push(type);
+    }
+    return failures;
+  })()`)).toEqual([]);
+});
