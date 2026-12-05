@@ -2,6 +2,7 @@ import {test,expect} from 'bun:test';
 import {createCSSAnimations} from '../lib/renderer/css-animations.js';
 import {extractAnimationKeyframes,StyleEngine} from '../lib/style/computed-style.js';
 import {animationShorthand,animationProperty} from '../lib/style/animation-values.js';
+import {transformLength} from '../lib/style/transform.js';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 
 function timeline(invalidate=()=>{}) {
@@ -120,8 +121,12 @@ test('transform interpolation preserves percentage translations and underlying e
  try{
   t.animation.sample(t.element,t.style);t.setTime(500);
   const value=t.animation.sample(t.element,t.style).transform;
-  expect(value.scaleX).toBe(1.5);expect(value.x.kind).toBe('sum');
-  t.setTime(1000);expect(t.animation.sample(t.element,t.style).transform.x).toEqual({unit:'%',value:100});
+  expect(value.scaleX).toBe(1.5);
+  expect([0,20,100,200].map(width=>transformLength(value.x,width))).toEqual([0,10,50,100]);
+  expect(value.x).toEqual({unit:'%',value:50});
+  t.setTime(1000);const endpoint=t.animation.sample(t.element,t.style).transform.x;
+  expect(endpoint).toEqual({unit:'%',value:100});
+  expect([0,20,100,200].map(width=>transformLength(endpoint,width))).toEqual([0,20,100,200]);
  }finally{t.animation.dispose()}
 });
 

@@ -1786,3 +1786,30 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 四個失敗均為 IndexedDB 錯誤事件冒泡／取消。`c4c9fbb` 將 Event 路徑改讀內部 parent slot，但 bindings 的非 DOM `setParent` 還寫公開 `parentNode`。統一 setter 及循環檢查使用同一內部 slot，保留 Window 同名元素修復，不恢復公開 getter 路徑。
 - 新增作者 parentNode getter、內部 detach／cycle 控制；修前 requests **7 pass／3 fail**，修後 requests／page API／Event 路徑／接收 realm **30/30、209 斷言**。另真實 Window／Worker explicit-commit、transaction lifecycle、ARIA page **15/15、67 斷言**。未新增逐事件掃描或資料複製；沒有宣稱整頁加速。
 - 本輪音訊 GC 未失敗，但不據單輪成功宣稱先前 JSC JITWorkList 保留根因已修好。未提交的快照候選仍排除於完整測試；原完整失敗不能被局部重跑覆蓋。
+
+### IndexedDB native snapshot v5：拒絕並拆分成本（2026-12-05）
+
+- 固定 buffer 改為捕獲的 native Uint8Array 複製，正確性 **43/43、1092 斷言**通過。`../wpt-run/idb-native-snapshots-v5-draft-20261205/`保存原始結果與實際 a13c6e8 revision；codec 已還原。
+- 原生 Termux 8 個獨立程序 ABBA／BAAB，保留每程序全部8樣本：plain／4KiB／64KiB／1MiB／CRUD 的wall中位數變化為 **−50.08%／−27.75%／+15.51%／+17.91%／−23.84%**，CPU為 **−49.06%／−20.43%／+6.96%／+2.21%／−22.50%**。64KiB為穩定退步，候選不接受；未因正確性通過或其他項目較快而提交。
+- 證據 `../wpt-run/idb-native-snapshots-v5-long-bench-20261205/`。連續 v4／v5不符效能門檻後停止盲目重跑；下一步將普通已擁有物件圖的重複clone省略與native訪問時快照拆開。已建立獨立草稿，尚未執行；完整native訪問順序仍是目標缺口。
+
+### IndexedDB 拆分快路徑與保守 Error 快照（2026-12-05，尚未提交）
+
+- 普通已擁有圖的 clone 省略候選通過35項／1035斷言、官方8頁126子項修前修後皆成功；但8程序交錯測量中4KiB wall中位數+34.04%、CPU+23.25%，波動大仍不足以證明不退步，**未接受且還原**。證據 `../wpt-run/idb-owned-envelope-isolated-20261205/`，不排除較慢樣本。
+- 改為獨立 Error 相容性候選，保留所有圖既有最終native clone與buffer路徑。捕獲own data message/cause descriptor、name/stack讀取順序、原生錯誤類型與同圖cause別名；函式／symbol立即拒絕，避免多讀後續getter。
+- 保守v1留下不可複製cause的後續getter順序失敗，原始紀錄保留。v2 **42/42、1249斷言**，包含Window／Worker與19種Chromium觀察一致；官方4頁46子項修前修後皆成功。`../wpt-run/idb-error-snapshots-conservative-v2-20261205/`。效能仍在測量，不當成已接受或全IndexedDB完成。
+
+### Error 候選效能尚未放行（2026-12-05）
+
+- 保守v2八程序測量完成且還原；Error wall中位數+52.87%、CPU+39.84%，有明顯波動但不足以放行。全部原始值保留於同artifact的bench，未提交。
+- v3將私有空白Error範本預先序列化，再用既有bun:jsc deserialize產生獨立native slots；仍保留最後全圖clone。42/42、1249斷言通過。專門Error負載8程序ABBA／BAAB、每程序8個50000操作區塊：wall中位數+3.09%／總量−16.34%，CPU中位數+3.61%／總量+3.32%。**仍未接受**，未把正確性當作效能不退步的證據。來源與結果在 `../wpt-run/idb-error-snapshots-template-v3-20261205/`。
+- 暫停這條優化的反覆試驗，保留Error／native snapshot缺口；轉回Typed OM既有component-preserving transform候選驗證，整體目標不縮減。
+
+### Typed OM／動畫：保留2D transform元件與快取靜態端點（2026-12-05）
+
+- 接受 v8 的component-preserving 2D transform候選：保留translate／scale的元件種類、順序、百分比與identity padding；重複scale先按元件插值再合成，奇異的不匹配列表維持整體離散fallback。CSSScale序列化保留正確維度。非網站特判。
+- 只預先解析數字／px／百分比／角度的已知靜態函式；相對單位、var、math、註解及未知語法仍走即時解析。百分比保持符號值，resize仍讀取live reference box。layout／paint沿用flat數值欄位，Typed OM要求時才惰性建立component metadata；沒有增加opacity每幀lookup。
+- 凍結v8在實際a13c6e8重驗：修前精確失敗控制成立，修後與相鄰 **105/105、749斷言**；正式7檔再驗 **39/39、339斷言**。官方6頁逐名稱無成功退步；list interpolation **24→30/76**，computed interpolation **4→36/82**，其餘0/41、30/33、28/28、1/1不變。新增38子項，**零新增整頁**，不宣稱項目3／5結案。
+- 原生Termux八個單版本獨立程序ABBA／BAAB，所有樣本保留：transform穩態取樣四組配對均更快；配對幾何平均wall中位數 **−87.30%**、CPU **−84.81%**，總量 **−76.38%／−84.08%**。這不是整頁或冷啟動速度；首個sample多做一次靜態端點準備並保留快取。
+- 額外opacity／numeric／transform／insets／matrix AB與BA控制按實際module hash正規化，兩方向CPU與wall中位數均無退步；個別wall總量有大波動，全數保留，未以混合匯入結果取代獨立程序門檻。
+- 證據 `../wpt-run/css-transform-components-v8-20261205/runs/native-current/`、`native-isolated-current/`、`native-ordinary-current/normalized-summary.json` 與外部formal.log。先前v6的退步資料仍保留。

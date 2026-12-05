@@ -72,6 +72,6 @@ test('ordinary translation, scale and rotation keep existing records and interpo
  try{
   const animation=engine.animate(element,[{transform:'translateX(0px)'},{transform:'translateX(20px)'}],1000,{},()=>{});
   animation.pause();animation.currentTime=500;
-  expect(engine.sample(element,{transform:null}).transform).toEqual({x:10,y:0,scaleX:1,scaleY:1});
+  expect(engine.sample(element,{transform:null}).transform).toEqual({x:10,y:0,scaleX:1,scaleY:1,operations:[{kind:'translate',x:10,y:0}]});
  }finally{engine.dispose();}
 });
