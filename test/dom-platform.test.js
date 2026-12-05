@@ -552,3 +552,15 @@ test("convolution preserveAlpha exposes a live, branded SVGAnimatedBoolean", asy
     return false;
   })()`)).toBe(true);
 });
+
+test("synthetic popstate bubbles with its original page state and EventInit flags", async () => {
+  await load("<main><button></button></main>");
+  expect(await evaluate(`(() => {
+    const state = {}, button = document.querySelector("button");
+    const event = new PopStateEvent("popstate", {bubbles:true, cancelable:true, composed:true, state});
+    let seen;
+    button.parentNode.addEventListener("popstate", e => { seen = e; e.preventDefault(); });
+    return !button.dispatchEvent(event) && seen === event && seen.state === state &&
+      event instanceof PopStateEvent && event instanceof Event && event.composed;
+  })()`)).toBe(true);
+});
