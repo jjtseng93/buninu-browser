@@ -1288,3 +1288,22 @@ test("SVG animation targets follow parent, local fragments, and changes of tree 
     return result;
   })()`)).toEqual(Array(8).fill(true));
 });
+
+test("SVG animation handler properties listen to the corresponding SMIL event names", async () => {
+  await load("<svg><animate/></svg>");
+  expect(await evaluate(`(() => {
+    const node = document.querySelector("animate"), calls = [];
+    for (const name of ["begin", "repeat", "end"]) {
+      const prop = "on" + name, type = name + "Event";
+      if (node[prop] !== null) return false;
+      node[prop] = () => calls.push("old");
+      node.addEventListener(type, () => calls.push("listener"));
+      node[prop] = function(e) { calls.push(this === node ? e.type : "wrong target"); };
+      node.dispatchEvent(new Event(name));
+      node.dispatchEvent(new Event(type));
+      node[prop] = null;
+      node.dispatchEvent(new Event(type));
+    }
+    return calls;
+  })()`)).toEqual(["beginEvent","listener","listener","repeatEvent","listener","listener","endEvent","listener","listener"]);
+});
