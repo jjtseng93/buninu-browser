@@ -158,14 +158,16 @@ export default class Event {
 		while (eventTarget) {
 			composedPath.push(eventTarget);
 
-			if ((<Node>(<unknown>eventTarget)).parentNode) {
-				eventTarget = (<Node>(<unknown>eventTarget)).parentNode!;
+			// Follow platform links, not author properties or Window named elements.
+			// A named "parentNode" on Window must not send the path back into the DOM.
+			if ((<Node>(<unknown>eventTarget))[PropertySymbol.parentNode]) {
+				eventTarget = (<Node>(<unknown>eventTarget))[PropertySymbol.parentNode]!;
 			} else if (
 				this[PropertySymbol.composed] &&
 				(<Node>eventTarget)[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode &&
-				(<ShadowRoot>eventTarget).host
+				(<ShadowRoot>eventTarget)[PropertySymbol.host]
 			) {
-				eventTarget = (<ShadowRoot>eventTarget).host;
+				eventTarget = (<ShadowRoot>eventTarget)[PropertySymbol.host];
 			} else if (
 				(<Node>eventTarget)[PropertySymbol.nodeType] === NodeTypeEnum.documentNode &&
 				// The "load" event is a special case. It should not bubble up to the window.

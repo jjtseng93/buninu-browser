@@ -1767,3 +1767,9 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 後續已將native-snapshot v4停放到實驗目錄，正式codec恢復HEAD；同樣7項／88斷言通過，官方Window與Worker各20/20。因此Map／Set修正不依賴v4。一般物件clone的8process交錯效能測量進行中，未提交。
 
 - 最終一般物件clone成本：8個獨立原生process交錯ABBA／BAAB，每process6批、每批50,000次。wall中位數−0.002%／總量−0.20%，CPU中位數+0.73%／總量+0.56%，配對有升有降，未見一致退步，不聲稱加速。原始 `bench-results.json` 保留。本批只提交接收realm修正與其兩項測試；native-snapshot候選與測試不納入。
+
+### 事件路徑不受 Window 同名元素影響（2026-12-05）
+
+- ARIA官方頁卡住的獨立根因：底層Event.composedPath讀公開parentNode，走到Window後可讀到同名元素並返回文件形成循環。改讀既有內部parentNode／shadow host欄位；不新增visited Set、不禁止合法ID、不特判網站。
+- 修前有界getter測試直接失敗；修後含shadow、非Node EventTarget、load與相鄰事件行為 **27/27、35斷言**。三div最小頁原本逾15秒被停止，修後680ms；完整未改寫ARIA測試頁834ms完成、5/27通過。其餘22項仍屬待補ARIA功能，不能把能跑完當作整頁通過。
+- 全部縮減與失敗證據保留在 `../wpt-run/aria-element-reflection-callback-diagnostic-v1-20261205/`；初版diagnostic漏installLog的錯誤亦保留註記。正式只提交內部事件路徑與兩項本機回歸測試，ARIA候選未納入。
