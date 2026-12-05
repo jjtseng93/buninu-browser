@@ -116,6 +116,13 @@ try {
   await evaluate(`document.getElementById('sheet').textContent+='@font-face{font-family:ObserverMono;src:url(/font.ttf)}';document.body.clientWidth`);
   finishFont({ status: 200, body: font });
   await eventually("fontSizes.at(-1)", value => value > before * 2, "loaded font metrics must notify");
+  await evaluate(`document.body.style.cssText='margin:0;height:0;overflow:auto;position:relative';
+    window.probe=document.createElement('div');
+    probe.style.cssText='position:absolute;top:30px;width:20px;height:20px';
+    document.body.append(probe);
+    window.visibility=[];
+    new IntersectionObserver(entries=>visibility.push(entries[0].isIntersecting)).observe(probe)`);
+  await eventually("visibility.at(-1)===true", Boolean, "viewport overflow must not clip to a zero-height body");
   process.stdout.write("observer invalidation integration passed\n");
 } finally {
   StyleEngine.prototype.get = originalGet;
