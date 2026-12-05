@@ -2682,6 +2682,13 @@ test("compareDocumentPosition, document.styleSheets and user timing with Perform
   expect(await evaluate(`[timingList instanceof PerformanceObserverEntryList,
     timingList.getEntriesByName("span", "measure")[0].name,
     performance.getEntries().map(entry => entry.name)]`)).toEqual([true, "span", ["start", "span", "end"]]);
+  expect(await evaluate(`(() => {
+    const records = timingList.getEntries();
+    const descriptor = Object.getOwnPropertyDescriptor(PerformanceEntry.prototype, "duration");
+    return [records.every(record => record instanceof PerformanceEntry),
+      descriptor.get.call(records[1]), records[1].toJSON().name,
+      Object.hasOwn(records[0], "startTime")];
+  })()`)).toEqual([true, 1, "span", false]);
   expect(await evaluate(`performance.clearMarks(), performance.clearMeasures("span"), performance.getEntries().length`)).toBe(0);
 });
 
