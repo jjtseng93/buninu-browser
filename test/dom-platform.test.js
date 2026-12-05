@@ -685,3 +685,23 @@ test("requestSubmit reads formNoValidate from the chosen submit control", async 
     return submissions;
   })()`)).toEqual(["button", "input"]);
 });
+
+test("SVG filter light sources expose live animated numbers", async () => {
+  await load("<svg><fePointLight/><feDistantLight/><feSpotLight/></svg>");
+  expect(await evaluate(`(() => {
+    for (const [tag, keys] of [["fePointLight", ["x","y","z"]], ["feDistantLight", ["azimuth","elevation"]],
+      ["feSpotLight", ["x","y","z","pointsAtX","pointsAtY","pointsAtZ","specularExponent","limitingConeAngle"]]]) {
+      const el = document.querySelector(tag);
+      for (const key of keys) {
+        const value = el[key];
+        if (!(value instanceof SVGAnimatedNumber) || value !== el[key]) return false;
+        el.setAttribute(key, "2.5");
+        if (value.animVal !== 2.5) return false;
+        value.baseVal = -3;
+        if (value.baseVal !== -3 || el.getAttribute(key) !== "-3") return false;
+        try { value.baseVal = Infinity; return false; } catch (e) { if (!(e instanceof TypeError)) return false; }
+      }
+    }
+    return true;
+  })()`)).toBe(true);
+});
