@@ -1583,3 +1583,20 @@ test("SVG filter number lists update from markup and detach removed items", asyn
     return result;
   })()`)).toEqual([true,true,3,"1 5 3",5,"1 3",true,2,10,"10 11","NoModificationAllowedError"]);
 });
+
+test("SVGTransform factories keep a live matrix and copy input matrix values", async () => {
+  await load('<svg></svg>');
+  expect(await evaluate(`(() => {
+    const svg=document.querySelector("svg"), t=svg.createSVGTransform(), m=t.matrix;
+    t.setRotate(90, 5, 2);
+    const values=[t instanceof SVGTransform,t.type,t.angle,m===t.matrix,
+      Math.round(m.e),Math.round(m.f)];
+    const copy=svg.createSVGTransformFromMatrix(m);
+    m.e=11;
+    values.push(t.type,t.angle,copy.matrix.e!==11);
+    t.setScale(2,3);t.setTranslate(4,5);
+    try{t.setRotate(30,0,Infinity)}catch(e){values.push(e.name)}
+    values.push(m.a,m.d,m.e,m.f,t.type);
+    return values;
+  })()`)).toEqual([true,4,90,true,7,-3,1,0,true,"TypeError",1,1,4,5,2]);
+});
