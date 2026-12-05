@@ -478,3 +478,21 @@ test("scrollIntoView aligns nested scrollports and container nearest leaves oute
     return result;
   })())`)).toBe(JSON.stringify([[80,0],[160,602,0]]));
 });
+
+test("audio and video expose a live controlsList on the shared media prototype", async () => {
+  await load("<audio></audio><video></video>");
+  expect(await evaluate(`(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "controlsList");
+    return ["audio", "video"].every(tag => {
+      const media = document.querySelector(tag);
+      const list = descriptor.get.call(media);
+      media.controlsList = "nodownload";
+      list.add("nofullscreen");
+      if (media.getAttribute("controlslist") !== "nodownload nofullscreen") return false;
+      media.setAttribute("controlslist", "noremoteplayback");
+      return list === media.controlsList && list instanceof DOMTokenList &&
+        list.length === 1 && list[0] === "noremoteplayback" &&
+        list.supports("nofullscreen") && !list.supports("unknown");
+    });
+  })()`)).toBe(true);
+});
