@@ -2286,7 +2286,12 @@ test("an unsupported video exposes an error instead of silently stopping", async
   })()`);
   expect(await waitFor("window.mediaFailed === true")).toBe(true);
   expect(await evaluate(`(() => { const v = document.getElementById("v");
-    return v.paused && v.error?.code === 4 && v.networkState === 3; })()`)).toBe(true);
+    const error=v.error;
+    if (!(error instanceof MediaError) || error!==v.error || !error.message) return false;
+    try { new MediaError(); return false; } catch(e) { if (!(e instanceof TypeError)) return false; }
+    if (Reflect.set(error,"code",1) || Reflect.set(error,"message","changed")) return false;
+    return v.paused && error.code === 4 && error.MEDIA_ERR_SRC_NOT_SUPPORTED===error.code &&
+      MediaError.MEDIA_ERR_DECODE===3 && v.networkState === 3; })()`)).toBe(true);
 });
 
 test("MediaSource appends a file in parts and the element can play it", async () => {
