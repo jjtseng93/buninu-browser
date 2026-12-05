@@ -636,3 +636,13 @@ test("window and document expose the same branded Location with an illegal const
     return false;
   })()`)).toBe(true);
 });
+
+test("window numeric indices return the same child windows as frames and contentWindow", async () => {
+  await load('<iframe srcdoc="<p>first</p>"></iframe><iframe src="data:text/html,second"></iframe>');
+  expect(await evaluate(`(() => {
+    const list = document.querySelectorAll("iframe");
+    return self[0] === list[0].contentWindow && self[1] === frames[1] &&
+      self[1] === list[1].contentWindow && typeof self[1].postMessage === "function" &&
+      0 in self && self[2] === undefined;
+  })()`)).toBe(true);
+});
