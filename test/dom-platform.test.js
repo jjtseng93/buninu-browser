@@ -1037,3 +1037,10 @@ test("videos preserve zero dimensions from HTML attributes and CSS", async () =>
   expect(await evaluate('Array.from(document.querySelectorAll("video"), v => [v.clientWidth, v.clientHeight])'))
     .toEqual([[0, 150], [300, 0], [0, 0]]);
 });
+
+test("videos overflow narrow containers unless CSS constrains their width", async () => {
+  await load('<div style="width:100px"><video width="200" height="80"></video>' +
+    '<video width="200" height="80" style="max-width:100%"></video></div>');
+  expect(await evaluate('Array.from(document.querySelectorAll("video"), v => [v.clientWidth, v.clientHeight])'))
+    .toEqual([[200, 80], [100, 80]]);
+});
