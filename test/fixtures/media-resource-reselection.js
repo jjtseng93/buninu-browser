@@ -37,7 +37,8 @@ try{
     nested.src='nested.mp4';fallback.append(nested);v.append(fallback);
     const foreign=document.createElementNS('urn:test','source');foreign.setAttribute('src','foreign.mp4');v.append(foreign);
     const empty=document.createElement('source');empty.src='';v.append(empty);
-    const s=document.createElement('source');s.src='clip.mp4';v.append(s);
+    const unsupported=document.createElement('source');unsupported.type='application/pdf';unsupported.src='doc.pdf';v.append(unsupported);
+    const s=document.createElement('source');s.type='video/mp4';s.src='clip.mp4';v.append(s);
   `);
   else await evaluate("v.src='clip.mp4'");
   await evaluate('void v.play()');
