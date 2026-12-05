@@ -1736,3 +1736,21 @@ test("SVG transform list item edits update the painted element and protect anima
   await evaluate('document.querySelector("rect").transform.baseVal[0].matrix.e=10');
   expect(await renderer.call("screenshot")).toBe(before);
 });
+
+test("window resize requests convert arguments and preserve frontend-owned tab and iframe sizes", async () => {
+  await load('<iframe></iframe>');
+  expect(await evaluate(`(() => {
+    for (const target of [window, document.querySelector("iframe").contentWindow]) {
+      const before=[target.innerWidth,target.innerHeight];
+      for (const name of ["resizeTo","resizeBy"]) {
+        const order=[];
+        target[name]({valueOf(){order.push(1);return 0;}},{valueOf(){order.push(2);return 123;}});
+        if(order.join()!=="1,2") return false;
+        try { target[name](1); return false; } catch(e) { if(e.name!=="TypeError") return false; }
+        try { target[name](1,1n); return false; } catch(e) { if(e.name!=="TypeError") return false; }
+      }
+      if(before[0]!==target.innerWidth || before[1]!==target.innerHeight) return false;
+    }
+    return true;
+  })()`)).toBe(true);
+});
