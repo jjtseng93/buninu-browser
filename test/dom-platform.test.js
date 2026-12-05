@@ -1628,6 +1628,22 @@ test("SVG textPath startOffset resolves percentages against viewport width", asy
   })()`)).toEqual(["0",120,"25%",true]);
 });
 
+test("SVG filter component pairs read and update a shared attribute", async () => {
+  await load('<svg><filter><feDropShadow/><feGaussianBlur/></filter></svg>');
+  expect(await evaluate(`(() => {
+    const [drop,blur]=document.querySelector("filter").children;
+    const x=drop.stdDeviationX,y=drop.stdDeviationY,result=[x.baseVal,blur.stdDeviationX.baseVal];
+    drop.setAttribute("stdDeviation","3, 6");
+    result.push(y.animVal);
+    x.baseVal=6;
+    result.push(drop.getAttribute("stdDeviation"));
+    y.baseVal=8;
+    result.push(drop.getAttribute("stdDeviation"),x===drop.stdDeviationX);
+    drop.setAttribute("stdDeviation","3bad");
+    return [...result,x.baseVal,y.animVal];
+  })()`)).toEqual([2,0,6,"6","6 8",true,2,2]);
+});
+
 test("SVG filter number lists update from markup and detach removed items", async () => {
   await load('<svg><filter><feColorMatrix values="1 2,3"/></filter></svg>');
   expect(await evaluate(`(() => {
