@@ -1167,3 +1167,18 @@ test("turbulence octave count reflects signed integers and defaults to one", asy
     return [...result, count === node.numOctaves, count.baseVal];
   })()`)).toEqual([true, 1, 4, -2, 1, 1, "3", true, 1]);
 });
+
+test("convolution targets are independent live integers even with an explicit kernel order", async () => {
+  await load("<svg></svg>");
+  expect(await evaluate(`(() => {
+    const filter = document.createElementNS("http://www.w3.org/2000/svg", "feConvolveMatrix");
+    filter.setAttribute("order", "5 7");
+    const x = filter.targetX, y = filter.targetY;
+    const defaults = [x.baseVal, y.baseVal];
+    x.baseVal = 3.8;
+    filter.setAttribute("targetY", "2");
+    const values = [filter.getAttribute("targetX"), y.animVal];
+    filter.removeAttribute("targetY");
+    return [...defaults, ...values, y.baseVal, x.animVal, x === filter.targetX, y instanceof SVGAnimatedInteger];
+  })()`)).toEqual([0, 0, "3", 2, 0, 3, true, true]);
+});
