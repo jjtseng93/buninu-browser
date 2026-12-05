@@ -1600,3 +1600,18 @@ test("SVGTransform factories keep a live matrix and copy input matrix values", a
     return values;
   })()`)).toEqual([true,4,90,true,7,-3,1,0,true,"TypeError",1,1,4,5,2]);
 });
+
+test("SVG transform list item edits update the painted element and protect animated matrices", async () => {
+  await load('<svg width="100" height="50"><rect width="10" height="10" transform="translate(10 5)"/></svg>');
+  const before=await renderer.call("screenshot");
+  expect(await evaluate(`(() => {
+    const el=document.querySelector("rect"),list=el.transform.baseVal,animated=el.transform.animVal[0];
+    list[0].setTranslate(50,5);
+    let error;try{animated.matrix.e=12}catch(e){error=e.name}
+    return [list instanceof SVGTransformList, el.transform instanceof SVGAnimatedTransformList,
+      animated.matrix.e,error,el.getAttribute("transform")];
+  })()`)).toEqual([true,true,50,"NoModificationAllowedError","translate(50 5)"]);
+  expect(await renderer.call("screenshot")).not.toBe(before);
+  await evaluate('document.querySelector("rect").transform.baseVal[0].matrix.e=10');
+  expect(await renderer.call("screenshot")).toBe(before);
+});
