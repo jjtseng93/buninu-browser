@@ -72,7 +72,9 @@ try{
     await evaluate('v.load()');
     await waitFor(()=>Boolean(finishProbe));
     assert.equal(fetches.length,3,'load explicitly reloads even an unchanged resolved URL');
-    finishProbe();await waitFor(()=>evaluate('v.duration===10'));
+    await evaluate("v.addEventListener('loadedmetadata',()=>{globalThis.metadataSize=[v.videoWidth,v.videoHeight]},{once:true})");
+    finishProbe();await waitFor(()=>evaluate('globalThis.metadataSize!==undefined'));
+    assert.equal(await evaluate('metadataSize.join(",")'),'20,12');
     holdProbe=false;
 
     // srcObject wins over both the property and attribute setters, including
