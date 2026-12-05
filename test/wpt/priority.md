@@ -1951,3 +1951,14 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - v8普通generated pseudo還原inline路徑，18/18、277斷言回歸通過。短測wall12.892→12.826ms，但process CPU38.054→40.244ms；單樣本約13ms、CPU約40ms，尚不能把全數差距歸為主thread樣式計算。保持同一候選，以每樣本100次（原5次）的20倍工作量、8暖機／8樣本／8程序ABBA／BAAB補測，原短測完整保留，不用挑最好一輪當證據。
 - v8二十倍工作量完成：八程序樣式wall264.740→263.924ms（−0.31%）、CPU286.166→285.284ms（−0.31%），未重現短測process CPU增幅。不以此證明原短測是何種成因，所有raw保留。
 - 最終來源SHA256與nlink1已驗證，53/53、798斷言、9檔、5.79秒；官方target保持5/24→24/24、無lost／infrastructure。結合v7未改動的普通sampler快速路徑收益及v8較長樣式量測，接受本階段。這是完整suite後第1個commit；完整目標與前述功能型pseudo／CSS動畫缺口仍未完成。
+
+
+### Animation.reverse()（2026-12-05）
+
+- 以既有 private play 控制流程反轉 effective pending rate，不呼叫作者覆寫的 `.play()`；inactive/null timeline 拒絕、無限 effect end 失敗恢復 pending rate、零速率正規化。參考 Chromium BSD Animation::ReverseInternal，未新增採樣迴圈或額外排程。
+- 新增四項修前 0/4 的回歸測試；最終原生與相鄰測試 **44/44、238 斷言、5 檔、10.09 秒**。首次測試偶發時間比較失敗，100 次診斷發現端點 1000.0000000000001 ms 的浮點誤差，僅給上界 1e-9 ms 容差，未修改動畫時間來迎合斷言。
+- 官方 reversing-an-animation **1/18→18/18**、finish-promise-after-reverse-delay **0/1→1/1**；finished **22/22**、ready **4/4** 保持；style-change-events **10/13→11/13**。逐名稱無既有 pass 退步、無 infrastructure/networkErrors；新增 **19 子項、2 整頁**，未重算全域去重總數。
+- 短版八程序採樣 wall58.040→58.784ms、CPU68.644→69.884ms；十倍工作量首輪 wall584.983→585.434ms、CPU682.258→689.145ms。反轉交錯順序再跑八程序，wall603.555→591.499ms、CPU709.450→689.557ms，未重現穩定退步；所有暖機及原始資料保留，不宣稱此功能本身加速。
+- 證據在 `../wpt-run/animation-reverse-20261205/`；前後來源 hash、還原後正式來源與 nlink1 已核對。這是完整 suite 後第2個提交，下個提交再跑全量。
+- 後續缺口：Chromium animation.idl 的 timeline 是可寫屬性，目前只有 getter，需補轉換、時鐘切換與 pending task 語義；style-change-events 另一失敗涉及 prototype 屬性清單。未宣稱動畫或整體1–7／IndexedDB完成。
+- 11個尚未採用的IndexedDB候選依使用者要求搬出repo至 `../wpt-run/indexeddb-unaccepted-experiments-20261205/`，manifest記錄原路徑與SHA256；未丟棄，未納入正式suite。
