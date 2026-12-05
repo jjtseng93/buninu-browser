@@ -522,3 +522,18 @@ test("SVG script type reflects the attribute in both directions", async () => {
     return JSON.stringify([initial, assigned, script.type]);
   })()`)).toBe(JSON.stringify(["", "application/json", "text/plain"]));
 });
+
+test("SVG filter input and result strings retain identity and reflect their own attribute", async () => {
+  await load("<svg><filter><feBlend/><feOffset/></filter></svg>");
+  expect(await evaluate(`(() => {
+    const blend = document.querySelector("feBlend"), offset = document.querySelector("feOffset");
+    return [[blend,"in1","in"],[blend,"in2","in2"],[offset,"result","result"]].every(([node,key,attr]) => {
+      const value = node[key];
+      if (!(value instanceof SVGAnimatedString) || value.baseVal !== "") return false;
+      value.baseVal = 123;
+      if (node.getAttribute(attr) !== "123") return false;
+      node.setAttribute(attr, "SourceGraphic");
+      return node[key] === value && value.animVal === "SourceGraphic";
+    });
+  })()`)).toBe(true);
+});
