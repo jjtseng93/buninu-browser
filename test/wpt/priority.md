@@ -1978,3 +1978,11 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 改成同名推導的arrow function，保留共享private play路徑與原邏輯，但恢復不可建構性。原生既有測試 **2/2、22斷言、98ms**；修前失敗見全量原始log，修後 `../wpt-run/animation-play-nonconstructible-20261205.log`。
 - 完整suite此時仍在跑；既有snapshot不包含本修正，不得宣稱它全過。已停止等待中的Animation.id候選驗證runner（PID27839），優先處理全量失敗；id候選留工作區未提交。
 - 全量已結束：固定6f836e584a1a36d6ec8c24d8c6468fbc75033037，2817 entries前後hash/mode/symlink/nlink1驗證一致；原生 **3965 pass／42 skip／1 fail，131751斷言，723檔，462.30秒**。child及runner exit1；唯一失敗為上述play可建構迴歸，其修後既有測試2/2通過。沒有重跑全量，不宣稱全量零失敗。證據 `../wpt-run/timeline-setter-full-20261205/`。完整suite週期重新計算，修復commit算下一輪第一個實作提交。
+
+
+### Animation.id DOMString 屬性（2026-12-05）
+
+- 將id放到Animation.prototype，以內部品牌存取；未設定預設空字串，顯式setter重用既有encodingString作DOMString轉換。先驗證receiver，再讀取作者轉換方法；Symbol拋頁面TypeError、作者例外保留身份且失敗不覆寫舊值。
+- 原生負控制0/2，修後與timeline／constructor／reverse相鄰 **19/19、19斷言、11.02秒**。官方id **1/2→2/2** 新增1整頁；style-change-events **12/13→13/14**（因新增prototype項目而動態增加測試），仍有1項失敗，不冒稱該頁全過。逐名稱無lost、無infrastructure/networkErrors。
+- 證據、來源hash與前後log在 `../wpt-run/animation-id-20261205/`。不改sampler、style/layout或排程；id欄位只在顯式設定時加入，未增加逐幀工作。本批未做新的性能跑分，不宣稱零成本。
+- Element.animate options中的id／timeline尚待接線，需保留WebIDL字典與keyframes讀取順序；此批不冒稱整個Animatable或Animation介面完成。這是本輪第2個實作commit，下個提交後跑完整suite。
