@@ -340,3 +340,21 @@ test('changing subtitle mode and entering a cue produce trusted events', async (
     })()`)).toEqual([['enter',true,true],['cuechange',true,true],['change',true,true,false],['change',false,true,false]]);
   } finally { await host.close(); }
 });
+
+test('WebGL context events retain their status message when dispatched at a canvas', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://canvas.test/',contentType:'text/html',source:'<canvas></canvas>'});
+    expect(await host.call('evaluate', `(() => {
+      const canvas = document.querySelector('canvas'), seen = [];
+      const e = new WebGLContextEvent('webglcontextlost', {cancelable:true, statusMessage:{toString(){seen.push('converted');return 'lost';}}});
+      canvas.addEventListener(e.type, received => {
+        seen.push(received === e, received instanceof WebGLContextEvent, received.statusMessage, received.target === canvas);
+        received.preventDefault();
+      });
+      seen.push(canvas.dispatchEvent(e), new WebGLContextEvent('x').statusMessage);
+      try { new WebGLContextEvent('x',{statusMessage:Symbol()}); } catch(err) {seen.push(err instanceof TypeError);}
+      return seen;
+    })()`)).toEqual(['converted',true,true,'lost',true,false,'',true]);
+  } finally { await host.close(); }
+});
