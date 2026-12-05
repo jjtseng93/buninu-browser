@@ -988,3 +988,25 @@ test("motion and orientation handlers are window-only in secure contexts", async
     })()`)).toEqual([]);
   }
 });
+
+test("extended global handlers bubble while installation handlers belong to window", async () => {
+  await load("<div></div>");
+  expect(await evaluate(`(() => {
+    const element = document.querySelector("div"), failures = [];
+    for (const type of ["contentvisibilityautostatechange", "scrollsnapchange", "scrollsnapchanging",
+      "mousewheel", "beforexrselect", "appinstalled", "beforeinstallprompt"]) {
+      const key = "on" + type, windowOnly = type === "appinstalled" || type === "beforeinstallprompt";
+      const targets = windowOnly ? [window] : [element, document, window];
+      if (windowOnly && (key in element || key in document)) failures.push(key);
+      const seen = [];
+      for (const target of targets) {
+        if (target[key] !== null) failures.push(key);
+        target[key] = function() { seen.push(this); };
+      }
+      targets[0].dispatchEvent(new Event(type, {bubbles:true}));
+      if (seen.length !== targets.length || seen.some((target, i) => target !== targets[i])) failures.push(type);
+      for (const target of targets) target[key] = null;
+    }
+    return failures;
+  })()`)).toEqual([]);
+});
