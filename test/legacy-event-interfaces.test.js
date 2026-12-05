@@ -278,3 +278,23 @@ test('fresh navigation dispatches a trusted pageshow after load with a document 
     })()`)).toEqual(['load',true,false,true,true,true,true,true,true,false,true]);
   } finally { await host.close(); }
 });
+
+test('replacing a shown document dispatches pagehide once to the outgoing window', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://hide.test/first', contentType:'text/html', source:`<script>
+      onpagehide = e => {
+        localStorage.hideCount = Number(localStorage.hideCount || 0) + 1;
+        localStorage.hideFlags = JSON.stringify([e instanceof PageTransitionEvent, e.isTrusted, e.persisted,
+          e.target === document, e.currentTarget === window, location.pathname]);
+      };
+    </script>`});
+    await host.call('whenLoaded');
+    await host.call('evaluate', 'location.hash = "section"');
+    expect(await host.call('evaluate', 'localStorage.getItem("hideCount")')).toBe(null);
+    await host.call('loadDocument', {url:'https://hide.test/second', contentType:'text/html', source:'<body>second</body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate', '[localStorage.hideCount, ...JSON.parse(localStorage.hideFlags)]'))
+      .toEqual(['1',true,true,false,true,true,'/first']);
+  } finally { await host.close(); }
+});
