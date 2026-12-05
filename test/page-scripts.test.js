@@ -1271,6 +1271,21 @@ test("errors in one script do not stop the next", async () => {
   expect((await renderer.call("consoleMessages")).some((entry) => entry.text.includes("first fails"))).toBeTrue();
 });
 
+test("a skipped dynamic nomodule script stays inert after reinsertion", async () => {
+  await load("<body></body>");
+  expect(await evaluate(`(() => {
+    window.executions = 0;
+    const script = document.createElement("script");
+    script.noModule = true;
+    script.textContent = "executions++";
+    document.body.append(script);
+    script.remove();
+    script.noModule = false;
+    document.body.append(script);
+    return executions;
+  })()`)).toBe(0);
+});
+
 test("page-inserted scripts run; innerHTML scripts do not; on* handlers fire", async () => {
   scripts.set("https://page.test/dynamic.js", "log.push('external ran:' + (document.currentScript !== null))");
   await load(`<div id="host"></div><script>
