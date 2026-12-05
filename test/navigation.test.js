@@ -79,3 +79,23 @@ test("a fresh document without a fragment does not synthesize a history transiti
   expect(await context.evaluate("[history.length - initialHistoryLength, history.state, ...navigationEvents]"))
     .toEqual([1, null, "popstate"]);
 });
+
+test("writing location.pathname and search navigates with URL component encoding", async () => {
+  const {context} = browser;
+  const origin = `http://127.0.0.1:${server.port}`;
+  for (const [field, value, expected] of [
+    ["pathname", "/q?x", "/q%3Fx?old#top"],
+    ["search", "new=a#b", "/events?new=a%23b#top"],
+  ]) {
+    await context.navigate(origin + "/events?old#top");
+    await context.evaluate(`location[${JSON.stringify(field)}] = ${JSON.stringify(value)}`);
+    const deadline = Date.now() + 2500;
+    let href;
+    do {
+      href = await context.evaluate("location.href");
+      if (href === origin + expected && context.lifecycleState().includes("load")) break;
+      await Bun.sleep(20);
+    } while (Date.now() < deadline);
+    expect(href).toBe(origin + expected);
+  }
+});
