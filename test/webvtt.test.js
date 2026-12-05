@@ -164,3 +164,15 @@ test('cue fragments preserve inline WebVTT timestamps within voice and language 
     })()`)).toEqual(['Ada','speaker','en',['Hello',['timestamp','00:00:01.250'],' there',['timestamp','01:02:03.004']]]);
   } finally { await host.close(); }
 });
+
+test('cue text decodes named and numeric references once without interpreting decoded markup', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://video.test/',contentType:'text/html',source:'<video></video>'});
+    expect(await host.call('evaluate', `(() => {
+      const cue = new VTTCue(0,1,'<v &copy; Ada>&ClockwiseContourIntegral;&notit; &#x80 &#0; &lt;b&gt;&amp;lt;</v>');
+      const span = cue.getCueAsHTML().firstChild;
+      return [span.title, span.textContent, span.childElementCount];
+    })()`)).toEqual(['© Ada','∲¬it; € � <b>&lt;',0]);
+  } finally { await host.close(); }
+});
