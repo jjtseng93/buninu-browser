@@ -1182,3 +1182,19 @@ test("convolution targets are independent live integers even with an explicit ke
     return [...defaults, ...values, y.baseVal, x.animVal, x === filter.targetX, y instanceof SVGAnimatedInteger];
   })()`)).toEqual([0, 0, "3", 2, 0, 3, true, true]);
 });
+
+test("gradient stop offset reflects numbers and percentages through a live scalar", async () => {
+  await load("<svg></svg>");
+  expect(await evaluate(`(() => {
+    const stop = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+    const offset = stop.offset, values = [offset instanceof SVGAnimatedNumber, offset.baseVal];
+    for (const raw of [" 25% ", "250%", "-0.5", "5e1%", "2.", "2x", "3 %", "1e99"]) {
+      stop.setAttribute("offset", raw);
+      values.push(offset.animVal);
+    }
+    offset.baseVal = 0.75;
+    values.push(stop.getAttribute("offset"));
+    stop.removeAttribute("offset");
+    return [...values, stop.offset === offset, offset.baseVal];
+  })()`)).toEqual([true, 0, 0.25, 2.5, -0.5, 0.5, 0, 0, 0, 0, "0.75", true, 0]);
+});
