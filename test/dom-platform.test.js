@@ -1767,3 +1767,18 @@ test("OverconstrainedError retains its DOMException brand and read-only constrai
     return result;
   })()`)).toEqual([true,"OverconstrainedError","unsupported",0,"width","","TypeError","TypeError","TypeError"]);
 });
+
+test("SVG text length lists use the viewport axis and keep item edits live", async () => {
+  await load('<svg viewBox="0 0 200 100"><text dx="25% 3" dy="25%"></text></svg>');
+  expect(await evaluate(`(() => {
+    const text=document.querySelector("text"), list=text.dx.baseVal;
+    const old=list[0], animated=text.dx.animVal[0];
+    const result=[old.value,text.dy.baseVal[0].value];
+    old.valueAsString="10%";
+    result.push(text.getAttribute("dx"),animated.value);
+    try { animated.value=5 } catch (e) { result.push(e.name) }
+    text.setAttribute("dx","7");
+    old.valueAsString="9";
+    return [...result,list[0].value,text.getAttribute("dx")];
+  })()`)).toEqual([50,25,"10% 3",20,"NoModificationAllowedError",7,"7"]);
+});
