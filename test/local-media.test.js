@@ -61,6 +61,7 @@ test("a standalone file video with spaces and Unicode in its URL decodes and pla
     try { v.fastSeek(value); } catch (error) { return error instanceof TypeError; }
     return false;
   })`)).toBe(true);
+  expect(await evaluate("v.seekable instanceof TimeRanges && v.seekable.start(0)===0 && v.seekable.end(0)===v.duration")).toBe(true);
   await evaluate("v.fastSeek(0.9)");
   await until("v.currentTime>=0.89");
   await evaluate("v.play()");

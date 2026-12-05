@@ -29,6 +29,7 @@ try {
   renderer.resize(200,120,1);renderer.setScripting('host');
   await renderer.loadDocument({url:'https://attachment.test/',contentType:'text/html',source:'<video id=v></video>'});
   await renderer.whenLoaded();
+  assert.equal(await evaluate('document.querySelector("video").seekable.length'),0);
   await evaluate(`
     globalThis.sources=[];globalThis.buffers=[];
     globalThis.makeSource=()=>{const source=new MediaSource();sources.push(source);return source;};
@@ -43,6 +44,15 @@ try {
     append(a,1);
   `);
   await waitFor(()=>probes.length===1);
+  assert.equal(await evaluate(`(() => {
+    const v=document.querySelector("video"), snapshot=v.seekable;
+    a.duration=Infinity;
+    a.setLiveSeekableRange(101,120);
+    const live=v.seekable;
+    a.clearLiveSeekableRange();
+    a.duration=59.201;
+    return snapshot.end(0)===59.201 && live.end(0)===120 && v.seekable.end(0)===59.201;
+  })()`),true);
   assert.equal(await duration(),59.201);
   await evaluate(`document.getElementById('v').src=URL.createObjectURL(b);b.duration=1000;append(b,2);`);
   await waitFor(()=>probes.length===2);
