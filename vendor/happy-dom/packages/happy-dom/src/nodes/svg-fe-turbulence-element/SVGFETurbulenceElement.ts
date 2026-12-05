@@ -102,6 +102,7 @@ export default class SVGFETurbulenceElement extends SVGElement {
 				PropertySymbol.illegalConstructor,
 				this[PropertySymbol.window],
 				{
+					defaultValue: 1,
 					getAttribute: () => this.getAttribute('numOctaves'),
 					setAttribute: (value) => this.setAttribute('numOctaves', value)
 				}

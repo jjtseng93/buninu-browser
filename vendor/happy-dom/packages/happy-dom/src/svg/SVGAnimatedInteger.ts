@@ -7,6 +7,7 @@ import type BrowserWindow from '../window/BrowserWindow.js';
  * @see https://developer.mozilla.org/en-US/docs/Web/API/SVGAnimatedInteger
  */
 export default class SVGAnimatedInteger {
+	readonly #defaultValue: number;
 	// Internal properties
 	public [PropertySymbol.window]: BrowserWindow;
 	public [PropertySymbol.getAttribute]: () => string | null;
@@ -25,6 +26,7 @@ export default class SVGAnimatedInteger {
 		illegalConstructorSymbol: symbol,
 		window: BrowserWindow,
 		options: {
+			defaultValue?: number;
 			getAttribute: () => string | null;
 			setAttribute: (value: string) => void;
 		}
@@ -33,6 +35,7 @@ export default class SVGAnimatedInteger {
 			throw new TypeError('Illegal constructor');
 		}
 
+		this.#defaultValue = options.defaultValue ?? 0;
 		this[PropertySymbol.window] = window;
 
 		this[PropertySymbol.getAttribute] = options.getAttribute;
@@ -63,19 +66,10 @@ export default class SVGAnimatedInteger {
 	 * @returns Base value.
 	 */
 	public get baseVal(): number {
-		const attributeValue = this[PropertySymbol.getAttribute]();
-
-		if (!attributeValue) {
-			return 0;
-		}
-
-		const value = parseInt(attributeValue);
-
-		if (isNaN(value)) {
-			return 0;
-		}
-
-		return value;
+		const raw = this[PropertySymbol.getAttribute]() ?? '';
+		if (!/^[\t\n\r ]*[+-]?\d+[\t\n\r ]*$/.test(raw)) return this.#defaultValue;
+		const value = Number(raw);
+		return value >= -2147483648 && value <= 2147483647 ? value || 0 : this.#defaultValue;
 	}
 
 	/**

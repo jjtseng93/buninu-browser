@@ -1150,3 +1150,20 @@ test("filter primitive numbers reflect attributes and restore their defaults", a
     return failures;
   })()`)).toEqual([]);
 });
+
+test("turbulence octave count reflects signed integers and defaults to one", async () => {
+  await load("<svg></svg>");
+  expect(await evaluate(`(() => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "feTurbulence");
+    const count = node.numOctaves;
+    const result = [count instanceof SVGAnimatedInteger, count.baseVal];
+    for (const raw of [" +4 ", "-2", "3x", "2147483648"]) {
+      node.setAttribute("numOctaves", raw);
+      result.push(count.animVal);
+    }
+    count.baseVal = 4294967299.5;
+    result.push(node.getAttribute("numOctaves"));
+    node.removeAttribute("numOctaves");
+    return [...result, count === node.numOctaves, count.baseVal];
+  })()`)).toEqual([true, 1, 4, -2, 1, 1, "3", true, 1]);
+});
