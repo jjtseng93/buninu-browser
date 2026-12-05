@@ -755,6 +755,20 @@ test("video layout dimensions reflect HTML integers independently of decoded dim
   })()`)).toEqual([320, 0, 0, 0, "0", "7", true]);
 });
 
+test("intrinsic video dimension getters require an HTML video receiver", async () => {
+  await load("<video></video><audio></audio>");
+  expect(await evaluate(`(() => {
+    const receivers = [document.querySelector("audio"), document.createElementNS("urn:test", "video"), {}];
+    return ["videoWidth", "videoHeight"].every(key => {
+      const {get} = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, key);
+      return get.call(document.querySelector("video")) === 0 && receivers.every(receiver => {
+        try { get.call(receiver); } catch (error) { return error instanceof TypeError; }
+        return false;
+      });
+    });
+  })()`)).toBe(true);
+});
+
 test("audio and video share reflected playback attributes on HTMLMediaElement", async () => {
   await load("<video></video><audio></audio>");
   expect(await evaluate(`(() => {
