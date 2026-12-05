@@ -129,7 +129,7 @@ try {
   assert.deepEqual(fetches,['https://attachment.test/first/clip.mp4']);
   assert.equal(await evaluate('document.getElementById("v").paused'),false);
 
-  await evaluate(`const video=document.getElementById('v');video.pause();globalThis.sizes=[];
+  await evaluate(`globalThis.video=document.getElementById('v');video.pause();globalThis.sizes=[];
     video.onresize=()=>sizes.push(video.videoWidth);
     globalThis.adaptive=makeSource();video.srcObject=adaptive;append(adaptive,1);`);
   await waitFor(()=>evaluate('sizes.length===1'));
@@ -141,6 +141,11 @@ try {
   await evaluate('append(adaptive,3)');
   await waitFor(()=>probes.length>count);
   assert.equal(await evaluate('sizes.join(",")'),'20,40');
+
+  await evaluate('void video.play()');
+  await waitFor(()=>evaluate('video.videoWidth===20 && !video.paused'));
+  assert.equal(await evaluate('sizes.join(",")'),'20,40,20');
+  await evaluate('video.pause()');
 
   // Old document callbacks must not create a new hidden media state in the
   // replacement document. Keep only the original source/append closures.
