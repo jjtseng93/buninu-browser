@@ -1850,3 +1850,26 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 冷啟動本輪648.61→665.25ms（+2.56%）；前一輪642.00→642.53ms，保留波動、不宣稱改善。原生telemetry顯示CPU policy頻率上限低於硬體最大值（例如policy6為2246400／4320000kHz），無法僅據此斷言限制原因。前面所有raw與不利結果仍保留。`page-warm-summary.json`與各程序初末環境在v4 artifact。
 - 正式採用v4三個production檔；公開時鐘沿用既有0.1ms精度，內部計算維持raw。新增四個單元、三個task-clock、四個真頁面測試；與相鄰合計 **26 pass／78斷言**，精度斷言改為與rAF嚴格相等。`final-state.json`、`final-test-hashes.json`、`final.log`保存正式來源驗證。
 - 官方新增 **4整頁／9子項**（約+0.0100百分點，以39877為分母）；style-change-events仍缺Animation建構子，加入追蹤清單而非標成完成。未攜入未接受IndexedDB候選。此批為上次完整suite後第1個commit，依約累積3個再跑完整suite。
+
+### Animation 建構子前置：idle／null target 引擎候選（2026-12-05，未提交）
+
+- 私有prepared.initiallyIdle入口建立真正idle：沒有pending play、timer、visual registry或invalidate。null target效果可pause／seek／finish／自然完成，永不進visual registry或傳null去全頁invalidate。idle／cancel後修改effect也不必重繪。
+- 新增5項本機負控制確實失敗；候選與相鄰共 **32 pass／197斷言**。尚未公開Animation建構子，沒有新增官方WPT整頁。
+- `../wpt-run/animation-initial-idle-20261205/`保留首次連續工作量與32程序分項ABBA／BAAB。原先2.26ms read wall不變、process CPU+30.65%；分項新程序、加長工作量與暖機後等待compiler後，read wall−0.25%、CPU−0.03%，沒有重現該幅度。分項sample wall−2.87%、CPU−6.80%；seek wall+0.68%、CPU+1.74%；create/cancel wall+1.01%、CPU+1.59%。小幅額外成本仍待消除，因此未提交v1。
+- v2將null target的invalidate／attach分支提前選成函式，普通動畫更新不再反覆判斷null。5項＋相鄰27項已通過並還原來源；`../wpt-run/animation-initial-idle-v2-20261205/bench-isolated-state.json`追蹤目前seek／create-cancel交錯測量。runner會自動還原正式來源，測量完成後必須再確認hash與結果才採用。
+- 已讀Chromium BSD animation.cc Create／constructor／setEffect：effect轉移先把前owner設null而非cancel；null timeline僅用文件作內部生命週期掛接，不等同active timeline。後續ownership／timeline實作設計及尚未執行的Chromium最小比較script保存在v1 artifact。完整目標未縮減。
+
+### Animation effect 所有權候選（2026-12-05，未提交）
+
+- idle v2分項結果：seek wall+1.07%／CPU+1.17%，create/cancel wall−0.18%／CPU+0.79%；不作確定加速宣稱，繼續與所有權接線共同驗證。
+- 原生Chromium最小比較已執行，使用`/usr/local/bin/chromium-headless-shell`：null timeline的play／pause維持pending且ready不解決；直接finish到終點仍為paused、startTime null。effect轉移前owner變null/finished但不cancel，pending保留。來源及JSON在`../wpt-run/animation-initial-idle-20261205/chromium-constructor-probe.*`。
+- 所有權v3使用跨realm私有animation records，補effect nullable setter、錯誤品牌原子性、轉移解除舊owner但保留播放狀態、替換target時移除舊visual登記、舊effect修改不再影響新owner。修正轉自reverse的effect殘留playbackBackwards。Binding與sampler bridge合成一個物件，attach為共享方法，避免多建包裝及closure。
+- v3五單元＋三真頁面及相鄰32項，合計 **40 pass／237斷言**，before負控制失敗；runner均驗證還原。`../wpt-run/animation-ownership-v3-20261205/`保存plan／來源／raw。公開Animation constructor尚未接線，官方新增整頁仍0。
+- 八程序交錯create/cancel：wall86.57→72.31ms（−16.48%）、process CPU124.09→128.35ms（+3.43%），程序間變動明顯。未接受提交，下一步分離main／背景thread CPU以判斷成本，不能把wall下降直接當總CPU改善。舊v1/v2 raw保留。
+
+### idle 與 effect 所有權階段接受（2026-12-05）
+
+- v3追加八程序原生逐thread診斷：各程序8次量測加總main ticks的跨程序中位數為45.5→45；HeapHelper為29.5→27。JITWorker幾乎為0（僅一個after程序1 tick），背景CPU主要可見於HeapHelper，不能宣稱前一次3.43%就是JIT。process CPU中位數91.87→85.64ms，本輪未重現穩定增幅；wall波動47–170ms，保留raw、不宣稱固定效能提升。
+- `bench-threads-summary.json`與逐程序threadTicks保存於ownership-v3 artifact。結合前輪wall下降、這輪main／process CPU沒有持續退步證據，採用v3。新功能的ownership lookup只在顯式替換，sampler仍直接讀frames/timing。
+- 正式來源重新驗證 **40 pass／237斷言**（`final.log`、`final-state.json`、`final-test-hashes.json`）。四頁官方逐名稱無成功回歸：effect 0/2→1/2、startTime3/6、finished22/22、getComputedTiming26/41。新增1子項、0整頁；未宣稱公開Animation建構子完成。
+- 本批為上次完整suite後第2個commit；下一個commit後跑完整suite。未接受的IndexedDB測試仍排除。下一階段需接Animation constructor及null／custom timeline，不可把null timeline當文件預設timeline。
