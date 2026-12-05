@@ -80,22 +80,37 @@ test("a fresh document without a fragment does not synthesize a history transiti
     .toEqual([1, null, "popstate"]);
 });
 
-test("writing location.pathname and search navigates with URL component encoding", async () => {
+test("writing a location component navigates and preserves the other components", async () => {
   const {context} = browser;
   const origin = `http://127.0.0.1:${server.port}`;
-  for (const [field, value, expected] of [
-    ["pathname", "/q?x", "/q%3Fx?old#top"],
-    ["search", "new=a#b", "/events?new=a%23b#top"],
-  ]) {
-    await context.navigate(origin + "/events?old#top");
-    await context.evaluate(`location[${JSON.stringify(field)}] = ${JSON.stringify(value)}`);
-    const deadline = Date.now() + 2500;
-    let href;
-    do {
-      href = await context.evaluate("location.href");
-      if (href === origin + expected && context.lifecycleState().includes("load")) break;
-      await Bun.sleep(20);
-    } while (Date.now() < deadline);
-    expect(href).toBe(origin + expected);
+  const requests = [];
+  const other = Bun.serve({hostname:"127.0.0.1", port:0, fetch(request) {
+    requests.push(request.url);
+    return new Response("<title>second server</title>", {headers:{"Content-Type":"text/html"}});
+  }});
+  try {
+    for (const [field, value, expected] of [
+      ["pathname", "/q?x", origin + "/q%3Fx?old#top"],
+      ["search", "new=a#b", origin + "/events?new=a%23b#top"],
+      ["port", String(other.port), `http://127.0.0.1:${other.port}/events?old#top`],
+      ["host", `127.0.0.1:${other.port}`, `http://127.0.0.1:${other.port}/events?old#top`],
+      ["hostname", "127.0.0.2", `http://127.0.0.2:${server.port}/events?old#top`],
+    ]) {
+      await context.navigate(origin + "/events?old#top");
+      const completed = Promise.withResolvers();
+      const unsubscribe = context.onNavigated(event => completed.resolve(event.url));
+      const timer = setTimeout(() => completed.resolve(null), 2500);
+      try {
+        await context.evaluate(`location[${JSON.stringify(field)}] = ${JSON.stringify(value)}`);
+        expect(await completed.promise).toBe(expected);
+        expect(await context.evaluate("location.href")).toBe(expected);
+      } finally {
+        clearTimeout(timer);
+        unsubscribe();
+      }
+    }
+    expect(requests.filter(url => new URL(url).pathname === "/events")).toHaveLength(2);
+  } finally {
+    other.stop(true);
   }
 });
