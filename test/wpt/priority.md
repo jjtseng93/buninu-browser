@@ -1888,3 +1888,15 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 八個失敗全位於page-scripts.test.js：七個媒體／MSE案例、一個動態stylesheet載入。保留原始失敗；同一固定副本單獨重跑整檔 **172 pass／0 fail，441斷言，22.16秒，exit 0**，八項皆通過。
 - 兩輪均可見PulseAudio 127.0.0.1:4713 ECONNREFUSED；未啟動音訊服務的重跑仍通過，不能斷言缺音訊即根因，亦未證明一定是競爭。沒有修改斷言或放寬timeout來消除失敗。
 - 原始snapshot／source-hashes／state／full.log／retry-page-scripts.log保留於 `../wpt-run/keyframe-target-full-20261205/`。動畫本批測試無失敗；本次完整suite週期已跑，下一週期從零計算，以上不冒稱完整suite零失敗。
+
+### 公開 Animation 建構子與自訂／null 時間線（2026-12-05）
+
+- 新增 `Animation(effect?, timeline?)`，與 Element.animate 共用原有引擎；前者初始 idle，後者維持 autoplay。驗證 effect／timeline brands 後才移轉所有權，支援 subclass、null effect、建立者文件的預設時間線及自訂 DocumentTimeline origin。timeline 直接存於既有 Playback record，避免額外 WeakMap／record配置。
+- 私有 timeline clock 保留建立文件的生命週期與原始時間；公開 startTime 使用該 timeline 的 origin。null／inactive timeline 不借用主文件clock、不排程ready或持續視覺polling；未解析localTime不當成0採樣。普通動畫保留原本unit-rate localTime helper。
+- Chromium最小對照揭露：inactive timeline 的 idle finish 為paused，但pending play後finish為finished且ready仍pending；pending pause亦不可被finish自行解除。本批依實測修正，沒有以猜測的ready語意放行。對照保留 `../wpt-run/animation-constructor-v2-20261205/null-{oracle,finish-oracle}.json`。
+- 修前公開建構子新增六項0/6，最後新增與相鄰回歸 **59/59、259斷言、11檔、18.60秒**。另加 inactive timing mutation 負控制，修前錯誤套用opacity=0；修後不採樣、不排程輪詢。
+- 官方五頁逐項前後比對：constructor **0/9→9/9**、effect **1/2→2/2**、startTime **3/6→6/6**、target **1/24→1/24**、document-timelines **3/3→3/3**，沒有既有通過退步或基礎設施／網路錯誤；新增 **3整頁、13子項**。全局去重收益尚未重新稽核。
+- 原生八程序ABBA／BAAB頁面測量v2：create/cancel wall中位數25.375→25.525ms（+0.59%）、renderer CPU ticks74→73；讀取wall13.675→13.700ms（+0.18%）、ticks17.5→16.5。不宣稱速度提升。
+- 最後sampler測量首次短暖機出現70.49→293.38ms、CPU83.22→128.16ms，不排除此失敗資料。將暖機與樣本各加到8區塊後，八程序wall158.57→160.89ms（+1.46%）、CPU166.90→169.69ms（+1.67%）、主thread ticks中位數15→15，未重現數倍差距；仍有小幅波動，不聲稱零成本或把成因直接歸給JIT／GC。所有raw保留v4及v4-long資料夾。
+- 最終來源雜湊、官方與本機結果保存 `../wpt-run/animation-constructor-v4-20261205/`；早期v1–v3亦保留。此為完整suite後第1個commit，按既定每3個commit再跑完整。
+- 尚缺可寫timeline遷移、reverse／persist／commitStyles／其餘完整Animation IDL、pseudoElement、margin／其他屬性插值及composition等；不宣稱WAAPI或優先項目5已完成。
