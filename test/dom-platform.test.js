@@ -726,6 +726,22 @@ test("SVG filter numeric parameters coexist with animated input and result strin
   })()`)).toBe(true);
 });
 
+test("changing playback mute preserves the markup default and queues volumechange only on transitions", async () => {
+  await load('<video muted></video><audio></audio>');
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), audio = document.querySelector("audio");
+    window.volumeChanges = [];
+    for (const el of [video,audio]) el.addEventListener("volumechange", e =>
+      volumeChanges.push(e.target.localName));
+    video.muted = false;
+    video.muted = false;
+    audio.muted = true;
+    return [video.muted, video.defaultMuted, video.cloneNode().muted,
+      audio.muted, audio.defaultMuted, volumeChanges.length];
+  })()`)).toEqual([false,true,true,true,false,0]);
+  await eventually('volumeChanges.join(",")', 'video,audio');
+});
+
 test("audio and video reflect defaultMuted and disableRemotePlayback", async () => {
   await load('<video muted></video><audio></audio>');
   expect(await evaluate(`(() => {
