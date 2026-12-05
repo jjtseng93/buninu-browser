@@ -564,3 +564,20 @@ test("synthetic popstate bubbles with its original page state and EventInit flag
       event instanceof PopStateEvent && event instanceof Event && event.composed;
   })()`)).toBe(true);
 });
+
+test("takeRecords exposes read-only records with stable static NodeLists", async () => {
+  await load("<main></main>");
+  expect(await evaluate(`(() => {
+    const target = document.querySelector("main"), child = document.createElement("p");
+    const observer = new MutationObserver(() => {});
+    observer.observe(target, {childList:true});
+    target.appendChild(child);
+    const [record] = observer.takeRecords();
+    child.remove();
+    observer.disconnect();
+    return record instanceof MutationRecord && record.target === target &&
+      !Reflect.set(record, "target", child) && record.addedNodes instanceof NodeList &&
+      record.addedNodes === record.addedNodes && record.addedNodes.item(0) === child &&
+      record.removedNodes instanceof NodeList && record.removedNodes.length === 0;
+  })()`)).toBe(true);
+});
