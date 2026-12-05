@@ -75,10 +75,11 @@ test('Window named elements are live, shadowable, and available in classic scrip
   const host = new RendererHost();
   try {
     await host.call('loadDocument', {url:'https://example.test/',source:`
-      <textarea id="source">hello</textarea><textarea id="result"></textarea>
+      <svg><circle id="circle1" name="circleName"/></svg><textarea id="source">hello</textarea><textarea id="result"></textarea>
       <form name="namedForm"></form><input name="notGlobal"><div id="dupe"></div><div id="dupe"></div>
       <button onclick="result.value=source.value.toUpperCase()">Convert</button>
       <script>window.initial = source.value; window.group = dupe;</script>`,contentType:'text/html'});
+    expect(await host.call('evaluate', '[circle1 === document.querySelector("circle"), window.circle1 === circle1, typeof circleName]')).toEqual([true,true,'undefined']);
     expect(await host.call('evaluate', '[initial, namedForm.tagName, typeof notGlobal, dupe.length, dupe.item(0).tagName]')).toEqual(['hello','FORM','undefined',2,'DIV']);
     expect(await host.call('evaluate', 'document.querySelector("button").click(); result.value')).toBe('HELLO');
     expect(await host.call('evaluate', 'source.id="renamed"; [typeof source, renamed.value]')).toEqual(['undefined','hello']);
