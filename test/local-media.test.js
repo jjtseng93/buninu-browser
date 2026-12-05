@@ -49,6 +49,14 @@ test("a standalone file video with spaces and Unicode in its URL decodes and pla
   expect(await evaluate("document.querySelector('video').error")).toBe(null);
   expect(await evaluate("document.querySelector('video').duration")).toBeGreaterThan(1);
   await evaluate("document.querySelector('video').pause()");
+  await evaluate("window.v=document.querySelector('video');window.snapshot=v.played");
+  expect(await evaluate("snapshot.length===1 && snapshot.start(0)===0 && snapshot.end(0)>0")).toBe(true);
+  await evaluate("v.currentTime=0.9");
+  await until("v.currentTime>=0.89");
+  await evaluate("v.play()");
+  await until("v.currentTime>1");
+  await evaluate("v.pause()");
+  expect(await evaluate("v.played.length===2 && v.played.start(1)>=0.89 && snapshot.length===1")).toBe(true);
 });
 
 test("a standalone file audio document decodes and seeks without requiring an output server", async () => {
