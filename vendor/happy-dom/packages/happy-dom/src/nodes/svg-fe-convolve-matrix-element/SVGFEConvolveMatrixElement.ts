@@ -70,7 +70,8 @@ export default class SVGFEConvolveMatrixElement extends SVGElement {
 				this[PropertySymbol.window],
 				{
 					getAttribute: () => this.getAttribute('divisor'),
-					setAttribute: (value) => this.setAttribute('divisor', value)
+					setAttribute: (value) => this.setAttribute('divisor', value),
+					defaultValue: 1
 				}
 			);
 		}

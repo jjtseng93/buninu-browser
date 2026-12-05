@@ -1127,3 +1127,26 @@ test("component transfer functions share live animated numbers across color chan
     return true;
   })()`)).toBe(true);
 });
+
+test("filter primitive numbers reflect attributes and restore their defaults", async () => {
+  await load("<svg></svg>");
+  expect(await evaluate(`(() => {
+    const defaults = {feDropShadow:{dx:2, dy:2}, feTurbulence:{seed:0},
+      feConvolveMatrix:{bias:0, divisor:1}, feDiffuseLighting:{surfaceScale:1, diffuseConstant:1}};
+    const failures = [];
+    for (const [tag, values] of Object.entries(defaults)) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, initial] of Object.entries(values)) {
+        const number = node[key];
+        if (!(number instanceof SVGAnimatedNumber) || number.baseVal !== initial) { failures.push(key); continue; }
+        number.baseVal = 0;
+        if (node.getAttribute(key) !== "0" || number.animVal !== 0) failures.push(key);
+        node.setAttribute(key, "1.5");
+        if (number.baseVal !== 1.5) failures.push(key);
+        node.removeAttribute(key);
+        if (node[key] !== number || number.animVal !== initial) failures.push(key);
+      }
+    }
+    return failures;
+  })()`)).toEqual([]);
+});

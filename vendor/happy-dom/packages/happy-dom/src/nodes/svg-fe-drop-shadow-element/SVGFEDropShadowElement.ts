@@ -34,7 +34,8 @@ export default class SVGFEDropShadowElement extends SVGElement {
 				this[PropertySymbol.window],
 				{
 					getAttribute: () => this.getAttribute('dx'),
-					setAttribute: (value) => this.setAttribute('dx', value)
+					setAttribute: (value) => this.setAttribute('dx', value),
+					defaultValue: 2
 				}
 			);
 		}
@@ -53,7 +54,8 @@ export default class SVGFEDropShadowElement extends SVGElement {
 				this[PropertySymbol.window],
 				{
 					getAttribute: () => this.getAttribute('dy'),
-					setAttribute: (value) => this.setAttribute('dy', value)
+					setAttribute: (value) => this.setAttribute('dy', value),
+					defaultValue: 2
 				}
 			);
 		}

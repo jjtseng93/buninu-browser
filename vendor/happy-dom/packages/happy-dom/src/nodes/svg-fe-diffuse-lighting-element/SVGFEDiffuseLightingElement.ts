@@ -34,7 +34,8 @@ export default class SVGFEDiffuseLightingElement extends SVGElement {
 				this[PropertySymbol.window],
 				{
 					getAttribute: () => this.getAttribute('diffuseConstant'),
-					setAttribute: (value) => this.setAttribute('diffuseConstant', value)
+					setAttribute: (value) => this.setAttribute('diffuseConstant', value),
+					defaultValue: 1
 				}
 			);
 		}
@@ -148,7 +149,8 @@ export default class SVGFEDiffuseLightingElement extends SVGElement {
 				this[PropertySymbol.window],
 				{
 					getAttribute: () => this.getAttribute('surfaceScale'),
-					setAttribute: (value) => this.setAttribute('surfaceScale', value)
+					setAttribute: (value) => this.setAttribute('surfaceScale', value),
+					defaultValue: 1
 				}
 			);
 		}
