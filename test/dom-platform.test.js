@@ -1644,6 +1644,21 @@ test("SVG filter component pairs read and update a shared attribute", async () =
   })()`)).toEqual([2,0,6,"6","6 8",true,2,2]);
 });
 
+test("SVG setStdDeviation updates both live values without rewriting markup", async () => {
+  await load('<svg><filter><feGaussianBlur/><feDropShadow stdDeviation="2"/></filter></svg>');
+  expect(await evaluate(`Array.from(document.querySelector("filter").children).every(el => {
+    const attr = el.getAttribute("stdDeviation"), x = el.stdDeviationX, y = el.stdDeviationY;
+    el.setStdDeviation(3,8);
+    try { el.setStdDeviation(1,Infinity); return false; } catch(e) { if (!(e instanceof TypeError)) return false; }
+    if (el.getAttribute("stdDeviation") !== attr || x.baseVal !== 3 || y.animVal !== 8) return false;
+    x.baseVal = 4;
+    if (el.getAttribute("stdDeviation") !== "4 8") return false;
+    el.setStdDeviation(1,2);
+    el.setAttribute("stdDeviation","4 8");
+    return x.animVal === 4 && y.baseVal === 8;
+  })`)).toBe(true);
+});
+
 test("SVG convolution order separates attribute parsing from signed-long writes", async () => {
   await load('<svg><filter><feConvolveMatrix/></filter></svg>');
   expect(await evaluate(`(() => {
