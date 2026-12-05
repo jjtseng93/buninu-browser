@@ -1088,3 +1088,24 @@ test("HTML and SVG images reflect decoding keywords without rewriting attribute 
     return failures;
   })()`)).toEqual([]);
 });
+
+test("SVG href wrappers stay live across plain and XLink attribute changes", async () => {
+  await load("<svg></svg>");
+  expect(await evaluate(`(() => {
+    const ns = "http://www.w3.org/1999/xlink";
+    return ["use","image","script","pattern","mpath","textPath","linearGradient","radialGradient","feImage"].every(tag => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      const href = node.href;
+      if (!(href instanceof SVGAnimatedString) || href.baseVal !== "") return false;
+      node.setAttributeNS(ns, "xlink:href", "#old");
+      if (href.animVal !== "#old") return false;
+      href.baseVal = "#updated";
+      if (node.hasAttribute("href") || node.getAttributeNS(ns, "href") !== "#updated") return false;
+      node.setAttribute("href", "");
+      if (href !== node.href || href.baseVal !== "") return false;
+      href.baseVal = "#plain";
+      node.removeAttribute("href");
+      return href.animVal === "#updated";
+    });
+  })()`)).toBe(true);
+});
