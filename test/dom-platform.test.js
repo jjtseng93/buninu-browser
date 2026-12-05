@@ -775,3 +775,26 @@ test("audio and video share reflected playback attributes on HTMLMediaElement", 
     return true;
   })()`)).toBe(true);
 });
+
+test("crossOrigin reflects nullable CORS keywords on resource elements", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const elements = ["audio", "video", "img", "script", "link"].map(tag => document.createElement(tag));
+    for (const tag of ["image", "script"]) elements.push(document.createElementNS("http://www.w3.org/2000/svg", tag));
+    for (const el of elements) {
+      if (el.crossOrigin !== null) return false;
+      for (const raw of ["UsE-CredentiaLs", "", "unknown", "Anonymous"]) {
+        el.crossOrigin = raw;
+        if (el.getAttribute("crossorigin") !== raw ||
+            el.crossOrigin !== (raw === "UsE-CredentiaLs" ? "use-credentials" : "anonymous")) return false;
+      }
+      el.crossOrigin = undefined;
+      if (el.hasAttribute("crossorigin") || el.crossOrigin !== null) return false;
+      el.setAttribute("crossorigin", "");
+      el.crossOrigin = null;
+      if (el.hasAttribute("crossorigin")) return false;
+      try { el.crossOrigin = Symbol(); return false; } catch (e) { if (!(e instanceof TypeError)) return false; }
+    }
+    return true;
+  })()`)).toBe(true);
+});
