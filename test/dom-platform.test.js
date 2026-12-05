@@ -1447,3 +1447,22 @@ test("ClipboardItem snapshots representation names and resolves page Blobs", asy
       await item.getType("application/custom") === blob, missing];
   })()`)).toEqual(["text/plain,application/custom",true,true,"inline",true,"text/plain","",true,"NotFoundError"]);
 });
+
+test("SVG conditional processing lists are live, indexed and preserve their attribute delimiters", async () => {
+  await load('<svg><g systemLanguage="en, zh-TW" requiredExtensions="a b"></g></svg>');
+  expect(await evaluate(`(() => {
+    const g=document.querySelector("g"), langs=g.systemLanguage, ext=g.requiredExtensions;
+    langs[0]="fr";
+    ext.insertItemBefore("c",99);
+    const result=[langs instanceof SVGStringList, langs===g.systemLanguage,
+      langs.getItem(1), g.getAttribute("systemLanguage"), g.getAttribute("requiredExtensions")];
+    g.setAttribute("systemLanguage","de");
+    result.push(langs.length,langs.removeItem(0),Object.keys(ext).join(","));
+    for (const tag of ["pattern","mask","animate"]) {
+      const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      result.push(node.systemLanguage.initialize("en"),node.getAttribute("systemLanguage"));
+    }
+    try { langs[0]="bad"; } catch(e) { result.push(e.name); }
+    return result;
+  })()`)).toEqual([true,true,"zh-TW","fr,zh-TW","a b c",1,"de","0,1,2","en","en","en","en","en","en","IndexSizeError"]);
+});
