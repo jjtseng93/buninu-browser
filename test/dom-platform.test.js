@@ -726,6 +726,22 @@ test("SVG filter numeric parameters coexist with animated input and result strin
   })()`)).toBe(true);
 });
 
+test("media volume converts finite values and emits volumechange once per change", async () => {
+  await load('<video></video>');
+  expect(await evaluate(`(() => {
+    const video = document.querySelector("video"), failures = [];
+    window.volumeEvents = 0;
+    video.onvolumechange = () => volumeEvents++;
+    video.volume = "0.5";
+    video.volume = 0.5;
+    for (const value of [-0.1, 1.1, Infinity, NaN, 1n]) {
+      try { video.volume = value; } catch (error) { failures.push(error.name); }
+    }
+    return [video.volume, volumeEvents, failures];
+  })()`)).toEqual([0.5, 0, ["IndexSizeError","IndexSizeError","TypeError","TypeError","TypeError"]]);
+  await eventually('volumeEvents', 1);
+});
+
 test("changing playback mute preserves the markup default and queues volumechange only on transitions", async () => {
   await load('<video muted></video><audio></audio>');
   expect(await evaluate(`(() => {
