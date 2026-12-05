@@ -241,3 +241,19 @@ test('page realm exposes genuine legacy interfaces, captured errors and ordinary
     expect(await host.call('evaluate','hashObserved')).toEqual(['https://events.test/','https://events.test/#next',true]);
   } finally {await host.close();}
 },30000);
+
+test('TransitionEvent retains CSS transition data through page dispatch', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://event.test/', source:'<body></body>', contentType:'text/html'});
+    expect(await host.call('evaluate', `(() => {
+      const results = [], empty = new TransitionEvent("transitionrun");
+      results.push(empty.propertyName, empty.elapsedTime, empty.pseudoElement);
+      const event = new TransitionEvent("transitionend", {propertyName:"opacity", elapsedTime:0.25, pseudoElement:"::before", bubbles:true});
+      document.addEventListener("transitionend", e => results.push(e === event, e instanceof TransitionEvent, e.propertyName, e.elapsedTime, e.pseudoElement));
+      document.body.dispatchEvent(event);
+      try { new TransitionEvent("x", {elapsedTime:Infinity}); } catch(e) { results.push(e instanceof TypeError); }
+      return results;
+    })()`)).toEqual(['',0,'',true,true,'opacity',0.25,'::before',true]);
+  } finally { await host.close(); }
+});
