@@ -12,7 +12,7 @@ test("unchanged geometry skips observer measurements without hiding real changes
   expect(out).toContain("observer invalidation integration passed");
 }, 30_000);
 
-test("an unchanged border box skips style lookup even after the delivered size is edited", () => {
+test("an unchanged border box skips style lookup even after an attempted write to the delivered size", () => {
   const node = {nodeType:1, isConnected:true};
   let flush, styleReads = 0, deliveries = 0, width = 100;
   const observers = createLayoutObservers({
@@ -25,7 +25,10 @@ test("an unchanged border box skips style lookup even after the delivered size i
   });
   const observer = new observers.ResizeObserver(([entry]) => {
     deliveries++;
-    entry.borderBoxSize[0].inlineSize = -1;
+    expect(entry).toBeInstanceOf(observers.ResizeObserverEntry);
+    expect(entry.borderBoxSize[0]).toBeInstanceOf(observers.ResizeObserverSize);
+    expect(Object.isFrozen(entry.borderBoxSize)).toBe(true);
+    expect(Reflect.set(entry.borderBoxSize[0], 'inlineSize', -1)).toBe(false);
   });
   observer.observe(node, {box:"border-box"});
   flush();
