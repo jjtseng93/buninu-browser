@@ -1986,3 +1986,13 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 原生負控制0/2，修後與timeline／constructor／reverse相鄰 **19/19、19斷言、11.02秒**。官方id **1/2→2/2** 新增1整頁；style-change-events **12/13→13/14**（因新增prototype項目而動態增加測試），仍有1項失敗，不冒稱該頁全過。逐名稱無lost、無infrastructure/networkErrors。
 - 證據、來源hash與前後log在 `../wpt-run/animation-id-20261205/`。不改sampler、style/layout或排程；id欄位只在顯式設定時加入，未增加逐幀工作。本批未做新的性能跑分，不宣稱零成本。
 - Element.animate options中的id／timeline尚待接線，需保留WebIDL字典與keyframes讀取順序；此批不冒稱整個Animatable或Animation介面完成。這是本輪第2個實作commit，下個提交後跑完整suite。
+
+
+### Element.animate id／timeline 選項（2026-12-05）
+
+- 在effect timing／pseudo選項後、keyframes解析前讀取與轉換id／timeline；保存轉換結果，作者keyframe getter後續改動options不影響已讀值。timeline品牌失敗與Symbol id在keyframes副作用之前拒絕；初始化id走private record，不呼叫作者改寫的prototype setter。
+- 明確timeline:null建立idle animation；預設timeline仍autoplay，自訂DocumentTimeline使用既有clock。原始值duration重用geometryNumber：數字字串／boolean轉數字，無效字串、BigInt／Symbol拒絕；null／undefined維持預設字典語義。
+- 新增前四項負控制0/4；含primitive union修正的最終相鄰 **20/20、20斷言、4檔、11.42秒**。官方Animatable/animate **149/153→152/153**，Animation/id **2/2**不變；逐名稱無lost或infrastructure/networkErrors。新增3子項、0整頁；剩餘失敗涉及replaceState與動畫替換生命週期，尚未完成。rangeStart／rangeEnd、完整composite字典轉換仍待支援。
+- v2建立／取消1萬次、八程序ABBA/BAAB：數字wall99.483→99.001ms、renderer ticks16.5→15.5；字典wall100.443→103.739ms、ticks14.5→16，因此未接受。最早1千次量測的cpu是controller自身，不能當renderer CPU；raw仍保留。
+- v3省去預設id／timeline的暫存options物件與wrapper，只對非預設值保存metadata。最終八程序數字wall100.793→98.410ms、renderer ticks17→17；字典wall102.489→100.807ms、ticks14.75→14。未見退步，不承諾固定速度提升。資料在 `../wpt-run/animation-options-v3-20261205/`；v1/v2失敗與量測保留 `../wpt-run/animation-options-20261205/`。
+- 正式來源hash/nlink1已驗證。這是本輪第3個提交，接著固定新snapshot執行完整suite，包含前次play可建構修正；尚未取得結果。
