@@ -55,3 +55,34 @@ test('CSSOM edits repaint pixels and deletion restores the prior image',async()=
   expect(await host.call('screenshot')).toBe(before);
  }finally{await host.close();}
 });
+
+test('CSSOM keyframe edits update layout at the current animation position', async () => {
+  const host = new RendererHost({timeout: 20000});
+  try {
+    await host.start();
+    await host.call('loadDocument', {
+      url: 'https://test.local/', contentType: 'text/html',
+      source: `<!doctype html><style>
+        @keyframes wide { from { width: 0px } to { width: 100px } }
+        div { animation: wide 10s linear -5s paused both }
+      </style><div></div>`,
+    });
+    await host.call('whenLoaded');
+    const widths = await host.call('evaluate', `(() => {
+      const box = document.querySelector('div');
+      const frames = document.styleSheets[0].cssRules[0];
+      const width = () => box.getBoundingClientRect().width;
+      const samples = [width()];
+      frames.findRule('to').style.width = '200px';
+      samples.push(width());
+      frames.appendRule('50% { width: 140px }');
+      samples.push(width());
+      frames.deleteRule('50%');
+      samples.push(width());
+      return samples;
+    })()`);
+    expect(widths).toEqual([50, 100, 140, 100]);
+  } finally {
+    await host.close();
+  }
+});
