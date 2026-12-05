@@ -90,3 +90,24 @@ test('CSSOM keyframe edits update layout at the current animation position', asy
     await host.close();
   }
 });
+
+test('container rules retain queries and nested edits across unrelated stylesheet mutations',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try {
+  await host.start();
+  await host.call('loadDocument',{url:'https://test.local/',contentType:'text/html',source:'<style>@container Card (width > 300px) { p { color:red } } b { color:green }</style>'});
+  await host.call('whenLoaded');
+  const result=await host.call('evaluate',`(() => {
+    const sheet=document.styleSheets[0], rule=sheet.cssRules[0];
+    sheet.cssRules[1].style.color="blue";
+    rule.insertRule("div { height: 1px }");
+    sheet.insertRule("@container style(--x: a,b), Card {}");
+    const multi=sheet.cssRules[0];
+    return [rule instanceof CSSContainerRule,rule instanceof CSSConditionRule,rule.type,rule.containerName,
+      rule.containerQuery,rule.cssRules[0].parentRule===rule,rule.cssText.includes("height: 1px"),
+      multi.containerName,multi.containerQuery,JSON.stringify(multi.conditions)];
+  })()`);
+  expect(result).toEqual([true,true,0,'Card','(width > 300px)',true,true,'','',
+    JSON.stringify([{name:'',query:'style(--x: a,b)'},{name:'Card',query:''}])]);
+ } finally {await host.close();}
+});
