@@ -1552,3 +1552,19 @@ test("media rate setters preserve values on failed conversion and queue one even
   })()`)).toBe(true);
   await eventually('rateEvents',2);
 });
+
+test("SVG shape lengths resolve percentages against the viewBox and write through to geometry", async () => {
+  await load('<svg width="100" height="100" viewBox="0 0 200 100"><rect width="50%" height="50%"/></svg>');
+  const before=await renderer.call("screenshot");
+  expect(await evaluate(`(() => {
+    const rect=document.querySelector("rect"), w=rect.width, h=rect.height;
+    const result=[w instanceof SVGAnimatedLength,w===rect.width,w.baseVal.value,h.animVal.value];
+    w.baseVal.value=40;
+    result.push(rect.getAttribute("width"),w.animVal.value);
+    rect.setAttribute("height","1IN");
+    result.push(h.baseVal.value);
+    try { w.animVal.value=10; } catch(e) { result.push(e.name); }
+    return result;
+  })()`)).toEqual([true,true,100,50,"20%",40,96,"NoModificationAllowedError"]);
+  expect(await renderer.call("screenshot")).not.toBe(before);
+});
