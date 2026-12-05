@@ -50,6 +50,11 @@ test("a standalone file video with spaces and Unicode in its URL decodes and pla
   expect(await evaluate("document.querySelector('video').duration")).toBeGreaterThan(1);
   await evaluate("document.querySelector('video').pause()");
   await evaluate("window.v=document.querySelector('video');window.snapshot=v.played");
+  expect(await evaluate(`(() => {
+    if (!(snapshot instanceof TimeRanges) || !(v.buffered instanceof TimeRanges)) return false;
+    try { snapshot.start(); } catch (error) { return error instanceof TypeError; }
+    return false;
+  })()`)).toBe(true);
   expect(await evaluate("snapshot.length===1 && snapshot.start(0)===0 && snapshot.end(0)>0")).toBe(true);
   await evaluate("v.currentTime=0.9");
   await until("v.currentTime>=0.89");
