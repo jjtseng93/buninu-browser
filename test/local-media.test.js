@@ -73,12 +73,15 @@ test("a standalone file video with spaces and Unicode in its URL decodes and pla
 test("inline loadedmetadata receives local video dimensions before playback", async () => {
   const file = join(directory, "metadata.html");
   await Bun.write(file, `<!doctype html><video id="clip"
-    onloadedmetadata="window.info=[event.target===this,this.videoWidth,this.videoHeight,this.paused]"
+    ondurationchange="this.dataset.events=event.type"
+    onresize="this.dataset.events+=','+event.type"
+    onloadedmetadata="this.dataset.events+=','+event.type;window.info=[event.target===this,this.videoWidth,this.videoHeight,this.paused]"
     src="${videoURL}"></video>`);
   await browser.context.navigate(Bun.pathToFileURL(file).href);
   await evaluate("document.getElementById('clip').load()");
   await until("Array.isArray(window.info)");
   expect(await evaluate("window.info")).toEqual([true, 32, 24, true]);
+  expect(await evaluate("document.getElementById('clip').dataset.events")).toBe("durationchange,resize,loadedmetadata");
 });
 
 test("a standalone file audio document decodes and seeks without requiring an output server", async () => {
