@@ -1601,6 +1601,20 @@ test("SVG filter and mask regions restore percentage defaults after attribute re
   })()`)).toBe(true);
 });
 
+test("SVG root and nested viewport lengths use the correct coordinate system", async () => {
+  await load('<svg style="width:400px;height:160px" viewBox="0 0 240 80"><svg viewBox="0 0 30 50"/></svg>');
+  expect(await evaluate(`(() => {
+    const [outer,inner] = document.querySelectorAll("svg");
+    const result = [outer.width.baseVal.valueAsString,outer.width.baseVal.value,outer.height.animVal.value,
+      inner.width.baseVal.value,inner.height.baseVal.value];
+    outer.removeAttribute("viewBox");
+    result.push(inner.width.baseVal.value,inner.height.baseVal.value);
+    inner.remove();
+    try { inner.height.baseVal.value; } catch(e) { result.push(e.name); }
+    return result;
+  })()`)).toEqual(["100%",400,160,240,80,400,160,"NotSupportedError"]);
+});
+
 test("SVG paint server and marker lengths use their DOM defaults and viewport axes", async () => {
   await load('<svg viewBox="0 0 240 80"><linearGradient/><radialGradient cx="20%"/><pattern/><marker/></svg>');
   expect(await evaluate(`(() => {
