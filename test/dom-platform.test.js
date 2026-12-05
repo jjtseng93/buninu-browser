@@ -598,3 +598,16 @@ test("MutationObserver prototype methods work on observer subclasses and reject 
     return false;
   })()`)).toBe(true);
 });
+
+test("Selection methods operate on the document selection through its public prototype", async () => {
+  await load("<p>selected</p>");
+  expect(await evaluate(`(() => {
+    const selection = document.getSelection(), proto = Selection.prototype;
+    if (!(selection instanceof Selection) || selection !== window.getSelection()) return false;
+    proto.selectAllChildren.call(selection, document.querySelector("p"));
+    if (proto.toString.call(selection) !== "selected" || selection.rangeCount !== 1) return false;
+    try { proto.removeAllRanges.call(Object.create(proto)); }
+    catch (error) { return error instanceof TypeError && selection.rangeCount === 1; }
+    return false;
+  })()`)).toBe(true);
+});
