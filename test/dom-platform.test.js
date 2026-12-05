@@ -726,6 +726,26 @@ test("SVG filter numeric parameters coexist with animated input and result strin
   })()`)).toBe(true);
 });
 
+test("audio and video reflect defaultMuted and disableRemotePlayback", async () => {
+  await load('<video muted></video><audio></audio>');
+  expect(await evaluate(`(() => {
+    for (const el of document.querySelectorAll("audio,video")) {
+      if (el.defaultMuted !== el.hasAttribute("muted")) return false;
+      for (const [key, attr] of [["defaultMuted","muted"],["disableRemotePlayback","disableremoteplayback"]]) {
+        el[key] = true;
+        if (!el.hasAttribute(attr)) return false;
+        el.removeAttribute(attr);
+        if (el[key] !== false) return false;
+        el.setAttribute(attr, "false");
+        if (!el[key]) return false;
+        el[key] = false;
+        if (el.hasAttribute(attr)) return false;
+      }
+    }
+    return true;
+  })()`)).toBe(true);
+});
+
 test("video poster and playsInline reflect markup and follow document base changes", async () => {
   await load('<base href="/first/"><video poster="cover.jpg" playsinline></video>');
   expect(await evaluate(`(() => {
