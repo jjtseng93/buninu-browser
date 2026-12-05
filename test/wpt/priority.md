@@ -1925,3 +1925,29 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 修前新增三項皆失敗；最終原生與相鄰回歸26 pass／208斷言／6檔／2.41秒。官方output2/5→5/5、syntax16/35→35/35、percentage-first2/11→11/11，cubic-bezier output4/4保持；新增31子項、3整頁，逐名稱無成功退步，無infrastructure／networkErrors。
 - 八程序ABBA／BAAB既有opacity sampler wall105.782→102.551ms、CPU118.845→113.228ms；未見退步，不承諾固定改善幅度。來源hash／官方／本機／全部暖機與效能raw保留../wpt-run/linear-easing-v2-20261205，首輪缺calc(NaN)序列化的資料也保留。
 - 此為前次完整suite後第3個commit，接著建立固定tracked snapshot跑完整suite，未採用IndexedDB候選仍排除；完整目標1–7與IndexedDB尚未全部完成。
+
+### 偽元素動畫與 CSSOM 候選（2026-12-05，未提交）
+
+- 查到兩個獨立缺口：KeyframeEffect沒有保存pseudoElement，動畫誤套主元素；getComputedStyle完全忽略第二參數。候選加入目標pseudo的私有記錄／遷移、獨立pseudo採樣及CSSOM偽元素讀取，切換不改播放時間。
+- 首輪本機移轉案例失敗，補CSSOM讀取後與target單元6/6、29斷言通過。官方target從5/24→15/24；剩九項是沒有content的非生成偽元素。
+- 新增僅顯式CSSOM查詢時的非生成pseudo樣式解析，不將其放進render tree，官方target已24/24。raw在../wpt-run/pseudo-target-{first,second,official,official-v2}-20261205.*。新增非生成盒尺寸不變回歸待跑。
+- 本批尚未做效能接受、完整pseudo selector／功能型pseudo、custom properties與隱藏樣式等邊界審查，不能視為所有偽元素功能已完成，不提交。
+- 前三commit固定snapshot完整suite仍在原生背景執行：../wpt-run/linear-easing-full-20261205，PID8523／child8545。本候選不在該snapshot內，不能用其結果證明候選。
+
+### 第三次提交完整 suite 已完成（2026-12-05）
+
+- 固定2992a3da61328d560a5030eff788be1b67160a02的tracked snapshot，2813 entries，前後驗證hash／mode／symlink／nlink1。原生Termux bun test --parallel=4：3950 pass／42 skip／0 fail，131736斷言，719檔，330.45秒，child與runner exit0。
+- 結果與全量log在../wpt-run/linear-easing-full-20261205。未採用的IndexedDB候選與目前偽元素候選均不在副本內。本次三commit週期歸零。
+- 偽元素候選追加Chromium oracle（/usr/local/bin/chromium-headless-shell）：動畫選擇器拒絕前後空白；CSSOM非冒號開頭參數讀主元素；escaped pseudo合法。修正候選轉換並新增Symbol／legacy參數測試，原生8/8、31斷言通過，raw在pseudo-target-v3-20261205。仍須補功能型pseudo選擇器、偽元素custom properties讀取與動畫，以及候選效能驗證；最新backdrop採樣接線尚待測試，未提交。
+- 偽元素custom properties候選已接上讀取、registered-property插值、依賴var()的原生屬性重算與important保護；普通主元素custom tracks會排除pseudo effects。本機初輪9/9、32斷言通過，新增escaped／important案例尚待最終跑。原生官方v4 target仍24/24、無lost或infrastructure。
+- v4八程序既有opacity sampler wall124.080→126.688ms（+2.10%）、CPU137.714→142.309ms（+3.34%）；100個元素各before／after且無動畫的樣式workload wall15.227→15.334ms（+0.70%）、CPU46.756→48.032ms（+2.73%）。全部暖機／樣本保存在pseudo-target-v4-20261205。不當作確定無成本，尚未提交，後續減少普通路徑額外判斷再驗證。
+- v5將principal／pseudo視覺registry分開，普通sampler不再每幀過濾pseudo；沒有pseudo動畫時跳過偽元素hook，也避免在一般偽元素樣式計算多建回傳包裝。相鄰20/20、74斷言通過；新增獨立scheduler案例驗證pseudo-only連續3影格及目標遷移後cancel清理（通過），修正分流後samplePseudo仍須續排影格。
+- v5八程序opacity wall104.116→105.918ms、CPU115.699→117.672ms；程序after其中一輪wall116.71／CPU141.13仍保留。無動畫pseudo樣式8程序raw在style-bench-summary.json；未宣稱所有成本消失。v6僅真正pseudo effect才增加pseudo欄位，保留普通effect物件結構，重新原生交錯量測中。尚未提交。
+- v6普通effect保留原shape仍不穩：八程序wall102.838→108.244ms、CPU112.746→127.167ms（+12.79%），保留並拒絕採用此候選。v7對精確字串linear加入computedEasing／sampleEasing快速路徑（結果就是輸入，不需組style快取鍵或查曲線表），不影響linear()或物件轉字串；正在與原HEAD整體候選交錯比較。
+- v7原生八程序ABBA／BAAB：普通opacity採樣wall103.736→61.378ms（−40.83%）、CPU116.853→73.193ms（−37.36%）。只對精確linear字串直接回傳，CSS語法／物件轉換／分段linear()皆維持原路徑，無網站特判。
+- 最終相鄰回歸53 pass／798斷言／9檔／5.77秒，含非生成pseudo不多畫box、custom property隔離／important／cancel恢復、escaped selector及持續影格／遷移／清理。官方target5/24→24/24，逐名稱無lost、無infrastructure，新增19子項、1整頁。原始結果及source hash在pseudo-target-v7-20261205。
+- 本階段處理主元素／before／after／backdrop的WAAPI目標與既有simple pseudo查詢；功能型pseudo選擇器、完整highlight／view-transition呈現、pseudo CSS @keyframes及更多CSSOM used-value幾何仍是後續缺口，未宣稱整體偽元素或優先項目5完成。
+- v7無動畫樣式八程序wall12.883→13.121ms、CPU36.910→38.689ms（+4.82%），因此未接受提交；即使普通動畫變快也不掩蓋樣式路徑成本。下一候選將一般generated pseudo還原原本inline計算，只有存在pseudo動畫才呼叫新增helper，並把已算出的style/custom傳入避免動畫路徑重算。該候選待重新量測，不在v7 source snapshot內。
+- v8普通generated pseudo還原inline路徑，18/18、277斷言回歸通過。短測wall12.892→12.826ms，但process CPU38.054→40.244ms；單樣本約13ms、CPU約40ms，尚不能把全數差距歸為主thread樣式計算。保持同一候選，以每樣本100次（原5次）的20倍工作量、8暖機／8樣本／8程序ABBA／BAAB補測，原短測完整保留，不用挑最好一輪當證據。
+- v8二十倍工作量完成：八程序樣式wall264.740→263.924ms（−0.31%）、CPU286.166→285.284ms（−0.31%），未重現短測process CPU增幅。不以此證明原短測是何種成因，所有raw保留。
+- 最終來源SHA256與nlink1已驗證，53/53、798斷言、9檔、5.79秒；官方target保持5/24→24/24、無lost／infrastructure。結合v7未改動的普通sampler快速路徑收益及v8較長樣式量測，接受本階段。這是完整suite後第1個commit；完整目標與前述功能型pseudo／CSS動畫缺口仍未完成。
