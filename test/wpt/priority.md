@@ -1746,3 +1746,24 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 普通路徑改為單次 delimiter switch，移除每字元兩次括號 includes 與配對物件建立；沒有額外全字串預掃。冷路徑沿用原 balance 規則，保留深度限制。原生修前新增測試1/4，修後新增與相鄰 **16/16、207斷言**通過，真實暫停動畫的合法 matrix 中點也恢復為 translate 20。沒有執行新的官方整頁範圍，不增加整頁成功數。
 - v1／v4 的普通字串效能退步，因此未採用；全部 raw 保留。v5 相同工作量、8個獨立process交錯ABBA／BAAB，short／functions／variables 的wall中位數分別 **−59.98%／−62.69%／−58.09%**，CPU **−55.81%／−61.62%／−57.42%**，各配對同方向。這是該語法函式的局部成本，不推論整頁加速同樣比例。
 - `../wpt-run/css-declaration-comment-balance-v5-20261205/`保存凍結來源、修前／修後、相鄰與benchmark原始結果；正式只採用一個production檔與四項新測試，未帶入尚未完成的transform-preparation候選。IndexedDB／ARIA實驗仍未提交，不在本批驗證範圍。
+
+### 第三次提交後完整測試（2026-12-05，779f27d）
+
+- 原生 Termux、預設 JIT、4 workers；從已提交 tracked revision 建立獨立快照，逐檔核對內容、實際 mode 與 symlink，沒有 hardlink。結果 **3,842 pass／39 skip／0 fail，131,070 斷言，695 檔、299.97 秒**。
+- 本輪 audio-idle-gc 通過，但先前 JSC JITWorkList 保留引用的間歇失敗仍保留，不據單輪成功宣稱根因已修復。尚未提交的 IndexedDB codec 與新增測試刻意排除，不能用本結果證明它們通過。
+- 原始證據：`../wpt-run/css-comments-full-20261205/{snapshot.json,source-hashes.json,state.json,full.log}`。完整測試週期重新從零計算。
+
+### IndexedDB native snapshot v4 長區塊效能閘門（2026-12-05，未接受）
+
+- 原生 Termux 預設 JIT、8個獨立process依ABBA／BAAB排列，保留每process全部8批樣本，按process中位數再彙總；來源已恢復，完整raw在 `../wpt-run/idb-native-snapshots-long-bench-20261205/balanced/native-first/`。
+- plain codec／4KiB／64KiB／1MiB／plain CRUD 的wall中位數變化依序為 −48.81%／−22.77%／**+11.69%**／−16.58%／−23.91%；CPU依序 −47.75%／−17.68%／−1.36%／−14.77%／−22.91%。64KiB wall總量亦+7.17%，故不能據其他項目改善而接受。本候選尚未提交，下一步檢查固定buffer複製／配置成本，舊短區塊與本輪全部證據保留。
+
+### Map／Set 接收 realm 原型（2026-12-05，驗證中）
+
+- 原生 clone 結果的 Map／Set 原先只遍歷內容，未轉成接收頁面的原型。候選以 native brand 判定、捕獲的 forEach 遍歷，初始化時保存接收 realm 原型；不呼叫作者 iterator／constructor，不再次複製圖。
+- 真實 Window 修前新測試失敗、Worker控制通過；修後新增與相鄰共7項／88斷言通過，涵蓋structuredClone、IDB、循環與共享引用、Blob／File與transfer。官方Window `structured-clone.any.html?81-100` **18/20→20/20**。證據 `../wpt-run/idb-map-set-receiver-draft-20261205/`。
+- 本輪仍帶著未提交的native-snapshot v4 codec；提交前還需隔離為已提交codec驗證，以及Worker官方控制與一般clone效能檢查，不先將此整頁加入已提交版本的成功數。
+
+- 後續已將native-snapshot v4停放到實驗目錄，正式codec恢復HEAD；同樣7項／88斷言通過，官方Window與Worker各20/20。因此Map／Set修正不依賴v4。一般物件clone的8process交錯效能測量進行中，未提交。
+
+- 最終一般物件clone成本：8個獨立原生process交錯ABBA／BAAB，每process6批、每批50,000次。wall中位數−0.002%／總量−0.20%，CPU中位數+0.73%／總量+0.56%，配對有升有降，未見一致退步，不聲稱加速。原始 `bench-results.json` 保留。本批只提交接收realm修正與其兩項測試；native-snapshot候選與測試不納入。
