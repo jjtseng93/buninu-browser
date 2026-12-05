@@ -377,3 +377,25 @@ test('BlobEvent retains the original payload and validates its required dictiona
     })()`)).toEqual([2,true,1.25,true,true,true,true]);
   } finally { await host.close(); }
 });
+
+test('Web Audio events preserve actual channel buffers and convert processing fields in IDL order', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://audio.test/',contentType:'text/html',source:'<body></body>'});
+    expect(await host.call('evaluate', `(() => {
+      const make = () => new AudioBuffer({length:8,sampleRate:48000}), input = make(), output = make(), reads = [];
+      const event = new AudioProcessingEvent('audioprocess', {
+        get playbackTime(){reads.push('time');return 0.25;},
+        get outputBuffer(){reads.push('output');return output;},
+        get inputBuffer(){reads.push('input');return input;},
+      });
+      const done = new OfflineAudioCompletionEvent('complete',{renderedBuffer:output});
+      document.addEventListener('complete', e => e.renderedBuffer.getChannelData(0)[0] = 0.5);
+      document.dispatchEvent(done);
+      let rejected = false;
+      try {new OfflineAudioCompletionEvent('x',{renderedBuffer:Object.create(AudioBuffer.prototype)});} catch(e){rejected=e instanceof TypeError;}
+      return [reads,event.playbackTime,event.inputBuffer === input,event.outputBuffer === output,
+        done.renderedBuffer === output,output.getChannelData(0)[0],rejected];
+    })()`)).toEqual([['input','output','time'],0.25,true,true,true,0.5,true]);
+  } finally { await host.close(); }
+});
