@@ -1971,3 +1971,10 @@ IndexedDB 使用 Bun 內建 SQLite；可參考／移植 Chromium BSD 授權的 I
 - 三項負控制修前0/3；加入品牌與作者getter案例後原生相鄰 **38/38、164斷言、5檔、12.29秒**。官方 setting-the-timeline **0/16→16/16**、style-change-events **11/13→12/13**；無lost、無infrastructure/networkErrors。新增 **17子項、1整頁**；剩餘style-change-events為prototype屬性清單，尚未完成ScrollTimeline等進度型時間線。
 - 八程序ABBA/BAAB、每樣本500萬次opacity採樣：wall中位數710.785→653.868ms、CPU827.833→761.319ms，沒有觀察到整體退步。但程序之間波動大，不將差異宣稱為此setter帶來的固定加速。保留所有raw、暖機、thread CPU及前後來源hash於 `../wpt-run/timeline-setter-20261205/`。
 - 正式來源還原與hash/nlink1核對完成。本批是完整suite後第三個commit，接著執行固定tracked snapshot完整suite；結果尚待取得，不將相鄰成功誤當完整suite成功。
+
+### 完整 suite 發現 play 可建構迴歸（2026-12-05）
+
+- 固定6f836e5的完整suite在 `animation-shared-clock.test.js` 發現真正失敗：924064f將private play抽為一般function後，公開 `.play` 意外具有 [[Construct]]，`Reflect.construct` 不再拋TypeError。不是並行競爭，不調鬆斷言。
+- 改成同名推導的arrow function，保留共享private play路徑與原邏輯，但恢復不可建構性。原生既有測試 **2/2、22斷言、98ms**；修前失敗見全量原始log，修後 `../wpt-run/animation-play-nonconstructible-20261205.log`。
+- 完整suite此時仍在跑；既有snapshot不包含本修正，不得宣稱它全過。已停止等待中的Animation.id候選驗證runner（PID27839），優先處理全量失敗；id候選留工作區未提交。
+- 全量已結束：固定6f836e584a1a36d6ec8c24d8c6468fbc75033037，2817 entries前後hash/mode/symlink/nlink1驗證一致；原生 **3965 pass／42 skip／1 fail，131751斷言，723檔，462.30秒**。child及runner exit1；唯一失敗為上述play可建構迴歸，其修後既有測試2/2通過。沒有重跑全量，不宣稱全量零失敗。證據 `../wpt-run/timeline-setter-full-20261205/`。完整suite週期重新計算，修復commit算下一輪第一個實作提交。
