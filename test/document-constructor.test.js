@@ -101,6 +101,12 @@ test('page Document interfaces use wrappers, retain detached identity and share 
     await renderer.call('loadDocument', {url:'https://page.test/path',contentType:'text/html',source:'<p>active</p>'});
     await renderer.call('whenLoaded');
     expect(await renderer.call('evaluate', `(()=>{
+      const impl=document.implementation, other=new Document().implementation;
+      let rejected=false;try{DOMImplementation.prototype.hasFeature.call({})}catch(e){rejected=e instanceof TypeError}
+      return [impl===document.implementation,impl!==other,Object.getPrototypeOf(impl)===DOMImplementation.prototype,
+        impl.createDocument===other.createDocument,impl.createDocumentType('html','','').ownerDocument===document,rejected];
+    })()`)).toEqual([true,true,true,true,true,true]);
+    expect(await renderer.call('evaluate', `(()=>{
       const d=new Document(), n=d.createElement('Mixed'), a=d.createAttribute('Attr');
       n.setAttributeNode(a);d.appendChild(n);class Derived extends Document{};
       const xml=document.implementation.createDocument(null,'Root');
