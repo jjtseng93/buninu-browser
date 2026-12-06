@@ -18,6 +18,13 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
         x.drawImage(video,0,0);return x.getImageData(1,1,1,1).data.slice(0,3).join(',')};
       ctx.getImageData(0,0,1,1);void 0`);
     expect(await evaluate('track instanceof CanvasCaptureMediaStreamTrack && track.canvas===canvas')).toBe(true);
+    expect(await evaluate(`(() => {
+      const constraints = track.getConstraints();
+      constraints.width = 1;
+      const fresh = track.getConstraints();
+      return Object.getPrototypeOf(fresh) === Object.prototype && !("width" in fresh)
+        && Object.keys(track.clone().getConstraints()).length === 0;
+    })()`)).toBe(true);
     expect(await evaluate('video.readyState')).toBe(0);
     expect(await evaluate('started')).toBe(false);
     expect(await evaluate(`(async()=>{
