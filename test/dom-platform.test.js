@@ -1861,3 +1861,19 @@ test("encrypted events preserve initialization data across video event dispatch"
     return results;
   })()`)).toEqual([null,"",true,true,"cenc",true,true,true]);
 });
+
+test("empty MediaStreams have independent IDs, track snapshots and event targets", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const s=new MediaStream(), copy=new MediaStream(s), clone=s.clone();
+    const tracks=s.getTracks(); tracks.push(1);
+    const r=[s instanceof EventTarget, s.active, new Set([s.id,copy.id,clone.id]).size,
+      tracks instanceof Array,s.getAudioTracks().length,s.getVideoTracks().length,s.getTracks().length,
+      s.getTrackById('missing'),new MediaStream(new Set()).active];
+    s.onaddtrack=e=>r.push(e.target===s);s.dispatchEvent(new Event('addtrack'));
+    for(const call of [()=>new MediaStream([{}]),()=>s.addTrack({}),()=>s.getTrackById(Symbol())]){
+      try{call();r.push(false)}catch(e){r.push(e instanceof TypeError)}
+    }
+    return r;
+  })()`)).toEqual([true,false,3,true,0,0,0,null,false,true,true,true,true]);
+});
