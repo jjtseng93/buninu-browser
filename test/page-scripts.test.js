@@ -1099,8 +1099,8 @@ test("location assignment asks the controller to navigate", async () => {
 
 test("geometry APIs read the real layout", async () => {
   await load(`<div id="box" style="width:120px;height:30px;margin-top:10px"></div>`);
-  expect(await evaluate("JSON.stringify(document.getElementById('box').getBoundingClientRect())"))
-    .toBe(JSON.stringify({ x: 0, y: 10, left: 0, top: 10, width: 120, height: 30, right: 120, bottom: 40 }));
+  expect(await evaluate("document.getElementById('box').getBoundingClientRect().toJSON()"))
+    .toEqual({ x: 0, y: 10, left: 0, top: 10, width: 120, height: 30, right: 120, bottom: 40 });
   expect(await evaluate("document.getElementById('box').offsetWidth + 'x' + innerWidth")).toBe("120x400");
 });
 

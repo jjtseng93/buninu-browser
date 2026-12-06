@@ -94,7 +94,7 @@ test('document ID index resolves duplicate tree order through moves, attributes 
 test('query WebIDL methods capture defining-realm errors, convert once and wrap receiver-realm results', () => {
   const a=fixture(),b=fixture();class DefiningError extends TypeError{}
   const ar=new BindingRealm(a.window,{touch(){}}),br=new BindingRealm(b.window,{touch(){}});
-  ar.inputValueIntrinsics={TypeError:DefiningError};const np={},dp={},fp={};installNodeQueryMethods(np,dp,fp,ar);
+  ar.inputValueIntrinsics={TypeError:DefiningError};const np={},dp={},fp={};installNodeQueryMethods(np,dp,fp,{},ar);
   ar.inputValueIntrinsics.TypeError=class IncorrectError extends Error{};
   try {
     const document=br.wrap(b.document),fragment=b.document.createDocumentFragment(),frag=br.wrap(fragment);
