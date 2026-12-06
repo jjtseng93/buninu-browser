@@ -29,6 +29,19 @@ test('XHR response metadata is exposed through readonly branded prototype getter
  })()`)).toEqual([[0,'',''],true,true,200,0]);
 });
 
+test('shared XHR operations select their receiver and keep response state private',async()=>{
+ expect(await evaluate(`(()=>{
+   const a=new XMLHttpRequest(),b=new XMLHttpRequest(),proto=XMLHttpRequest.prototype;
+   const open=a.open;open.call(b,'GET','/second');
+   const ready=Object.getOwnPropertyDescriptor(proto,'readyState').get;
+   const type=Object.getOwnPropertyDescriptor(proto,'responseType');
+   type.set.call(b,'json');
+   let rejected=false;try{open.call({},'GET','/invalid')}catch(e){rejected=e instanceof TypeError}
+   return [a.open===b.open,open===proto.open,ready.call(a),ready.call(b),
+     type.get.call(a),type.get.call(b),b.response,rejected,Object.hasOwn(b,'responseXML')];
+ })()`)).toEqual([true,true,0,1,'','json',null,true,false]);
+});
+
 test('XHR converts arguments in IDL order and validates before replacing a live request',async()=>{
  const result=await evaluate(`(()=>{const x=new XMLHttpRequest(),log=[],errors=[];
  const str=(name,value)=>({toString(){log.push(name);return value}});
