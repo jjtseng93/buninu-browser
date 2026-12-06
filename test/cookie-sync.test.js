@@ -80,3 +80,21 @@ test("credential-free responses retain the mirror and navigation uses the new do
     expect(await evaluate("document.cookie")).toBe("shared=kept");
   } finally { renderer.close(); }
 });
+
+test("Cookie Store reads share the document jar and restrict reads to the document URL", async () => {
+  const {renderer, evaluate, load} = await fixture(() => new Response("ok", {headers:[
+    ["set-cookie","server=yes; Secure; Path=/"], ["set-cookie","private=secret; HttpOnly; Path=/"]
+  ]}));
+  try {
+    expect(await evaluate(`(async()=>{
+      await fetch('/seed');
+      document.cookie='key=root; Path=/'; document.cookie='key=app; Path=/main';
+      const all=await cookieStore.getAll('key'), first=await cookieStore.get({name:'key',url:'#fragment'});
+      let denied;try{await cookieStore.getAll({url:'/other'})}catch(e){denied=e instanceof TypeError}
+      return [cookieStore instanceof CookieStore,all.map(c=>[c.value,c.path,c.domain]),first.value,
+        (await cookieStore.get('server')).secure,await cookieStore.get('private'),denied];
+    })()`)).toEqual([true,[["app","/main",null],["root","/",null]],"app",true,null,true]);
+    await load("http://cookie.test/");
+    expect(await evaluate("'cookieStore' in window")).toBe(false);
+  } finally { await renderer.close(); }
+});
