@@ -12,15 +12,22 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
       globalThis.stream=canvas.captureStream(0);
       globalThis.track=stream.getVideoTracks()[0];
       globalThis.video=document.querySelector('video');
-      video.srcObject=stream;video.play();
+      video.srcObject=stream;globalThis.started=false;video.play().then(()=>started=true);
       globalThis.draw=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,10,10)};
       globalThis.pixel=()=>{const x=document.createElement('canvas').getContext('2d');
         x.drawImage(video,0,0);return x.getImageData(1,1,1,1).data.slice(0,3).join(',')};
       ctx.getImageData(0,0,1,1);void 0`);
     expect(await evaluate('track instanceof CanvasCaptureMediaStreamTrack && track.canvas===canvas')).toBe(true);
     expect(await evaluate('video.readyState')).toBe(0);
+    expect(await evaluate('started')).toBe(false);
+    expect(await evaluate(`(async()=>{
+      const waiting=document.createElement('video');waiting.srcObject=new MediaStream();
+      const first=waiting.play().catch(e=>e.name),second=waiting.play().catch(e=>e.name);
+      waiting.pause();return (await Promise.all([first,second])).join(',');
+    })()`)).toBe('AbortError,AbortError');
     await evaluate("draw('red')");
     expect(await evaluate('pixel()')).toBe('255,0,0');
+    expect(await evaluate('started')).toBe(true);
     await evaluate("draw('lime')");
     expect(await evaluate('pixel()')).toBe('255,0,0');
     await evaluate('track.requestFrame()');
