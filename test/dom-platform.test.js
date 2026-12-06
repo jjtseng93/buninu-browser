@@ -599,6 +599,17 @@ test("MutationObserver prototype methods work on observer subclasses and reject 
   })()`)).toBe(true);
 });
 
+test("client rect collections expose indexed snapshots of page DOMRects", async () => {
+  await load("<div>rect</div>");
+  expect(await evaluate(`(() => {
+    const div = document.querySelector("div"), list = div.getClientRects(), range = document.createRange();
+    range.selectNode(div);
+    return [list instanceof DOMRectList, Array.isArray(list), list.item(0) instanceof DOMRect,
+      list.item(0) === list[0], [...list][0] === list[0], list.item(1),
+      document.createElement("div").getClientRects().length, range.getClientRects() instanceof DOMRectList];
+  })()`)).toEqual([true,false,true,true,true,null,0,true]);
+});
+
 test("Selection methods operate on the document selection through its public prototype", async () => {
   await load("<p>selected</p>");
   expect(await evaluate(`(() => {
