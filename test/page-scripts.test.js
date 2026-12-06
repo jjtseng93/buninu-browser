@@ -3406,3 +3406,18 @@ test('function member fast reads retain local fallback, coercion and callable pr
  })()`)).toEqual({present:7,fallback:19,shadowed:true,called:42,same:true,argument:true,revokedError:'TypeError',
  events:['get:present','get:fallback','own:fallback','fallback','get:shadowed','own:shadowed','key:string','get:Symbol(method)','argument','receiver','get:missing','own:missing','TypeError']});
 });
+
+test('InputEvent preserves the supplied DataTransfer during dispatch', async () => {
+  await load('<input>');
+  expect(await evaluate(`(() => {
+    const target = document.querySelector('input'), transfer = new DataTransfer();
+    transfer.setData('text/plain', 'paste');
+    let received;
+    target.onbeforeinput = event => { received = event.dataTransfer; };
+    target.dispatchEvent(new InputEvent('beforeinput', {dataTransfer: transfer}));
+    let rejected = false;
+    try { new InputEvent('input', {dataTransfer: {}}); }
+    catch (error) { rejected = error instanceof TypeError; }
+    return [received === transfer, received?.getData('text/plain'), new InputEvent('input').dataTransfer, rejected];
+  })()`)).toEqual([true, 'paste', null, true]);
+});
