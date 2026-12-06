@@ -21,6 +21,7 @@ try{
  await renderer.evaluate(`globalThis.v=document.querySelector("video");
  globalThis.positions=[];globalThis.capturedFrame=null;const stream=v.captureStream();
  globalThis.receiver=document.createElement('video');document.body.append(receiver);
+ globalThis.progress=[];receiver.addEventListener('timeupdate',()=>progress.push(receiver.currentTime));
  globalThis.starts=0;receiver.addEventListener('playing',()=>starts++);
  receiver.srcObject=stream;receiver.play();globalThis.received=[];
  v.addEventListener('timeupdate',()=>{
@@ -49,6 +50,9 @@ try{
  assert.equal(decoded,12,'ended must wait for all frames of a slow silent decoder');
  assert.ok(await renderer.evaluate('receiver.currentTime > atPause && atPause >= 0'),'receiver clock advances after resume');
  assert.equal(await renderer.evaluate('starts'),2,'playing fires again on resume');
+ const progress=await renderer.evaluate('progress');
+ assert.ok(progress.length>=2 && progress.at(-1)>0,'live receiver publishes progress during frame delivery');
+ assert.equal(new Set(progress.map(t=>Math.floor(t*4))).size,progress.length,'progress is coalesced across frames');
  const pairs=await renderer.evaluate('received');
  const finalReceiver=await renderer.evaluate(`(()=>{const x=document.createElement('canvas').getContext('2d');
   x.drawImage(receiver,0,0);return x.getImageData(0,0,1,1).data[0]})()`);
