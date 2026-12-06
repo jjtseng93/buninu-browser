@@ -33,14 +33,16 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
   } finally { await host.close(); }
 });
 
-for (const context of ['webgl','webgl2']) test(context+' canvas captures presented colors at a positive frame rate', async () => {
+test.each([
+  ['webgl',false], ['webgl',true], ['webgl2',false], ['webgl2',true],
+])('%s captures rate-limited frames (explicit preservation: %s)', async (context,preserve) => {
   const host = new RendererHost();
   await host.start();
   try {
     await host.call('loadDocument',{url:'https://canvas.test/',contentType:'text/html',source:'<canvas width="4" height="4"></canvas><video></video>'});
     const evaluate = expression => host.call('evaluate',expression);
     await evaluate(`const canvas=document.querySelector('canvas'),video=document.querySelector('video');
-      const gl=canvas.getContext('${context}',{preserveDrawingBuffer:true});
+      const gl=canvas.getContext('${context}'${preserve?',{preserveDrawingBuffer:true}':''});
       const stream=canvas.captureStream(2);
       video.srcObject=stream;video.play();
       globalThis.paint=(r,g,b)=>{gl.clearColor(r,g,b,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.flush()};
