@@ -21,6 +21,9 @@ try{
  await renderer.evaluate(`globalThis.v=document.querySelector("video");
  globalThis.positions=[];globalThis.capturedFrame=null;const stream=v.captureStream();
  globalThis.receiver=document.createElement('video');document.body.append(receiver);
+ globalThis.cueEvents=[];globalThis.track=receiver.addTextTrack('metadata');
+ const cue=new VTTCue(.01,10,'receiver');cue.onenter=()=>cueEvents.push('enter');
+ track.addCue(cue);track.oncuechange=()=>cueEvents.push('change');
  globalThis.progress=[];receiver.addEventListener('timeupdate',()=>progress.push(receiver.currentTime));
  globalThis.starts=0;receiver.addEventListener('playing',()=>starts++);
  receiver.srcObject=stream;receiver.play();globalThis.received=[];
@@ -50,6 +53,8 @@ try{
  assert.equal(decoded,12,'ended must wait for all frames of a slow silent decoder');
  assert.ok(await renderer.evaluate('receiver.currentTime > atPause && atPause >= 0'),'receiver clock advances after resume');
  assert.equal(await renderer.evaluate('starts'),2,'playing fires again on resume');
+ assert.deepEqual(await renderer.evaluate('cueEvents'),['enter','change']);
+ assert.equal(await renderer.evaluate('track.activeCues[0].text'),'receiver');
  const progress=await renderer.evaluate('progress');
  assert.ok(progress.length>=2 && progress.at(-1)>0,'live receiver publishes progress during frame delivery');
  assert.equal(new Set(progress.map(t=>Math.floor(t*4))).size,progress.length,'progress is coalesced across frames');
