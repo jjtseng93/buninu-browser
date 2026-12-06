@@ -57,6 +57,10 @@ try{
     globalThis.clone=copy.getVideoTracks()[0].clone();
     globalThis.stopped=clone.clone();stopped.stop();globalThis.endEvents=[];
     for(const t of [clone,stopped,...copy.getTracks()])t.onended=()=>endEvents.push(t.id);`);
+  await evaluate(`globalThis.orphanEvents=[];
+    v.captureStream().onremovetrack=e=>orphanEvents.push(e.track.readyState);
+    v.captureStream().addEventListener('removetrack',e=>orphanEvents.push(e.track.readyState),{once:true});`);
+  await Bun.sleep(0);
   Bun.gc(true);
   assert.equal(await evaluate('copy.active && clone.readyState==="live"'),true);
   assert.deepEqual(fetches,['https://selection.test/first/clip.mp4'],
@@ -73,6 +77,8 @@ try{
   else assert.fail(`unknown action ${action}`);
   assert.equal(await evaluate('v.paused'),true);
   await waitFor(()=>evaluate('emptiedCount===1 && trackEvents.includes("removetrack")'));
+  await waitFor(()=>evaluate('orphanEvents.length===2'));
+  assert.deepEqual(await evaluate('orphanEvents'),['ended','ended']);
   assert.equal(await evaluate('firstTrack.readyState'), 'ended');
   assert.equal(await evaluate('captured.active'), false);
   await waitFor(()=>evaluate('endEvents.length===2'));
