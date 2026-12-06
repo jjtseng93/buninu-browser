@@ -78,6 +78,25 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
   } finally { await host.close(); }
 });
 
+test('capture constraints replace atomically and preserve independent clone requests', async () => {
+  const host = new RendererHost();
+  await host.start();
+  try {
+    await host.call('loadDocument',{url:'https://canvas.test/',contentType:'text/html',source:'<canvas></canvas>'});
+    expect(await host.call('evaluate', `(async()=>{
+      const track=document.querySelector('canvas').captureStream(12).getVideoTracks()[0];
+      await track.applyConstraints({width:{exact:300},frameRate:{ideal:24}});
+      const clone=track.clone();
+      let error;
+      try { await track.applyConstraints({width:{max:100}}); }
+      catch(e) { error=[e instanceof OverconstrainedError,e.constraint]; }
+      const retained=track.getConstraints().width.exact;
+      await track.applyConstraints();
+      return [error,retained,Object.keys(track.getConstraints()),clone.getConstraints().width.exact,track.getSettings().frameRate];
+    })()`)).toEqual([[true,'width'],300,[],300,12]);
+  } finally { await host.close(); }
+});
+
 test('canvas capture reports nominal frame rates for automatic, manual and timed sources', async () => {
   const host = new RendererHost();
   await host.start();
