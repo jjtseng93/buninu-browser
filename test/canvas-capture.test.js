@@ -32,3 +32,32 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
         before.width===300 && after.width===166 && after.height===72 && after.frameRate===0})()`)).toBe(true);
   } finally { await host.close(); }
 });
+
+for (const context of ['webgl','webgl2']) test(context+' canvas captures presented colors at a positive frame rate', async () => {
+  const host = new RendererHost();
+  await host.start();
+  try {
+    await host.call('loadDocument',{url:'https://canvas.test/',contentType:'text/html',source:'<canvas width="4" height="4"></canvas><video></video>'});
+    const evaluate = expression => host.call('evaluate',expression);
+    await evaluate(`const canvas=document.querySelector('canvas'),video=document.querySelector('video');
+      const gl=canvas.getContext('${context}',{preserveDrawingBuffer:true});
+      const stream=canvas.captureStream(2);
+      video.srcObject=stream;video.play();
+      globalThis.paint=(r,g,b)=>{gl.clearColor(r,g,b,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.flush()};
+      const sample=document.createElement('canvas').getContext('2d');
+      globalThis.color=()=>{if(video.readyState<2)return '';sample.drawImage(video,0,0);
+        return sample.getImageData(1,1,1,1).data.slice(0,3).join(',')};
+      paint(1,0,0)`);
+    const waitColor = async expected => {
+      for(let i=0;i<100;i++){if(await evaluate('color()')===expected)return;await Bun.sleep(10);}
+      expect(await evaluate('color()')).toBe(expected);
+    };
+    await waitColor('255,0,0');
+    await evaluate('paint(0,1,0)');
+    await Bun.sleep(30);
+    expect(await evaluate('color()')).toBe('255,0,0');
+    await Bun.sleep(500);
+    await evaluate('paint(0,0,1)');
+    await waitColor('0,0,255');
+  } finally { await host.close(); }
+});
