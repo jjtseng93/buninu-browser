@@ -2025,3 +2025,14 @@ test("media controlsList converts tokens with the string hint before reading mem
     return [found, supported, replaced, list.value, hints];
   })()`)).toEqual([true,true,"nofullscreen","nodownload",["string","string","string","string","string"]]);
 });
+
+test("controlsList.item converts the index before reading the current tokens", async () => {
+  await load('<video controlslist="old"></video>');
+  expect(await evaluate(`(() => {
+    const list = document.querySelector("video").controlsList;
+    const token = list.item({valueOf() { list.value = "new"; return 0; }});
+    let rejected = false;
+    try { list.item(0n); } catch (error) { rejected = error instanceof TypeError; }
+    return [token, list.item(2 ** 32), rejected];
+  })()`)).toEqual(["new", "new", true]);
+});
