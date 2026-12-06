@@ -22,7 +22,13 @@ try {
   await renderer.whenLoaded();
   await renderer.evaluate('globalThis.el=document.querySelector("audio");el.muted=true');
   if (mode==='file') await renderer.evaluate('el.src="audio.mp4"');
-  else {
+  else if (mode==='blobObject') {
+    await renderer.evaluate(`globalThis.mediaBlob=new Blob([new Uint8Array([1])],{type:'audio/mp4'});
+      mediaBlob.arrayBuffer=()=>{throw Error('unexpected script callback')};
+      el.srcObject=mediaBlob;
+      try { el.srcObject=Object.create(MediaStream.prototype); } catch (e) { globalThis.badType=e.name; }`);
+    assert.equal(await renderer.evaluate('el.srcObject===mediaBlob && badType==="TypeError"'),true);
+  } else {
     await renderer.evaluate(`globalThis.ms=new MediaSource();
       ${mode==='srcObject'?'el.srcObject=ms':'el.src=URL.createObjectURL(ms)'};
       const buffer=ms.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"');
