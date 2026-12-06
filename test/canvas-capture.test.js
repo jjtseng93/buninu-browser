@@ -33,6 +33,16 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
       return [typeof id === 'string' && id.length > 0, id !== track.getSettings().deviceId,
         clone.getSettings().deviceId === id, Object.keys(other.getSettings()).join(',')];
     })()`)).toEqual([true,true,true,'deviceId']);
+    expect(await evaluate(`(() => {
+      const clone = track.clone(), caps = clone.getCapabilities();
+      caps.width.min = 0;
+      caps.resizeMode.push("crop-and-scale");
+      clone.stop();
+      const fresh = clone.getCapabilities();
+      return [Object.getPrototypeOf(fresh.width) === Object.prototype,
+        fresh.width.min, fresh.width.max, fresh.height.min, fresh.frameRate.max,
+        fresh.resizeMode.join(","), fresh.deviceId === track.getSettings().deviceId];
+    })()`)).toEqual([true,300,300,150,0,'none',true]);
     expect(await evaluate('video.readyState')).toBe(0);
     expect(await evaluate('started')).toBe(false);
     expect(await evaluate(`(async()=>{
