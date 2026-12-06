@@ -3476,3 +3476,14 @@ test('PerformanceObserver prototype methods operate on the supplied observer', a
     return [entries, observer.takeRecords().length, Object.hasOwn(observer, 'observe'), rejected];
   })()`)).toEqual([['first'], 0, false, true]);
 });
+
+test('RegExp.escape quotes literal page strings without coercing non-strings', async () => {
+  await load('<body>');
+  expect(await evaluate(`(() => {
+    let converted = false, rejected = false;
+    try { RegExp.escape({toString(){converted = true; return 'x'}}); }
+    catch (error) { rejected = error instanceof TypeError; }
+    const input = 'a-b/c';
+    return [RegExp.escape(input), new RegExp(RegExp.escape(input),'u').test(input), converted, rejected];
+  })()`)).toEqual(['\\x61\\x2db\\/c',true,false,true]);
+});
