@@ -25,10 +25,17 @@ test('streams retain track identity across membership changes and clone tracks i
     expect(stream.getVideoTracks()).toEqual([]);
     expect(stream.getTrackById(track.id)).toBe(track);
     expect(stream.active).toBe(true);
+    expect(track.contentHint).toBe('');
+    track.contentHint = 'music';
+    track.contentHint = 'motion';
+    expect(track.contentHint).toBe('music');
     const copy = new bindings.MediaStream(stream);
     const clone = stream.clone();
     const clonedTrack = clone.getTracks()[0];
     expect(clonedTrack.id).not.toBe(track.id);
+    expect(clonedTrack.contentHint).toBe('music');
+    clonedTrack.contentHint = '';
+    expect(track.contentHint).toBe('music');
     track.enabled = false;
     expect(clonedTrack.enabled).toBe(true);
     copy.removeTrack(track);
