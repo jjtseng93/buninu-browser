@@ -52,6 +52,7 @@ try{
   await evaluate('v.pause();void v.play();');
   assert.equal(fetches.length,1,'ordinary play must not reselect because base changed');
 
+  await evaluate("globalThis.emptiedCount=0;v.onemptied=()=>emptiedCount++");
   finishProbe=null;
   await evaluate('v.pause()');
   if(action==='src')await evaluate(`v.src='clip.mp4';`);
@@ -59,6 +60,7 @@ try{
   else if(action==='load')await evaluate('v.load()');
   else assert.fail(`unknown action ${action}`);
   assert.equal(await evaluate('v.paused'),true);
+  await waitFor(()=>evaluate('emptiedCount===1'));
   if(action!=='load')await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
   assert.equal(await evaluate('v.currentSrc'),'https://selection.test/second/clip.mp4');
