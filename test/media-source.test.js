@@ -154,3 +154,14 @@ test("a media segment appended again is not concatenated twice, while gaps are s
   expect(updates).toBe(5);
   expect(buffer.buffered.end(0)).toBe(10);
 });
+
+test("media source URL resolution respects the owner origin and genuine source identity", () => {
+  const {media} = scope();
+  const source = new media.MediaSource();
+  const url = media.create(source);
+  expect(media.mediaSourceAt(url)).toBe(source);
+  expect(media.mediaSourceAt(media.create(source, Symbol("opaque creator")))).toBeNull();
+  expect(media.isMediaSource(Object.create(source))).toBe(false);
+  media.revoke(url);
+  expect(media.mediaSourceAt(url)).toBeNull();
+});

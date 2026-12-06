@@ -15,7 +15,7 @@ const renderer=await createPageRenderer({
       if(bytes[8]===8||bytes[8]===10)await new Promise(resolve=>{finishProbe=resolve;});
       return {duration:bytes[8]*100,video:{width:probedWidth,height:12}};
     },
-    async decode() {return {width:20,height:12,fps:10,close(){},seek(){},nextFrame:()=>new Uint8Array(20*12*4)};},
+    async decode() {return {width:20,height:12,fps:10,close(){},seek(){},nextFrame:()=>new Uint8Array(20*12*4).fill(255)};},
   },
   reportError:error=>errors.push(String(error)),
 });
@@ -146,6 +146,21 @@ try {
   await waitFor(()=>evaluate('video.videoWidth===20 && !video.paused'));
   assert.equal(await evaluate('sizes.join(",")'),'20,40,20');
   await evaluate('video.pause()');
+
+  for (const kind of ['srcObject','blob']) {
+    await evaluate(`globalThis.capturedSource=makeSource();video.srcObject=null;
+      ${kind==='srcObject'?'video.srcObject=capturedSource':'video.src=URL.createObjectURL(capturedSource)'};
+      append(capturedSource,1);void video.play();`);
+    await waitFor(()=>evaluate('video.readyState>=2 && !video.paused'));
+    await evaluate('globalThis.track=video.captureStream().getVideoTracks()[0]');
+    await waitFor(()=>evaluate('track && !track.muted'));
+    assert.equal(await evaluate(`(async()=>{
+      const image=await new ImageCapture(track).grabFrame();
+      try { const ctx=document.createElement("canvas").getContext("2d");ctx.drawImage(image,0,0);
+        return ctx.getImageData(0,0,1,1).data[0]; } finally {image.close();}
+    })()`),255,kind);
+    await evaluate('video.pause()');
+  }
 
   // Old document callbacks must not create a new hidden media state in the
   // replacement document. Keep only the original source/append closures.
