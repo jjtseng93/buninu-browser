@@ -3451,3 +3451,13 @@ test('PointerEvent converts pen orientation when only one coordinate system is s
   })`)).toEqual([[0,0,Math.PI/2,0], [45,0,Math.PI/4,0], [0,-90,0,3*Math.PI/2],
     [-90,0,0,Math.PI], [-2,0,0,0]]);
 });
+
+test('media readiness constants are inherited by video and error codes belong to MediaError', async () => {
+  await load('<video></video>');
+  expect(await evaluate(`(() => {
+    const video = document.querySelector('video');
+    return [HTMLMediaElement, HTMLVideoElement, video, MediaError, MediaError.prototype].map(target =>
+      [target.HAVE_ENOUGH_DATA ?? null, target.NETWORK_NO_SOURCE ?? null,
+       target.MEDIA_ERR_ABORTED ?? null, target.MEDIA_ERR_SRC_NOT_SUPPORTED ?? null]);
+  })()`)).toEqual([[4,3,null,null], [4,3,null,null], [4,3,null,null], [null,null,1,4], [null,null,1,4]]);
+});
