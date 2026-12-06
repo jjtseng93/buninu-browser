@@ -98,3 +98,20 @@ test("Cookie Store reads share the document jar and restrict reads to the docume
     expect(await evaluate("'cookieStore' in window")).toBe(false);
   } finally { await renderer.close(); }
 });
+
+test("Cookie Store writes and scoped deletions wait for the network jar", async () => {
+  const {renderer, network, evaluate} = await fixture(() => new Response("ok", {headers:{
+    "set-cookie":"private=secret; Path=/; HttpOnly; Secure"
+  }}));
+  try {
+    expect(await evaluate(`(async()=>{
+      await fetch('/seed');
+      const results=await Promise.allSettled([cookieStore.set('key','root'),cookieStore.set('private','replacement')]);
+      await cookieStore.set({name:'key',value:'app',path:'/main'});
+      const all=await cookieStore.getAll('key');
+      await cookieStore.delete({name:'key',path:'/main'});
+      return [results.map(x=>x.status),all.map(c=>[c.value,c.path]),document.cookie];
+    })()`)).toEqual([["fulfilled","rejected"],[["app","/main/"],["root","/"]],"key=root"]);
+    expect(network.documentCookie(origin + "/main/page.html")).toBe("key=root");
+  } finally { await renderer.close(); }
+});
