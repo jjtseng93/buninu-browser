@@ -1171,7 +1171,7 @@ test("SVG href wrappers stay live across plain and XLink attribute changes", asy
   await load("<svg></svg>");
   expect(await evaluate(`(() => {
     const ns = "http://www.w3.org/1999/xlink";
-    return ["use","image","script","pattern","mpath","textPath","linearGradient","radialGradient","feImage"].every(tag => {
+    return ["use","image","script","pattern","mpath","textPath","linearGradient","radialGradient","feImage","filter"].every(tag => {
       const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
       const href = node.href;
       if (!(href instanceof SVGAnimatedString) || href.baseVal !== "") return false;
