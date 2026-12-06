@@ -34,3 +34,19 @@ test('registered non-inherited variables and pseudo styles remain per element',(
  for(const el of f.document.querySelectorAll('*')){expect(e.get(el)).toEqual(full.get(el));expect(e.customPropertiesOf(el)).toEqual(full.customPropertiesOf(el));expect(e.getPseudo(el,'before')).toEqual(full.getPseudo(el,'before'));}
  }finally{f.window.happyDOM.abort();}
 });
+
+test('a box-sizing reset shares generic styles without sharing variable-dependent sizing', () => {
+  const page = parseHTMLDocument('<main><div></div><div></div><div></div><div></div></main>');
+  try {
+    const nodes = Array.from(page.document.querySelectorAll('div'));
+    const sheets = ['*{box-sizing:border-box} div:last-child{box-sizing:var(--sizing)}'];
+    nodes[2].style.boxSizing = 'content-box';
+    nodes[3].style.setProperty('--sizing', 'content-box');
+    const engine = new StyleEngine().compute(page.document, sheets);
+    expect(engine.get(nodes[0])).toBe(engine.get(nodes[1]));
+    expect(nodes.map(node => engine.get(node).boxSizing)).toEqual(['border-box','border-box','content-box','content-box']);
+    nodes[3].style.setProperty('--sizing', 'border-box');
+    engine.compute(page.document, sheets, {}, new Set([nodes[3]]), new Set());
+    expect(engine.get(nodes[3]).boxSizing).toBe('border-box');
+  } finally { page.window.happyDOM.abort(); }
+});
