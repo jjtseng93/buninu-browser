@@ -132,3 +132,22 @@ test("CookieChangeEvent snapshots cookie dictionaries into frozen page arrays", 
     expect(await evaluate("'CookieChangeEvent' in window")).toBe(false);
   } finally { await renderer.close(); }
 });
+
+test("Cookie Store reports confirmed changes and omits values from deletions", async () => {
+  const {renderer, evaluate} = await fixture(()=>new Response("ok", {headers:[
+    ["set-cookie","private=hidden; HttpOnly; Path=/"], ["set-cookie","outside=1; Path=/other"]
+  ]}));
+  try {
+    expect(await evaluate(`(async()=>{
+      const events=[];
+      cookieStore.onchange=e=>events.push([e.isTrusted,e.changed.map(c=>c.value),e.deleted.map(c=>[c.name,"value" in c,"expires" in c])]);
+      await fetch('/seed');
+      await cookieStore.set('visible','one');
+      await cookieStore.set('visible','two');
+      await cookieStore.delete('visible');
+      await new Promise(r=>setTimeout(r,30));
+      cookieStore.onchange=null;
+      return events;
+    })()`)).toEqual([[true,['one'],[]],[true,['two'],[]],[true,[],[['visible',false,false]]]]);
+  } finally { await renderer.close(); }
+});
