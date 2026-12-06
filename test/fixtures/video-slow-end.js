@@ -20,6 +20,9 @@ try{
  await renderer.loadDocument({url:'https://slow-video.test/',contentType:'text/html',source:'<video id="v" src="slow.mp4" controls></video>'});
  await renderer.evaluate(`globalThis.v=document.querySelector("video");
  globalThis.positions=[];globalThis.capturedFrame=null;const stream=v.captureStream();
+ globalThis.captureEndEvents=[];
+ stream.onremovetrack=event=>captureEndEvents.push([event.track.kind,event.track.readyState,
+   stream.active,stream.getTracks().length,v.ended,event.isTrusted]);
  globalThis.receiver=document.createElement('video');document.body.append(receiver);
  globalThis.cueEvents=[];globalThis.track=receiver.addTextTrack('metadata');
  const cue=new VTTCue(.01,10,'receiver');cue.onenter=()=>cueEvents.push('enter');
@@ -53,6 +56,8 @@ try{
  });v.play()`);
  for(let i=0;i<100&&!await renderer.evaluate('v.ended');i++)await Bun.sleep(10);
  assert.equal(await renderer.evaluate('v.ended'),true);
+ for(let i=0;i<100&&!await renderer.evaluate('captureEndEvents.length');i++)await Bun.sleep(10);
+ assert.deepEqual(await renderer.evaluate('captureEndEvents'),[['video','ended',false,0,true,true]]);
  assert.equal(decoded,12,'ended must wait for all frames of a slow silent decoder');
  assert.ok(await renderer.evaluate('receiver.currentTime > atPause && atPause >= 0'),'receiver clock advances after resume');
  assert.equal(await renderer.evaluate('starts'),2,'playing fires again on resume');
