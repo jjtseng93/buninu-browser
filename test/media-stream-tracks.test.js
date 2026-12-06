@@ -1,4 +1,5 @@
 import {expect, test} from 'bun:test';
+import {supplementalEventInterfaces} from '../lib/renderer/legacy-event-interfaces.js';
 import Window from '../vendor/happy-dom/packages/happy-dom/src/window/Window.ts';
 import * as slots from '../vendor/happy-dom/packages/happy-dom/src/PropertySymbol.ts';
 import {createMediaStreamInterface} from '../lib/renderer/media-stream.js';
@@ -12,6 +13,14 @@ test('streams retain track identity across membership changes and clone tracks i
     native[slots.kind] = 'audio';
     const track = bindings.wrapTrack(native);
     const stream = new bindings.MediaStream([track, track]);
+    const {constructors} = supplementalEventInterfaces({realm:{eventPrototypes:new Map()},
+      Event, UIEvent:class extends Event {}, unwrap:event=>event});
+    for (const type of ['addtrack','removetrack']) {
+      let observed;
+      stream.addEventListener(type, event => { observed = event.track; }, {once:true});
+      stream.dispatchEvent(new constructors.MediaStreamTrackEvent(type, {track}));
+      expect(observed).toBe(stream.getTrackById(track.id));
+    }
     expect(stream.getAudioTracks()).toEqual([track]);
     expect(stream.getVideoTracks()).toEqual([]);
     expect(stream.getTrackById(track.id)).toBe(track);

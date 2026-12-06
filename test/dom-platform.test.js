@@ -1877,3 +1877,15 @@ test("empty MediaStreams have independent IDs, track snapshots and event targets
     return r;
   })()`)).toEqual([true,false,3,true,0,0,0,null,false,true,true,true,true]);
 });
+
+test("media stream track events require a genuine track", async () => {
+  await load("");
+  expect(await evaluate(`(() => {
+    const result=[MediaStreamTrackEvent.length,MediaStreamTrackEvent.prototype instanceof Event];
+    for (const options of [undefined, {}, {track:null}, {track:Object.create(MediaStreamTrack.prototype)}]) {
+      try { new MediaStreamTrackEvent("addtrack",options); result.push(false); }
+      catch(error) { result.push(error instanceof TypeError); }
+    }
+    return result;
+  })()`)).toEqual([2,true,true,true,true,true]);
+});
