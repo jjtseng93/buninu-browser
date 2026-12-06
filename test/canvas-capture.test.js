@@ -25,7 +25,12 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
       const first=waiting.play().catch(e=>e.name),second=waiting.play().catch(e=>e.name);
       waiting.pause();return (await Promise.all([first,second])).join(',');
     })()`)).toBe('AbortError,AbortError');
+    await evaluate(`globalThis.pausedVideo=document.createElement('video');
+      pausedVideo.srcObject=stream;
+      pausedVideo.addEventListener('play',()=>pausedVideo.pause(),{once:true});
+      pausedVideo.play().catch(()=>{});void 0`);
     await evaluate("draw('red')");
+    expect(await evaluate('pausedVideo.getVideoPlaybackQuality().totalVideoFrames')).toBe(0);
     expect(await evaluate('pixel()')).toBe('255,0,0');
     expect(await evaluate('started')).toBe(true);
     await evaluate("draw('lime')");
