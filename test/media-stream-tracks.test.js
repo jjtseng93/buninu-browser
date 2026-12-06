@@ -1,0 +1,34 @@
+import {expect, test} from 'bun:test';
+import Window from '../vendor/happy-dom/packages/happy-dom/src/window/Window.ts';
+import * as slots from '../vendor/happy-dom/packages/happy-dom/src/PropertySymbol.ts';
+import {createMediaStreamInterface} from '../lib/renderer/media-stream.js';
+
+test('streams retain track identity across membership changes and clone tracks independently', () => {
+  const window = new Window();
+  try {
+    const bindings = createMediaStreamInterface({window, realm:{inputValueIntrinsics:{TypeError, ArrayPrototype:Array.prototype}},
+      eventTargets:{EventTarget, defineHandler(){}}});
+    const native = new window.MediaStreamTrack(slots.illegalConstructor);
+    native[slots.kind] = 'audio';
+    const track = bindings.wrapTrack(native);
+    const stream = new bindings.MediaStream([track, track]);
+    expect(stream.getAudioTracks()).toEqual([track]);
+    expect(stream.getVideoTracks()).toEqual([]);
+    expect(stream.getTrackById(track.id)).toBe(track);
+    expect(stream.active).toBe(true);
+    const copy = new bindings.MediaStream(stream);
+    const clone = stream.clone();
+    const clonedTrack = clone.getTracks()[0];
+    expect(clonedTrack.id).not.toBe(track.id);
+    track.enabled = false;
+    expect(clonedTrack.enabled).toBe(true);
+    copy.removeTrack(track);
+    expect(copy.active).toBe(false);
+    copy.addTrack(track);
+    expect(copy.getTracks()[0]).toBe(track);
+    track.stop();
+    expect(copy.active).toBe(false);
+    expect(stream.active).toBe(false);
+    expect(clone.active).toBe(true);
+  } finally { window.close(); }
+});
