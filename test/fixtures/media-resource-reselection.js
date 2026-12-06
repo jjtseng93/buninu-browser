@@ -53,7 +53,12 @@ try{
   await waitFor(()=>evaluate('v.duration===10'));
   await waitFor(()=>evaluate('globalThis.firstTrack!==undefined'));
   assert.equal(await evaluate('captured.getVideoTracks()[0]===firstTrack && captured.active'),true);
-  assert.equal(await evaluate('v.captureStream().getVideoTracks().length'),1);
+  await evaluate(`globalThis.copy=v.captureStream().clone();
+    globalThis.clone=copy.getVideoTracks()[0].clone();
+    globalThis.stopped=clone.clone();stopped.stop();globalThis.endEvents=[];
+    for(const t of [clone,stopped,...copy.getTracks()])t.onended=()=>endEvents.push(t.id);`);
+  Bun.gc(true);
+  assert.equal(await evaluate('copy.active && clone.readyState==="live"'),true);
   assert.deepEqual(fetches,['https://selection.test/first/clip.mp4'],
     'base alone must preserve the resource chosen before the pending probe');
   await evaluate('v.pause();void v.play();');
@@ -70,6 +75,8 @@ try{
   await waitFor(()=>evaluate('emptiedCount===1 && trackEvents.includes("removetrack")'));
   assert.equal(await evaluate('firstTrack.readyState'), 'ended');
   assert.equal(await evaluate('captured.active'), false);
+  await waitFor(()=>evaluate('endEvents.length===2'));
+  assert.equal(await evaluate('!copy.active && clone.readyState==="ended" && !endEvents.includes(stopped.id)'),true);
   if(action!=='load')await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
   assert.equal(await evaluate('v.currentSrc'),'https://selection.test/second/clip.mp4');
