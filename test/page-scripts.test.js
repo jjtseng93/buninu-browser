@@ -3421,3 +3421,23 @@ test('InputEvent preserves the supplied DataTransfer during dispatch', async () 
     return [received === transfer, received?.getData('text/plain'), new InputEvent('input').dataTransfer, rejected];
   })()`)).toEqual([true, 'paste', null, true]);
 });
+
+test('PointerEvent snapshots event sequences and restricts coalesced access to secure contexts', async () => {
+  await load('<body>');
+  expect(await evaluate(`(() => {
+    const sample = new PointerEvent('pointermove');
+    const samples = new Set([sample]);
+    const event = new PointerEvent('pointermove', {coalescedEvents:samples, predictedEvents:samples});
+    samples.clear();
+    return ['getCoalescedEvents','getPredictedEvents'].every(key => {
+      const list = event[key]();
+      list.pop();
+      let rejected = false;
+      try { new PointerEvent('pointermove', {[key === 'getPredictedEvents' ? 'predictedEvents' : 'coalescedEvents']:[new Event('wrong')]}); }
+      catch (error) { rejected = error instanceof TypeError; }
+      return list instanceof Array && event[key]()[0] === sample && sample[key]().length === 0 && rejected;
+    });
+  })()`)).toBe(true);
+  await load('<body>', 'http://insecure.test/');
+  expect(await evaluate("['getCoalescedEvents' in PointerEvent.prototype, typeof PointerEvent.prototype.getPredictedEvents]")).toEqual([false, 'function']);
+});
