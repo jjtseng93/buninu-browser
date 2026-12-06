@@ -3461,3 +3461,18 @@ test('media readiness constants are inherited by video and error codes belong to
        target.MEDIA_ERR_ABORTED ?? null, target.MEDIA_ERR_SRC_NOT_SUPPORTED ?? null]);
   })()`)).toEqual([[4,3,null,null], [4,3,null,null], [4,3,null,null], [null,null,1,4], [null,null,1,4]]);
 });
+
+test('PerformanceObserver prototype methods operate on the supplied observer', async () => {
+  await load('<body>');
+  expect(await evaluate(`(() => {
+    const observer = new PerformanceObserver(() => {}), proto = PerformanceObserver.prototype;
+    proto.observe.call(observer, {type:'mark'});
+    performance.mark('first');
+    const entries = proto.takeRecords.call(observer).map(record => record.name);
+    proto.disconnect.call(observer);
+    performance.mark('second');
+    let rejected = false;
+    try { proto.takeRecords.call({}); } catch (error) { rejected = error instanceof TypeError; }
+    return [entries, observer.takeRecords().length, Object.hasOwn(observer, 'observe'), rejected];
+  })()`)).toEqual([['first'], 0, false, true]);
+});
