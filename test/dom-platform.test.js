@@ -1534,6 +1534,24 @@ test("SVG point lists repaint after point edits and detach removed coordinates",
   expect(await renderer.call("screenshot")).toBe(before);
 });
 
+test("reflected element attributes validate their receiver before converting the value", async () => {
+  await load('<video></video><h6></h6>');
+  expect(await evaluate(`(() => {
+    const audio=document.createElement("audio"), video=document.querySelector("video");
+    const width=Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype,"width");
+    width.set.call(video,321);
+    let conversions=0;
+    const errors=[];
+    for(const fn of [width.get,width.set]){
+      try {fn.call(audio,{valueOf(){conversions++;return 123}});errors.push(false)}
+      catch(e){errors.push(e instanceof TypeError)}
+    }
+    const heading=document.querySelector("h6");
+    heading.align="center";
+    return [width.get.call(video),audio.getAttribute("width"),conversions,errors,heading.align];
+  })()`)).toEqual([321,null,0,[true,true],"center"]);
+});
+
 test("preservesPitch uses per-media state and validates borrowed accessors", async () => {
   await load('<video></video><audio></audio>');
   expect(await evaluate(`(() => {
