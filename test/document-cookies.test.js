@@ -115,3 +115,17 @@ test("an HttpOnly overwrite is rejected by the controller without exposing its v
   expect(mirror.get(url)).toBe("public=visible");
   expect(jar.header(url)).toBe("private=hidden; public=visible");
 });
+
+test("document cookie records preserve path order, metadata and script visibility", () => {
+  const {jar, advance} = fixture();
+  jar.store(url, ["key=root; Path=/", "key=local; Path=/app; Secure; Max-Age=1",
+    "other=hidden; Path=/other", "private=hidden; HttpOnly; Path=/"]);
+  const entries = jar.documentRecords(url);
+  expect(entries.map(c => [c.value,c.path,c.secure])).toEqual([
+    ["local","/app",true], ["root","/",false]
+  ]);
+  entries[0].value = "changed";
+  expect(jar.documentCookie(url)).toBe("key=local; key=root");
+  advance(1001);
+  expect(jar.documentRecords(url).map(c => c.name)).toEqual(["key"]);
+});
