@@ -1534,6 +1534,23 @@ test("SVG point lists repaint after point edits and detach removed coordinates",
   expect(await renderer.call("screenshot")).toBe(before);
 });
 
+test("preservesPitch uses per-media state and validates borrowed accessors", async () => {
+  await load('<video></video><audio></audio>');
+  expect(await evaluate(`(() => {
+    const video=document.querySelector("video"), audio=document.querySelector("audio");
+    const {get,set}=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"preservesPitch");
+    const results=[video.preservesPitch];
+    video.preservesPitch=0;
+    results.push(video.preservesPitch,audio.preservesPitch);
+    video.preservesPitch={valueOf(){throw 1}};
+    results.push(video.preservesPitch,video.hasAttribute("preservespitch"));
+    for(const fn of [get,set]) {
+      try {fn.call(document.body,true);results.push(false)} catch(e){results.push(e instanceof TypeError)}
+    }
+    return results;
+  })()`)).toEqual([true,false,true,true,false,true,true]);
+});
+
 test("media rate setters preserve values on failed conversion and queue one event per change", async () => {
   await load('<video></video>');
   expect(await evaluate(`(() => {
