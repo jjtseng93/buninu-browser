@@ -604,6 +604,11 @@ test("Selection methods operate on the document selection through its public pro
   expect(await evaluate(`(() => {
     const selection = document.getSelection(), proto = Selection.prototype;
     if (!(selection instanceof Selection) || selection !== window.getSelection()) return false;
+    const text = document.querySelector("p").firstChild;
+    if (selection.baseNode !== null || selection.extentNode !== null) return false;
+    selection.setBaseAndExtent(text, 6, text, 2);
+    if (selection.baseNode !== text || selection.extentNode !== text ||
+        selection.baseOffset !== 6 || selection.extentOffset !== 2) return false;
     proto.selectAllChildren.call(selection, document.querySelector("p"));
     if (proto.toString.call(selection) !== "selected" || selection.rangeCount !== 1) return false;
     try { proto.removeAllRanges.call(Object.create(proto)); }
