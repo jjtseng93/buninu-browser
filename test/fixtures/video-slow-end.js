@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert';
 import {createPageRenderer} from '../../lib/renderer/page-renderer.js';
 let decoded=0;const errors=[];
 const renderer=await createPageRenderer({
- fetchResource:async()=>({ok:true,contentType:'video/mp4',body:new Uint8Array([1])}),
+ fetchResource:async url=>({url:url.endsWith('/redirect.mp4')?'https://other.test/movie.mp4':url,ok:true,contentType:'video/mp4',body:new Uint8Array([1])}),
  reportError:e=>errors.push(String(e)),
  videoDecoder:{
   probe:async()=>({duration:.12,video:{width:2,height:2,fpsNum:100,fpsDen:1}}),
@@ -34,6 +34,14 @@ try{
  assert.ok(positions.length>0,'playback must report progress');
  for(const [time,red] of positions)assert.ok(time<=(red/20-1)/100+1e-6,
   `progress ${time} must not lead displayed frame ${red}`);
+ await renderer.evaluate(`v=v.cloneNode();document.body.append(v);v.src='redirect.mp4';v.play()`);
+ for(let i=0;i<100&&!await renderer.evaluate('v.ended');i++)await Bun.sleep(10);
+ assert.equal(await renderer.evaluate('v.ended'),true);
+ const readback=await renderer.evaluate(`(()=>{
+   const x=document.createElement('canvas').getContext('2d');x.drawImage(v,0,0);
+   try{x.getImageData(0,0,1,1);return 'readable'}catch(e){return e.name}
+ })()`);
+ assert.equal(readback,'SecurityError','cross-origin response must taint a canvas even with a same-origin src');
  assert.deepEqual(errors,[]);
  process.stdout.write('slow video end integration passed\n');
 }finally{renderer.dispose()}

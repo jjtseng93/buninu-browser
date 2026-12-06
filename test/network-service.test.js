@@ -702,3 +702,18 @@ test("a cross-origin navigation follows redirect headers without waiting for its
   expect(result).toMatchObject({ url: "https://target.test/start", redirected: true, status: 200 });
   expect(new TextDecoder().decode(result.body)).toBe("ready");
 });
+
+test("streamed media retains cross-origin redirect history after returning to its original origin", async () => {
+  const origin = "https://movie.test";
+  const network = new NetworkService({fetch: async url => {
+    const {pathname} = new URL(url);
+    if (pathname === "/start") return Response.redirect("https://cdn.test/back");
+    if (pathname === "/back") return Response.redirect(origin + "/clip");
+    return new Response("clip");
+  }});
+  for (const [path, crossed] of [["/clip", false], ["/start", true]]) {
+    let head;
+    await network.streamSubresource(origin + path, origin, "video", e => { if (e.type === "head") head = e; });
+    expect([head.url, head.crossedOrigin]).toEqual([origin + "/clip", crossed]);
+  }
+});
