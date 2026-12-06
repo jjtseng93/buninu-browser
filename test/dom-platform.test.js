@@ -2036,3 +2036,18 @@ test("controlsList.item converts the index before reading the current tokens", a
     return [token, list.item(2 ** 32), rejected];
   })()`)).toEqual(["new", "new", true]);
 });
+
+test("stylesheet and rule lists expose branded prototypes and live indexed getters", async () => {
+  await load("<style>p { color:red }</style>");
+  expect(await evaluate(`(() => {
+    const sheets=document.styleSheets, rules=sheets[0].cssRules;
+    const checks=[ [sheets,StyleSheetList], [rules,CSSRuleList] ].map(([list,C]) => {
+      let wrong=false;
+      try { C.prototype.item.call({},0); } catch(error) { wrong=error instanceof TypeError; }
+      return list instanceof C && list.item===C.prototype.item && list.item(0)===list[0]
+        && list.item(100)===null && Object.keys(list).includes("0") && wrong;
+    });
+    sheets[0].insertRule("a { color:blue }", 1);
+    return [...checks,rules.length,rules[1]===rules.item(1)];
+  })()`)).toEqual([true,true,2,true]);
+});
