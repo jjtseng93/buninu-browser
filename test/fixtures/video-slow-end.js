@@ -35,7 +35,10 @@ try{
   positions.push([v.currentTime,red]);
   if(receiver.readyState>=2){x.clearRect(0,0,2,2);x.drawImage(receiver,0,0,2,2);
    received.push([red,x.getImageData(0,0,1,1).data[0]]);
-   if(received.length===1){globalThis.atPause=receiver.currentTime;receiver.pause();receiver.play();}
+   if(received.length===1){globalThis.atPause=receiver.currentTime;
+    globalThis.beforeResume=receiver.getVideoPlaybackQuality().totalVideoFrames;
+    receiver.pause();receiver.play();
+    globalThis.afterResume=receiver.getVideoPlaybackQuality().totalVideoFrames;}
   }
   const track=stream.getVideoTracks()[0];
   if(red && track && !track.muted && capturedFrame===null){
@@ -58,6 +61,10 @@ try{
  const progress=await renderer.evaluate('progress');
  assert.ok(progress.length>=2 && progress.at(-1)>0,'live receiver publishes progress during frame delivery');
  assert.equal(new Set(progress.map(t=>Math.floor(t*4))).size,progress.length,'progress is coalesced across frames');
+ assert.ok(await renderer.evaluate('beforeResume > 0 && afterResume === beforeResume'),
+  'resuming on the same captured image must preserve the receiver frame count');
+ assert.ok(await renderer.evaluate('receiver.getVideoPlaybackQuality().totalVideoFrames > afterResume'),
+  'later captured frames must advance receiver quality counters');
  const pairs=await renderer.evaluate('received');
  const finalReceiver=await renderer.evaluate(`(()=>{const x=document.createElement('canvas').getContext('2d');
   x.drawImage(receiver,0,0);return x.getImageData(0,0,1,1).data[0]})()`);
