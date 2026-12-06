@@ -2010,3 +2010,18 @@ test("subtitle track and cue lists expose live enumerable read-only indices", as
     return [flags, Object.hasOwn(cues,"0"), Object.keys(cues)];
   })()`)).toEqual([[[["0"],true,false,true],[["0"],true,false,true]],false,[]]);
 });
+
+test("media controlsList converts tokens with the string hint before reading membership", async () => {
+  await load("<video></video>");
+  expect(await evaluate(`(() => {
+    const media = document.querySelector("video"), list = media.controlsList, hints = [];
+    const token = { [Symbol.toPrimitive](hint) { hints.push(hint); list.value = "nodownload"; return "nodownload"; } };
+    const found = list.contains(token);
+    list.add(token);
+    const supported = list.supports(token);
+    list.replace(token, { toString() { return "nofullscreen"; }, valueOf() { return "wrong"; } });
+    const replaced = list.value;
+    media.controlsList = token;
+    return [found, supported, replaced, list.value, hints];
+  })()`)).toEqual([true,true,"nofullscreen","nodownload",["string","string","string","string","string"]]);
+});
