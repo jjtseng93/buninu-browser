@@ -43,6 +43,9 @@ test.each([
     const evaluate = expression => host.call('evaluate',expression);
     await evaluate(`const canvas=document.querySelector('canvas'),video=document.querySelector('video');
       const gl=canvas.getContext('${context}'${preserve?',{preserveDrawingBuffer:true}':''});
+      globalThis.preserved=gl.getContextAttributes().preserveDrawingBuffer;
+      globalThis.readBuffer=()=>{const p=new Uint8Array(4);
+        gl.readPixels(1,1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return p.join(',')};
       const stream=canvas.captureStream(2);
       video.srcObject=stream;video.play();
       globalThis.paint=(r,g,b)=>{gl.clearColor(r,g,b,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.flush()};
@@ -61,5 +64,9 @@ test.each([
     await Bun.sleep(500);
     await evaluate('paint(0,0,1)');
     await waitColor('0,0,255');
+    expect(await evaluate('preserved')).toBe(preserve);
+    await host.call('screenshot');
+    expect(await evaluate('readBuffer()')).toBe(preserve?'0,0,255,255':'0,0,0,0');
+    expect(await evaluate('color()')).toBe('0,0,255');
   } finally { await host.close(); }
 });
