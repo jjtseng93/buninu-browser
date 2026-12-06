@@ -41,12 +41,19 @@ try{
     const s=document.createElement('source');s.type='video/mp4';s.src='clip.mp4';v.append(s);
   `);
   else await evaluate("v.src='clip.mp4'");
+  await evaluate(`globalThis.captured=v.captureStream();globalThis.trackEvents=[];
+    captured.onaddtrack=e=>{trackEvents.push(e.type);globalThis.firstTrack??=e.track};
+    captured.onremovetrack=e=>trackEvents.push(e.type);`);
+  assert.equal(await evaluate('captured.active'),false);
   await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
   await evaluate(`document.querySelector('base').href='https://selection.test/second/';`);
   assert.equal(await evaluate('v.currentSrc'),'https://selection.test/first/clip.mp4');
   finishProbe();
   await waitFor(()=>evaluate('v.duration===10'));
+  await waitFor(()=>evaluate('globalThis.firstTrack!==undefined'));
+  assert.equal(await evaluate('captured.getVideoTracks()[0]===firstTrack && captured.active'),true);
+  assert.equal(await evaluate('v.captureStream().getVideoTracks().length'),1);
   assert.deepEqual(fetches,['https://selection.test/first/clip.mp4'],
     'base alone must preserve the resource chosen before the pending probe');
   await evaluate('v.pause();void v.play();');
@@ -60,7 +67,9 @@ try{
   else if(action==='load')await evaluate('v.load()');
   else assert.fail(`unknown action ${action}`);
   assert.equal(await evaluate('v.paused'),true);
-  await waitFor(()=>evaluate('emptiedCount===1'));
+  await waitFor(()=>evaluate('emptiedCount===1 && trackEvents.includes("removetrack")'));
+  assert.equal(await evaluate('firstTrack.readyState'), 'ended');
+  assert.equal(await evaluate('captured.active'), false);
   if(action!=='load')await evaluate('void v.play()');
   await waitFor(()=>Boolean(finishProbe));
   assert.equal(await evaluate('v.currentSrc'),'https://selection.test/second/clip.mp4');
