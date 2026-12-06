@@ -68,6 +68,20 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
   } finally { await host.close(); }
 });
 
+test('canvas capture reports nominal frame rates for automatic, manual and timed sources', async () => {
+  const host = new RendererHost();
+  await host.start();
+  try {
+    await host.call('loadDocument',{url:'https://canvas.test/',contentType:'text/html',source:'<canvas></canvas>'});
+    expect(await host.call('evaluate', `[[],[0],[12],[120]].map(args=>{
+      const track=document.querySelector('canvas').captureStream(...args).getVideoTracks()[0];
+      const {frameRate,resizeMode}=track.getSettings();
+      track.stop();
+      return [frameRate,resizeMode];
+    })`)).toEqual([[60,'none'],[0,'none'],[12,'none'],[120,'none']]);
+  } finally { await host.close(); }
+});
+
 test.each([
   ['webgl',false], ['webgl',true], ['webgl2',false], ['webgl2',true],
 ])('%s captures rate-limited frames (explicit preservation: %s)', async (context,preserve) => {
