@@ -1063,6 +1063,27 @@ test("extended global handlers bubble while installation handlers belong to wind
   })()`)).toEqual([]);
 });
 
+test("legacy clipboard and fullscreen handlers receive and release listeners", async () => {
+  await load("<div></div>");
+  expect(await evaluate(`(() => {
+    const failures = [];
+    for (const type of ["beforecopy", "beforecut", "beforepaste", "webkitfullscreenchange", "webkitfullscreenerror"]) {
+      const targets = type.startsWith("webkit") ? [document] : [document.createElementNS("urn:test", "x"), document];
+      for (const target of targets) {
+        const key = "on" + type;
+        let hits = 0;
+        if (target[key] !== null) failures.push(key);
+        target[key] = function() { if (this === target) hits++; };
+        target.dispatchEvent(new Event(type));
+        target[key] = null;
+        target.dispatchEvent(new Event(type));
+        if (hits !== 1) failures.push(type);
+      }
+    }
+    return failures;
+  })()`)).toEqual([]);
+});
+
 test("search and secure raw pointer handlers follow their interface and context", async () => {
   for (const protocol of ["http", "https"]) {
     await renderer.call("loadDocument", {url: protocol + "://input.test/", contentType:"text/html",
