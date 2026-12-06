@@ -1818,3 +1818,29 @@ test("remote playback reports unavailable devices after the promise settles", as
   await eventually("globalThis.remoteResult", JSON.stringify([true,true,true,"disconnected","settled",false,
     "InvalidAccessError","NotFoundError","InvalidStateError","InvalidStateError","InvalidStateError"]));
 });
+
+test("media key detachment and encrypted media event handlers respect their exposure", async () => {
+  for (const secure of [true, false]) {
+    await renderer.call("loadDocument", {url:(secure ? "https" : "http") + "://page.test/",
+      source:"<video></video><audio></audio>", contentType:"text/html", status:200});
+    await renderer.call("whenLoaded");
+    expect(await evaluate(`(() => {
+      const video=document.querySelector("video"), audio=document.querySelector("audio"), events=[];
+      video.onencrypted=e=>events.push(e.type);
+      audio.onwaitingforkey=e=>events.push(e.type);
+      video.dispatchEvent(new Event("encrypted"));
+      audio.dispatchEvent(new Event("waitingforkey"));
+      return ["mediaKeys" in video,"setMediaKeys" in audio,...events];
+    })()`)).toEqual([secure,secure,"encrypted","waitingforkey"]);
+    if (secure) {
+      await evaluate(`(async () => {
+        const v=document.querySelector("video");
+        const results=await Promise.allSettled([v.setMediaKeys(null),v.setMediaKeys(undefined),
+          v.setMediaKeys(),v.setMediaKeys({}),v.setMediaKeys.call(document,null)]);
+        globalThis.keyResult=JSON.stringify([v.mediaKeys,...results.map(r=>r.reason?.name ?? r.status)]);
+      })(); void 0`);
+      await eventually("globalThis.keyResult", JSON.stringify([null,"fulfilled","fulfilled",
+        "TypeError","TypeError","TypeError"]));
+    }
+  }
+});
