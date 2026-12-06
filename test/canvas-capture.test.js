@@ -56,12 +56,13 @@ test('manual canvas capture delivers the next drawing to a video', async () => {
     expect(await evaluate('pixel()')).toBe('0,0,255');
     expect(await evaluate(`(()=>{const before=track.getSettings();canvas.width=166;canvas.height=72;
       const after=track.clone().getSettings();return Object.getPrototypeOf(after)===Object.prototype &&
-        before.width===300 && after.width===166 && after.height===72 && after.frameRate===0})()`)).toBe(true);
+        before.width===300 && after.width===300 && after.height===150 && after.frameRate===0})()`)).toBe(true);
     await evaluate(`globalThis.copy=track.clone();video.srcObject=new MediaStream([copy]);video.play();
       track.stop();track.requestFrame();draw('lime')`);
     expect(await evaluate('track.clone().canvas===canvas')).toBe(true);
     await evaluate("copy.requestFrame();draw('red')");
     expect(await evaluate('pixel()')).toBe('255,0,0');
+    expect(await evaluate("[copy.getSettings().width,copy.getSettings().height,video.videoWidth,video.videoHeight]")).toEqual([166,72,166,72]);
     await evaluate("copy.stop();copy.requestFrame();draw('blue')");
     expect(await evaluate('pixel()')).toBe('255,0,0');
   } finally { await host.close(); }
