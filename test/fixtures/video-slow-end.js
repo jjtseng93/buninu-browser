@@ -19,24 +19,45 @@ try{
  renderer.setScripting('host');
  await renderer.loadDocument({url:'https://slow-video.test/',contentType:'text/html',source:'<video id="v" src="slow.mp4" controls></video>'});
  await renderer.evaluate(`globalThis.v=document.querySelector("video");
- globalThis.positions=[];v.addEventListener('timeupdate',()=>{
+ globalThis.positions=[];globalThis.capturedFrame=null;const stream=v.captureStream();v.addEventListener('timeupdate',()=>{
   if(v.ended)return;
   const c=document.createElement('canvas');c.width=c.height=2;
   const x=c.getContext('2d');x.drawImage(v,0,0,2,2);
-  positions.push([v.currentTime,x.getImageData(0,0,1,1).data[0]]);
+  const red=x.getImageData(0,0,1,1).data[0];
+  positions.push([v.currentTime,red]);
+  const track=stream.getVideoTracks()[0];
+  if(red && track && !track.muted && capturedFrame===null){
+   capturedFrame='pending';
+   const grab=new ImageCapture(track.clone());
+   grab.grabFrame().then(bitmap=>{
+    const cx=document.createElement('canvas').getContext('2d');
+    cx.drawImage(bitmap,0,0);capturedFrame=[red,cx.getImageData(0,0,1,1).data[0],bitmap.width,bitmap.height];
+    bitmap.close();
+   });
+  }
  });v.play()`);
  for(let i=0;i<100&&!await renderer.evaluate('v.ended');i++)await Bun.sleep(10);
  assert.equal(await renderer.evaluate('v.ended'),true);
  assert.equal(decoded,12,'ended must wait for all frames of a slow silent decoder');
  const last=await renderer.evaluate(`(()=>{const c=document.createElement('canvas');c.width=c.height=2;const x=c.getContext('2d');x.drawImage(v,0,0,2,2);return x.getImageData(0,0,1,1).data[0]})()`);
+ const sample=await renderer.evaluate('capturedFrame');
+ assert.ok(Array.isArray(sample) && sample[0]>0);
+ assert.deepEqual(sample,[sample[0],sample[0],2,2]);
  assert.equal(last,240,'the actual final frame must be retained at ended');
  const positions=await renderer.evaluate('positions');
  assert.ok(positions.length>0,'playback must report progress');
  for(const [time,red] of positions)assert.ok(time<=(red/20-1)/100+1e-6,
   `progress ${time} must not lead displayed frame ${red}`);
- await renderer.evaluate(`v=v.cloneNode();document.body.append(v);v.src='redirect.mp4';v.play()`);
+ await renderer.evaluate(`v=v.cloneNode();document.body.append(v);v.src='redirect.mp4';
+  globalThis.blockedFrame=null;const redirected=v.captureStream();
+  v.addEventListener('timeupdate',()=>{
+    const t=redirected.getVideoTracks()[0];
+    if(t && blockedFrame===null){blockedFrame='pending';new ImageCapture(t).grabFrame()
+      .then(()=>{blockedFrame='readable'},e=>{blockedFrame=[t.muted,e.name]});}
+  });v.play()`);
  for(let i=0;i<100&&!await renderer.evaluate('v.ended');i++)await Bun.sleep(10);
  assert.equal(await renderer.evaluate('v.ended'),true);
+ assert.deepEqual(await renderer.evaluate('blockedFrame'),[true,'UnknownError']);
  const readback=await renderer.evaluate(`(()=>{
    const x=document.createElement('canvas').getContext('2d');x.drawImage(v,0,0);
    try{x.getImageData(0,0,1,1);return 'readable'}catch(e){return e.name}
