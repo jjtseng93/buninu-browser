@@ -129,3 +129,18 @@ test("document cookie records preserve path order, metadata and script visibilit
   advance(1001);
   expect(jar.documentRecords(url).map(c => c.name)).toEqual(["key"]);
 });
+
+test("cookie write results distinguish rejection, replacement and accepted expiry", () => {
+  const {jar, advance} = fixture();
+  jar.store(url, ["key=private; HttpOnly; Max-Age=1; Path=/"]);
+  const write = header => jar.store(url, [header], {fromScript:true});
+  expect(write("key=visible; Path=/")).toBe(0);
+  expect(write("key=; Max-Age=0; Path=/")).toBe(0);
+  expect(jar.header(url)).toBe("key=private");
+  advance(1001);
+  expect(write("key=visible; Path=/")).toBe(1);
+  expect(jar.documentCookie(url)).toBe("key=visible");
+  expect(write("key=; Max-Age=0; Path=/")).toBe(1);
+  expect(jar.documentCookie(url)).toBe("");
+  expect(write("bad=1; Domain=other.test")).toBe(0);
+});
