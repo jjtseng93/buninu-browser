@@ -610,6 +610,19 @@ test("client rect collections expose indexed snapshots of page DOMRects", async 
   })()`)).toEqual([true,false,true,true,true,null,0,true]);
 });
 
+test("bounding rectangles are mutable page DOMRect snapshots", async () => {
+  await load('<div style="width:24px">rect</div>');
+  expect(await evaluate(`(() => {
+    const div = document.querySelector("div"), range = document.createRange();
+    range.selectNodeContents(div);
+    const rect = div.getBoundingClientRect();
+    rect.x = 12;
+    rect.width = -4;
+    return [rect instanceof DOMRect, rect.left, rect.right, rect.toJSON().width,
+      div.getBoundingClientRect().width, range.getBoundingClientRect() instanceof DOMRect];
+  })()`)).toEqual([true,8,12,-4,24,true]);
+});
+
 test("Selection methods operate on the document selection through its public prototype", async () => {
   await load("<p>selected</p>");
   expect(await evaluate(`(() => {
