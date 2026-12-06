@@ -42,8 +42,8 @@ test('streams retain track identity across membership changes and clone tracks i
   } finally { window.close(); }
 });
 
-test('a captured audio track feeds Web Audio before element gain and honors track disable', async () => {
-  const child = Bun.spawn([process.execPath, new URL('./fixtures/media-capture-pcm.js',import.meta.url).pathname],
+for (const mode of ['file','srcObject','blob']) test(`captured ${mode} audio feeds Web Audio before element gain and honors track disable`, async () => {
+  const child = Bun.spawn([process.execPath, new URL('./fixtures/media-capture-pcm.js',import.meta.url).pathname,mode],
     {stdout:'pipe',stderr:'pipe'});
   const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
   expect({code,stderr}).toEqual({code:0,stderr:''});
