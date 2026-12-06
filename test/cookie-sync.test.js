@@ -115,3 +115,20 @@ test("Cookie Store writes and scoped deletions wait for the network jar", async 
     expect(network.documentCookie(origin + "/main/page.html")).toBe("key=root");
   } finally { await renderer.close(); }
 });
+
+test("CookieChangeEvent snapshots cookie dictionaries into frozen page arrays", async () => {
+  const {renderer, evaluate, load} = await fixture(() => new Response("ok"));
+  try {
+    expect(await evaluate(`(()=>{
+      const row={name:"first",value:"a",unknown:42};
+      const event=new CookieChangeEvent("change",{changed:[row],bubbles:true});
+      row.name="second";
+      let seen;cookieStore.addEventListener("change",e=>seen=e);cookieStore.dispatchEvent(event);
+      return [seen===event,event instanceof Event,event.bubbles,event.changed===event.changed,
+        Object.isFrozen(event.changed),Object.getPrototypeOf(event.changed)===Object.getPrototypeOf([]),
+        event.changed[0].name,"unknown" in event.changed[0],event.deleted.length];
+    })()`)).toEqual([true,true,true,true,true,true,"first",false,0]);
+    await load("http://cookie.test/");
+    expect(await evaluate("'CookieChangeEvent' in window")).toBe(false);
+  } finally { await renderer.close(); }
+});
