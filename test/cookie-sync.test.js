@@ -151,3 +151,20 @@ test("Cookie Store reports confirmed changes and omits values from deletions", a
     })()`)).toEqual([[true,['one'],[]],[true,['two'],[]],[true,[],[['visible',false,false]]]]);
   } finally { await renderer.close(); }
 });
+
+test("an idle Cookie Store listener receives natural expiry without another snapshot", async () => {
+  const {renderer, evaluate} = await fixture(() => new Response("ok"));
+  try {
+    expect(await evaluate(`(async()=>{
+      const deleted = new Promise(resolve => {
+        cookieStore.onchange = event => {
+          if (event.deleted.length) resolve(event.deleted.map(cookie => cookie.name));
+        };
+      });
+      await cookieStore.set({name:"short", value:"1", maxAge:1});
+      const result = await Promise.race([deleted, new Promise(r=>setTimeout(()=>r(null),2200))]);
+      cookieStore.onchange = null;
+      return result;
+    })()`)).toEqual(["short"]);
+  } finally { await renderer.close(); }
+});
