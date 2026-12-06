@@ -3441,3 +3441,13 @@ test('PointerEvent snapshots event sequences and restricts coalesced access to s
   await load('<body>', 'http://insecure.test/');
   expect(await evaluate("['getCoalescedEvents' in PointerEvent.prototype, typeof PointerEvent.prototype.getPredictedEvents]")).toEqual([false, 'function']);
 });
+
+test('PointerEvent converts pen orientation when only one coordinate system is supplied', async () => {
+  await load('<body>');
+  expect(await evaluate(`[{}, {tiltX:45}, {tiltY:-90}, {altitudeAngle:0, azimuthAngle:Math.PI},
+    {tiltX:-2, altitudeAngle:0}].map(options => {
+    const e = new PointerEvent('pointermove', options);
+    return [e.tiltX, e.tiltY, e.altitudeAngle, e.azimuthAngle];
+  })`)).toEqual([[0,0,Math.PI/2,0], [45,0,Math.PI/4,0], [0,-90,0,3*Math.PI/2],
+    [-90,0,0,Math.PI], [-2,0,0,0]]);
+});
