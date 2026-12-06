@@ -1844,3 +1844,20 @@ test("media key detachment and encrypted media event handlers respect their expo
     }
   }
 });
+
+test("encrypted events preserve initialization data across video event dispatch", async () => {
+  await load("<video></video>");
+  expect(await evaluate(`(() => {
+    const data = new ArrayBuffer(4), video = document.querySelector("video");
+    const e = new MediaEncryptedEvent("encrypted", {initDataType:"cenc", initData:data});
+    const defaults = new MediaEncryptedEvent("encrypted");
+    const results = [defaults.initData, defaults.initDataType];
+    video.onencrypted = event => results.push(event === e, event.initData === data, event.initDataType);
+    video.dispatchEvent(e);
+    for (const initData of [new Uint8Array(4), {}, new ArrayBuffer(4,{maxByteLength:8})]) {
+      try { new MediaEncryptedEvent("encrypted",{initData}); results.push(false); }
+      catch(error) { results.push(error instanceof TypeError); }
+    }
+    return results;
+  })()`)).toEqual([null,"",true,true,"cenc",true,true,true]);
+});
