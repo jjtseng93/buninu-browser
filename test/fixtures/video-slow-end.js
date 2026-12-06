@@ -21,6 +21,7 @@ try{
  await renderer.evaluate(`globalThis.v=document.querySelector("video");
  globalThis.positions=[];globalThis.capturedFrame=null;const stream=v.captureStream();
  globalThis.receiver=document.createElement('video');document.body.append(receiver);
+ globalThis.starts=0;receiver.addEventListener('playing',()=>starts++);
  receiver.srcObject=stream;receiver.play();globalThis.received=[];
  v.addEventListener('timeupdate',()=>{
   if(v.ended)return;
@@ -29,7 +30,9 @@ try{
   const red=x.getImageData(0,0,1,1).data[0];
   positions.push([v.currentTime,red]);
   if(receiver.readyState>=2){x.clearRect(0,0,2,2);x.drawImage(receiver,0,0,2,2);
-   received.push([red,x.getImageData(0,0,1,1).data[0]]);}
+   received.push([red,x.getImageData(0,0,1,1).data[0]]);
+   if(received.length===1){globalThis.atPause=receiver.currentTime;receiver.pause();receiver.play();}
+  }
   const track=stream.getVideoTracks()[0];
   if(red && track && !track.muted && capturedFrame===null){
    capturedFrame='pending';
@@ -44,6 +47,8 @@ try{
  for(let i=0;i<100&&!await renderer.evaluate('v.ended');i++)await Bun.sleep(10);
  assert.equal(await renderer.evaluate('v.ended'),true);
  assert.equal(decoded,12,'ended must wait for all frames of a slow silent decoder');
+ assert.ok(await renderer.evaluate('receiver.currentTime > atPause && atPause >= 0'),'receiver clock advances after resume');
+ assert.equal(await renderer.evaluate('starts'),2,'playing fires again on resume');
  const pairs=await renderer.evaluate('received');
  const finalReceiver=await renderer.evaluate(`(()=>{const x=document.createElement('canvas').getContext('2d');
   x.drawImage(receiver,0,0);return x.getImageData(0,0,1,1).data[0]})()`);
