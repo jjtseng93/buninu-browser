@@ -1993,3 +1993,20 @@ test("media stream track events require a genuine track", async () => {
     return result;
   })()`)).toEqual([2,true,true,true,true,true]);
 });
+
+test("subtitle track and cue lists expose live enumerable read-only indices", async () => {
+  await load("<video></video>");
+  expect(await evaluate(`(() => {
+    const v = document.querySelector("video"), tracks = v.textTracks;
+    const track = v.addTextTrack("metadata");
+    track.mode = "hidden";
+    const cue = new VTTCue(0, 1, "caption"), cues = track.cues;
+    track.addCue(cue);
+    const flags = [tracks,cues].map(list => {
+      const d = Object.getOwnPropertyDescriptor(list, "0");
+      return [Object.keys(list), d?.value === list[0], d?.writable, d?.configurable];
+    });
+    track.removeCue(cue);
+    return [flags, Object.hasOwn(cues,"0"), Object.keys(cues)];
+  })()`)).toEqual([[[["0"],true,false,true],[["0"],true,false,true]],false,[]]);
+});
