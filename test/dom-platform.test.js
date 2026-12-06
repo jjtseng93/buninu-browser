@@ -1534,6 +1534,25 @@ test("SVG point lists repaint after point edits and detach removed coordinates",
   expect(await renderer.call("screenshot")).toBe(before);
 });
 
+test("Happy DOM image accessors require an HTML image before converting input", async () => {
+  await load('<img usemap="#first">');
+  expect(await evaluate(`(() => {
+    const image=document.querySelector("img"), {get,set}=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"useMap");
+    const result=[get.call(image)];
+    set.call(image,"#second");
+    result.push(image.getAttribute("usemap"));
+    let conversions=0;
+    for(const wrong of [document.body,document.createElementNS("urn:test","img")]){
+      for(const fn of [get,set]){
+        try { fn.call(wrong,{toString(){conversions++;return "#bad"}});result.push(false) }
+        catch(e){ result.push(e instanceof TypeError) }
+      }
+      result.push(wrong.hasAttribute("usemap"));
+    }
+    return [...result,conversions];
+  })()`)).toEqual(["#first","#second",true,true,false,true,true,false,0]);
+});
+
 test("reflected element attributes validate their receiver before converting the value", async () => {
   await load('<video></video><h6></h6>');
   expect(await evaluate(`(() => {
