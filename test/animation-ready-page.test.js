@@ -71,3 +71,15 @@ test('detached hidden and zero-length effects become ready without author animat
   const done=animations.every((a,i)=>!a.pending&&values[i]===a);for(const a of animations)a.cancel();return {allPending,done};
  `)).toEqual({allPending:true,done:true});
 },30000);
+
+test('shared playback methods and time accessors operate on their receiver', async()=>{
+ expect(await page(`
+  const a=new Animation(), b=document.body.animate(null,100000), proto=Animation.prototype;
+  const time=Object.getOwnPropertyDescriptor(proto,'currentTime');
+  const pause=a.pause;
+  pause.call(b);time.set.call(b,42);
+  const result=[pause===b.pause,!Object.hasOwn(b,'playState'),a.playState,b.playState,time.get.call(b)];
+  try {proto.cancel.call({});} catch(e){result.push(e instanceof TypeError);}
+  b.cancel();return result;
+ `)).toEqual([true,true,'idle','paused',42,true]);
+});
