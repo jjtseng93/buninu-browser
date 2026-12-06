@@ -35,6 +35,23 @@ test('viewport resize notifies window listeners with fresh geometry and repaints
  }finally{host.close();}
 },30000);
 
+test('live media queries notify only when a resize crosses their boundary', async () => {
+ const host = new RendererHost();
+ try {
+  await host.call('resize',320,240,1);
+  await host.call('loadDocument',{url:'https://resize.test/',contentType:'text/html',source:'<body></body>'});
+  await host.call('evaluate', `globalThis.q=matchMedia('(min-width: 400px)');globalThis.events=[];
+    globalThis.listen=e=>events.push([e instanceof MediaQueryListEvent,e.matches,e.media===q.media,e.target===q]);
+    q.addListener(listen);q.addEventListener('change',listen);void 0`);
+  await host.call('resize',420,240,1);
+  await host.call('resize',430,240,1);
+  expect(await host.call('evaluate','[q instanceof MediaQueryList,q.matches,events]')).toEqual([true,true,[[true,true,true,true]]]);
+  await host.call('evaluate',"q.removeListener(listen)");
+  await host.call('resize',300,240,1);
+  expect(await host.call('evaluate','[q.matches,events.length]')).toEqual([false,1]);
+ } finally { await host.close(); }
+});
+
 test('same-pixel-size DPR changes relayout a quiet page and update viewport CSS',async()=>{
  const host=new RendererHost({timeout:20000});
  try {
