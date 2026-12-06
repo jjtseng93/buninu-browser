@@ -64,7 +64,7 @@ try {
   `);
 
   const empty = await countsStyles(`(() => {
-    const elements=['leaf','ownNone','emptyContents','path'].map(id=>document.getElementById(id));
+    const elements=['leaf','ownNone','emptyContents'].map(id=>document.getElementById(id));
     elements.push(detached);
     const range=document.createRange();range.selectNodeContents(leaf);
     return [...elements.map(sizes),rect({getBoundingClientRect:()=>range.getBoundingClientRect()})];
@@ -94,7 +94,15 @@ try {
     ["81px", "29px", "rgb(9, 8, 7)", "purple"], "hidden CSS updates remain live");
 
   const rendered = await evaluate(`['inline','contents','svg'].map(id=>rect(document.getElementById(id)))`);
-  check(rendered[0][2] > 0 && rendered[1][2] > 0, "inline and display-contents text retain bounds");
+  check(rendered[0][2] > 0, "inline text inside display:contents retains bounds");
+  equal(rendered[1], [0,0,0,0], "display:contents has no rectangle of its own");
+  const path = await evaluate("sizes(document.getElementById('path'))");
+  equal(path.slice(0,4), [rendered[2][0]+1,rendered[2][1]+1,20,16], "SVG path bounds are relative to its viewport");
+  check(path[4] == null && path[5] == null && path[8] === 0 && path[9] === 0, "SVG shapes have zero scroll sizes and no HTML offset metrics");
+  await evaluate(`document.getElementById('svg').setAttribute('viewBox','0 0 14 12');
+    document.getElementById('path').setAttribute('transform','translate(2 1)')`);
+  equal(await evaluate("rect(document.getElementById('path'))"),
+    [rendered[2][0]+6,rendered[2][1]+4,40,32], "SVG geometry follows viewBox and shape transforms");
   equal(rendered[2].slice(2), [28, 24], "SVG retains its rendered dimensions");
 
   equal(await evaluate(`(() => {
