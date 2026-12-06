@@ -15,6 +15,20 @@ beforeAll(async()=>{
 afterAll(()=>renderer?.close());
 const evaluate=code=>renderer.call('evaluate',code);
 
+test('XHR response metadata is exposed through readonly branded prototype getters',async()=>{
+ expect(await evaluate(`(async()=>{
+   const x=new XMLHttpRequest(), proto=XMLHttpRequest.prototype;
+   const fields=['status','statusText','responseURL'];
+   const before=fields.map(k=>Object.getOwnPropertyDescriptor(proto,k).get.call(x));
+   const readonly=fields.every(k=>!Object.hasOwn(x,k) && !Reflect.set(x,k,'changed'));
+   let rejected=false;
+   try{Object.getOwnPropertyDescriptor(proto,'status').get.call({})}catch(e){rejected=e instanceof TypeError}
+   x.open('GET','/metadata');await new Promise(resolve=>{x.onloadend=resolve;x.send()});
+   const status=x.status;x.open('GET','/again');
+   return [before,readonly,rejected,status,x.status];
+ })()`)).toEqual([[0,'',''],true,true,200,0]);
+});
+
 test('XHR converts arguments in IDL order and validates before replacing a live request',async()=>{
  const result=await evaluate(`(()=>{const x=new XMLHttpRequest(),log=[],errors=[];
  const str=(name,value)=>({toString(){log.push(name);return value}});
