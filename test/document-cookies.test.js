@@ -144,3 +144,17 @@ test("cookie write results distinguish rejection, replacement and accepted expir
   expect(jar.documentCookie(url)).toBe("");
   expect(write("bad=1; Domain=other.test")).toBe(0);
 });
+
+test("concurrent confirmed writes resolve by sequence after the authoritative snapshot", async () => {
+  const {jar, mirror, snapshot, sent} = fixture();
+  mirror.accept(snapshot());
+  const first = mirror.setConfirmed(url, "visible=1; Path=/");
+  const second = mirror.setConfirmed(url, "hidden=2; Path=/");
+  expect(mirror.get(url)).toBe("");
+  jar.store(url, ["visible=1; Path=/", "hidden=secret; Path=/; HttpOnly"]);
+  const older = snapshot(sent[0].sequence), newer = snapshot(sent[1].sequence);
+  mirror.confirm(newer, sent[1].sequence, false);
+  mirror.confirm(older, sent[0].sequence, true);
+  expect(await Promise.all([first, second])).toEqual([true, false]);
+  expect(mirror.get(url)).toBe("visible=1");
+});
