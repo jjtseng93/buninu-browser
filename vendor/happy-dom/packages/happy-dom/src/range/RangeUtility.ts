@@ -39,26 +39,24 @@ export default class RangeUtility {
 			return 1;
 		}
 
-		if (NodeUtility.isFollowing(pointA.node, pointB.node)) {
-			return this.compareBoundaryPointsPosition(pointB, pointA) === -1 ? 1 : -1;
-		}
-
-		if (NodeUtility.isInclusiveAncestor(pointA.node, pointB.node)) {
-			let child = pointB.node;
-
-			while (child[PropertySymbol.parentNode] !== pointA.node) {
-				child = child[PropertySymbol.parentNode]!;
+		// Only the first divergent children below the common ancestor determine
+		// order. Walking the document to compare boundaries makes repeated text
+		// measurements visit every following node for a backwards comparison.
+		const ancestors = (node: Node): Node[] => {
+			const path: Node[] = [];
+			for (let current: Node | null = node; current; current = current[PropertySymbol.parentNode]) {
+				path.push(current);
 			}
-
-			if (
-				(<Node>child[PropertySymbol.parentNode])[PropertySymbol.nodeArray].indexOf(child) <
-				pointA.offset
-			) {
-				return 1;
-			}
-		}
-
-		return -1;
+			return path;
+		};
+		const a = ancestors(pointA.node), b = ancestors(pointB.node);
+		let i = a.length - 1, j = b.length - 1;
+		if (a[i] !== b[j]) return -1;
+		while (i >= 0 && j >= 0 && a[i] === b[j]) { i--; j--; }
+		const siblings = a[i + 1][PropertySymbol.nodeArray];
+		if (i < 0) return pointA.offset <= siblings.indexOf(b[j]) ? -1 : 1;
+		if (j < 0) return pointB.offset <= siblings.indexOf(a[i]) ? 1 : -1;
+		return siblings.indexOf(a[i]) < siblings.indexOf(b[j]) ? -1 : 1;
 	}
 
 	/**

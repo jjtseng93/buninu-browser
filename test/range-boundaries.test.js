@@ -188,3 +188,26 @@ test('deleting child offsets removes only the selected subtrees in document orde
     observer.disconnect();
   } finally { await window.happyDOM.close(); }
 });
+
+test('boundary order follows sibling moves, nested branches and exact parent offsets', () => {
+  const {document} = fixture();
+  const root = document.createElement('div');
+  root.innerHTML = '<b>x</b><!--gap--><i><em>y</em></i>';
+  const [a, gap, b] = root.childNodes;
+  const point = (node, offset) => {
+    const range = document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    return range;
+  };
+  const x = point(a.firstChild, 0), y = point(b.firstChild.firstChild, 1);
+  expect(x.compareBoundaryPoints(0, y)).toBe(-1);
+  expect(y.compareBoundaryPoints(0, x)).toBe(1);
+  expect(point(root, 2).compareBoundaryPoints(0, y)).toBe(-1);
+  expect(point(root, 3).compareBoundaryPoints(0, y)).toBe(1);
+  expect(a.nextSibling).toBe(gap);
+  root.insertBefore(b, a);
+  expect(gap.previousSibling).toBe(a);
+  expect(b.nextSibling).toBe(a);
+  expect(x.compareBoundaryPoints(0, y)).toBe(1);
+});

@@ -133,3 +133,6 @@ source changes remain under its existing MIT license. No new dependencies.
 
 `0025-template-child-traversal.patch` keeps parsed template contents in their
 DocumentFragment so a document TreeWalker continues past the template to its siblings.
+
+`0026-range-boundary-order.patch` compares range endpoints at their common
+ancestor and uses a validated cursor for sequential sibling traversal.

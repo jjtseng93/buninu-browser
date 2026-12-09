@@ -28,6 +28,16 @@ import type HTMLSlotElement from '../html-slot-element/HTMLSlotElement.js';
 import NodeFactory from '../NodeFactory.js';
 import type SVGStyleElement from '../svg-style-element/SVGStyleElement.js';
 
+// Sequential sibling walks share one validated cursor per child array. A
+// mutation or an unrelated read can discard the hint without invalidation.
+const siblingCursor = new WeakMap<Node[], number>();
+function siblingIndex(children: Node[], node: Node, direction: number): number {
+	const hint = siblingCursor.get(children);
+	const index = hint !== undefined && children[hint] === node ? hint : children.indexOf(node);
+	siblingCursor.set(children, index + direction);
+	return index;
+}
+
 /**
  * Node.
  */
@@ -267,7 +277,7 @@ export default class Node extends EventTarget {
 	public get previousSibling(): Node | null {
 		if (this[PropertySymbol.parentNode]) {
 			const nodeArray = this[PropertySymbol.parentNode][PropertySymbol.nodeArray];
-			const index = nodeArray.indexOf(this[PropertySymbol.proxy] || this);
+			const index = siblingIndex(nodeArray, this[PropertySymbol.proxy] || this, -1);
 			if (index > 0) {
 				return nodeArray[index - 1];
 			}
@@ -283,7 +293,7 @@ export default class Node extends EventTarget {
 	public get nextSibling(): Node | null {
 		if (this[PropertySymbol.parentNode]) {
 			const nodeArray = this[PropertySymbol.parentNode][PropertySymbol.nodeArray];
-			const index = nodeArray.indexOf(this[PropertySymbol.proxy] || this);
+			const index = siblingIndex(nodeArray, this[PropertySymbol.proxy] || this, 1);
 			if (index > -1 && index + 1 < nodeArray.length) {
 				return nodeArray[index + 1];
 			}
