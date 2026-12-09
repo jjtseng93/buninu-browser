@@ -34,4 +34,6 @@ done
 
 | `0005-locate-import-candidates.patch` | `dist/ses.mjs` | Locate literal import candidates with captured intrinsics, then check the original pattern at its possible prefix. Only proven nonmatches skip the old scan; matches and dense keyword-like text retain the original replacement and rejection paths. | `bun test test/ses-import-prefilter.test.js test/script-rewrite.test.js test/page-scripts.test.js` |
 
+| `0006-immutable-unscopables.patch` | `dist/ses.mjs` | Pin the global unscopables guard to an immutable undefined value so workers can verify it is inert when locking down their globals. | `bun test test/worker-modules.test.js` |
+
 Keep future local SES changes in numbered patches and update this manifest.

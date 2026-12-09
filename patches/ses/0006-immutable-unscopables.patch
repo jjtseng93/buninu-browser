@@ -1,0 +1,30 @@
+diff --git a/dist/ses.mjs b/dist/ses.mjs
+index 956c13b1..64428180 100644
+--- a/dist/ses.mjs
++++ b/dist/ses.mjs
+@@ -8545,8 +8545,9 @@ const { Fail } = assert;
+  * guest programs, we cannot emulate the proper behavior.
+  * With this shim, assigning Symbol.unscopables causes the given lexical
+  * names to fall through to the terminal scope proxy.
+- * But, we can install this setter to prevent a program from proceding on
+- * this false assumption.
++ * Keep the binding permanently undefined. An immutable data descriptor
++ * lets programs verify this property is already inert when locking down
++ * their own globals.
+  *
+  * @param {object} globalObject
+  */
+@@ -8556,11 +8557,8 @@ const { Fail } = assert;
+     unscopablesSymbol,
+     freeze(
+       assign(create(null), {
+-        set: freeze(() => {
+-          throw TypeError(
+-            `Cannot set Symbol.unscopables of a Compartment's globalThis`,
+-          );
+-        }),
++        value: undefined,
++        writable: false,
+         enumerable: false,
+         configurable: false,
+       }),
