@@ -130,3 +130,6 @@ helpers; the patch does not expose native registry maps or symbols.
 
 Written independently with Chromium BSD behavior as a reference; Happy DOM
 source changes remain under its existing MIT license. No new dependencies.
+
+`0025-template-child-traversal.patch` keeps parsed template contents in their
+DocumentFragment so a document TreeWalker continues past the template to its siblings.

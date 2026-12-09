@@ -1,0 +1,25 @@
+diff --git a/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts b/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts
+index fb954280..76ab15b4 100644
+--- a/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts
++++ b/packages/happy-dom/src/nodes/html-template-element/HTMLTemplateElement.ts
+@@ -62,20 +62,6 @@ export default class HTMLTemplateElement extends HTMLElement {
+ 		);
+ 	}
+ 
+-	/**
+-	 * @override
+-	 */
+-	public override get firstChild(): Node | null {
+-		return this[PropertySymbol.content].firstChild;
+-	}
+-
+-	/**
+-	 * @override
+-	 */
+-	public override get lastChild(): Node | null {
+-		return this[PropertySymbol.content].lastChild;
+-	}
+-
+ 	/**
+ 	 * @deprecated
+ 	 * @override
