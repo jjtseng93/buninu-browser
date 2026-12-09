@@ -186,6 +186,7 @@ export default class CSSPropertySetParser {
 	 */
 	public static getLetterSpacing(value: string, important: boolean): ICSSPropertyMap | null {
 		const parsedValue =
+			(value.toLowerCase() === 'normal' ? 'normal' : null) ||
 			CSSVariableFormatter.getVariable(value) ||
 			CSSValueFormatter.getGlobal(value) ||
 			CSSValueFormatter.getContentMeasurement(value);

@@ -1,0 +1,12 @@
+diff --git a/packages/happy-dom/src/css/declaration/property-manager/parsers/CSSPropertySetParser.ts b/packages/happy-dom/src/css/declaration/property-manager/parsers/CSSPropertySetParser.ts
+index 3ce24a8d..8be58a7d 100644
+--- a/packages/happy-dom/src/css/declaration/property-manager/parsers/CSSPropertySetParser.ts
++++ b/packages/happy-dom/src/css/declaration/property-manager/parsers/CSSPropertySetParser.ts
+@@ -186,6 +186,7 @@ export default class CSSPropertySetParser {
+ 	 */
+ 	public static getLetterSpacing(value: string, important: boolean): ICSSPropertyMap | null {
+ 		const parsedValue =
++			(value.toLowerCase() === 'normal' ? 'normal' : null) ||
+ 			CSSVariableFormatter.getVariable(value) ||
+ 			CSSValueFormatter.getGlobal(value) ||
+ 			CSSValueFormatter.getContentMeasurement(value);

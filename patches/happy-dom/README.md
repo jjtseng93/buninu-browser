@@ -136,3 +136,5 @@ DocumentFragment so a document TreeWalker continues past the template to its sib
 
 `0026-range-boundary-order.patch` compares range endpoints at their common
 ancestor and uses a validated cursor for sequential sibling traversal.
+`0027-letter-spacing-normal.patch` accepts the initial CSS keyword when setting
+letter spacing through CSSOM.

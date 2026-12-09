@@ -221,3 +221,18 @@ test("summary UA styles follow disclosure state and principal-summary changes in
   expect(stderr).toBe("");
   expect(exit).toBe(0);
 });
+
+test("text measurements can read inherited typography and shorthands as strings", async () => {
+  await renderer.call("loadDocument", {url:"https://page.test/",contentType:"text/html",
+    source:'<!doctype html><p style="font:italic 700 20px serif;letter-spacing:.1em;text-transform:uppercase;text-shadow:red 1px 2px"><span>Text</span></p>'});
+  const result = await renderer.call("evaluate", `(() => {
+    const span = document.querySelector("span"), style = getComputedStyle(span);
+    const properties = ["font","letterSpacing","textTransform","textShadow","textDecoration"];
+    const initial = properties.map(key => style[key]);
+    span.parentElement.style.letterSpacing = "normal";
+    return [initial, style.getPropertyValue("letter-spacing")];
+  })()`);
+  expect(result[0].slice(0,4)).toEqual(["italic 700 20px serif","2px","uppercase","rgb(255, 0, 0) 1px 2px 0px"]);
+  expect(typeof result[0][4]).toBe("string");
+  expect(result[1]).toBe("normal");
+});
