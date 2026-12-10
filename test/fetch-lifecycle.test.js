@@ -182,3 +182,15 @@ test('null-body responses retain null through clone and repeated reads', async (
   }
   expect(await evaluate("fetch('/empty-200').then(r=>r.body!==null)")).toBe(true);
 });
+
+test('fetch consumes the original POST request body exactly once', async () => {
+  await load();
+  const result = await evaluate(`(async () => {
+    const request = new Request('/complete', {method:'POST', body:'payload'});
+    await fetch(request);
+    let second;
+    try { await fetch(request); second = 'resolved'; } catch (error) { second = error.name; }
+    return [request.bodyUsed, second];
+  })()`);
+  expect(result).toEqual([true, 'TypeError']);
+});
