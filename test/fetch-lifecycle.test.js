@@ -9,6 +9,10 @@ const bodies = new Map();
 const binaryBody = new Uint8Array([0, 255, 195, 40, 237, 160, 128, 240, 159, 152, 128]);
 beforeAll(async () => {
   const network = new NetworkService({ fetch: async (url, init) => {
+    if (url.endsWith('/empty-200')) return new Response(new Uint8Array());
+    if (url.endsWith('/no-content')) return new Response(null,{status:204});
+    if (url.endsWith('/reset-content')) return new Response(null,{status:205});
+    if (init.method==='HEAD') return new Response(null);
     if (url.endsWith('/complete')) return new Response('complete');
     if (url.endsWith('/binary')) return new Response(binaryBody, { headers: { 'content-type': 'application/octet-stream' } });
     active.add(url);
@@ -167,4 +171,14 @@ test('XMLHttpRequest binary response types preserve arbitrary bytes and return t
       isBlob: responseType === 'blob', type: responseType === 'blob' ? 'application/octet-stream' : null,
       responseTextError: { name: 'InvalidStateError', domException: true }, contentType: 'application/octet-stream' });
   }
+});
+
+test('null-body responses retain null through clone and repeated reads', async () => {
+  await load();
+  for (const [path,method] of [['/no-content','GET'],['/reset-content','GET'],['/complete','HEAD']]) {
+    const observed=await evaluate(`(async()=>{const r=await fetch('${path}',{method:'${method}'}),c=r.clone();
+      const first=await r.text();return [r.body===null,c.body===null,first,r.bodyUsed,await r.text()];})()`);
+    expect(observed).toEqual([true,true,'',false,'']);
+  }
+  expect(await evaluate("fetch('/empty-200').then(r=>r.body!==null)")).toBe(true);
 });
