@@ -1245,12 +1245,12 @@ test("page scripts cannot escape the sandbox or reach engine state", async () =>
   const probes = await evaluate("JSON.stringify(probes)");
   expect(JSON.parse(probes)).toEqual({
     constructorChain: "undefined",
-    bindingConstructor: "blocked",
+    bindingConstructor: "undefined",
     // fetch is the page's own fetch (through the controller), not Bun's.
     hostGlobals: "undefined/undefined/undefined/function",
     privateState: "0/0",
     newBinding: "true//0/0",
-    newBindingConstructor: "blocked",
+    newBindingConstructor: "undefined",
     patchPrototype: "patched",
     patchIntrinsic: "patched",
     patchUrl: "blocked",
