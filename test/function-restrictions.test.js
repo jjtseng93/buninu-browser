@@ -9,10 +9,11 @@ test('Function.prototype is callable but nonconstructable and restricts strict f
    let construct;try{new Function.prototype}catch(e){construct=e instanceof TypeError}
    const restricted=[function(){'use strict'},()=>{},function(){}.bind(null),async function(){},function*(){}].map(f=>['caller','arguments'].map(key=>{try{f[key];return false}catch(e){return e instanceof TypeError}}));
    const get=Object.getOwnPropertyDescriptor(Function.prototype,'caller').get;
+   const accessorRealms=['caller','arguments'].flatMap(key=>{const d=Object.getOwnPropertyDescriptor(Function.prototype,key);return [d.get,d.set].map(fn=>Object.getPrototypeOf(fn)===Function.prototype)});
    const bad=[null,{},Function.prototype,fetch,Proxy.revocable(function(){},{}).proxy].map(value=>{try{get.call(value);return false}catch(e){return e instanceof TypeError}});
    return [descriptors,construct,restricted,bad,Function.prototype()===undefined,Object.hasOwn(Function.prototype,'prototype'),
-    Object.getPrototypeOf(Function.prototype[Symbol.hasInstance])===Function.prototype];
-  })()`)).toEqual([[[false,false,true],[false,false,true],[false,false,false]],true,Array.from({length:5},()=>[true,true]),Array(5).fill(true),true,false,true]);
+    Object.getPrototypeOf(Function.prototype[Symbol.hasInstance])===Function.prototype,accessorRealms];
+  })()`)).toEqual([[[false,false,true],[false,false,true],[false,false,false]],true,Array.from({length:5},()=>[true,true]),Array(5).fill(true),true,false,true,Array(4).fill(true)]);
  }finally{host.close();}
 },20000);
 
