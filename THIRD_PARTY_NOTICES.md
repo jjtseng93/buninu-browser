@@ -317,3 +317,11 @@ The encoder algorithms in `lib/legacy-encoding.js` implement that standard.
 
 Only the L/R/AL classification and default ranges needed by HTML `dir=auto`
 are stored. The runtime does not download data or load a native library.
+
+`lib/renderer/keyboard-codes.js` contains UI Events key code names from Chromium
+`ui/events/keycodes/dom/dom_code_data.inc`, Copyright 2013 The Chromium Authors.
+The BSD-3-Clause notice is retained in `LICENSES/chromium-keyboard-codes.txt`.
+The Keyboard bindings follow independent Chromium behavior probes and the
+Keyboard Map/Lock specifications. The headless shell supplies an empty layout
+when no native layout source exists and registers locks for its delivered input;
+it does not install an OS keyboard grab or claim to override frontend shortcuts.

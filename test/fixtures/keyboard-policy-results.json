@@ -1,0 +1,110 @@
+[
+  {
+    "name": "top-default",
+    "result": "allowed"
+  },
+  {
+    "name": "top-denied",
+    "header": "keyboard-map=()",
+    "result": "allowed"
+  },
+  {
+    "name": "top-self",
+    "header": "keyboard-map=(self)",
+    "result": "allowed"
+  },
+  {
+    "name": "top-excluded",
+    "header": "keyboard-map=(\"http://localhost:18645\")",
+    "result": "allowed"
+  },
+  {
+    "name": "same-default",
+    "child": true,
+    "result": "allowed"
+  },
+  {
+    "name": "same-denied",
+    "child": true,
+    "allow": "keyboard-map 'none'",
+    "result": "SecurityError"
+  },
+  {
+    "name": "cross-default",
+    "child": true,
+    "cross": true,
+    "result": "SecurityError"
+  },
+  {
+    "name": "cross-src",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map",
+    "result": "allowed"
+  },
+  {
+    "name": "cross-star",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map *",
+    "result": "allowed"
+  },
+  {
+    "name": "cross-self",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map 'self'",
+    "result": "SecurityError"
+  },
+  {
+    "name": "cross-explicit",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map http://localhost:18645",
+    "result": "allowed"
+  },
+  {
+    "name": "cross-explicit-slash",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map http://localhost:18645/",
+    "result": "allowed"
+  },
+  {
+    "name": "header-denied-child",
+    "child": true,
+    "allow": "keyboard-map *",
+    "header": "keyboard-map=()",
+    "result": "SecurityError"
+  },
+  {
+    "name": "header-self-cross",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map *",
+    "header": "keyboard-map=(self)",
+    "result": "SecurityError"
+  },
+  {
+    "name": "header-delegated-cross",
+    "child": true,
+    "cross": true,
+    "allow": "keyboard-map *",
+    "header": "keyboard-map=(self \"http://localhost:18645\")",
+    "result": "allowed"
+  },
+  {
+    "name": "header-delegated-without-allow",
+    "child": true,
+    "cross": true,
+    "header": "keyboard-map=(self \"http://localhost:18645\")",
+    "result": "SecurityError"
+  },
+  {
+    "name": "child-response-denied",
+    "child": true,
+    "allow": "keyboard-map *",
+    "childHeader": "keyboard-map=()",
+    "result": "SecurityError"
+  }
+]

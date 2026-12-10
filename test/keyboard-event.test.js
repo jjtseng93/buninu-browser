@@ -13,8 +13,8 @@ function fixture() {
   const events = eventConstructors(realm);
   realm.inputValueIntrinsics = {TypeError:RealmTypeError};
   installKeyboardEventMethods(realm);
-  const {EventTarget} = eventTargetConstructor(realm);
-  return {...f, global, realm, ...events, EventTarget, RealmTypeError, close:() => f.window.happyDOM.close()};
+  const eventTargets = eventTargetConstructor(realm);
+  return {...f, global, realm, ...events, eventTargets, EventTarget:eventTargets.EventTarget, RealmTypeError, close:() => f.window.happyDOM.close()};
 }
 const snapshot = event => [event.type,event.bubbles,event.cancelable,event.detail,event.location,
   event.key,event.code,event.keyCode,event.charCode,event.repeat,event.isComposing,
@@ -128,7 +128,7 @@ test('keyboard UI state is shared across wrappers and accepts engine Window faca
   try {
     const self={origin:()=>'https://a.test',children:()=>[]};
     const cross={origin:()=>'https://b.test',children:()=>[],closed:()=>false};
-    const messaging=createMessaging({realm:f.realm,window:f.window,pageGlobal:()=>f.global,
+    const messaging=createMessaging({realm:f.realm,eventTargets:f.eventTargets,window:f.window,pageGlobal:()=>f.global,
       runTask:callback=>callback(),callPage:Reflect.apply,DOMException,frames:{self}});
     const views=[f.global,other.global,messaging.framesOf(f.global),messaging.proxyFor(cross),messaging.proxyFor(cross).frames];
     const event=new f.KeyboardEvent('old',{detail:9,location:2});

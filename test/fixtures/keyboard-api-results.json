@@ -1,0 +1,459 @@
+[
+  {
+    "name": "surface",
+    "value": [
+      "[object Keyboard]",
+      true,
+      [],
+      [
+        "getLayoutMap",
+        "lock",
+        "unlock",
+        "constructor"
+      ],
+      [
+        "size",
+        "entries",
+        "forEach",
+        "get",
+        "has",
+        "keys",
+        "values",
+        "constructor"
+      ],
+      true
+    ]
+  },
+  {
+    "name": "construct-Keyboard",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "construct-KeyboardLayoutMap",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "getLayoutMap-descriptor",
+    "value": [
+      "getLayoutMap",
+      0,
+      true,
+      true,
+      true,
+      "function getLayoutMap() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "getLayoutMap-wrong-receiver",
+    "value": [
+      "async",
+      "TypeError",
+      true
+    ]
+  },
+  {
+    "name": "lock-descriptor",
+    "value": [
+      "lock",
+      0,
+      true,
+      true,
+      true,
+      "function lock() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "lock-wrong-receiver",
+    "value": [
+      "async",
+      "TypeError",
+      true
+    ]
+  },
+  {
+    "name": "unlock-descriptor",
+    "value": [
+      "unlock",
+      0,
+      true,
+      true,
+      true,
+      "function unlock() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "unlock-wrong-receiver",
+    "value": [
+      "sync",
+      "TypeError",
+      true
+    ]
+  },
+  {
+    "name": "layout",
+    "value": [
+      "[object KeyboardLayoutMap]",
+      0,
+      [],
+      true,
+      false
+    ]
+  },
+  {
+    "name": "concurrent-layout",
+    "value": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "map-entries-descriptor",
+    "value": [
+      "entries",
+      0,
+      true,
+      true,
+      true,
+      "function entries() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "map-entries-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-keys-descriptor",
+    "value": [
+      "keys",
+      0,
+      true,
+      true,
+      true,
+      "function keys() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "map-keys-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-values-descriptor",
+    "value": [
+      "values",
+      0,
+      true,
+      true,
+      true,
+      "function values() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "map-values-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-get-descriptor",
+    "value": [
+      "get",
+      1,
+      true,
+      true,
+      true,
+      "function get() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "map-get-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-has-descriptor",
+    "value": [
+      "has",
+      1,
+      true,
+      true,
+      true,
+      "function has() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "map-has-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-forEach-descriptor",
+    "value": [
+      "forEach",
+      1,
+      true,
+      true,
+      true,
+      "function forEach() { [native code] }",
+      true
+    ]
+  },
+  {
+    "name": "map-forEach-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-get-missing",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-has-symbol",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-forEach-missing",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "map-empty",
+    "value": [
+      true,
+      false,
+      [],
+      [],
+      true,
+      [],
+      true
+    ]
+  },
+  {
+    "name": "iterator",
+    "value": [
+      "[object KeyboardLayoutMap Iterator]",
+      [
+        "next"
+      ],
+      false,
+      true,
+      true,
+      true,
+      true,
+      "next",
+      0,
+      true
+    ]
+  },
+  {
+    "name": "iterator-wrong-receiver",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "iterator-chain",
+    "value": [
+      [
+        "Symbol(Symbol.toStringTag)"
+      ],
+      [
+        "next"
+      ],
+      [
+        "Symbol(Symbol.toStringTag)"
+      ],
+      false,
+      false,
+      null,
+      "[Symbol.iterator]",
+      0
+    ]
+  },
+  {
+    "name": "map-coercion",
+    "value": [
+      "get",
+      "has"
+    ]
+  },
+  {
+    "name": "map-author-throw",
+    "value": true
+  },
+  {
+    "name": "clone-keyboard",
+    "value": [
+      "DataCloneError",
+      0
+    ]
+  },
+  {
+    "name": "clone-layoutMap",
+    "value": [
+      "DataCloneError",
+      0
+    ]
+  },
+  {
+    "name": "clone-iterator",
+    "value": [
+      "DataCloneError",
+      0
+    ]
+  },
+  {
+    "name": "lock-missing"
+  },
+  {
+    "name": "lock-empty"
+  },
+  {
+    "name": "lock-key"
+  },
+  {
+    "name": "lock-invalid",
+    "error": "InvalidAccessError"
+  },
+  {
+    "name": "lock-mixed",
+    "error": "InvalidAccessError"
+  },
+  {
+    "name": "lock-null",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "lock-string",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "lock-symbol",
+    "error": "TypeError",
+    "local": true
+  },
+  {
+    "name": "lock-superseded",
+    "value": [
+      [
+        "rejected",
+        "AbortError"
+      ],
+      [
+        "fulfilled",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "lock-unlock-pending"
+  },
+  {
+    "name": "lock-conversion",
+    "value": [
+      "iterator",
+      "next",
+      "string",
+      "next"
+    ]
+  },
+  {
+    "name": "lock-author-throw",
+    "value": true
+  },
+  {
+    "name": "frame-layout",
+    "value": []
+  },
+  {
+    "name": "frame-lock",
+    "error": "InvalidStateError"
+  },
+  {
+    "name": "borrowed-layout",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "borrowed-promise",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "foreign-brand",
+    "value": [
+      0,
+      false,
+      false
+    ]
+  },
+  {
+    "name": "foreign-error",
+    "value": [
+      true,
+      false
+    ]
+  },
+  {
+    "name": "foreign-iterator-result",
+    "value": false
+  },
+  {
+    "name": "detached-layout",
+    "error": "InvalidStateError"
+  },
+  {
+    "name": "detached-lock",
+    "error": "InvalidStateError"
+  },
+  {
+    "name": "frame-policy-keyboard-map 'none'",
+    "error": "SecurityError"
+  },
+  {
+    "name": "frame-policy-keyboard-map 'self'",
+    "value": 0
+  },
+  {
+    "name": "frame-policy-keyboard-map *",
+    "value": 0
+  },
+  {
+    "name": "frame-policy-keyboard-map",
+    "value": 0
+  },
+  {
+    "name": "classic",
+    "value": [
+      false,
+      "undefined",
+      "undefined"
+    ]
+  },
+  {
+    "name": "module",
+    "value": [
+      false,
+      "undefined",
+      "undefined"
+    ]
+  }
+]
