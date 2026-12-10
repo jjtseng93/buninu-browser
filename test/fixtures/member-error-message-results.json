@@ -1,0 +1,187 @@
+[
+  {
+    "name": "undefinedMember",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'y')"
+  },
+  {
+    "name": "nullMember",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'x')"
+  },
+  {
+    "name": "arrayLength",
+    "errorName": "RangeError",
+    "message": "Invalid array length"
+  },
+  {
+    "name": "missingReference",
+    "errorName": "ReferenceError",
+    "message": "z8p1 is not defined"
+  },
+  {
+    "name": "numberRadix",
+    "errorName": "RangeError",
+    "message": "toString() radix argument must be between 2 and 36"
+  },
+  {
+    "name": "null-word",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'name')"
+  },
+  {
+    "name": "undefined-word",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'name')"
+  },
+  {
+    "name": "null-quote",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'a'b')"
+  },
+  {
+    "name": "undefined-quote",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'a'b')"
+  },
+  {
+    "name": "null-doubleQuote",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'a\"b')"
+  },
+  {
+    "name": "undefined-doubleQuote",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'a\"b')"
+  },
+  {
+    "name": "null-newline",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'a\nb')"
+  },
+  {
+    "name": "undefined-newline",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'a\nb')"
+  },
+  {
+    "name": "null-empty",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading '')"
+  },
+  {
+    "name": "undefined-empty",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading '')"
+  },
+  {
+    "name": "null-number",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading '1')"
+  },
+  {
+    "name": "undefined-number",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading '1')"
+  },
+  {
+    "name": "null-negativeZero",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading '0')"
+  },
+  {
+    "name": "undefined-negativeZero",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading '0')"
+  },
+  {
+    "name": "null-undefined",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'undefined')"
+  },
+  {
+    "name": "undefined-undefined",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'undefined')"
+  },
+  {
+    "name": "null-null",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'null')"
+  },
+  {
+    "name": "undefined-null",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'null')"
+  },
+  {
+    "name": "null-boolean",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'false')"
+  },
+  {
+    "name": "undefined-boolean",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'false')"
+  },
+  {
+    "name": "null-bigint",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading '2')"
+  },
+  {
+    "name": "undefined-bigint",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading '2')"
+  },
+  {
+    "name": "null-symbol",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'Symbol(key)')"
+  },
+  {
+    "name": "undefined-symbol",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'Symbol(key)')"
+  },
+  {
+    "name": "null-object",
+    "errorName": "TypeError"
+  },
+  {
+    "name": "undefined-object",
+    "errorName": "TypeError"
+  },
+  {
+    "name": "null-function",
+    "errorName": "TypeError"
+  },
+  {
+    "name": "undefined-function",
+    "errorName": "TypeError"
+  },
+  {
+    "name": "null-proxy",
+    "errorName": "TypeError"
+  },
+  {
+    "name": "undefined-proxy",
+    "errorName": "TypeError"
+  },
+  {
+    "name": "coercionHooks",
+    "value": 0
+  },
+  {
+    "name": "callMember",
+    "errorName": "TypeError",
+    "message": "Cannot read properties of null (reading 'value')"
+  },
+  {
+    "name": "optional"
+  },
+  {
+    "name": "finalHooks",
+    "value": 0
+  }
+]
