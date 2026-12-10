@@ -1,0 +1,1031 @@
+[
+  {
+    "name": "valueOf-null",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-undefined",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-object",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-string",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-boolean",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-bigint",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-symbol",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-boxedProxy",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-shape",
+    "value": [
+      "valueOf",
+      0,
+      true,
+      false,
+      true,
+      true,
+      false,
+      "function valueOf() { [native code] }"
+    ]
+  },
+  {
+    "name": "toString-null",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-undefined",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-object",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-string",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-boolean",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-bigint",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-symbol",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-boxedProxy",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-shape",
+    "value": [
+      "toString",
+      1,
+      true,
+      false,
+      true,
+      true,
+      false,
+      "function toString() { [native code] }"
+    ]
+  },
+  {
+    "name": "toFixed-null",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-undefined",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-object",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-string",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-boolean",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-bigint",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-symbol",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-boxedProxy",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-shape",
+    "value": [
+      "toFixed",
+      1,
+      true,
+      false,
+      true,
+      true,
+      false,
+      "function toFixed() { [native code] }"
+    ]
+  },
+  {
+    "name": "toExponential-null",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-undefined",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-object",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-string",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-boolean",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-bigint",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-symbol",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-boxedProxy",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-shape",
+    "value": [
+      "toExponential",
+      1,
+      true,
+      false,
+      true,
+      true,
+      false,
+      "function toExponential() { [native code] }"
+    ]
+  },
+  {
+    "name": "toPrecision-null",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-undefined",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-object",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-string",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-boolean",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-bigint",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-symbol",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-boxedProxy",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-shape",
+    "value": [
+      "toPrecision",
+      1,
+      true,
+      false,
+      true,
+      true,
+      false,
+      "function toPrecision() { [native code] }"
+    ]
+  },
+  {
+    "name": "toString-argument-undefined",
+    "value": "1.25"
+  },
+  {
+    "name": "toString-argument-0",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-1",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-2",
+    "value": "1.01"
+  },
+  {
+    "name": "toString-argument-10",
+    "value": "1.25"
+  },
+  {
+    "name": "toString-argument-100",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-101",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument--1",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-NaN",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-Infinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-1.9",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-1",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-argument-Symbol()",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-argument-undefined",
+    "value": "1"
+  },
+  {
+    "name": "toFixed-argument-0",
+    "value": "1"
+  },
+  {
+    "name": "toFixed-argument-1",
+    "value": "1.3"
+  },
+  {
+    "name": "toFixed-argument-2",
+    "value": "1.25"
+  },
+  {
+    "name": "toFixed-argument-10",
+    "value": "1.2500000000"
+  },
+  {
+    "name": "toFixed-argument-100",
+    "value": "1.2500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+    "name": "toFixed-argument-101",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-argument--1",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-argument-NaN",
+    "value": "1"
+  },
+  {
+    "name": "toFixed-argument-Infinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-argument-1.9",
+    "value": "1.3"
+  },
+  {
+    "name": "toFixed-argument-1",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-argument-Symbol()",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-argument-undefined",
+    "value": "1.25e+0"
+  },
+  {
+    "name": "toExponential-argument-0",
+    "value": "1e+0"
+  },
+  {
+    "name": "toExponential-argument-1",
+    "value": "1.3e+0"
+  },
+  {
+    "name": "toExponential-argument-2",
+    "value": "1.25e+0"
+  },
+  {
+    "name": "toExponential-argument-10",
+    "value": "1.2500000000e+0"
+  },
+  {
+    "name": "toExponential-argument-100",
+    "value": "1.2500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e+0"
+  },
+  {
+    "name": "toExponential-argument-101",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-argument--1",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-argument-NaN",
+    "value": "1e+0"
+  },
+  {
+    "name": "toExponential-argument-Infinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-argument-1.9",
+    "value": "1.3e+0"
+  },
+  {
+    "name": "toExponential-argument-1",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-argument-Symbol()",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument-undefined",
+    "value": "1.25"
+  },
+  {
+    "name": "toPrecision-argument-0",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument-1",
+    "value": "1"
+  },
+  {
+    "name": "toPrecision-argument-2",
+    "value": "1.3"
+  },
+  {
+    "name": "toPrecision-argument-10",
+    "value": "1.250000000"
+  },
+  {
+    "name": "toPrecision-argument-100",
+    "value": "1.250000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+    "name": "toPrecision-argument-101",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument--1",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument-NaN",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument-Infinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument-1.9",
+    "value": "1"
+  },
+  {
+    "name": "toPrecision-argument-1",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-argument-Symbol()",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-nonfinite-NaN",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-nonfinite-Infinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-nonfinite--Infinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-nonfinite-NaN",
+    "value": "NaN"
+  },
+  {
+    "name": "toFixed-nonfinite-Infinity",
+    "value": "Infinity"
+  },
+  {
+    "name": "toFixed-nonfinite--Infinity",
+    "value": "-Infinity"
+  },
+  {
+    "name": "toExponential-nonfinite-NaN",
+    "value": "NaN"
+  },
+  {
+    "name": "toExponential-nonfinite-Infinity",
+    "value": "Infinity"
+  },
+  {
+    "name": "toExponential-nonfinite--Infinity",
+    "value": "-Infinity"
+  },
+  {
+    "name": "toPrecision-nonfinite-NaN",
+    "value": "NaN"
+  },
+  {
+    "name": "toPrecision-nonfinite-Infinity",
+    "value": "Infinity"
+  },
+  {
+    "name": "toPrecision-nonfinite--Infinity",
+    "value": "-Infinity"
+  },
+  {
+    "name": "toString-brandBeforeCoercion",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-brandBeforeCoercion",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-brandBeforeCoercion",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-brandBeforeCoercion",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "receiverAndArgumentHooks",
+    "value": [
+      0,
+      0
+    ]
+  },
+  {
+    "name": "toString-coercion",
+    "value": "1010.1"
+  },
+  {
+    "name": "toString-coercionOrder",
+    "value": [
+      "number"
+    ]
+  },
+  {
+    "name": "toString-nonCallable",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-objectResult",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-noPrimitive",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-coercion",
+    "value": "10.50"
+  },
+  {
+    "name": "toFixed-coercionOrder",
+    "value": [
+      "number"
+    ]
+  },
+  {
+    "name": "toFixed-nonCallable",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-objectResult",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-noPrimitive",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-coercion",
+    "value": "1.05e+1"
+  },
+  {
+    "name": "toExponential-coercionOrder",
+    "value": [
+      "number"
+    ]
+  },
+  {
+    "name": "toExponential-nonCallable",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-objectResult",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-noPrimitive",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-coercion",
+    "value": "11"
+  },
+  {
+    "name": "toPrecision-coercionOrder",
+    "value": [
+      "number"
+    ]
+  },
+  {
+    "name": "toPrecision-nonCallable",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-objectResult",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-noPrimitive",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "valueOf-foreignReceiverError",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-foreignReceiverError",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-foreignReceiverError",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-foreignReceiverError",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-foreignReceiverError",
+    "errorName": "TypeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-foreignRangeError",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toFixed-foreignRangeError",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toExponential-foreignRangeError",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toPrecision-foreignRangeError",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "toString-authorError",
+    "same": true
+  },
+  {
+    "name": "toString-authorError",
+    "same": true
+  },
+  {
+    "name": "toString-authorError",
+    "same": true
+  },
+  {
+    "name": "toString-authorError",
+    "same": true
+  },
+  {
+    "name": "toString-authorError",
+    "same": true
+  },
+  {
+    "name": "toFixed-authorError",
+    "same": true
+  },
+  {
+    "name": "toFixed-authorError",
+    "same": true
+  },
+  {
+    "name": "toFixed-authorError",
+    "same": true
+  },
+  {
+    "name": "toFixed-authorError",
+    "same": true
+  },
+  {
+    "name": "toFixed-authorError",
+    "same": true
+  },
+  {
+    "name": "toExponential-authorError",
+    "same": true
+  },
+  {
+    "name": "toExponential-authorError",
+    "same": true
+  },
+  {
+    "name": "toExponential-authorError",
+    "same": true
+  },
+  {
+    "name": "toExponential-authorError",
+    "same": true
+  },
+  {
+    "name": "toExponential-authorError",
+    "same": true
+  },
+  {
+    "name": "toPrecision-authorError",
+    "same": true
+  },
+  {
+    "name": "toPrecision-authorError",
+    "same": true
+  },
+  {
+    "name": "toPrecision-authorError",
+    "same": true
+  },
+  {
+    "name": "toPrecision-authorError",
+    "same": true
+  },
+  {
+    "name": "toPrecision-authorError",
+    "same": true
+  },
+  {
+    "name": "toString-captured",
+    "value": true
+  },
+  {
+    "name": "toString-captured",
+    "value": true
+  },
+  {
+    "name": "toFixed-captured",
+    "value": true
+  },
+  {
+    "name": "toFixed-captured",
+    "value": true
+  },
+  {
+    "name": "toExponential-captured",
+    "value": true
+  },
+  {
+    "name": "toExponential-captured",
+    "value": true
+  },
+  {
+    "name": "toPrecision-captured",
+    "value": true
+  },
+  {
+    "name": "toPrecision-captured",
+    "value": true
+  },
+  {
+    "name": "boxedInternalSlots",
+    "value": "11"
+  }
+]
