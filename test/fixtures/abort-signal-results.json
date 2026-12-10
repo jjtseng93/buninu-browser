@@ -1,0 +1,207 @@
+{
+  "shape": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "dispatch": [
+    true,
+    false
+  ],
+  "abort": [
+    true,
+    true,
+    [
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true
+      ]
+    ]
+  ],
+  "throwIdentity": true,
+  "defaultReason": [
+    "AbortError",
+    true,
+    true
+  ],
+  "any": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "borrowedAdd": true,
+  "timeoutBefore": false,
+  "timeout": [
+    true,
+    "TimeoutError",
+    true
+  ],
+  "invalid": [
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    "ok",
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ]
+  ],
+  "descriptors": [
+    [
+      true,
+      true,
+      "function",
+      "undefined",
+      true
+    ],
+    [
+      true,
+      true,
+      "function",
+      "undefined",
+      true
+    ],
+    [
+      true,
+      true,
+      "function",
+      "function",
+      true
+    ]
+  ],
+  "methods": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0
+  ],
+  "subclass": [
+    true,
+    true,
+    true
+  ],
+  "request": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "removalOrder": [
+    "abort"
+  ],
+  "dependentOrder": [
+    [
+      "source",
+      true
+    ],
+    [
+      "dependent",
+      true
+    ]
+  ],
+  "sequenceFailure": [
+    "TypeError",
+    false
+  ],
+  "timeoutConversion": [
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "ok",
+      false
+    ],
+    [
+      "ok",
+      false
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ]
+  ],
+  "handler": [
+    false,
+    true,
+    false,
+    1
+  ],
+  "realm": [
+    true,
+    true,
+    true
+  ],
+  "crossEvent": [
+    true,
+    true,
+    true
+  ]
+}
