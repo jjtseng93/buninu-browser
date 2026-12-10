@@ -245,7 +245,7 @@ test('scaled canvas dirty writes beside a top-level blurred bar match a fresh ra
   } finally { renderer.dispose(); ref.dispose(); }
 });
 
-test('an isolated backdrop retains a stable canvas under changing text and observes new canvas pixels', async () => {
+test.each([false,true])('an isolated backdrop retains stable canvas pixels with text opacity groups: %s', async withGroup => {
   const events = [];
   const r = await createPageRenderer({trace:s=>events.push(s)});
   const page = (color, label) => `<style>body{margin:0;background:#857}
@@ -253,8 +253,9 @@ test('an isolated backdrop retains a stable canvas under changing text and obser
     header{height:48px;background:linear-gradient(40deg,#acf,#c24)}
     main{height:180px;background:#36a4;backdrop-filter:blur(5px)}
     canvas,output{position:absolute;top:55px;left:9px}
-    canvas{width:216px;height:112px}</style>
-    <section><header></header><main></main><canvas width="108" height="56"></canvas><output>${label}</output></section>
+    canvas{width:216px;height:112px}
+    aside{position:absolute;top:63px;left:16px;opacity:.5}aside i{margin-left:-12px}</style>
+    <section><header></header><main></main><canvas width="108" height="56"></canvas>${withGroup ? `<aside><span>Alpha</span> <b>${['five','six','seven'].includes(label) ? 'Changed' : 'Beta'}</b>${['six','seven'].includes(label) ? '<i>New</i>' : ''}</aside>` : ''}<output>${label}</output></section>
     <script>window.ctx=document.querySelector('canvas').getContext('2d');ctx.fillStyle='${color}';ctx.fillRect(1,2,92,49)</script>`;
   const load = async (renderer,color,label) => {
     renderer.resize(280,230,1.25);
@@ -264,7 +265,7 @@ test('an isolated backdrop retains a stable canvas under changing text and obser
   };
   const pixels = async renderer => (await renderer.screenshot({format:'rgba'})).pixels;
   try {
-    const labels = ['one','two','three','four','five'];
+    const labels = ['one','two','three','four','five','six','seven'];
     const expected = [];
     for (const [i,label] of labels.entries()) {
       const ref = await createPageRenderer({});
@@ -280,9 +281,11 @@ test('an isolated backdrop retains a stable canvas under changing text and obser
       if (label === 'four') {
         await r.evaluate("ctx.clearRect(0,0,108,56);ctx.fillStyle='#6fc9';ctx.fillRect(1,2,92,49)");
       }
+      if (withGroup && label === 'five') await r.evaluate("document.querySelector('b').textContent='Changed'");
+      if (withGroup && label === 'six') await r.evaluate("document.querySelector('aside').insertAdjacentHTML('beforeend','<i>New</i>')");
       await r.evaluate(`document.querySelector('output').textContent='${label}'`);
       const actual = await pixels(r);
-      if (label === 'three') expect(events).toContain('backdrop and canvas prefix reused');
+      if (label === 'three') expect(events).toContain(withGroup ? 'backdrop, canvas and text prefix reused' : 'backdrop and canvas prefix reused');
       expect(Bun.deepEquals(actual,expected[i]),label).toBe(true);
     }
   } finally { r.dispose(); }
