@@ -138,3 +138,18 @@ test('paint flush respects an outstanding worker presentation', () => {
   expect(jobs.size).toBe(0);
   frames.dispose();
 });
+
+test('an idle frame request waits only for the remainder of the frame interval', () => {
+  let time = 0, pending;
+  const timers = {schedule(run, delay) { pending = {run, delay}; return 1; }, dispose() {}};
+  const frames = createAnimationFrames({now: () => time, frameTimers: timers,
+    checkpoint: null, invoke: callback => callback()});
+  time = 200;
+  frames.request(() => {});
+  expect(pending.delay).toBe(0);
+  pending.run();
+  time += 5;
+  frames.request(() => {});
+  expect(pending.delay).toBe(11);
+  frames.dispose();
+});
