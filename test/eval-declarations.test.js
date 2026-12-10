@@ -21,6 +21,62 @@ test('sloppy direct eval declares caller-local functions and vars without leakin
  }finally{host.close();}
 },20000);
 
+test('eval binding instantiation does not consult author Array iterator or includes overrides',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   let value=1;
+   function run(){
+    let local=2;
+    const saved=Array.prototype[Symbol.iterator],includes=Array.prototype.includes;
+    try{
+     Array.prototype[Symbol.iterator]=function(){throw Error('author iterator');};
+     Array.prototype.includes=function(){throw Error('author includes');};
+     eval('var value=3');
+     try{eval('var local=4');}catch(e){return value===3&&local===2&&e instanceof SyntaxError;}
+    }finally{Array.prototype[Symbol.iterator]=saved;Array.prototype.includes=includes;}
+   }
+   window.result=[run(),value];
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([true,1]);
+ }finally{host.close();}
+},20000);
+
+test('nested eval environments inherit dynamic bindings and isolate later shadows',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   let value=1;
+   function outer(){
+    eval('var value=2;var dynamic=5');
+    function inner(){eval('dynamic+=1;var value=3');return [value,dynamic,()=>value];}
+    const nested=inner();return [value,nested[0],nested[1],nested[2](),dynamic];
+   }
+   window.result=[outer(),value];
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([[2,3,6,3,6],1]);
+ }finally{host.close();}
+},20000);
+
+test('eval var bindings shadow outer lexical bindings and remain private to the invocation',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   let value=1;
+   function make(next){
+    const before=value;
+    eval('var value=next');
+    const child=()=>value;
+    return [before,value,child];
+   }
+   const first=make(4),second=make(7);
+   function change(){eval('value=9');return value;}
+   window.result=[first[0],first[1],first[2](),second[0],second[1],second[2](),value,change(),value];
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([1,4,4,1,7,7,1,9,9]);
+ }finally{host.close();}
+},20000);
+
 test('sloppy eval rejects lexical declaration conflicts before executing any initializer',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
