@@ -21,6 +21,20 @@ test('sloppy direct eval declares caller-local functions and vars without leakin
  }finally{host.close();}
 },20000);
 
+test('sloppy eval declarations preserve empty completion values and still run initializers',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   function run(source){return eval(source);}
+   window.result=[run('1;var a=2;'),run('var a=2;')===undefined,
+    run('function declared(){}')===undefined,run('1;function declared(){}'),
+    run('1;var {a}={a:2},b=3;'),run('var total=0;for(var i=0;i<3;i++){total+=i}total'),
+    run('var total=0;for(var item of [1,2,3]){total+=item}total')];
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([1,true,true,1,1,3,6]);
+ }finally{host.close();}
+},20000);
+
 test('direct eval in arrows inherits arguments from the nearest ordinary function',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
