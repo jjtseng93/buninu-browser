@@ -1,5 +1,13 @@
 import {test,expect} from 'bun:test';
 import {createPerformanceClock} from '../lib/renderer/coarse-performance-clock.js';
+
+test('a navigation origin from another process includes fetch time on the monotonic timeline',()=>{
+ let now=100;const host={timeOrigin:10000,now:()=>now};
+ const clock=createPerformanceClock(host,10020.25);
+ expect(clock.timeOrigin).toBe(10020.2);expect(clock.now()).toBeCloseTo(79.8,6);
+ now=140.36;host.timeOrigin+=60000;
+ expect(clock.now()).toBeCloseTo(120.1,6);expect(clock.timeOrigin).toBe(10020.2);
+});
 test('monotonic sub-tick reads coalesce while elapsed real time advances',()=>{
  let now=12.345;const clock=createPerformanceClock({now:()=>now,timeOrigin:1000});
  expect(clock.offset).toBe(12.3);expect(clock.timeOrigin).toBe(1012.3);
