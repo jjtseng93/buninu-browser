@@ -1,0 +1,427 @@
+{
+  "workers": [
+    {
+      "type": "classic",
+      "outer": {
+        "shape": [
+          "function",
+          true,
+          true
+        ],
+        "synthetic": {
+          "first": true,
+          "seen": [
+            [
+              "ordinary",
+              true,
+              true,
+              true,
+              true,
+              2,
+              false,
+              1,
+              true
+            ],
+            [
+              "capture"
+            ],
+            [
+              "once"
+            ]
+          ],
+          "after": [
+            true,
+            null,
+            0,
+            0
+          ],
+          "second": false,
+          "stop": [
+            "stop"
+          ],
+          "object": [
+            true,
+            true
+          ],
+          "invalid": "TypeError",
+          "borrowed": true
+        },
+        "message": [
+          true,
+          true,
+          true,
+          true,
+          2,
+          true,
+          1,
+          true,
+          true,
+          "",
+          "",
+          null,
+          true,
+          true,
+          false
+        ],
+        "receiver": true
+      },
+      "inner": {
+        "shape": [
+          "function",
+          "function",
+          "function",
+          true,
+          true
+        ],
+        "synthetic": {
+          "first": true,
+          "seen": [
+            [
+              "ordinary",
+              true,
+              true,
+              true,
+              true,
+              2,
+              false,
+              1,
+              true
+            ],
+            [
+              "capture"
+            ],
+            [
+              "once"
+            ]
+          ],
+          "after": [
+            true,
+            null,
+            0,
+            0
+          ],
+          "second": false,
+          "stop": [
+            "stop"
+          ],
+          "object": [
+            true,
+            true
+          ],
+          "invalid": "TypeError",
+          "borrowed": true
+        },
+        "message": [
+          true,
+          true,
+          true,
+          true,
+          2,
+          true,
+          1,
+          true,
+          true,
+          "",
+          "",
+          null,
+          true,
+          true,
+          false
+        ],
+        "receiver": true,
+        "order": [
+          "first",
+          "microtask",
+          "handler",
+          "last"
+        ],
+        "after": [
+          true,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "type": "module",
+      "outer": {
+        "shape": [
+          "function",
+          true,
+          true
+        ],
+        "synthetic": {
+          "first": true,
+          "seen": [
+            [
+              "ordinary",
+              true,
+              true,
+              true,
+              true,
+              2,
+              false,
+              1,
+              true
+            ],
+            [
+              "capture"
+            ],
+            [
+              "once"
+            ]
+          ],
+          "after": [
+            true,
+            null,
+            0,
+            0
+          ],
+          "second": false,
+          "stop": [
+            "stop"
+          ],
+          "object": [
+            true,
+            true
+          ],
+          "invalid": "TypeError",
+          "borrowed": true
+        },
+        "message": [
+          true,
+          true,
+          true,
+          true,
+          2,
+          true,
+          1,
+          true,
+          true,
+          "",
+          "",
+          null,
+          true,
+          true,
+          false
+        ],
+        "receiver": true
+      },
+      "inner": {
+        "shape": [
+          "function",
+          "function",
+          "function",
+          true,
+          true
+        ],
+        "synthetic": {
+          "first": true,
+          "seen": [
+            [
+              "ordinary",
+              true,
+              true,
+              true,
+              true,
+              2,
+              false,
+              1,
+              true
+            ],
+            [
+              "capture"
+            ],
+            [
+              "once"
+            ]
+          ],
+          "after": [
+            true,
+            null,
+            0,
+            0
+          ],
+          "second": false,
+          "stop": [
+            "stop"
+          ],
+          "object": [
+            true,
+            true
+          ],
+          "invalid": "TypeError",
+          "borrowed": true
+        },
+        "message": [
+          true,
+          true,
+          true,
+          true,
+          2,
+          true,
+          1,
+          true,
+          true,
+          "",
+          "",
+          null,
+          true,
+          true,
+          false
+        ],
+        "receiver": true,
+        "order": [
+          "first",
+          "microtask",
+          "handler",
+          "last"
+        ],
+        "after": [
+          true,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "ordering": {
+    "window": [
+      "bubble",
+      "capture"
+    ],
+    "target": [
+      "bubble",
+      "capture"
+    ],
+    "signal": [
+      "bubble",
+      "capture"
+    ],
+    "node": [
+      "capture",
+      "bubble"
+    ]
+  },
+  "passive": true,
+  "errors": [
+    {
+      "result": [
+        false,
+        "continued",
+        [
+          [
+            5,
+            true,
+            true
+          ],
+          [
+            5,
+            true,
+            true
+          ],
+          [
+            5,
+            true,
+            true
+          ]
+        ]
+      ],
+      "shape": [
+        "function",
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "result": [
+        false,
+        "continued",
+        [
+          [
+            5,
+            true,
+            true
+          ],
+          [
+            5,
+            true,
+            true
+          ],
+          [
+            5,
+            true,
+            true
+          ]
+        ]
+      ],
+      "shape": [
+        "function",
+        true,
+        true,
+        true
+      ]
+    }
+  ],
+  "forwarding": [
+    [
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        1,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      true,
+      [
+        true,
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        1,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      true,
+      [
+        true,
+        0,
+        0
+      ]
+    ]
+  ]
+}
