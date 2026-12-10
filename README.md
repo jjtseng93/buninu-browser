@@ -459,8 +459,17 @@ Direct calls to an `eval` replacement obtained through `with` retain that
 object as their receiver. The callable is resolved before its arguments,
 including arguments that suspend with `await` or `yield`; nested environments,
 `Symbol.unscopables`, and dynamically created function bindings participate in
-resolution. Native direct eval still cannot resolve a name that exists only
-as a property of an enclosing `with` object and has no captured lexical binding.
+resolution. Native direct eval also resolves names found only on an enclosing
+`with` object, including properties added later, writes, calls, and closures
+that outlive the statement. Nested evals retain that environment and respect
+intervening lexical and dynamically declared function bindings. Reads, calls,
+`typeof`, and deletion keep their distinct reference behavior.
+
+An assignment whose RHS changes `Symbol.unscopables` keeps its originally
+resolved binding, following ECMAScript and native JSC; Chromium currently
+resolves that assignment again. The unfiltered comparison fixture records this
+difference. Author `with` proxies can still observe compiler helper lookups;
+this implementation does not claim full `with`/Proxy conformance.
 
 Ordinary web pages use the following isolation mechanisms:
 
