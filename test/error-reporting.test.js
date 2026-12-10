@@ -49,6 +49,14 @@ test('exception reporting never evaluates getters, Proxy traps or custom convers
   expect(exceptionMessage(Symbol('x'))).toBe('Uncaught Symbol(x)');
 });
 
+test('DOMException reporting preserves native names and messages without public getter access',()=>{
+  const error=new DOMException('blocked redirect','SecurityError');let reads=0;
+  for(const name of ['name','message'])Object.defineProperty(error,name,{get(){reads++;throw 'public getter';}});
+  expect(exceptionMessage(error)).toBe('Uncaught SecurityError: blocked redirect');
+  expect(exceptionMessage(new Proxy(error,{get(){reads++;throw 'proxy getter';}}))).toBe('Uncaught [object Object]');
+  expect(reads).toBe(0);
+});
+
 test('renderer reports uncaught script, listener, timer and microtask errors without stopping later work', async () => {
   const renderer=new RendererHost({timeout:20_000});
   try {
