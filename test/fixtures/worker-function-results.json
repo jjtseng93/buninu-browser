@@ -1,0 +1,98 @@
+{
+  "classic": {
+    "shape": [
+      "Function",
+      1,
+      true,
+      "function",
+      "",
+      0,
+      false
+    ],
+    "thisValue": [
+      true,
+      true
+    ],
+    "globalBindings": 7,
+    "readonly": false,
+    "duplicateParameters": 2,
+    "strictDuplicate": "SyntaxError",
+    "arguments": [
+      7,
+      1
+    ],
+    "globalScope": "undefined",
+    "syntax": "SyntaxError",
+    "conversionOrder": [
+      [
+        "parameter",
+        "body",
+        "prototype",
+        "prototype"
+      ],
+      3,
+      true
+    ],
+    "conversionThrow": true,
+    "primitiveNewTarget": [
+      true,
+      9
+    ],
+    "constructorIdentity": [
+      true,
+      true,
+      true,
+      "anonymous",
+      0
+    ],
+    "strictModuleUnchanged": "created"
+  },
+  "module": {
+    "shape": [
+      "Function",
+      1,
+      true,
+      "function",
+      "",
+      0,
+      false
+    ],
+    "thisValue": [
+      true,
+      true
+    ],
+    "globalBindings": 7,
+    "readonly": false,
+    "duplicateParameters": 2,
+    "strictDuplicate": "SyntaxError",
+    "arguments": [
+      7,
+      1
+    ],
+    "globalScope": "undefined",
+    "syntax": "SyntaxError",
+    "conversionOrder": [
+      [
+        "parameter",
+        "body",
+        "prototype",
+        "prototype"
+      ],
+      3,
+      true
+    ],
+    "conversionThrow": true,
+    "primitiveNewTarget": [
+      true,
+      9
+    ],
+    "constructorIdentity": [
+      true,
+      true,
+      true,
+      "anonymous",
+      0
+    ],
+    "strictModuleUnchanged": "ReferenceError"
+  }
+}

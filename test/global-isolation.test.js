@@ -7,13 +7,7 @@ test('crossOriginIsolated matches Chromium global descriptors, receivers, frames
   const host=new RendererHost();
   try {
     await host.call('loadDocument',{url:'https://isolation.test/',source:'<!doctype html>'});
-    const result=await host.call('evaluate',`(${isolationCases})()`);
-    // Module workers currently compile Function() bodies as strict code. That
-    // independent dynamic-function defect is tracked separately; Reflect.set
-    // and explicit strict assignment still verify the readonly attribute here.
-    const actual=structuredClone(result),oracle=structuredClone(expected);
-    delete actual.moduleWorker.sloppy;delete oracle.moduleWorker.sloppy;
-    expect(actual).toEqual(oracle);
+    expect(await host.call('evaluate',`(${isolationCases})()`)).toEqual(expected);
   } finally {host.close();}
 },20000);
 
