@@ -455,6 +455,13 @@ Some older bindings, including failures generated inside Bun's native
 ownership is not yet browser-correct. The hook is an additional own symbol on
 the constructor. Author-thrown errors are never rewritten to hide this gap.
 
+Direct calls to an `eval` replacement obtained through `with` retain that
+object as their receiver. The callable is resolved before its arguments,
+including arguments that suspend with `await` or `yield`; nested environments,
+`Symbol.unscopables`, and dynamically created function bindings participate in
+resolution. Native direct eval still cannot resolve a name that exists only
+as a property of an enclosing `with` object and has no captured lexical binding.
+
 Ordinary web pages use the following isolation mechanisms:
 
 1. **SES and bindings.** The renderer calls `lockdown()`, and each document
