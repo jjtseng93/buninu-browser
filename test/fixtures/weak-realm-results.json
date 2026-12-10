@@ -1,0 +1,146 @@
+[
+  {
+    "name": "WeakRef",
+    "value": [
+      "WeakRef",
+      1,
+      true,
+      true,
+      true,
+      true,
+      true,
+      [
+        "Symbol(Symbol.toStringTag)",
+        "constructor",
+        "deref"
+      ],
+      [
+        [
+          "deref",
+          0,
+          true,
+          false
+        ]
+      ]
+    ]
+  },
+  {
+    "name": "FinalizationRegistry",
+    "value": [
+      "FinalizationRegistry",
+      1,
+      true,
+      true,
+      true,
+      true,
+      true,
+      [
+        "Symbol(Symbol.toStringTag)",
+        "constructor",
+        "register",
+        "unregister"
+      ],
+      [
+        [
+          "register",
+          2,
+          true,
+          false
+        ],
+        [
+          "unregister",
+          1,
+          true,
+          false
+        ]
+      ]
+    ]
+  },
+  {
+    "name": "weakTargets",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "requiresNew",
+    "value": [
+      "TypeError",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "weakOrder",
+    "value": [
+      "TypeError",
+      [
+        "prototype"
+      ],
+      true
+    ]
+  },
+  {
+    "name": "finalOrder",
+    "value": [
+      "TypeError",
+      [
+        "prototype"
+      ],
+      true
+    ]
+  },
+  {
+    "name": "subclasses",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "registryValidation",
+    "value": [
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "symbolTokens",
+    "value": [
+      true,
+      true,
+      "TypeError"
+    ]
+  },
+  {
+    "name": "mutation",
+    "value": 7
+  },
+  {
+    "name": "crossFrame",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+]
