@@ -1,0 +1,204 @@
+{
+  "constructed": {
+    "type": "string",
+    "nonempty": true,
+    "message": true,
+    "frame": true,
+    "caller": true,
+    "url": true,
+    "own": true,
+    "enumerable": false
+  },
+  "capture": [
+    "string",
+    true,
+    true,
+    false
+  ],
+  "captureOmit": [
+    "string",
+    false,
+    true
+  ],
+  "subclass": [
+    true,
+    true,
+    "string",
+    true
+  ],
+  "modifyStack": [
+    "replacement",
+    true
+  ],
+  "nameGet": [
+    0,
+    1,
+    true
+  ],
+  "captureBad": [
+    "TypeError",
+    "TypeError",
+    "TypeError"
+  ],
+  "descriptors": [
+    [
+      false,
+      "function",
+      "function",
+      null,
+      false,
+      true
+    ],
+    [
+      false,
+      "function",
+      "function",
+      null,
+      false,
+      true
+    ]
+  ],
+  "captureFrozen": [
+    "TypeError",
+    "TypeError",
+    "TypeError",
+    "TypeError",
+    "TypeError"
+  ],
+  "captureProxy": "TypeError",
+  "borrowStackGetter": [
+    true,
+    null,
+    null,
+    null
+  ],
+  "captureOpt": [
+    [
+      "string",
+      true,
+      true
+    ],
+    [
+      "string",
+      true,
+      true
+    ],
+    [
+      "string",
+      true,
+      false
+    ]
+  ],
+  "limit": [
+    0,
+    2
+  ],
+  "lazyNameFailure": [
+    1,
+    [],
+    "<error: Error>"
+  ],
+  "dynamicFunction": [
+    "string",
+    true,
+    true,
+    true,
+    true
+  ],
+  "directEval": [
+    "string",
+    true,
+    true,
+    true
+  ],
+  "deepLimits": [
+    [
+      "string",
+      0
+    ],
+    [
+      "string",
+      2
+    ],
+    [
+      "string",
+      15
+    ],
+    [
+      "string",
+      0
+    ],
+    [
+      "string",
+      true
+    ],
+    [
+      "undefined",
+      null
+    ],
+    [
+      "undefined",
+      null
+    ]
+  ],
+  "headerFailures": [
+    "<error>",
+    "<error>",
+    "<error>",
+    "<error: TypeError: reason>",
+    "<error>"
+  ],
+  "borrowStackSetter": [
+    null,
+    null,
+    true
+  ],
+  "limitShapes": [
+    [
+      [
+        true,
+        "string",
+        "get",
+        1
+      ],
+      [
+        true,
+        "string",
+        "get",
+        1
+      ]
+    ],
+    [
+      [
+        true,
+        "undefined",
+        "get",
+        null
+      ],
+      [
+        true,
+        "undefined",
+        "get",
+        null
+      ]
+    ],
+    [
+      [
+        true,
+        "undefined",
+        "get",
+        null
+      ],
+      [
+        true,
+        "undefined",
+        "get",
+        null
+      ]
+    ]
+  ],
+  "limitAccessor": [
+    0,
+    "undefined"
+  ]
+}
