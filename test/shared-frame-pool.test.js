@@ -61,3 +61,25 @@ test("a resize replaces idle warm-up buffers with reusable current-size buffers"
   const next = pool.acquire(32); pool.publish(4, next); pool.release(3);
   expect(pool.acquire(32).buffer).toBe(large.buffer);
 });
+
+test('alternating frame buffers preserve disjoint edits and tolerate a skipped generation', async () => {
+  const {seedFramePixels} = await import('../lib/paint/shared-frame-pool.js');
+  const pool = new SharedFramePool();
+  const width = 5, reference = new Uint8Array(width * 3 * 4);
+  let previous = pool.acquire(reference.length);
+  previous.fill(0);
+  pool.publish(0,previous);
+  for (let n=1; n<=5; n++) {
+    const pixels = pool.acquire(reference.length);
+    const x=n%width, y=n%3, region={x,y,width:1,height:1};
+    seedFramePixels(pixels,previous,width,region);
+    expect([...pixels]).toEqual([...reference]);
+    const start=(y*width+x)*4;
+    pixels.fill(n,start,start+4);
+    reference.fill(n,start,start+4);
+    pool.publish(n,pixels);
+    if (n !== 2) pool.release(n-1);
+    if (n === 3) pool.release(1);
+    previous=pixels;
+  }
+});
