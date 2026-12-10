@@ -8,6 +8,7 @@ import type { TEventListener } from './TEventListener.js';
 import type { TEventListenerObject } from './TEventListenerObject.js';
 import type { TEventListenerFunction } from './TEventListenerFunction.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
+import {beginEventPath,currentEventPath,clearEventPath} from '../../../../../../lib/happy-dom/event-path.js';
 
 // Listener selection is separate from exposed AT_TARGET eventPhase. A nested
 // synchronous dispatch saves/restores this scalar rather than allocating state
@@ -162,9 +163,14 @@ export default class EventTarget {
 			event[PropertySymbol.dispatching] = true;
 			event[PropertySymbol.target] = (<any>this)[PropertySymbol.proxy] || this;
 
-			this.#goThroughDispatchEventPhases(event);
-
-			event[PropertySymbol.dispatching] = false;
+			if (!currentEventPath(event)) beginEventPath(event,event[PropertySymbol.target]);
+			try { this.#goThroughDispatchEventPhases(event); }
+			finally {
+				clearEventPath(event);
+				event[PropertySymbol.dispatching] = false;
+				event[PropertySymbol.eventPhase] = EventPhaseEnum.none;
+				event[PropertySymbol.currentTarget] = null;
+			}
 
 			return !(event[PropertySymbol.cancelable] && event[PropertySymbol.defaultPrevented]);
 		}
@@ -218,25 +224,15 @@ export default class EventTarget {
 	 * @param event Event.
 	 */
 	#goThroughDispatchEventPhases(event: Event): void {
-		const composedPath = event.composedPath();
-		// A host is a shadow-adjusted target only when the original target is
-		// inside its shadow tree. Slotted light DOM must not acquire host targets.
-		let shadowTargets: Set<EventTarget> | null = null;
-		if (event[PropertySymbol.composed]) {
-			let root = (<any>event[PropertySymbol.target])?.getRootNode?.();
-			while (root?.host) {
-				(shadowTargets ??= new Set()).add(root.host);
-				root = root.host.getRootNode();
-			}
-		}
+		const path = currentEventPath(event)!;
 		const previousCapture = captureDispatchEvent;
 		captureDispatchEvent = event;
 		try {
-			for (let i = composedPath.length - 1; i >= 0; i--) {
-				event[PropertySymbol.eventPhase] = i === 0 || shadowTargets?.has(composedPath[i])
+			for (let i = path.length - 1; i >= 0; i--) {
+				event[PropertySymbol.eventPhase] = path[i].atTarget
 					? EventPhaseEnum.atTarget : EventPhaseEnum.capturing;
-				event[PropertySymbol.currentTarget] = composedPath[i];
-				composedPath[i].dispatchEvent(event);
+				event[PropertySymbol.currentTarget] = path[i].node;
+				path[i].node.dispatchEvent(event);
 				if (event[PropertySymbol.propagationStopped] || event[PropertySymbol.immediatePropagationStopped]) {
 					event[PropertySymbol.eventPhase] = EventPhaseEnum.none;
 					event[PropertySymbol.currentTarget] = null;
@@ -246,12 +242,12 @@ export default class EventTarget {
 		} finally {
 			captureDispatchEvent = previousCapture;
 		}
-		for (let i = 0; i < composedPath.length; i++) {
-			const atTarget = i === 0 || shadowTargets?.has(composedPath[i]);
+		for (let i = 0; i < path.length; i++) {
+			const atTarget = path[i].atTarget;
 			if (!atTarget && !event[PropertySymbol.bubbles]) continue;
 			event[PropertySymbol.eventPhase] = atTarget ? EventPhaseEnum.atTarget : EventPhaseEnum.bubbling;
-			event[PropertySymbol.currentTarget] = composedPath[i];
-			composedPath[i].dispatchEvent(event);
+			event[PropertySymbol.currentTarget] = path[i].node;
+			path[i].node.dispatchEvent(event);
 			if (event[PropertySymbol.propagationStopped] || event[PropertySymbol.immediatePropagationStopped]) break;
 		}
 		event[PropertySymbol.eventPhase] = EventPhaseEnum.none;

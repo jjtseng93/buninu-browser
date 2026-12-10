@@ -1,12 +1,8 @@
 import type IEventInit from './IEventInit.js';
 import * as PropertySymbol from '../PropertySymbol.js';
-import type Node from '../nodes/node/Node.js';
-import type BrowserWindow from '../window/BrowserWindow.js';
-import type ShadowRoot from '../nodes/shadow-root/ShadowRoot.js';
 import type EventTarget from './EventTarget.js';
-import NodeTypeEnum from '../nodes/node/NodeTypeEnum.js';
 import EventPhaseEnum from './EventPhaseEnum.js';
-import type Document from '../nodes/document/Document.js';
+import {nativeEventPath} from '../../../../../../lib/happy-dom/event-path.js';
 
 /**
  * Event.
@@ -146,40 +142,7 @@ export default class Event {
 	 * @returns Composed path.
 	 */
 	public composedPath(): EventTarget[] {
-		if (!this[PropertySymbol.target]) {
-			return [];
-		}
-
-		const composedPath = [];
-		let eventTarget: Node | ShadowRoot | BrowserWindow | null = <Node | ShadowRoot>(
-			this[PropertySymbol.target]
-		);
-
-		while (eventTarget) {
-			composedPath.push(eventTarget);
-
-			// Follow platform links, not author properties or Window named elements.
-			// A named "parentNode" on Window must not send the path back into the DOM.
-			if ((<Node>(<unknown>eventTarget))[PropertySymbol.parentNode]) {
-				eventTarget = (<Node>(<unknown>eventTarget))[PropertySymbol.parentNode]!;
-			} else if (
-				this[PropertySymbol.composed] &&
-				(<Node>eventTarget)[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode &&
-				(<ShadowRoot>eventTarget)[PropertySymbol.host]
-			) {
-				eventTarget = (<ShadowRoot>eventTarget)[PropertySymbol.host];
-			} else if (
-				(<Node>eventTarget)[PropertySymbol.nodeType] === NodeTypeEnum.documentNode &&
-				// The "load" event is a special case. It should not bubble up to the window.
-				this[PropertySymbol.type] !== 'load'
-			) {
-				eventTarget = (<Document>(<unknown>eventTarget))[PropertySymbol.window];
-			} else {
-				break;
-			}
-		}
-
-		return composedPath;
+		return nativeEventPath(this);
 	}
 
 	/**
