@@ -20,3 +20,20 @@ test('sloppy direct eval declares caller-local functions and vars without leakin
   expect(await host.call('evaluate',`[a[0],a[1],a[2],a[3](),b[0],b[3](),same,strict,lexical,typeof helper,typeof count]`)).toEqual(['local:2','local:3','number','local:3','local:7','local:8',3,'undefined','undefined','undefined','undefined']);
  }finally{host.close();}
 },20000);
+
+test('direct eval in arrows inherits arguments from the nearest ordinary function',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   function outer(value) {
+    return [(()=>eval('arguments[0]'))(),(()=>()=>eval('arguments[0]'))()(),
+     (function(value){return (()=>eval('arguments[0]'))();})(9),
+     ((arguments)=>eval('arguments[0]'))([11]),
+     (()=>{eval('arguments=[13]');return arguments[0];})(),
+     (function(value){'use strict';return (()=>eval('arguments[0]'))();})(17)];
+   }
+   window.result=outer(7);
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([7,7,9,11,13,17]);
+ }finally{host.close();}
+},20000);
