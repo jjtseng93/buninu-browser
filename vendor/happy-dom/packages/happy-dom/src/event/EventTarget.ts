@@ -14,6 +14,8 @@ import {beginEventPath,currentEventPath,clearEventPath} from '../../../../../../
 // synchronous dispatch saves/restores this scalar rather than allocating state
 // per listener. It is never exposed to page script.
 let captureDispatchEvent: Event | null = null;
+const listenerOrder = new WeakMap<IEventListenerOptions, number>();
+let nextListenerOrder = 0;
 export function isCapturingEvent(event: Event): boolean {
 	return captureDispatchEvent === event;
 }
@@ -104,7 +106,9 @@ export default class EventTarget {
 		}
 
 		listeners.push(listener);
-		listenerOptions.push(options);
+		const record = { ...options };
+		listenerOptions.push(record);
+		listenerOrder.set(record, nextListenerOrder++);
 
 		if (options.signal && !options.signal.aborted) {
 			options.signal.addEventListener('abort', () => {
@@ -225,6 +229,15 @@ export default class EventTarget {
 	 */
 	#goThroughDispatchEventPhases(event: Event): void {
 		const path = currentEventPath(event)!;
+		// Direct non-Node targets (Window, Worker, AbortSignal, EventTarget)
+		// invoke one listener list at AT_TARGET in registration order. DOM
+		// paths still visit capture and bubble listeners in separate phases.
+		if (path.length === 1 && !(<any>path[0].node)[PropertySymbol.nodeType]) {
+			event[PropertySymbol.eventPhase] = EventPhaseEnum.atTarget;
+			event[PropertySymbol.currentTarget] = path[0].node;
+			this.#callDispatchEventListeners(event, true);
+			return;
+		}
 		const previousCapture = captureDispatchEvent;
 		captureDispatchEvent = event;
 		try {
@@ -259,19 +272,27 @@ export default class EventTarget {
 	 *
 	 * @param event Event.
 	 */
-	#callDispatchEventListeners(event: Event): void {
+	#callDispatchEventListeners(event: Event, direct = false): void {
 		const window = this[PropertySymbol.window];
 		const browserSettings = window ? new WindowBrowserContext(window).getSettings() : null;
-		const capturing = isCapturingEvent(event);
+		const capturing = !direct && isCapturingEvent(event);
 		const eventPhase = capturing ? 'capturing' : 'bubbling';
 
 		// We need to clone the arrays because the listeners may remove themselves while we are iterating.
-		const listeners = this[PropertySymbol.listeners][eventPhase].get(event.type)?.slice();
+		let listeners = this[PropertySymbol.listeners][eventPhase].get(event.type)?.slice();
+		let optionsList = this[PropertySymbol.listenerOptions][eventPhase].get(event.type)?.slice();
+		if (direct) {
+			const entries = ['capturing', 'bubbling'].flatMap(phase =>
+				(this[PropertySymbol.listeners][phase].get(event.type) ?? []).map((listener, index) => ({
+					listener, options:this[PropertySymbol.listenerOptions][phase].get(event.type)![index]
+				})));
+			entries.sort((a, b) => listenerOrder.get(a.options)! - listenerOrder.get(b.options)!);
+			listeners = entries.map(entry => entry.listener);
+			optionsList = entries.map(entry => entry.options);
+		}
 
 		if (listeners && listeners.length) {
-			const listenerOptions = this[PropertySymbol.listenerOptions][eventPhase]
-				.get(event.type)!
-				.slice();
+			const listenerOptions = optionsList!;
 
 			for (let i = 0, max = listeners.length; i < max; i++) {
 				const listener = listeners[i];
