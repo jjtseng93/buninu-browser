@@ -1,0 +1,268 @@
+{
+  "empty": [
+    "AggregateError",
+    true,
+    true,
+    [],
+    true,
+    false,
+    true
+  ],
+  "order": [
+    "first",
+    true,
+    true
+  ],
+  "winner": true,
+  "custom": [
+    [
+      "constructor",
+      true,
+      "",
+      2,
+      true,
+      false
+    ],
+    [
+      "get-resolve",
+      true
+    ],
+    [
+      "iterator"
+    ],
+    [
+      "next",
+      0
+    ],
+    [
+      "resolve",
+      true,
+      7
+    ],
+    [
+      "then",
+      2,
+      true,
+      "",
+      1,
+      true,
+      false,
+      true
+    ],
+    [
+      "next",
+      1
+    ],
+    [
+      "reject",
+      true,
+      true,
+      true,
+      [
+        7
+      ]
+    ],
+    [
+      "returned",
+      true
+    ]
+  ],
+  "retained": [
+    false,
+    true,
+    [
+      "one"
+    ],
+    true
+  ],
+  "bothCallbacks": [
+    [
+      "resolve",
+      7
+    ],
+    [
+      "reject",
+      [
+        "bad"
+      ]
+    ]
+  ],
+  "invalidConstructor": [
+    [
+      "TypeError",
+      true
+    ]
+  ],
+  "missingCapability": [
+    "TypeError",
+    true,
+    false
+  ],
+  "invalidCapability": [
+    "TypeError",
+    true
+  ],
+  "duplicateExecutor": [
+    [
+      "TypeError",
+      true
+    ]
+  ],
+  "constructorThrow": true,
+  "newTarget": [
+    "prototype",
+    true,
+    "resolve"
+  ],
+  "readonlyResolve": [
+    true,
+    true,
+    [
+      7
+    ],
+    true
+  ],
+  "authorAggregate": [
+    true,
+    true,
+    true
+  ],
+  "iteratorGetter": true,
+  "stepErrors": [
+    [
+      "next-get",
+      [],
+      true
+    ],
+    [
+      "next-call",
+      [
+        "next"
+      ],
+      true
+    ],
+    [
+      "done",
+      [
+        "next",
+        "done"
+      ],
+      true
+    ],
+    [
+      "value",
+      [
+        "next",
+        "done",
+        "value"
+      ],
+      true
+    ]
+  ],
+  "closeErrors": [
+    [
+      "resolve",
+      [
+        "next",
+        "resolve",
+        "return-get",
+        "return-call"
+      ],
+      true
+    ],
+    [
+      "then-get",
+      [
+        "next",
+        "resolve",
+        "then-get",
+        "return-get",
+        "return-call"
+      ],
+      true
+    ],
+    [
+      "then-call",
+      [
+        "next",
+        "resolve",
+        "then-get",
+        "then-call",
+        "return-get",
+        "return-call"
+      ],
+      true
+    ]
+  ],
+  "validation": [
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ],
+    [
+      "TypeError",
+      true
+    ]
+  ],
+  "invalidThen": [
+    "TypeError",
+    true
+  ],
+  "jobs": [
+    "tick",
+    "micro",
+    "any"
+  ],
+  "primitiveIterator": [
+    "custom",
+    [
+      "string",
+      "string"
+    ]
+  ],
+  "primitiveThen": [
+    [
+      "get",
+      "number",
+      3
+    ],
+    [
+      "call",
+      "number",
+      3
+    ],
+    [
+      "errors",
+      [
+        7
+      ]
+    ]
+  ],
+  "emptyRejectThrows": [
+    "AggregateError",
+    true
+  ],
+  "synchronousRejectThrows": [
+    "AggregateError",
+    true
+  ],
+  "crossFrame": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "replacedGlobals": [
+    true,
+    true
+  ]
+}
