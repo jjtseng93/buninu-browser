@@ -1,0 +1,350 @@
+[
+  {
+    "name": "root",
+    "value": [
+      true,
+      true,
+      [
+        "Symbol(Symbol.dispose)",
+        "Symbol(Symbol.iterator)",
+        "Symbol(Symbol.toStringTag)",
+        "constructor",
+        "drop",
+        "every",
+        "filter",
+        "find",
+        "flatMap",
+        "forEach",
+        "includes",
+        "join",
+        "map",
+        "reduce",
+        "some",
+        "take",
+        "toArray"
+      ],
+      "function",
+      true
+    ]
+  },
+  {
+    "name": "array",
+    "value": [
+      true,
+      [
+        "Symbol(Symbol.toStringTag)",
+        "next"
+      ],
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "methods",
+    "value": [
+      [
+        "entries",
+        0,
+        true,
+        false,
+        true
+      ],
+      [
+        "keys",
+        0,
+        true,
+        false,
+        true
+      ],
+      [
+        "values",
+        0,
+        true,
+        false,
+        true
+      ],
+      [
+        "[Symbol.iterator]",
+        0,
+        true,
+        false,
+        true
+      ],
+      [
+        "next",
+        0,
+        true,
+        false,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "constructorSafety",
+    "value": [
+      "undefined",
+      "undefined"
+    ]
+  },
+  {
+    "name": "generic",
+    "value": [
+      [
+        0,
+        "x"
+      ],
+      [
+        1,
+        "y"
+      ]
+    ]
+  },
+  {
+    "name": "getterThrow",
+    "value": [
+      true,
+      "next",
+      true
+    ]
+  },
+  {
+    "name": "iteratorIdentity",
+    "value": [
+      true,
+      "[object Array Iterator]",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "map",
+    "value": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "set",
+    "value": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "string",
+    "value": [
+      true,
+      true,
+      true,
+      "\ud83d\udca1"
+    ]
+  },
+  {
+    "name": "helpers",
+    "value": [
+      "function",
+      true,
+      true,
+      [
+        4,
+        6
+      ],
+      true
+    ]
+  },
+  {
+    "name": "abstract",
+    "value": [
+      [
+        "TypeError",
+        "TypeError"
+      ],
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "from",
+    "value": [
+      true,
+      3,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "prototypeMutation",
+    "value": 7
+  },
+  {
+    "name": "wrapperIdentity",
+    "value": [
+      true,
+      true,
+      true,
+      [
+        "get next",
+        [
+          "next",
+          true,
+          0
+        ],
+        "get return",
+        [
+          "return",
+          true,
+          0
+        ]
+      ]
+    ]
+  },
+  {
+    "name": "wrapperInvalid",
+    "value": [
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "fromOrder",
+    "value": [
+      true,
+      [
+        "get iterator",
+        "call iterator",
+        "get next",
+        "proto"
+      ]
+    ]
+  },
+  {
+    "name": "primitiveFrom",
+    "value": [
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      "TypeError",
+      [],
+      [
+        "a",
+        "b"
+      ]
+    ]
+  },
+  {
+    "name": "wrapperDone",
+    "value": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "helperClose",
+    "value": [
+      true,
+      [
+        "next",
+        [
+          1,
+          0
+        ],
+        "return"
+      ]
+    ]
+  },
+  {
+    "name": "helperThrow",
+    "value": [
+      true,
+      [
+        "return"
+      ],
+      true
+    ]
+  },
+  {
+    "name": "accessorAssignment",
+    "value": [
+      true,
+      "Iterator",
+      [
+        "TypeError",
+        "TypeError",
+        "TypeError"
+      ],
+      {
+        "value": 7,
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      "[object Child]"
+    ]
+  },
+  {
+    "name": "accessorProxyOrder",
+    "value": [
+      2,
+      [
+        "own",
+        "define",
+        "own",
+        "set",
+        "own",
+        "define"
+      ]
+    ]
+  },
+  {
+    "name": "constructOrder",
+    "value": [
+      true,
+      [
+        "prototype"
+      ]
+    ]
+  },
+  {
+    "name": "sources",
+    "value": [
+      "function values() { [native code] }",
+      "function next() { [native code] }",
+      "function from() { [native code] }",
+      "function map() { [native code] }"
+    ]
+  },
+  {
+    "name": "crossFrame",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "crossWrapperBorrow",
+    "value": [
+      true,
+      true
+    ]
+  }
+]

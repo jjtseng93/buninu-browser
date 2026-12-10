@@ -47,13 +47,8 @@ test('page Array facade is generic and keeps constructor chains inside the page'
    const iterator=new Array('a','b').entries(),result=iterator.next(),p=Object.getPrototypeOf(iterator);
    const generic=Array.prototype.entries.call({0:'x',length:1}).next().value;
    const literal=Array.prototype.entries.call(['literal']).next().value;
-   // These methods retain SES's restricted intrinsic Function prototype.
-   // Unlike page Function wrappers, that constructor rejects compilation.
-   function blockedConstructor(fn,source){
-    try{return Reflect.get(fn,'constructor')(source)();}
-    catch(error){if(String(error)!=='TypeError: Function.prototype.constructor is not a valid constructor.')throw error;return 'blocked';}
-   }
-   return [Object.getPrototypeOf(result.value)===Array.prototype,Object.getPrototypeOf(result)===Object.prototype,Object.getPrototypeOf(generic)===Array.prototype,generic[1],Object.getPrototypeOf(literal)===Array.prototype,literal[1],Object.getPrototypeOf(new Array().values())===p,Object.getPrototypeOf(new Array().keys())===p,typeof iterator.return,typeof iterator.throw,blockedConstructor(Array.prototype.entries,'return typeof Bun'),blockedConstructor(p.next,'return typeof process')];
-  })()`)).toEqual([true,true,true,'x',true,'literal',true,true,'undefined','undefined','blocked','blocked']);
+   function documentConstructor(fn,source){return Reflect.get(fn,'constructor')(source)();}
+   return [Object.getPrototypeOf(result.value)===Array.prototype,Object.getPrototypeOf(result)===Object.prototype,Object.getPrototypeOf(generic)===Array.prototype,generic[1],Object.getPrototypeOf(literal)===Array.prototype,literal[1],Object.getPrototypeOf(new Array().values())===p,Object.getPrototypeOf(new Array().keys())===p,typeof iterator.return,typeof iterator.throw,documentConstructor(Array.prototype.entries,'return typeof Bun'),documentConstructor(p.next,'return typeof process')];
+  })()`)).toEqual([true,true,true,'x',true,'literal',true,true,'undefined','undefined','undefined','undefined']);
  }finally{await host.close();}
 },30000);
