@@ -1,0 +1,33 @@
+export async function portCloneCases(){
+ const out={},errors=fn=>{try{fn();return 'accepted'}catch(e){return [e.name,e instanceof DOMException]}};
+ const channel=new MessageChannel();let reads=0;
+ Object.defineProperty(channel.port1,'expando',{enumerable:true,get(){reads++;throw 'expando'}});
+ const inputs=[channel.port1,{nested:channel.port1},[channel.port1],new Map([[channel.port1,1]]),new Set([channel.port1])];
+ out.unlisted=inputs.map(value=>[errors(()=>structuredClone(value)),errors(()=>channel.port2.postMessage(value))]);out.reads=reads;
+ channel.port1.close();channel.port2.close();
+ const c=new MessageChannel(),buffer=new Uint8Array([1,2,3]).buffer,view=new Uint8Array(buffer,1,2),old=c.port2;
+ let oldMessages=0;old.onmessage=()=>oldMessages++;
+ Object.defineProperty(old,'expando',{enumerable:true,get(){reads++;throw 'expando'}});
+ const input={port:old,again:old,map:new Map([[old,old]]),set:new Set([old]),buffer,view};input.self=input;
+ c.port1.postMessage(11);
+ const moved=structuredClone(input,{transfer:[old,buffer]});
+ out.graph=[moved!==input,moved.self===moved,moved.port===moved.again,moved.map.get(moved.port)===moved.port,moved.set.has(moved.port),moved.port instanceof MessagePort,moved.port instanceof EventTarget,moved.port!==old,moved.view.buffer===moved.buffer,[...moved.view],buffer.byteLength,reads];
+ const received=[],ready=new Promise(resolve=>moved.port.onmessage=e=>{received.push(e.data);if(received.length===2)resolve()});
+ c.port1.postMessage(12);await ready;out.queued=[received,oldMessages];
+ out.detached=errors(()=>structuredClone({old},{transfer:[old]}));
+ c.port1.close();moved.port.close();
+ const closed=new MessageChannel();closed.port2.close();
+ out.closed=errors(()=>{const moved=structuredClone(closed.port2,{transfer:[closed.port2]});out.closedShape=moved instanceof MessagePort;moved.close()});closed.port1.close();
+ const changed=new MessageChannel(),source=changed.port2;Object.setPrototypeOf(source,null);
+ const copy=structuredClone(source,{transfer:[source]});out.prototype=[copy instanceof MessagePort,Reflect.ownKeys(copy).length];copy.close();changed.port1.close();
+ const reentrant=new MessageChannel(),kept=new ArrayBuffer(4);let inner;
+ out.reentrant=errors(()=>structuredClone({get value(){inner=structuredClone(reentrant.port2,{transfer:[reentrant.port2]});return 1}},{transfer:[kept,reentrant.port2]}));
+ out.reentrantBuffer=kept.byteLength;
+ const carrier=new MessageChannel(),moving=new MessageChannel(),postBuffer=new ArrayBuffer(4);
+ out.reentrantPost=errors(()=>carrier.port1.postMessage({get value(){carrier.port1.postMessage('inner',[moving.port2]);return 1}},[postBuffer,moving.port2]));
+ out.reentrantPostBuffer=postBuffer.byteLength;carrier.port1.close();carrier.port2.close();moving.port1.close();moving.port2.close();inner.close();reentrant.port1.close();
+ const empty=new MessageChannel();out.unreferenced=structuredClone(79,{transfer:[empty.port2]});out.unreferencedDetached=errors(()=>structuredClone(empty.port2,{transfer:[empty.port2]}));empty.port1.close();
+ const invalids=[null,1,'x',{}, {length:1,0:new ArrayBuffer(1)}];
+ out.options=invalids.map(transfer=>errors(()=>structuredClone(1,{transfer})));
+ return out;
+}

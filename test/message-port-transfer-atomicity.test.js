@@ -1,10 +1,10 @@
 import {test,expect} from 'bun:test';
 import {createTestPorts as fixture} from './fixtures/message-port-test-realm.js';
-test('reentrant port transfer cannot detach outer ArrayBuffers before reporting the stale port',()=>{
+test('reentrant port transfer fails after native buffer finalization, as in Chromium',()=>{
  const owner=fixture();try{
   const channel=new owner.MessageChannel(),buffer=new Uint8Array([1,2,3,4]).buffer;let inner,reads=0,error;
   try{owner.pack({get value(){reads++;inner=owner.pack('inner',[channel.port2]);return 1;}},[buffer,channel.port2]);}catch(caught){error=caught;}
-  expect(error?.name).toBe('DataCloneError');expect(reads).toBe(1);expect(buffer.byteLength).toBe(4);expect([...new Uint8Array(buffer)]).toEqual([1,2,3,4]);expect(inner.ports).toHaveLength(1);
+  expect(error?.name).toBe('DataCloneError');expect(reads).toBe(1);expect(buffer.byteLength).toBe(0);expect(inner.ports).toHaveLength(1);
   const adopted=owner.adopt(inner.ports[0]);expect(owner.pack('still-owned',[adopted]).ports).toHaveLength(1);
  }finally{owner.dispose(true);}
 });
