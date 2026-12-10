@@ -1,0 +1,247 @@
+{
+  "shape": [
+    true,
+    true,
+    true,
+    [],
+    2,
+    0,
+    "[object LockManager]",
+    true
+  ],
+  "descriptors": [
+    [
+      true,
+      true,
+      true,
+      0,
+      true
+    ]
+  ],
+  "invalid": [
+    [
+      "throw",
+      "TypeError",
+      true
+    ],
+    [
+      "throw",
+      "TypeError",
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "NotSupportedError",
+      false,
+      true
+    ],
+    [
+      "reject",
+      "NotSupportedError",
+      false,
+      true
+    ],
+    [
+      "reject",
+      "NotSupportedError",
+      false,
+      true
+    ],
+    [
+      "reject",
+      "NotSupportedError",
+      false,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ],
+    [
+      "reject",
+      "TypeError",
+      true,
+      true
+    ]
+  ],
+  "conversion": [
+    "name",
+    "ifAvailable",
+    "mode",
+    "modeString",
+    "signal",
+    "steal",
+    "callback"
+  ],
+  "aborted": true,
+  "abortedFlags": [
+    "reject",
+    "NotSupportedError",
+    false,
+    true
+  ],
+  "callback": [
+    true,
+    1,
+    "lifetime",
+    "exclusive",
+    [],
+    true,
+    "[object Lock]"
+  ],
+  "result": 12,
+  "order": [
+    "sync",
+    "microtask",
+    "callback",
+    "thenable",
+    "resolved"
+  ],
+  "lockDescriptors": [
+    [
+      true,
+      true,
+      true,
+      true,
+      "lifetime"
+    ],
+    [
+      true,
+      true,
+      true,
+      true,
+      "exclusive"
+    ]
+  ],
+  "afterRelease": 0,
+  "thrown": true,
+  "promiseConstructorReleased": true,
+  "badThenable": true,
+  "unavailable": [
+    true,
+    0
+  ],
+  "query": [
+    [
+      [
+        "fifo",
+        "exclusive",
+        "string"
+      ]
+    ],
+    [
+      [
+        "fifo",
+        "exclusive"
+      ],
+      [
+        "fifo",
+        "exclusive"
+      ]
+    ],
+    true,
+    true,
+    true,
+    true
+  ],
+  "fifo": [
+    "second",
+    "third"
+  ],
+  "shared": true,
+  "sharedOrder": [
+    "writer",
+    "late-reader"
+  ],
+  "cancel": [
+    true,
+    false,
+    0
+  ],
+  "abortAfterStart": 5,
+  "steal": [
+    "AbortError",
+    [
+      "stealer",
+      "queued"
+    ]
+  ],
+  "realms": [
+    false,
+    [
+      true,
+      false
+    ],
+    false,
+    false,
+    false
+  ],
+  "realmDetails": [
+    true,
+    true,
+    true,
+    [
+      "NotSupportedError",
+      true
+    ],
+    true,
+    true
+  ],
+  "frameSharing": true,
+  "detached": [
+    "reject",
+    "InvalidStateError",
+    false,
+    false
+  ]
+}
