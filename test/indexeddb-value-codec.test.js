@@ -37,3 +37,12 @@ test('snapshot getter order is depth-first through objects and map keys before v
  prepareIDBValue({get first(){order.push('first');return nested;},get second(){order.push('second');return new Map([[key,value]]);},get last(){order.push('last');return 4;}});
  expect(order).toEqual(['first','child','second','key','value','last']);
 });
+
+test('module values with custom prototypes do not silently become empty stored objects',()=>{
+ const module=new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]));
+ Object.setPrototypeOf(module,null);
+ Object.defineProperty(module,'expando',{enumerable:true,get(){throw new Error('must not serialize module expandos');}});
+ // bun:jsc does not currently persist Module slots. Keep its explicit failure
+ // until that storage boundary supports modules, without silently losing data.
+ expect(()=>prepareIDBValue({module})).toThrow(expect.objectContaining({name:'DataCloneError'}));
+});

@@ -1,0 +1,54 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+import {wasmCases} from './fixtures/wasm-core-cases.js';
+import expected from './fixtures/wasm-core-results.json' with {type:'json'};
+
+test('WebAssembly core constructors and outputs match Chromium document ownership and identity',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(${wasmCases})()`)).toEqual(expected);
+  } finally {host.close();}
+},20000);
+
+test('WebAssembly streaming rejection events preserve the returned promise and author reason',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const events=[],reason={};let result;
+      addEventListener('unhandledrejection',event=>{
+        event.preventDefault();events.push([event.type,event.promise===result,event.reason===reason]);
+        setTimeout(()=>result.catch(()=>{}),0);
+      });
+      addEventListener('rejectionhandled',event=>{
+        events.push([event.type,event.promise===result,event.reason===reason]);resolve(events);
+      });
+      result=WebAssembly.compileStreaming(Promise.reject(reason));
+    })`)).toEqual([['unhandledrejection',true,true],['rejectionhandled',true,true]]);
+  } finally {host.close();}
+},20000);
+
+test('cloned modules lose author prototypes and remain usable when received from workers',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const bytes=new Uint8Array([0,97,115,109,1,0,0,0]);
+      const original=new WebAssembly.Module(bytes);Object.setPrototypeOf(original,null);
+      const cloned=structuredClone(original);
+      const source='onmessage=event=>postMessage(event.data)';
+      const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'})),worker=new Worker(url);
+      try {
+        const received=await new Promise((resolve,reject)=>{
+          worker.onmessage=event=>resolve(event.data);worker.onerror=reject;worker.postMessage(cloned);
+        });
+        const instance=new WebAssembly.Instance(received);
+        return [Object.getPrototypeOf(original)===null,cloned!==original,received!==cloned,
+          Object.getPrototypeOf(cloned)===WebAssembly.Module.prototype,
+          Object.getPrototypeOf(received)===WebAssembly.Module.prototype,
+          received instanceof WebAssembly.Module,instance instanceof WebAssembly.Instance];
+      } finally {worker.terminate();URL.revokeObjectURL(url);}
+    })()`)).toEqual(Array(7).fill(true));
+  } finally {host.close();}
+},20000);

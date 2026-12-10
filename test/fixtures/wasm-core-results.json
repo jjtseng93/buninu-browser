@@ -1,0 +1,354 @@
+{
+  "constructorKeys": [
+    [
+      "Module",
+      [
+        "customSections",
+        "exports",
+        "imports",
+        "length",
+        "name",
+        "prototype"
+      ]
+    ],
+    [
+      "Instance",
+      [
+        "length",
+        "name",
+        "prototype"
+      ]
+    ],
+    [
+      "Memory",
+      [
+        "length",
+        "name",
+        "prototype"
+      ]
+    ],
+    [
+      "Table",
+      [
+        "length",
+        "name",
+        "prototype"
+      ]
+    ],
+    [
+      "Global",
+      [
+        "length",
+        "name",
+        "prototype"
+      ]
+    ]
+  ],
+  "cloneModule": [
+    true,
+    true,
+    true,
+    7
+  ],
+  "namespace": [
+    true,
+    true,
+    "[object WebAssembly]"
+  ],
+  "constructors": [
+    [
+      "Module",
+      "function",
+      "Module",
+      1,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+    ],
+    [
+      "Instance",
+      "function",
+      "Instance",
+      1,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+    ],
+    [
+      "Memory",
+      "function",
+      "Memory",
+      1,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+    ],
+    [
+      "Table",
+      "function",
+      "Table",
+      1,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+    ],
+    [
+      "Global",
+      "function",
+      "Global",
+      1,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+    ]
+  ],
+  "functions": [
+    [
+      "compile",
+      "function",
+      1,
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    [
+      "instantiate",
+      "function",
+      1,
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    [
+      "validate",
+      "function",
+      1,
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    [
+      "compileStreaming",
+      "function",
+      1,
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    [
+      "instantiateStreaming",
+      "function",
+      1,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  ],
+  "module": [
+    true,
+    true,
+    true,
+    [
+      {
+        "name": "f",
+        "kind": "function"
+      }
+    ]
+  ],
+  "imports": [
+    true,
+    true,
+    [
+      {
+        "module": "env",
+        "name": "f",
+        "kind": "function"
+      }
+    ]
+  ],
+  "customSections": [
+    true,
+    true,
+    [
+      1,
+      2,
+      3
+    ]
+  ],
+  "instance": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    7,
+    "0",
+    0,
+    false
+  ],
+  "memory": [
+    true,
+    true,
+    true,
+    true,
+    0,
+    131072,
+    7,
+    1
+  ],
+  "table": [
+    true,
+    true,
+    1,
+    true,
+    true
+  ],
+  "global": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "invalidModule": [
+    "CompileError",
+    true,
+    true
+  ],
+  "constructOrder": [
+    [
+      "prototype",
+      "initial",
+      "maximum",
+      "shared",
+      "prototype"
+    ],
+    true
+  ],
+  "callRequiresNew": [
+    [
+      "Module",
+      "TypeError",
+      true
+    ],
+    [
+      "Instance",
+      "TypeError",
+      true
+    ],
+    [
+      "Memory",
+      "TypeError",
+      true
+    ],
+    [
+      "Table",
+      "TypeError",
+      true
+    ],
+    [
+      "Global",
+      "TypeError",
+      true
+    ]
+  ],
+  "compile": [
+    true,
+    true
+  ],
+  "instantiateBytes": [
+    true,
+    true,
+    true,
+    true,
+    7
+  ],
+  "instantiateModule": [
+    true,
+    true,
+    7
+  ],
+  "streaming": [
+    true,
+    true
+  ],
+  "instanceMemory": [
+    true,
+    true
+  ],
+  "memoryCache": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "crossMemory": [
+    false,
+    false,
+    true
+  ],
+  "crossExports": [
+    true,
+    true
+  ],
+  "authorMemoryPrototype": [
+    true,
+    true
+  ],
+  "authorError": [
+    true,
+    true,
+    true
+  ],
+  "importedMemory": [
+    true,
+    true
+  ],
+  "borrowedModuleExports": [
+    true,
+    true,
+    true
+  ],
+  "borrowedCompile": [
+    true,
+    true
+  ],
+  "instantiateStreaming": [
+    true,
+    true,
+    true,
+    true,
+    7
+  ],
+  "constructorIndependence": [
+    true,
+    true,
+    true,
+    true
+  ]
+}
