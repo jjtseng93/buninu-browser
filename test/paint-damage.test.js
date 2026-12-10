@@ -106,3 +106,26 @@ test('partial paint keeps backdrop groups and their sampled inputs intact', () =
   expect(paint(marker,{...blur,filters:[]})).toBeNull();
   expect(displayListDamage(list([marker,blur]),list([marker,recolor(blur)]),tile)).toBeNull();
 });
+
+test('a stable top-level blur permits distant changes, including insertion before it', () => {
+  const marker = box(10,10,8,12);
+  const blur = box(0,180,400,40,{op:'backdropFilter',operations:[{name:'blur',amount:8}]});
+  expect(displayListDamage(list([blur]),list([marker,blur]),tile))
+    .toEqual({x:8,y:8,right:20,bottom:24});
+  const near = box(10,165,8,5);
+  expect(displayListDamage(list([near,blur]),list([recolor(near),blur]),tile)).toBeNull();
+  expect(displayListDamage(list([blur]),list([]),tile)).toBeNull();
+});
+
+test('canvas dirty pixels require the exact preceding snapshot and unchanged placement', () => {
+  const previous = {}, intermediate = {};
+  const rect = {x:10,y:10,width:100,height:100};
+  const canvas = {...box(10,10,100,100),op:'drawImage',canvas:true,image:0,rect};
+  const current = {width:50,height:50,canvasDamage:{previous:new WeakRef(previous),x:2,y:3,right:4,bottom:5}};
+  const next = list([canvas],[current]);
+  expect(displayListDamage(list([canvas],[previous]),next,tile)).toEqual({x:12,y:14,right:20,bottom:22});
+  expect(displayListDamage(list([canvas],[intermediate]),next,tile)).toEqual({x:8,y:8,right:112,bottom:112});
+  const moved = {...rect,x:100};
+  expect(displayListDamage(list([{...canvas,rect:moved,bounds:moved}],[previous]),next,tile))
+    .toEqual({x:8,y:8,right:202,bottom:112});
+});

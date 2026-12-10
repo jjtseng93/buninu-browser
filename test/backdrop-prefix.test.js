@@ -209,8 +209,38 @@ test('a frosted strip reuses identical input rows and detects changes behind its
           await load(reference,color,label);
           expect(Bun.deepEquals(actual,(await reference.screenshot({format:'rgba'})).pixels)).toBe(true);
         } finally {reference.dispose();}
-        expect(events.includes('strip backdrop reused')).toBe(label !== 'changed');
+        // Distant text may retain the strip in-place without replaying its cache.
+        const retained = events.includes('strip backdrop reused') || events.some(m => m.includes('paint damage'));
+        expect(retained).toBe(label !== 'changed');
       }
     }
   } finally {renderer.dispose();}
+});
+
+test('scaled canvas dirty writes beside a top-level blurred bar match a fresh raster', async () => {
+  const messages = [];
+  const renderer = await createPageRenderer({trace: message => messages.push(message)});
+  const ref = await createPageRenderer({});
+  const source = '<style>body{margin:0;background:#357}canvas{width:240px;height:140px}footer{position:absolute;top:185px;width:100%;height:25px;background:#eee5;backdrop-filter:blur(4px) saturate(1.4)}</style><canvas width="120" height="70"></canvas><footer></footer>';
+  const update = `const ctx=document.querySelector('canvas').getContext('2d');
+    const img=ctx.createImageData(6,8);img.data.fill(255);
+    ctx.putImageData(img,10,20,0,0,6,8);ctx.putImageData(img,23,20,0,0,6,8)`;
+  const pixels = async r => (await r.screenshot({format:'rgba'})).pixels;
+  try {
+    const prepare = async (r, updated = false) => {
+      r.setScripting('host'); r.resize(320,240,1.25);
+      await r.loadDocument({url:'https://raster.test/',contentType:'text/html',source:source +
+        `<script>document.querySelector('canvas').getContext('2d').fillRect(0,0,120,70);${updated ? update : ''}</script>`});
+      await r.whenLoaded();
+    };
+    await prepare(renderer);
+    const before = await pixels(renderer);
+    messages.length = 0;
+    await renderer.evaluate(update);
+    const after = await pixels(renderer);
+    expect(messages.filter(m=>m.includes('paint damage')).join(' ')).toContain('paint damage 42x20');
+    expect(Bun.deepEquals(after,before)).toBe(false);
+    await prepare(ref,true);
+    expect(Bun.deepEquals(after,await pixels(ref))).toBe(true);
+  } finally { renderer.dispose(); ref.dispose(); }
 });
