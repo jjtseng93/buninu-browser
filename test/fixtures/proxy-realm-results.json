@@ -1,0 +1,106 @@
+[
+  {
+    "name": "shape",
+    "value": [
+      "Proxy",
+      2,
+      true,
+      true,
+      false,
+      [
+        "length",
+        "name",
+        "revocable"
+      ],
+      true,
+      "revocable",
+      2,
+      false
+    ]
+  },
+  {
+    "name": "construction",
+    "value": [
+      1,
+      [
+        [
+          "x",
+          true
+        ]
+      ],
+      true,
+      "TypeError",
+      "TypeError",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "newTarget",
+    "value": [
+      [],
+      true
+    ]
+  },
+  {
+    "name": "revocable",
+    "value": [
+      [
+        true,
+        true,
+        "",
+        0,
+        false,
+        [
+          "proxy",
+          "revoke"
+        ]
+      ],
+      1,
+      "TypeError",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "callConstruct",
+    "value": [
+      3,
+      3,
+      [
+        [
+          "apply",
+          true,
+          2
+        ],
+        [
+          "construct",
+          true,
+          3
+        ]
+      ]
+    ]
+  },
+  {
+    "name": "invariants",
+    "value": [
+      "TypeError",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "revocationRecord",
+    "value": [
+      4,
+      true,
+      "TypeError"
+    ]
+  },
+  {
+    "name": "crossFrame",
+    "value": [
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+]
