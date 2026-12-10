@@ -1,0 +1,56 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+test('RegExp literals, constructors and cloned values share a mutable document prototype',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://regexp.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const re=/a(b)/gi,copy=structuredClone(re),made=new RegExp(re);
+      RegExp.prototype.marker=11;
+      const values=[re,copy,made].map(r=>[Object.getPrototypeOf(r)===RegExp.prototype,r.constructor===RegExp,r.marker,r.source,r.flags]);
+      const original=RegExp.prototype.exec;
+      RegExp.prototype.exec=function(text){return ['override',text]};
+      const overridden=/a/.exec('x');RegExp.prototype.exec=original;
+      const matched=/(?<a>x)/d.exec('x'),all=Array.from('x x'.matchAll(/x/g));
+      const compiled=/x/;compiled.compile('a','i');
+      return [values,overridden,RegExp(re)===re,new RegExp(re)!==re,
+        [Object.getPrototypeOf(matched)===Array.prototype,Object.getPrototypeOf(matched.indices)===Array.prototype,
+          Object.getPrototypeOf(matched.indices[0])===Array.prototype,matched.indices.groups.a===matched.indices[1],
+          all.every(r=>Object.getPrototypeOf(r)===Array.prototype)],
+        [compiled.source,compiled.flags,compiled.test('A')],
+        [RegExp.prototype.source,RegExp.prototype.flags,RegExp.prototype.toString()],
+        (function(){return /a\\/b/g}).toString()];
+    })()`)).toEqual([
+      Array.from({length:3},()=>[true,true,11,'a(b)','gi']),['override','x'],true,true,
+      [true,true,true,true,true],['a','i',true],['(?:)','','/(?:)/'],'function(){return /a\\/b/g}',
+    ]);
+    await host.call('loadDocument',{url:'https://regexp.test/second',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`[typeof /a/.marker,/a/.exec('a')[0]]`)).toEqual(['undefined','a']);
+  } finally {host.close();}
+},20000);
+
+test('RegExp construction observes IsRegExp, source, flags and newTarget once in native order',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://regexp.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const log=[];
+      const pattern={get [Symbol.match](){log.push('match');return true},get constructor(){log.push('constructor');return {}},
+        get source(){log.push('source');return {toString(){log.push('source-string');return 'a'}}},
+        get flags(){log.push('flags');return {toString(){log.push('flags-string');return 'i'}}}};
+      const C=new Proxy(function(){},{get(t,k,r){if(k==='prototype'){log.push('prototype');return null}return Reflect.get(t,k,r)}});
+      const r=Reflect.construct(RegExp,[pattern],C),construction=log.splice(0);
+      RegExp(pattern);const call=log.splice(0);
+      const plain={get [Symbol.match](){log.push('plain-match');return false},toString(){log.push('plain-string');return 'x'}};
+      new RegExp(plain);const plainOrder=log.splice(0);
+      class R extends RegExp{}const sub=new R('x');
+      return [construction,call,plainOrder,[r.source,r.flags,Object.getPrototypeOf(r)===RegExp.prototype],
+        [sub instanceof R,sub instanceof RegExp,sub.exec('x')[0]]];
+    })()`)).toEqual([
+      ['match','source','flags','prototype','source-string','flags-string'],
+      ['match','constructor','source','flags','source-string','flags-string'],
+      ['plain-match','plain-string'],['a','i',true], [true,true,'x'],
+    ]);
+  } finally {host.close();}
+},20000);
