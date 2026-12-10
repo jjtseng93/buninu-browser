@@ -1,0 +1,300 @@
+[
+  {
+    "name": "direct-0",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-0",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-1",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-1",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-2",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-2",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-3",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-3",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-4",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-4",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-5",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-5",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-6",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-6",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-7",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-7",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-8",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-8",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-9",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-9",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "direct-10",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "indirect-10",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "strictCaller",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "lexicalConflict",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "foreignEval",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "foreignEvalNested",
+    "errorName": "SyntaxError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "directAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "indirectAuthorThrow",
+    "same": true
+  },
+  {
+    "name": "authorGetter",
+    "same": true
+  },
+  {
+    "name": "authorGetter",
+    "same": true
+  },
+  {
+    "name": "getterReads",
+    "value": 2
+  },
+  {
+    "name": "capturedConstructor",
+    "value": true
+  },
+  {
+    "name": "completion-",
+    "value": "undefined"
+  },
+  {
+    "name": "completion-;",
+    "value": "undefined"
+  },
+  {
+    "name": "completion-var empty;",
+    "value": "undefined"
+  },
+  {
+    "name": "completion-\"use strict\"; 7",
+    "value": 7
+  },
+  {
+    "name": "completion-1; var empty;",
+    "value": 1
+  },
+  {
+    "name": "completion-1; if(false){2}",
+    "value": "undefined"
+  },
+  {
+    "name": "completion-({value:3}).value",
+    "value": 3
+  },
+  {
+    "name": "strictFunction",
+    "value": true
+  },
+  {
+    "name": "sloppyFunction",
+    "value": true
+  },
+  {
+    "name": "nestedValue",
+    "value": 3
+  },
+  {
+    "name": "nonString",
+    "value": true
+  }
+]
