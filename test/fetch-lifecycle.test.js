@@ -218,3 +218,23 @@ test('fetched responses support Response prototype operations and preserve clone
     internalStatus: 200, defaultType: 'default',
   });
 });
+
+test('fetched and static response header guards survive cloning and borrowed methods', async () => {
+  await load();
+  expect(await evaluate(`(async () => {
+    const response = await fetch('/complete');
+    const variants = [response, response.clone(), Response.error(), Response.redirect('https://page.test/next')];
+    const errors = [];
+    for (const value of variants) {
+      for (const method of ['set', 'append', 'delete']) {
+        try { Headers.prototype[method].call(value.headers, 'x-test', 'value'); errors.push('allowed'); }
+        catch (error) { errors.push(error instanceof TypeError); }
+      }
+    }
+    const constructed = new Response('body');
+    const copy = new Headers(response.headers);
+    constructed.headers.set('x-test', 'value');
+    copy.set('x-test', 'copy');
+    return {errors, constructed:constructed.headers.get('x-test'), copy:copy.get('x-test')};
+  })()`)).toEqual({errors:Array(12).fill(true), constructed:'value', copy:'copy'});
+});
