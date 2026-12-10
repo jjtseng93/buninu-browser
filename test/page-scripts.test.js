@@ -1237,8 +1237,7 @@ test("page scripts cannot escape the sandbox or reach engine state", async () =>
         Object.getOwnPropertyNames(d).length].join('/'); });
     attempt('newBindingConstructor', () => new document.constructor().constructor.constructor('return globalThis')().Bun);
     attempt('patchPrototype', () => { Object.getPrototypeOf(document.body).appendChild = () => 'pwned'; return 'patched'; });
-    // Classic scripts are sloppy-mode code: assigning to a frozen property
-    // fails silently, as in browsers. What matters is that nothing changed.
+    // Page Array prototypes are mutable, while another document must remain isolated.
     attempt('patchIntrinsic', () => { Array.prototype.includes = () => true; return [].includes(1) ? 'patched' : 'blocked'; });
     attempt('patchUrl', () => { URL.prototype.toString = () => 'pwned'; return String(new URL('https://a.test/')) === 'pwned' ? 'patched' : 'blocked'; });
     attempt('dynamicImport', () => { const pending = eval('import("node:fs")'); pending.catch(() => {}); return pending instanceof Promise ? 'promise' : 'wrong'; });
@@ -1253,11 +1252,12 @@ test("page scripts cannot escape the sandbox or reach engine state", async () =>
     newBinding: "true//0/0",
     newBindingConstructor: "blocked",
     patchPrototype: "patched",
-    patchIntrinsic: "blocked",
+    patchIntrinsic: "patched",
     patchUrl: "blocked",
     dynamicImport: "promise",
   });
   await load("<p>another page</p>");
+  expect(await evaluate("[].includes(1)")).toBe(false);
   expect(await evaluate("document.body.appendChild.toString().includes('pwned')")).toBe(false);
   // Page fetch cannot read local files.
   expect(await evaluate("fetch('file:///etc/passwd').then(() => 'read', (error) => 'blocked')")).toBe("blocked");
@@ -2938,7 +2938,7 @@ test('primitive and literal extension methods stay page-local without exposing h
  </script>`);
  expect(JSON.parse(await evaluate('JSON.stringify(primitiveResults)'))).toEqual([255,0,'test!',false,5,4,['number',2],true,true,3,1,2,true,true]);
  expect(JSON.parse(await evaluate('JSON.stringify(escapeResults)'))).toEqual(['undefined','undefined','undefined','undefined','undefined',true]);
- expect(JSON.parse(await evaluate('JSON.stringify(sharedFrozen)'))).toEqual([true,true]);
+ expect(JSON.parse(await evaluate('JSON.stringify(sharedFrozen)'))).toEqual([true,false]);
  // A navigation reuses the renderer but must not retain any of these extensions.
  await load('<script>window.clean=[typeof (1).pageClamp,typeof "a".pageSuffix,typeof true.pageToggle,typeof [].pageDrop,typeof (function(){}).pageInvoke,typeof Bun,typeof process];</script>');
  expect(JSON.parse(await evaluate('JSON.stringify(clean)'))).toEqual(Array(7).fill('undefined'));
@@ -3033,13 +3033,13 @@ test('thin member reads preserve SES boundaries, local prototype getters and met
    Number.prototype.memberThis=function(){'use strict';return [typeof this,this];};
    const bytes=new Uint8Array([7,8]),node=document.getElementById('member-target');
    const reads=[bytes[0],bytes[1],node.id,node.getAttribute('title'),values.memberSum(5),(2).memberThis()];
-   const blocked=!Reflect.set(Object.getPrototypeOf([]),'memberHostPollution',1);
+   const patched=Reflect.set(Object.getPrototypeOf([]),'memberPageExtension',1);
    return {called,order,inherited,shadowed:shadowed===undefined,getterReads,reads,
-     safe:[typeof Bun,typeof process,Function('return typeof process')(),Object.isFrozen(Object.getPrototypeOf([])),blocked]};
+     safe:[typeof Bun,typeof process,Function('return typeof process')(),Object.isFrozen(Object.getPrototypeOf([])),patched]};
  })()`)).toEqual({called:42,order:['key:string','getter','argument','receiver'],inherited:5,shadowed:true,getterReads:1,
-   reads:[7,8,'member-target','visible',7,['number',2]],safe:['undefined','undefined','undefined',true,true]});
+   reads:[7,8,'member-target','visible',7,['number',2]],safe:['undefined','undefined','undefined',false,true]});
  await load('<p>new page</p>');
- expect(await evaluate('[typeof [1,2][91],typeof [].memberSum,typeof (2).memberThis]')).toEqual(['undefined','undefined','undefined']);
+ expect(await evaluate('[typeof [1,2][91],typeof [].memberSum,typeof (2).memberThis,typeof [].memberPageExtension]')).toEqual(['undefined','undefined','undefined','undefined']);
 });
 
 test('Permissions and Clipboard promise methods reject invalid receivers without synchronous throws',async()=>{
