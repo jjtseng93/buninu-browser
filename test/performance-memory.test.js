@@ -1,0 +1,37 @@
+import {test,expect} from 'bun:test';
+import {readFileSync} from 'node:fs';
+import {RendererHost} from '../lib/renderer/host.js';
+import {quantizeMemorySize,createMemoryStatistics} from '../lib/renderer/performance-memory.js';
+
+test('memory buckets match Chromium boundary examples',()=>{
+ for(const [input,expected] of [[0,10000000],[1024,10000000],[3894729,10000000],
+   [13947298,14300000],[18947298,19300000],[28947298,29400000],
+   [38947298,39600000],[389472983,410000000]])expect(quantizeMemorySize(input)).toBe(expected);
+ expect(quantizeMemorySize(Number.MAX_SAFE_INTEGER)).toBeGreaterThanOrEqual(3760000000);
+ expect(quantizeMemorySize(Number.MAX_SAFE_INTEGER)).toBeLessThan(4000000000);
+});
+
+test('memory snapshots cache real totals for twenty minutes without adding external bytes twice',()=>{
+ let time=0,reads=0,stats={heapSize:38947298,heapCapacity:389472983,extraMemorySize:30000000};
+ const sample=createMemoryStatistics({clock:()=>time,readStats:()=>{reads++;return stats},limit:4000000000});
+ const first=sample();expect(first.usedJSHeapSize).toBe(39600000);expect(first.totalJSHeapSize).toBe(410000000);
+ stats={heapSize:389472983,heapCapacity:500000000,extraMemorySize:300000000};
+ time=20*60*1000-1;expect(sample()).toBe(first);expect(reads).toBe(1);
+ time++;const next=sample();expect(reads).toBe(2);expect(next).not.toBe(first);
+ expect(next.usedJSHeapSize).toBe(410000000);expect(first.usedJSHeapSize).toBe(39600000);
+ expect(Object.isFrozen(first)).toBe(true);
+});
+
+test('MemoryInfo snapshots preserve Window exposure, receiver ownership and native brands',async()=>{
+ const host=new RendererHost();try{
+  const source=readFileSync(new URL('./fixtures/memory-info-cases.js',import.meta.url),'utf8');
+  const expected=JSON.parse(readFileSync(new URL('./fixtures/memory-info-results.json',import.meta.url),'utf8'));
+  await host.call('loadDocument',{url:'https://memory-info.test/',source:'<!doctype html><body><script>'+source+'</script>'});
+  for(let i=0;i<100;i++){
+   const result=await host.call('evaluate','window.probeResult || null');
+   if(result){expect(result).toEqual(expected);return;}
+   await Bun.sleep(20);
+  }
+  throw Error('MemoryInfo fixture did not finish');
+ }finally{host.close();}
+},15000);

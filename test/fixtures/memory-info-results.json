@@ -1,0 +1,296 @@
+[
+  {
+    "name": "surface",
+    "value": [
+      "undefined",
+      "[object MemoryInfo]",
+      [],
+      [],
+      [
+        "totalJSHeapSize",
+        "usedJSHeapSize",
+        "jsHeapSizeLimit"
+      ],
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "freshSnapshot",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "numericValues",
+    "value": [
+      [
+        "number",
+        true,
+        true,
+        true
+      ],
+      [
+        "number",
+        true,
+        true,
+        true
+      ],
+      [
+        "number",
+        true,
+        true,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "numericOrdering",
+    "value": true
+  },
+  {
+    "name": "tagDescriptor",
+    "value": [
+      "MemoryInfo",
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "totalJSHeapSize-descriptor",
+    "value": [
+      true,
+      true,
+      true,
+      "get totalJSHeapSize",
+      0,
+      true,
+      false,
+      "function get totalJSHeapSize() { [native code] }"
+    ]
+  },
+  {
+    "name": "totalJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "totalJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "totalJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "totalJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "usedJSHeapSize-descriptor",
+    "value": [
+      true,
+      true,
+      true,
+      "get usedJSHeapSize",
+      0,
+      true,
+      false,
+      "function get usedJSHeapSize() { [native code] }"
+    ]
+  },
+  {
+    "name": "usedJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "usedJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "usedJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "usedJSHeapSize-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "jsHeapSizeLimit-descriptor",
+    "value": [
+      true,
+      true,
+      true,
+      "get jsHeapSizeLimit",
+      0,
+      true,
+      false,
+      "function get jsHeapSizeLimit() { [native code] }"
+    ]
+  },
+  {
+    "name": "jsHeapSizeLimit-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "jsHeapSizeLimit-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "jsHeapSizeLimit-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "jsHeapSizeLimit-receiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "enumeration",
+    "value": [
+      "totalJSHeapSize",
+      "usedJSHeapSize",
+      "jsHeapSizeLimit"
+    ]
+  },
+  {
+    "name": "readOnly",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "expando",
+    "value": [
+      7,
+      [
+        "extra"
+      ]
+    ]
+  },
+  {
+    "name": "performanceGetter",
+    "value": [
+      true,
+      true,
+      true,
+      "get memory",
+      0,
+      true
+    ]
+  },
+  {
+    "name": "performanceReceiver",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "realmSeparation",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "foreignReceiver",
+    "value": true
+  },
+  {
+    "name": "foreignGetterError",
+    "value": [
+      "TypeError",
+      true,
+      true
+    ]
+  },
+  {
+    "name": "borrowedPerformanceGetter",
+    "value": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "uncloneable",
+    "value": [
+      "DataCloneError",
+      0
+    ]
+  },
+  {
+    "name": "capturedTypeError",
+    "value": true
+  },
+  {
+    "name": "classicWorker",
+    "value": {
+      "has": false,
+      "global": "undefined"
+    }
+  },
+  {
+    "name": "moduleWorker",
+    "value": {
+      "has": false,
+      "global": "undefined"
+    }
+  }
+]

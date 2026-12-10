@@ -157,6 +157,14 @@ in `LICENSES/chromium.txt`. No Chromium runtime or generated C++ code is include
 (allowlist categories, threads-only `clone`, `clone3` as `ENOSYS`, signals only
 to the own process); the BPF program itself is written in JavaScript.
 
+`lib/renderer/performance-memory.js` translates the size-bucketing algorithm
+and shared-renderer cache policy from Blink's
+`third_party/blink/renderer/core/timing/memory_info.cc` (Copyright (C) 2010
+Google Inc., BSD-3-Clause). Its full notice is retained in
+`LICENSES/chromium-memory-info.txt`. Heap usage and capacity come from Bun's
+JSC statistics; the limit is the process/system memory upper bound because
+JSC does not expose V8's fixed heap limit.
+
 Two performance designs follow BSD-licensed Chromium files; both are
 reimplemented in JavaScript, and no Chromium source text is copied:
 
