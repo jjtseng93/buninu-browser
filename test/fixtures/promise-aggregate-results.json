@@ -1,0 +1,113 @@
+{
+  "all": [
+    true,
+    true,
+    true
+  ],
+  "settled": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "custom": [
+    [
+      [
+        "constructor",
+        true,
+        2,
+        true
+      ],
+      [
+        "get-resolve",
+        true
+      ],
+      [
+        "iterator"
+      ],
+      [
+        "next",
+        0
+      ],
+      [
+        "resolve",
+        true,
+        7
+      ],
+      [
+        "then",
+        2
+      ],
+      [
+        "next",
+        1
+      ],
+      [
+        "result",
+        true
+      ]
+    ],
+    [
+      7
+    ],
+    true
+  ],
+  "readonlyResolve": [
+    true,
+    true,
+    [
+      7
+    ]
+  ],
+  "customSettled": [
+    [
+      {
+        "status": "fulfilled",
+        "value": 7
+      },
+      {
+        "status": "rejected",
+        "reason": "no"
+      }
+    ],
+    true,
+    true
+  ],
+  "newTarget": [
+    "prototype",
+    true
+  ],
+  "invalidConstructor": [
+    "TypeError"
+  ],
+  "missingCapability": [
+    "TypeError",
+    false
+  ],
+  "invalidCapability": "TypeError",
+  "duplicateExecutor": [
+    "TypeError"
+  ],
+  "getterThrow": true,
+  "iteratorThrow": true,
+  "iteratorClose": [
+    [
+      "next",
+      "return"
+    ],
+    true
+  ],
+  "jobs": [
+    "tick",
+    "micro",
+    "all"
+  ],
+  "empty": [
+    [
+      "resolve",
+      0,
+      true
+    ],
+    "returned"
+  ]
+}
