@@ -610,6 +610,15 @@ with `chromium` for a reference (select a software Vulkan ICD when comparing CPU
 rendering). It records both canvas sizes, frame times and a screenshot. These
 timings exclude CDP screenshot encoding and terminal presentation.
 
+### WebGPU adapter discovery
+
+Secure documents and workers expose WebGPU adapter discovery through
+`navigator.gpu`. There is currently no WebGPU device backend or WGSL compiler:
+`requestAdapter()` validates its options and resolves to `null`, and
+`wgslLanguageFeatures` is an empty read-only set. `getPreferredCanvasFormat()`
+returns `rgba8unorm`. This supports capability checks and fallback selection;
+it does not provide WebGPU rendering, compute, or device/resource interfaces.
+
 ### Mobile presentation
 
 Pages see a desktop browser unless `--mobile` is given. With it, requests
