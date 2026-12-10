@@ -1,0 +1,176 @@
+[
+  {
+    "name": "direct-0",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-0",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-1",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-1",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-2",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-2",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-3",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-3",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-4",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-4",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-5",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-5",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-6",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-6",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-7",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-7",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-8",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-8",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-9",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-9",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-10",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-10",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "direct-11",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "indirect-11",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "foreign",
+    "errorName": "SyntaxError",
+    "message": "Invalid or unexpected token",
+    "prototype": true
+  },
+  {
+    "name": "authorThrow",
+    "same": true
+  },
+  {
+    "name": "authorThrow",
+    "same": true
+  },
+  {
+    "name": "authorThrow",
+    "same": true
+  },
+  {
+    "name": "authorThrow",
+    "same": true
+  },
+  {
+    "name": "validEscapedQuote",
+    "value": "a'b"
+  },
+  {
+    "name": "validContinuation",
+    "value": "ab"
+  }
+]
