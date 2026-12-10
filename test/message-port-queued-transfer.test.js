@@ -1,10 +1,10 @@
 import {test,expect} from 'bun:test';
-import {createPorts} from '../lib/renderer/messaging.js';
+import {createTestPorts} from './fixtures/message-port-test-realm.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
 function realm(){
   const tasks=[];
-  const ports=createPorts({DOMException,makeEvent:(data,ports)=>({type:'message',data,ports}),queueTask:task=>tasks.push(task),call:Reflect.apply});
+  const ports=createTestPorts(task=>tasks.push(task));
   return {ports,drain(){while(tasks.length)tasks.shift()();}};
 }
 

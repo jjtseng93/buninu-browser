@@ -1,0 +1,224 @@
+{
+  "window": {
+    "shape": [
+      true,
+      true,
+      "[object MessagePort]"
+    ],
+    "borrowed": true,
+    "manual": [
+      true,
+      true,
+      true,
+      2,
+      1
+    ],
+    "once": 1,
+    "thisValue": true,
+    "event": [
+      true,
+      true,
+      true,
+      true,
+      2,
+      true,
+      1,
+      "value"
+    ],
+    "received": true,
+    "order": [
+      "first",
+      "microtask",
+      "handler",
+      "last"
+    ],
+    "after": [
+      true,
+      0,
+      0
+    ],
+    "queuedTransfer": "queued-before-transfer",
+    "interfaces": [
+      false,
+      false,
+      false,
+      "[object MessageChannel]"
+    ],
+    "subclass": true,
+    "enable": [
+      [
+        "onmessage",
+        0
+      ],
+      [
+        "onmessageerror",
+        0
+      ]
+    ],
+    "unstarted": 0,
+    "started": [
+      "queued"
+    ],
+    "close": [
+      [
+        "before-close"
+      ],
+      []
+    ],
+    "closedBeforeStart": [
+      "before-start"
+    ],
+    "detached": 2
+  },
+  "classic": {
+    "shape": [
+      true,
+      true,
+      "[object MessagePort]"
+    ],
+    "borrowed": true,
+    "manual": [
+      true,
+      true,
+      true,
+      2,
+      1
+    ],
+    "once": 1,
+    "thisValue": true,
+    "event": [
+      true,
+      true,
+      true,
+      true,
+      2,
+      true,
+      1,
+      "value"
+    ],
+    "received": true,
+    "order": [
+      "first",
+      "microtask",
+      "handler",
+      "last"
+    ],
+    "after": [
+      true,
+      0,
+      0
+    ],
+    "queuedTransfer": "queued-before-transfer",
+    "interfaces": [
+      false,
+      false,
+      false,
+      "[object MessageChannel]"
+    ],
+    "subclass": true,
+    "enable": [
+      [
+        "onmessage",
+        0
+      ],
+      [
+        "onmessageerror",
+        0
+      ]
+    ],
+    "unstarted": 0,
+    "started": [
+      "queued"
+    ],
+    "close": [
+      [
+        "before-close"
+      ],
+      []
+    ],
+    "closedBeforeStart": [
+      "before-start"
+    ],
+    "detached": 2
+  },
+  "module": {
+    "shape": [
+      true,
+      true,
+      "[object MessagePort]"
+    ],
+    "borrowed": true,
+    "manual": [
+      true,
+      true,
+      true,
+      2,
+      1
+    ],
+    "once": 1,
+    "thisValue": true,
+    "event": [
+      true,
+      true,
+      true,
+      true,
+      2,
+      true,
+      1,
+      "value"
+    ],
+    "received": true,
+    "order": [
+      "first",
+      "microtask",
+      "handler",
+      "last"
+    ],
+    "after": [
+      true,
+      0,
+      0
+    ],
+    "queuedTransfer": "queued-before-transfer",
+    "interfaces": [
+      false,
+      false,
+      false,
+      "[object MessageChannel]"
+    ],
+    "subclass": true,
+    "enable": [
+      [
+        "onmessage",
+        0
+      ],
+      [
+        "onmessageerror",
+        0
+      ]
+    ],
+    "unstarted": 0,
+    "started": [
+      "queued"
+    ],
+    "close": [
+      [
+        "before-close"
+      ],
+      []
+    ],
+    "closedBeforeStart": [
+      "before-start"
+    ],
+    "detached": 2
+  },
+  "foreign": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    "foreign"
+  ],
+  "foreignGetter": true
+}

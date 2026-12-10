@@ -1,6 +1,5 @@
 import {test,expect} from 'bun:test';
-import {createPorts} from '../lib/renderer/messaging.js';
-function fixture(){return createPorts({DOMException,makeEvent:(data,ports)=>({type:'message',data,ports}),queueTask:queueMicrotask,call:Reflect.apply});}
+import {createTestPorts as fixture} from './fixtures/message-port-test-realm.js';
 test('reentrant port transfer cannot detach outer ArrayBuffers before reporting the stale port',()=>{
  const owner=fixture();try{
   const channel=new owner.MessageChannel(),buffer=new Uint8Array([1,2,3,4]).buffer;let inner,reads=0,error;

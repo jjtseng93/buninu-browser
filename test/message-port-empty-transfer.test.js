@@ -1,6 +1,5 @@
 import {test,expect} from 'bun:test';
-import {createPorts} from '../lib/renderer/messaging.js';
-function fixture(){return createPorts({DOMException,makeEvent:(data,ports)=>({type:'message',data,ports}),queueTask:queueMicrotask,call:Reflect.apply});}
+import {createTestPorts as fixture} from './fixtures/message-port-test-realm.js';
 test('absent and explicitly empty transfers preserve cloned cycles and aliases',()=>{
  const ports=fixture();try{for(const transfer of [undefined,null,[]]){const shared={value:7},data={a:shared,b:shared};data.self=data;const result=ports.pack(data,transfer);expect(result.data).not.toBe(data);expect(result.data.self).toBe(result.data);expect(result.data.a).toBe(result.data.b);expect(result.data.a.value).toBe(7);expect(result.ports).toEqual([]);}}finally{ports.dispose(true);}
 });
