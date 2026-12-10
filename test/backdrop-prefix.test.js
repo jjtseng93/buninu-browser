@@ -290,3 +290,36 @@ test.each([false,true])('an isolated backdrop retains stable canvas pixels with 
     }
   } finally { r.dispose(); }
 });
+
+test('foreground text over stationary glass restores the background that each glyph uncovers', async () => {
+  const messages = [];
+  const r = await createPageRenderer({trace: message => messages.push(message)});
+  const source = (label, color) => `<style>
+    body{margin:0;background:linear-gradient(40deg,#376,#c8a)}
+    section{position:fixed;inset:0;isolation:isolate}
+    main{height:120px;background:${color};backdrop-filter:blur(5px)}
+    output{position:fixed;left:13px;top:35px;font:24px monospace}
+    </style><section><main></main></section><output>${label}</output>`;
+  async function load(renderer, label, color) {
+    await renderer.loadDocument({url:'https://paint.test/',contentType:'text/html',source:source(label,color)});
+    await renderer.whenLoaded();
+  }
+  const pixels = async renderer => (await renderer.screenshot({format:'rgba'})).pixels.slice();
+  try {
+    r.setScripting('host');
+    r.resize(320,190,1.25);
+    await load(r,'start','#8475');
+    await pixels(r);
+    for (const [label,color] of [['AAAA','#8475'],['I','#8475'],['M','#2838'],['iii','#2838']]) {
+      await r.evaluate(`document.querySelector('output').textContent='${label}';document.querySelector('main').style.background='${color}'`);
+      const actual = await pixels(r);
+      const reference = await createPageRenderer({});
+      try {
+        reference.resize(320,190,1.25);
+        await load(reference,label,color);
+        expect(Bun.deepEquals(actual,await pixels(reference)),label).toBe(true);
+      } finally { reference.dispose(); }
+    }
+    expect(messages).toContain('retained background restored inside paint damage');
+  } finally { r.dispose(); }
+});
