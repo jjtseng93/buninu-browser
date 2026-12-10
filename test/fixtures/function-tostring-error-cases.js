@@ -1,5 +1,5 @@
 (async()=>{
- const rows=[],record=(name,error,realm=globalThis)=>rows.push({name,errorName:error.name,prototype:Object.getPrototypeOf(error)===realm.TypeError.prototype,constructor:error.constructor===realm.TypeError,stackPresent:typeof error.stack==='string'&&error.stack.length>0});
+ const rows=[],record=(name,error,realm=globalThis)=>rows.push({name,errorName:error.name,message:error.message,prototype:Object.getPrototypeOf(error)===realm.TypeError.prototype,constructor:error.constructor===realm.TypeError,stackPresent:typeof error.stack==='string'&&error.stack.length>0});
  const method=Function.prototype.toString;
  for(const [name,value]of [['null',null],['undefined',undefined],['object',{}],['array',[]],['number',1],['string','x'],['boolean',true],['symbol',Symbol()],['bigint',1n]]){
   try{method.call(value);rows.push({name,success:true})}catch(e){record(name,e)}
