@@ -1,0 +1,42 @@
+(()=>{
+ const rows=[],run=(name,fn)=>{try{rows.push({name,value:fn()})}catch(e){rows.push({name,error:e.name})}};
+ run('declareEvalCompletion',function(){return eval('var eval="local";eval')});
+ run('declareEvalRead',function(){eval('var eval="local"');return typeof eval});
+ run('declareEvalCall',function(){eval('var eval="local"');return eval('1')});
+ run('declareEvalReplacement',function(){eval('var eval=(source)=>"local:"+source');return [eval('text'),typeof eval]});
+ run('localIntrinsic',function(){var eval=globalThis.eval;let local=23;return eval('local')});
+ run('parameterIntrinsic',()=>function(eval){let local=24;return eval('local')}(globalThis.eval));
+ run('blockIntrinsic',function(){let local=25;{let eval=globalThis.eval;return eval('local')}});
+ run('customLocal',()=>function(eval){return eval('text')}(source=>'custom:'+source));
+ run('calleeBeforeArguments',function(){const saved=globalThis.eval;try{let local=26;return eval((globalThis.eval=()=>99,'local'));}finally{globalThis.eval=saved}});
+ run('argumentBeforeNonCallable',function(){let log=[];var eval=7;try{eval(log.push('arg'))}catch(e){log.push(e.name)}return log});
+ run('closureDynamicEval',function(){const child=()=>eval('text');eval('var eval=(source)=>"closure:"+source');return child()});
+ run('strictClosureDynamicEval',function(){const child=function(){'use strict';return eval('text')};eval('var eval=(source)=>"strict:"+source');return child()});
+ run('deleteDynamicEval',function(){eval('var eval=(source)=>"temp:"+source');const first=eval('value');const removed=delete eval;let local=27;return [first,removed,eval('local')]});
+ run('nestedEvalShadow',function(){return eval('var eval=(source)=>"nested:"+source;eval("value")')});
+ run('escapedEval',function(){let local=28;return ev\u0061l('local')});
+ run('commentedEval',function(){let local=29;return eval/* comment */('local')});
+ run('parenthesizedEval',function(){let local=30;return ((eval))('local')});
+ run('calleeThrowOrder',function(){let log=[];const saved=Object.getOwnPropertyDescriptor(globalThis,'eval');try{Object.defineProperty(globalThis,'eval',{configurable:true,get(){log.push('get');throw 7}});try{eval(log.push('arg'))}catch(e){log.push(e)}return log}finally{Object.defineProperty(globalThis,'eval',saved)}});
+
+ run('localIntrinsicWithGlobalReplacement',function(){var eval=globalThis.eval;try{globalThis.eval=()=>99;let local=31;return eval('local')}finally{globalThis.eval=eval}});
+ run('customGlobalBeforeArguments',function(){const saved=globalThis.eval;try{globalThis.eval=source=>'original:'+source;return eval((globalThis.eval=source=>'changed:'+source,'text'))}finally{globalThis.eval=saved}});
+ run('customStrictReceiver',function(eval){return eval('text')}.bind(null,function(source){'use strict';return [source,this===undefined]}));
+ run('customSloppyReceiver',function(eval){return eval('text')}.bind(null,function(source){return [source,this===globalThis]}));
+ run('lexicalTDZBeforeArgument',function(){let log=[];{try{eval(log.push('arg'))}catch(e){log.push(e.name)}let eval=globalThis.eval;}return log});
+ run('calleeBeforeSpread',function(){const saved=globalThis.eval;let local=32;const argumentsSource={*[Symbol.iterator](){globalThis.eval=()=>99;yield 'local'}};try{return eval(...argumentsSource)}finally{globalThis.eval=saved}});
+ run('emptyCall',function(){var eval=globalThis.eval;return eval()===undefined});
+ run('nonStringIdentity',function(){var eval=globalThis.eval;let calls=0;const value={toString(){calls++;throw 1}};return [eval(value)===value,calls]});
+ run('separateClosures',function(){function make(value){const get=()=>eval('value');eval('var eval=source=>value+":"+source');return get}const a=make('A'),b=make('B');return [a(),b(),a()]});
+ run('nestedReintroducedEval',function(){const saved=globalThis.eval;return eval('var eval=saved;let local=33;eval("local")')});
+ run('optionalIndirect',function(){let local=34;return eval?.('typeof local')});
+ run('commaIndirect',function(){let local=35;return (0,eval)('typeof local')});
+ run('propertyIndirect',function(){let local=36;return globalThis.eval('typeof local')});
+ run('getterReadOnce',function(){const saved=Object.getOwnPropertyDescriptor(globalThis,'eval');let reads=0,local=37;try{Object.defineProperty(globalThis,'eval',{configurable:true,get(){reads++;return saved.value}});return [eval('local'),reads]}finally{Object.defineProperty(globalThis,'eval',saved)}});
+ run('strictCaller',function(){'use strict';let local=38;return [eval('local'),eval('this')===undefined]});
+ run('commentParentheses',function(){let local=39;return ((eval /* ( ) */)) /* ( */ ('local')});
+ run('nestedCustomEvalBeforeArguments',function(){eval('var eval=source=>"first:"+source');return eval((eval=source=>'second:'+source,'text'))});
+ run('strictLocalDeclaration',function(){'use strict';let local=40;const first=eval('var local=41;local');return [first,local]});
+ run('withIntrinsic',function(){let local=42;with({eval:globalThis.eval})return eval('local')});
+ window.probeResult=rows;
+})()

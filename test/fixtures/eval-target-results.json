@@ -1,0 +1,187 @@
+[
+  {
+    "name": "declareEvalCompletion",
+    "value": "local"
+  },
+  {
+    "name": "declareEvalRead",
+    "value": "string"
+  },
+  {
+    "name": "declareEvalCall",
+    "error": "TypeError"
+  },
+  {
+    "name": "declareEvalReplacement",
+    "value": [
+      "local:text",
+      "function"
+    ]
+  },
+  {
+    "name": "localIntrinsic",
+    "value": 23
+  },
+  {
+    "name": "parameterIntrinsic",
+    "value": 24
+  },
+  {
+    "name": "blockIntrinsic",
+    "value": 25
+  },
+  {
+    "name": "customLocal",
+    "value": "custom:text"
+  },
+  {
+    "name": "calleeBeforeArguments",
+    "value": 26
+  },
+  {
+    "name": "argumentBeforeNonCallable",
+    "value": [
+      "arg",
+      "TypeError"
+    ]
+  },
+  {
+    "name": "closureDynamicEval",
+    "value": "closure:text"
+  },
+  {
+    "name": "strictClosureDynamicEval",
+    "value": "strict:text"
+  },
+  {
+    "name": "deleteDynamicEval",
+    "value": [
+      "temp:value",
+      true,
+      27
+    ]
+  },
+  {
+    "name": "nestedEvalShadow",
+    "value": "nested:value"
+  },
+  {
+    "name": "escapedEval",
+    "value": 28
+  },
+  {
+    "name": "commentedEval",
+    "value": 29
+  },
+  {
+    "name": "parenthesizedEval",
+    "value": 30
+  },
+  {
+    "name": "calleeThrowOrder",
+    "value": [
+      "get",
+      7
+    ]
+  },
+  {
+    "name": "localIntrinsicWithGlobalReplacement",
+    "value": 31
+  },
+  {
+    "name": "customGlobalBeforeArguments",
+    "value": "original:text"
+  },
+  {
+    "name": "customStrictReceiver",
+    "value": [
+      "text",
+      true
+    ]
+  },
+  {
+    "name": "customSloppyReceiver",
+    "value": [
+      "text",
+      true
+    ]
+  },
+  {
+    "name": "lexicalTDZBeforeArgument",
+    "value": [
+      "ReferenceError"
+    ]
+  },
+  {
+    "name": "calleeBeforeSpread",
+    "value": 32
+  },
+  {
+    "name": "emptyCall",
+    "value": true
+  },
+  {
+    "name": "nonStringIdentity",
+    "value": [
+      true,
+      0
+    ]
+  },
+  {
+    "name": "separateClosures",
+    "value": [
+      "A:value",
+      "B:value",
+      "A:value"
+    ]
+  },
+  {
+    "name": "nestedReintroducedEval",
+    "value": 33
+  },
+  {
+    "name": "optionalIndirect",
+    "value": "undefined"
+  },
+  {
+    "name": "commaIndirect",
+    "value": "undefined"
+  },
+  {
+    "name": "propertyIndirect",
+    "value": "undefined"
+  },
+  {
+    "name": "getterReadOnce",
+    "value": [
+      37,
+      1
+    ]
+  },
+  {
+    "name": "strictCaller",
+    "value": [
+      38,
+      true
+    ]
+  },
+  {
+    "name": "commentParentheses",
+    "value": 39
+  },
+  {
+    "name": "nestedCustomEvalBeforeArguments",
+    "value": "first:text"
+  },
+  {
+    "name": "strictLocalDeclaration",
+    "value": [
+      41,
+      40
+    ]
+  },
+  {
+    "name": "withIntrinsic",
+    "value": 42
+  }
+]
