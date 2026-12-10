@@ -194,3 +194,27 @@ test('fetch consumes the original POST request body exactly once', async () => {
   })()`);
   expect(result).toEqual([true, 'TypeError']);
 });
+
+test('fetched responses support Response prototype operations and preserve clone metadata', async () => {
+  await load();
+  const result = await evaluate(`(async () => {
+    const response = await fetch('/complete');
+    const clone = Response.prototype.clone.call(response);
+    Object.defineProperty(response, 'status', {value: 404});
+    const second = Response.prototype.clone.call(response);
+    return {
+      brand: response instanceof Response,
+      prototype: Object.getPrototypeOf(response) === Response.prototype,
+      tag: Object.prototype.toString.call(response),
+      text: await Response.prototype.text.call(response),
+      clone: [clone instanceof Response, clone.type, clone.status, clone.url, clone.statusText, clone.redirected, await clone.text()],
+      internalStatus: second.status,
+      defaultType: new Response('constructed').clone().type,
+    };
+  })()`);
+  expect(result).toEqual({
+    brand: true, prototype: true, tag: '[object Response]', text: 'complete',
+    clone: [true, 'basic', 200, 'https://page.test/complete', '', false, 'complete'],
+    internalStatus: 200, defaultType: 'default',
+  });
+});
