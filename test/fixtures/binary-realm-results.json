@@ -1,0 +1,308 @@
+[
+  {
+    "name": "ArrayBuffer",
+    "value": [
+      "ArrayBuffer",
+      1,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "DataView",
+    "value": [
+      "DataView",
+      1,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Uint8Array",
+    "value": [
+      "Uint8Array",
+      3,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Float64Array",
+    "value": [
+      "Float64Array",
+      3,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "BigInt64Array",
+    "value": [
+      "BigInt64Array",
+      3,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "typedRoot",
+    "value": [
+      "TypedArray",
+      0,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "bufferResults",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "typedResults",
+    "value": [
+      [
+        "map",
+        true,
+        true,
+        [
+          4,
+          2,
+          3
+        ]
+      ],
+      [
+        "filter",
+        true,
+        true,
+        [
+          3,
+          2
+        ]
+      ],
+      [
+        "slice",
+        true,
+        true,
+        [
+          3,
+          1,
+          2
+        ]
+      ],
+      [
+        "subarray",
+        true,
+        true,
+        [
+          3,
+          1,
+          2
+        ]
+      ],
+      [
+        "toReversed",
+        true,
+        true,
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      [
+        "toSorted",
+        true,
+        true,
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      [
+        "with",
+        true,
+        true,
+        [
+          3,
+          8,
+          2
+        ]
+      ]
+    ]
+  },
+  {
+    "name": "typedIterator",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "bufferOrder",
+    "value": [
+      [
+        "length",
+        "max",
+        "prototype"
+      ],
+      4,
+      8,
+      true
+    ]
+  },
+  {
+    "name": "dataViewOrder",
+    "value": [
+      [
+        "offset",
+        "length",
+        "prototype"
+      ],
+      4,
+      1,
+      true
+    ]
+  },
+  {
+    "name": "subclass",
+    "value": [
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "speciesIdentity",
+    "value": [
+      true,
+      [
+        2,
+        3
+      ],
+      true
+    ]
+  },
+  {
+    "name": "statics",
+    "value": [
+      [
+        true,
+        true,
+        [
+          1,
+          2
+        ]
+      ],
+      [
+        true,
+        true,
+        [
+          3,
+          4
+        ]
+      ],
+      [
+        true,
+        true,
+        [
+          1,
+          2
+        ]
+      ],
+      [
+        true,
+        true,
+        [
+          1,
+          2
+        ]
+      ]
+    ]
+  },
+  {
+    "name": "base64Write",
+    "value": [
+      true,
+      4,
+      2,
+      [
+        1,
+        2,
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "name": "byteValidation",
+    "value": [
+      true,
+      true,
+      33,
+      true
+    ]
+  },
+  {
+    "name": "crossBufferIdentity",
+    "value": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "crossTypedFactory",
+    "value": [
+      true,
+      true,
+      [
+        2,
+        1
+      ]
+    ]
+  }
+]

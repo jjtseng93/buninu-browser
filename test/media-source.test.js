@@ -71,6 +71,14 @@ test("SourceBuffer.abort is harmless while idle and cancels a pending append", (
   expect(events).toEqual(["abort", "updateend"]);
 });
 
+test('SourceBuffer accepts native buffers independently of their prototype and rejects forged buffers',()=>{
+  const context=scope(),{buffer}=openBuffer(context);
+  const data=new ArrayBuffer(4);Object.setPrototypeOf(data,null);
+  expect(()=>buffer.appendBuffer(data)).not.toThrow();
+  expect(buffer.updating).toBe(true);buffer.abort();context.flush();
+  expect(()=>buffer.appendBuffer(Object.create(ArrayBuffer.prototype))).toThrow(TypeError);
+});
+
 test("removing an old buffered prefix releases append quota", () => {
   const context = scope({ appendQuota: 10 });
   const { source, buffer } = openBuffer(context);
