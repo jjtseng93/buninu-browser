@@ -45,3 +45,25 @@ test('HTML controls share selection, clipboard and blinking; API reads require u
   const off=await host.call('screenshot',{format:'png'});expect(off).not.toBe(on);
  } finally {host.close();}
 },30000);
+
+test('editing native text keeps value-dependent selectors and input-handler changes current', async () => {
+  const host = new RendererHost({});
+  const read = script => host.call('evaluate',script);
+  try {
+    await host.start();
+    await host.call('loadDocument',{url:'https://input.test/',contentType:'text/html',source:
+      '<style>i {display:none} form:has(input:valid) i {display:block}</style><form><input required dir="auto"><i>valid</i></form>'});
+    await host.call('whenLoaded');
+    await read("document.querySelector('input').focus()");
+    const state = () => read("[getComputedStyle(document.querySelector('i')).display,document.querySelector('input').value]");
+    expect(await state()).toEqual(['none','']);
+    await host.call('press','a');
+    expect(await state()).toEqual(['block','a']);
+    await host.call('press','Backspace');
+    expect(await state()).toEqual(['none','']);
+    await read("document.querySelector('input').oninput=()=>document.querySelector('i').textContent='changed'");
+    await host.call('press','ב');
+    expect(await read("document.querySelector('input').matches(':dir(rtl)')")).toBe(true);
+    expect(await read("document.querySelector('i').textContent")).toBe('changed');
+  } finally { host.close(); }
+});

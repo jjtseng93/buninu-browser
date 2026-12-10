@@ -259,3 +259,26 @@ test("retained child arrays and old snapshots survive later content changes", ()
     expect(Object.isFrozen(changed.root.children)).toBe(true);
   } finally { window.happyDOM.abort(); }
 });
+
+test("a native text control edit preserves unchanged branches and full-build index order", async () => {
+  const {StyleEngine} = await import("../lib/style/computed-style.js");
+  const {document,window} = parseHTMLDocument('<header>before</header><main><input value="hello"></main><footer>after</footer>');
+  try {
+    const input = document.querySelector('input');
+    input.focus();
+    const style = new StyleEngine().compute(document);
+    const builder = new RenderTreeBuilder();
+    let previous = builder.build(document,style);
+    for (const [value,start,end] of [['hello world',1,7],['next',2,2]]) {
+      input.value = value;
+      input.setSelectionRange(start,end);
+      const edited = builder.updateTextControl(previous,input,style);
+      expect(edited.root.children[0]).toBe(previous.root.children[0]);
+      expect(edited.root.children[2]).toBe(previous.root.children[2]);
+      const complete = builder.build(document,style);
+      expect([...edited.nodesById.keys()]).toEqual([...complete.nodesById.keys()]);
+      expect(sameLayoutInput(edited.root,complete.root,{ignoreStyles:true})).toBe(true);
+      previous = complete;
+    }
+  } finally { window.happyDOM.abort(); }
+});
