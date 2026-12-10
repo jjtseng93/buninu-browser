@@ -1,0 +1,288 @@
+[
+  {
+    "name": "call-negative",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "construct-negative",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "call-fraction",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "construct-fraction",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "call-nan",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "construct-nan",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "call-infinite",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "construct-infinite",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "call-negativeInfinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "construct-negativeInfinity",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "call-overflow",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "construct-overflow",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "zero",
+    "value": [
+      0,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "negativeZero",
+    "value": [
+      0,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "length",
+    "value": [
+      2,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "maximum",
+    "value": [
+      4294967295,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "string",
+    "value": [
+      1,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "bigint",
+    "value": [
+      1,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "boolean",
+    "value": [
+      1,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "undefined",
+    "value": [
+      1,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "symbol",
+    "value": [
+      1,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "objectNoConversion",
+    "value": [
+      true,
+      0
+    ]
+  },
+  {
+    "name": "multipleArguments",
+    "value": [
+      2,
+      -1,
+      2
+    ]
+  },
+  {
+    "name": "prototypeBeforeRange",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "prototypeReads",
+    "value": [
+      "prototype"
+    ]
+  },
+  {
+    "name": "authorException",
+    "same": true,
+    "count": 1
+  },
+  {
+    "name": "authorException",
+    "same": true,
+    "count": 1
+  },
+  {
+    "name": "authorException",
+    "same": true,
+    "count": 1
+  },
+  {
+    "name": "authorException",
+    "same": true,
+    "count": 1
+  },
+  {
+    "name": "authorException",
+    "same": true,
+    "count": 1
+  },
+  {
+    "name": "subclassError",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "subclassValid",
+    "value": [
+      2,
+      true
+    ]
+  },
+  {
+    "name": "capturedConstructor",
+    "value": true
+  },
+  {
+    "name": "foreignConstructor",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "foreignNewTarget",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "foreignMethodLocalNewTarget",
+    "errorName": "RangeError",
+    "prototype": true,
+    "constructor": true,
+    "stackPresent": true
+  },
+  {
+    "name": "foreignAuthorException",
+    "value": true
+  },
+  {
+    "name": "shape",
+    "value": [
+      "Array",
+      1,
+      true,
+      "function Array() { [native code] }"
+    ]
+  },
+  {
+    "name": "proxyNativeText",
+    "value": [
+      "function Object() { [native code] }",
+      "function Function() { [native code] }",
+      "function Array() { [native code] }",
+      "function Map() { [native code] }",
+      "function Set() { [native code] }",
+      "function Date() { [native code] }",
+      "function ArrayBuffer() { [native code] }",
+      "function WeakRef() { [native code] }",
+      "function FinalizationRegistry() { [native code] }"
+    ]
+  },
+  {
+    "name": "proxyNameNotRead",
+    "value": "function Array() { [native code] }"
+  },
+  {
+    "name": "authorProxy",
+    "value": [
+      true,
+      0
+    ]
+  }
+]
