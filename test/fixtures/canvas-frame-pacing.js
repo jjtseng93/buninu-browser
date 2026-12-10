@@ -33,3 +33,26 @@ try{
 
  write(JSON.stringify({presented,animationPresented,layoutsDuringAnimation:layouts-before})+'\n');
 }finally{renderer.dispose();LayoutEngine.prototype.layout=layout;}
+
+const colors=[];
+const domRenderer=await createPageRenderer({renderMinInterval:1000,onFrame:({tile})=>{
+  colors.push(tile.pixels.subarray(0,3).join(','));
+}});
+try {
+  domRenderer.resize(40,40,1);
+  domRenderer.setScripting('host');
+  await domRenderer.loadDocument({url:'https://frame.test/',contentType:'text/html',
+    source:'<style>body{margin:0}div{height:40px;background:black}</style><div></div>'});
+  await domRenderer.whenLoaded();
+  colors.length=0;
+  await domRenderer.evaluate(`new Promise(resolve=>{
+    const box=document.querySelector('div');
+    requestAnimationFrame(()=>{
+      box.style.background='green';
+      queueMicrotask(()=>{box.style.background='red'});
+      requestAnimationFrame(()=>{box.style.background='blue';resolve()});
+    });
+  })`);
+  assert.ok(colors.includes('255,0,0'),'red microtask update must be presented before the next callback batch');
+  assert.ok(!colors.includes('0,128,0'),'the intermediate green must not be published');
+} finally {domRenderer.dispose();}
