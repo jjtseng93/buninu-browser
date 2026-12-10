@@ -244,3 +244,46 @@ test('scaled canvas dirty writes beside a top-level blurred bar match a fresh ra
     expect(Bun.deepEquals(after,await pixels(ref))).toBe(true);
   } finally { renderer.dispose(); ref.dispose(); }
 });
+
+test('an isolated backdrop retains a stable canvas under changing text and observes new canvas pixels', async () => {
+  const events = [];
+  const r = await createPageRenderer({trace:s=>events.push(s)});
+  const page = (color, label) => `<style>body{margin:0;background:#857}
+    section{isolation:isolate;position:absolute;inset:0}
+    header{height:48px;background:linear-gradient(40deg,#acf,#c24)}
+    main{height:180px;background:#36a4;backdrop-filter:blur(5px)}
+    canvas,output{position:absolute;top:55px;left:9px}
+    canvas{width:216px;height:112px}</style>
+    <section><header></header><main></main><canvas width="108" height="56"></canvas><output>${label}</output></section>
+    <script>window.ctx=document.querySelector('canvas').getContext('2d');ctx.fillStyle='${color}';ctx.fillRect(1,2,92,49)</script>`;
+  const load = async (renderer,color,label) => {
+    renderer.resize(280,230,1.25);
+    renderer.setScripting('host');
+    await renderer.loadDocument({url:'https://raster.test/',contentType:'text/html',source:page(color,label)});
+    await renderer.whenLoaded();
+  };
+  const pixels = async renderer => (await renderer.screenshot({format:'rgba'})).pixels;
+  try {
+    const labels = ['one','two','three','four','five'];
+    const expected = [];
+    for (const [i,label] of labels.entries()) {
+      const ref = await createPageRenderer({});
+      try {
+        await load(ref,i < 3 ? '#a376' : '#6fc9',label);
+        expected.push((await pixels(ref)).slice());
+      } finally { ref.dispose(); }
+    }
+    await load(r,'#a376','initial');
+    await pixels(r);
+    for (const [i,label] of labels.entries()) {
+      events.length = 0;
+      if (label === 'four') {
+        await r.evaluate("ctx.clearRect(0,0,108,56);ctx.fillStyle='#6fc9';ctx.fillRect(1,2,92,49)");
+      }
+      await r.evaluate(`document.querySelector('output').textContent='${label}'`);
+      const actual = await pixels(r);
+      if (label === 'three') expect(events).toContain('backdrop and canvas prefix reused');
+      expect(Bun.deepEquals(actual,expected[i]),label).toBe(true);
+    }
+  } finally { r.dispose(); }
+});
