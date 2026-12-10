@@ -323,3 +323,36 @@ test('foreground text over stationary glass restores the background that each gl
     expect(messages).toContain('retained background restored inside paint damage');
   } finally { r.dispose(); }
 });
+
+test('reusing a small image-masked fill preserves the backdrop and invalidates a changed mask', async () => {
+  const events = [];
+  const renderer = await createPageRenderer({trace: message => events.push(message)});
+  const mask = side => 'url("data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="'+side+'" cy="12" r="8"/></svg>') + '")';
+  const source = (blur, side) => `<style>body{margin:0;background:linear-gradient(35deg,#369,#ffc)}
+    header{height:110px;backdrop-filter:blur(${blur}px)}
+    i{position:fixed;left:160.25px;top:81.3px;width:24px;height:24px;background:#6139;
+    mask-image:${mask(side)}}</style><header>Backdrop</header><i></i>`;
+  const load = async (r, blur, side) => {
+    r.resize(400,240,1.25);
+    await r.loadDocument({url:'https://mask.test/',contentType:'text/html',source:source(blur,side)});
+    await r.whenLoaded();
+  };
+  try {
+    renderer.setScripting('host');
+    await load(renderer, 1, 8);
+    await renderer.screenshot({format:'rgba'});
+    for (const [blur,side] of [[2,8],[3,8],[4,16],[5,16]]) {
+      events.length = 0;
+      await renderer.evaluate(`document.querySelector('header').style.backdropFilter='blur(${blur}px)';
+        document.querySelector('i').style.maskImage=${JSON.stringify(mask(side))}`);
+      const actual = (await renderer.screenshot({format:'rgba'})).pixels;
+      const fresh = await createPageRenderer({});
+      try {
+        await load(fresh, blur, side);
+        expect(actual).toEqual((await fresh.screenshot({format:'rgba'})).pixels);
+      } finally { fresh.dispose(); }
+      if (blur === 3 || blur === 5) expect(events).toContain('masked fill reused');
+    }
+  } finally { renderer.dispose(); }
+});
