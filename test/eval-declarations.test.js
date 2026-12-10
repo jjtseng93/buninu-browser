@@ -21,6 +21,28 @@ test('sloppy direct eval declares caller-local functions and vars without leakin
  }finally{host.close();}
 },20000);
 
+test('sloppy eval rejects lexical declaration conflicts before executing any initializer',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   let ran=false;
+   const cases=[
+    ()=>{let x=1;eval('var before=(ran=true),x=2');},
+    ()=>{const x=1;eval('var x=2');},
+    ()=>{let x=1;{eval('var x=2');}},
+    ()=>{{let x=1;eval('var x=2');}},
+    ()=>{try{throw [1]}catch([x]){eval('var x=2');}},
+    ()=>{class X{};eval('var X=2');},
+    ()=>eval('let q=1;eval("var q=2")'),
+   ];
+   window.result=cases.map(fn=>{try{fn();return false;}catch(e){return e instanceof SyntaxError;}});
+   result.push(ran,(function(x){eval('var x=2');return x;})(1),
+    (function(){try{throw 1}catch(x){eval('var x=2');return x;}})());
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([true,true,true,true,true,true,true,false,2,2]);
+ }finally{host.close();}
+},20000);
+
 test('sloppy eval declarations preserve empty completion values and still run initializers',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
