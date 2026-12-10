@@ -20,3 +20,17 @@ test('array literals use the page prototype and its mutable methods across scrip
   expect(await host.call('evaluate','[1,2].slice()')).toEqual([1,2]);
  }finally{host.close();}
 },20000);
+
+test('array literal adaptation preserves minified keywords and automatic semicolons',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://arrays.test/',contentType:'text/html',source:`<script>
+   function make(){return[1,2]}
+   function loop(){let count=0;for(const n of[1,2])count+=n;return count}
+   let value=0;value++
+   [1,2].map(x=>x)
+   window.result=[make(),loop(),value];
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([[1,2],3,1]);
+ }finally{host.close();}
+},20000);
