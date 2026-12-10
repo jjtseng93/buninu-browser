@@ -21,6 +21,31 @@ test('sloppy direct eval declares caller-local functions and vars without leakin
  }finally{host.close();}
 },20000);
 
+test('sloppy eval block functions copy into caller bindings only when their branch executes',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   function run(source){const result=eval(source);return [typeof f,typeof f==='function'?f():null,result===undefined];}
+   window.result=[
+    run('{function f(){return 1}}'),run('if(false){function f(){return 1}}'),
+    run('if(true)function f(){return 1}'),run('if(false)function f(){return 1}'),
+    run('{function f(){return 1}{function f(){return 2}}}'),
+    run('let f=7;{function f(){return 1}}'),run('{let f=7;{function f(){return 1}}}'),
+    run('switch(0){case 0:function f(){return 1}}'),run('label:function f(){return 1}'),
+    run('"use strict";{function f(){return 1}}'),run('{async function f(){return 1}}'),
+    run('{function* f(){yield 1}}'),
+    (function(){let f=7;eval('{function f(){return 1}}');return f;})(),
+    (function(){var f=7;eval('{function f(){return 1}}');return f();})(),
+   ];
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual([
+   ['function',1,true],['undefined',null,true],['function',1,true],['undefined',null,true],
+   ['function',2,true],['undefined',null,true],['undefined',null,true],['function',1,true],
+   ['function',1,true],['undefined',null,false],['undefined',null,true],['undefined',null,true],7,1,
+  ]);
+ }finally{host.close();}
+},20000);
+
 test('deleting eval-created bindings updates closures and reveals outer bindings without deleting locals',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
