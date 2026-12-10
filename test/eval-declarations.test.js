@@ -21,6 +21,27 @@ test('sloppy direct eval declares caller-local functions and vars without leakin
  }finally{host.close();}
 },20000);
 
+test('deleting eval-created bindings updates closures and reveals outer bindings without deleting locals',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
+   let value=1;
+   function run(){
+    let local=2;var existing=3;
+    eval('var value=4;var introduced=5');
+    const reader=eval('()=>typeof introduced');
+    const before=reader(),deleted=eval('delete introduced');
+    let missing;try{eval('introduced');}catch(e){missing=e instanceof ReferenceError;}
+    return [before,deleted,reader(),eval('typeof introduced'),missing,
+      eval('delete value'),value,eval('delete local'),local,eval('delete existing'),existing,
+      eval('var temporary=7;delete temporary;typeof temporary')];
+   }
+   window.result=run();
+  </script>`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','result')).toEqual(['number',true,'undefined','undefined',true,true,1,false,2,false,3,'undefined']);
+ }finally{host.close();}
+},20000);
+
 test('eval binding instantiation does not consult author Array iterator or includes overrides',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
