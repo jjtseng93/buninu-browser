@@ -46,3 +46,13 @@ test('module values with custom prototypes do not silently become empty stored o
  // until that storage boundary supports modules, without silently losing data.
  expect(()=>prepareIDBValue({module})).toThrow(expect.objectContaining({name:'DataCloneError'}));
 });
+
+test('stored DOMException slots survive replaced prototypes without reading expandos',()=>{
+ const value=new DOMException('keep message','AbortError');Object.setPrototypeOf(value,null);
+ Object.defineProperty(value,'name',{enumerable:true,get(){throw new Error('must use native name');}});
+ Object.defineProperty(value,'extra',{enumerable:true,get(){throw new Error('must not serialize exception expandos');}});
+ const graph={a:value,b:value,map:new Map([[value,value]])},out=readIDBValue(prepareIDBValue(graph).bytes);
+ expect(out.a).toBe(out.b);expect(out.map.get(out.a)).toBe(out.a);
+ expect(out.a.name).toBe('AbortError');expect(out.a.message).toBe('keep message');expect(out.a.code).toBe(20);
+ expect(Object.keys(out.a)).toEqual([]);
+});

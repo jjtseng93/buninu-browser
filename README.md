@@ -442,6 +442,19 @@ not start a browser process or CDP listener.
 
 ### Page sandbox
 
+Each document and dedicated worker has its own `DOMException` constructor,
+prototype and getter functions. Constructor arguments use DOMString conversion;
+author conversion exceptions keep their identity. Native exception slots survive
+structured cloning, messages and IndexedDB storage, and received exceptions use
+the receiving environment's prototype. `Error.isError()` recognizes these
+exceptions even after their public prototype is replaced.
+
+Some older bindings, including failures generated inside Bun's native
+`structuredClone`, still throw backend-owned DOMExceptions. They retain legacy
+`instanceof` compatibility through a constructor hook, but their constructor
+ownership is not yet browser-correct. The hook is an additional own symbol on
+the constructor. Author-thrown errors are never rewritten to hide this gap.
+
 Ordinary web pages use the following isolation mechanisms:
 
 1. **SES and bindings.** The renderer calls `lockdown()`, and each document
