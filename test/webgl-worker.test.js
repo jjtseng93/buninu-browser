@@ -22,6 +22,12 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     context=createWorkerGL(kit,state,(_state,presented)=>{asyncFrame=presented;},{canvas:node,depth:false,resolveImage},true);
     expect(context.asyncPresentation).toBe(true);
     const gl=context.proxy,framebuffer=gl.createFramebuffer();
+    expect(gl.getParameter(0x9246)).toBeNull();
+    expect(gl.getError()).toBe(gl.INVALID_ENUM);
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    expect(gl.getExtension('webgl_debug_renderer_info')).toBe(debug);
+    expect(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)).toBe('CanvasKit CPU');
+    expect(Object.getOwnPropertyDescriptor(debug, 'UNMASKED_RENDERER_WEBGL').writable).toBe(false);
     gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
     expect(gl.getParameter(gl.FRAMEBUFFER_BINDING)).toBe(framebuffer);
     const texture=gl.createTexture();

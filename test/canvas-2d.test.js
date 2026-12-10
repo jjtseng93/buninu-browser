@@ -1656,3 +1656,20 @@ test('getImageData pads out-of-bounds rectangles and normalizes negative sizes',
   expect([...result.data]).toEqual([0,0,0,0,0,0,0,0,0,0,0,0,255,0,0,255]);
   expect([...ctx.getImageData(1,1,-1,-1).data]).toEqual([255,0,0,255]);
 });
+
+test('WebGL renderer queries require the extension and return CPU renderer strings', () => {
+  for (const type of ['webgl','webgl2']) {
+    const gl = canvasContext(canvas(), type);
+    expect(gl.getParameter(0x9246)).toBeNull();
+    expect(gl.getError()).toBe(gl.INVALID_ENUM);
+    const extension = gl.getExtension('WEBGL_debug_renderer_info');
+    expect(extension).not.toBeNull();
+    expect(gl.getSupportedExtensions()).toContain('WEBGL_debug_renderer_info');
+    expect(gl.getExtension('webgl_debug_renderer_info')).toBe(extension);
+    expect(gl.getParameter(extension.UNMASKED_VENDOR_WEBGL)).toBe('Buninu');
+    expect(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)).toBe('CanvasKit CPU');
+    expect(gl.getError()).toBe(gl.NO_ERROR);
+    expect(gl.getParameter(0xffffffff)).toBeNull();
+    expect(gl.getError()).toBe(gl.INVALID_ENUM);
+  }
+});
