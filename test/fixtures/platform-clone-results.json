@@ -1,0 +1,45 @@
+{
+  "window": {
+    "target": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "event": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "message": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "signal": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "channel": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "element": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "document": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "text": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "attribute": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "fragment": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "select": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "broadcast": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "reads": 0,
+    "lookalikes": [{"answer":47},{"answer":47},{"answer":47},{"answer":47}],
+    "atomic": ["DataCloneError",true],
+    "atomicState": [3,1,0],
+    "transfer": 53
+  },
+  "classic": {
+    "target": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "event": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "message": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "signal": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "channel": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "reads": 0,
+    "lookalikes": [{"answer":47},{"answer":47},{"answer":47}],
+    "atomic": ["DataCloneError",true],
+    "atomicState": [3,1,0],
+    "transfer": 53
+  },
+  "module": {
+    "target": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "event": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "message": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "signal": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "channel": [[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],[["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true],["DataCloneError",true]],["DataCloneError",true]],
+    "reads": 0,
+    "lookalikes": [{"answer":47},{"answer":47},{"answer":47}],
+    "atomic": ["DataCloneError",true],
+    "atomicState": [3,1,0],
+    "transfer": 53
+  }
+}
