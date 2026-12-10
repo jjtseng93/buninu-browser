@@ -1,0 +1,211 @@
+{
+  "window": {
+    "value": false,
+    "type": "boolean",
+    "depth": 0,
+    "own": true,
+    "descriptor": [
+      true,
+      true,
+      "function",
+      "undefined",
+      false,
+      "get crossOriginIsolated",
+      0,
+      true,
+      true
+    ],
+    "receivers": [
+      [
+        "global",
+        "value",
+        false
+      ],
+      [
+        "undefined",
+        "value",
+        false
+      ],
+      [
+        "null",
+        "value",
+        false
+      ],
+      [
+        "object",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "inherited",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "proxy",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "prototype",
+        "error",
+        "TypeError",
+        true
+      ]
+    ],
+    "reflectSet": false,
+    "sloppy": false,
+    "strict": "TypeError",
+    "beforeOverride": false,
+    "override": "own"
+  },
+  "frame": [
+    false,
+    "boolean",
+    true
+  ],
+  "borrowed": [
+    false,
+    false,
+    true,
+    true
+  ],
+  "framesAlias": false,
+  "opaqueBorrow": [
+    "error",
+    "SecurityError"
+  ],
+  "opaqueDirect": [
+    "error",
+    "SecurityError"
+  ],
+  "classicWorker": {
+    "value": false,
+    "type": "boolean",
+    "depth": 2,
+    "own": false,
+    "descriptor": [
+      true,
+      true,
+      "function",
+      "undefined",
+      false,
+      "get crossOriginIsolated",
+      0,
+      true,
+      true
+    ],
+    "receivers": [
+      [
+        "global",
+        "value",
+        false
+      ],
+      [
+        "undefined",
+        "value",
+        false
+      ],
+      [
+        "null",
+        "value",
+        false
+      ],
+      [
+        "object",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "inherited",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "proxy",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "prototype",
+        "error",
+        "TypeError",
+        true
+      ]
+    ],
+    "reflectSet": false,
+    "sloppy": false,
+    "strict": "TypeError",
+    "beforeOverride": false,
+    "override": "own"
+  },
+  "moduleWorker": {
+    "value": false,
+    "type": "boolean",
+    "depth": 2,
+    "own": false,
+    "descriptor": [
+      true,
+      true,
+      "function",
+      "undefined",
+      false,
+      "get crossOriginIsolated",
+      0,
+      true,
+      true
+    ],
+    "receivers": [
+      [
+        "global",
+        "value",
+        false
+      ],
+      [
+        "undefined",
+        "value",
+        false
+      ],
+      [
+        "null",
+        "value",
+        false
+      ],
+      [
+        "object",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "inherited",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "proxy",
+        "error",
+        "TypeError",
+        true
+      ],
+      [
+        "prototype",
+        "error",
+        "TypeError",
+        true
+      ]
+    ],
+    "reflectSet": false,
+    "sloppy": false,
+    "strict": "TypeError",
+    "beforeOverride": false,
+    "override": "own"
+  }
+}
