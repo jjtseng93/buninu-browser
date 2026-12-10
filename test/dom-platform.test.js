@@ -312,10 +312,15 @@ test("BroadcastChannel delivers cloned asynchronous messages and closes without 
 
 test("developer diagnostics retain error stacks without exposing privileged stack access to pages", async () => {
   await load('<p>diagnostics</p>');
-  expect(await evaluate(`JSON.stringify((()=>{
+  const [helper,stack]=JSON.parse(await evaluate(`JSON.stringify((()=>{
     function diagnosticMarker(){try{null.missing}catch(error){console.error(error);return error.stack}}
     return [typeof getStackString,diagnosticMarker()];
-  })())`)).toBe(JSON.stringify(['undefined','']));
+  })())`));
+  expect(helper).toBe('undefined');
+  expect(stack).toContain('TypeError');
+  expect(stack).toContain('diagnosticMarker');
+  expect(stack).toContain('https://page.test/');
+  expect(stack).not.toMatch(/file:\/\/|\/lib\/renderer\/|\/vendor\/|getStackString/);
   const entries = await renderer.call('consoleMessages');
   expect(entries.some(entry => entry.text.includes('TypeError') && entry.text.includes('diagnosticMarker'))).toBe(true);
 });
