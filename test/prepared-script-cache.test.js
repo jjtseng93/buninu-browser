@@ -9,7 +9,7 @@ test("cached preparation preserves source semantics and does not retain evaluate
   expect(prepared).toEqual({ code: escapeSesHtmlComments(original.code), parsed: true, strict: false });
   expect(prepareClassicScript(source)).toBe(prepared);
   const run = supplied => {
-    const page = { supplied, $buninu$ref: name => { throw new ReferenceError(name); } };
+    const page = { supplied, $buninu$function:value=>value, $buninu$ref: name => { throw new ReferenceError(name); } };
     page.globalThis = page;
     Function("page", "source", "with(page) { eval(source); }")(page, prepared.code);
     return page;

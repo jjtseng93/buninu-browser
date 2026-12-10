@@ -21,6 +21,18 @@ test('dynamic function constructors convert arguments in order and reject source
  }finally{host.close();}
 },20000);
 
+test('classic worker dynamic functions use worker source preparation and globals',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://dynamic.test/',contentType:'text/html',source:'<!doctype html>'});
+  expect(await host.call('evaluate',`new Promise((resolve,reject)=>{
+   const code="const f=Function('return {values:[self===globalThis,typeof Bun],value:4}');postMessage(f());";
+   const worker=new Worker(URL.createObjectURL(new Blob([code])));
+   worker.onerror=event=>{worker.terminate();reject(Error(event.message));};
+   worker.onmessage=event=>{worker.terminate();resolve(event.data);};
+  })`)).toEqual({values:[true,'undefined'],value:4});
+ }finally{host.close();}
+},20000);
+
 test('dynamic functions use the requested constructor prototype without running their body',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://dynamic.test/',contentType:'text/html',source:'<!doctype html>'});

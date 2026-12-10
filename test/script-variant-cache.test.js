@@ -89,6 +89,16 @@ test("a structural miss prepares fresh and confirmed variants get exact entries"
   } finally { rmSync(directory,{recursive:true,force:true}); }
 });
 
+test('literal property keys that determine function names and method plans are not substituted',()=>{
+  for(const source of ['use({"methodName"(){return "value"}});','use({"functionName":function(){return "value"}});']){
+    const spans=[];
+    rewriteClassicScriptSource(source,true,spans);
+    const changed=source.replace('methodName','differentMethod').replace('functionName','differentFunction');
+    expect(planClassicLiteralReuse(changed,source,spans)).toBeNull();
+    expect(planClassicLiteralReuse(source.replace('value','replacement'),source,spans)).not.toBeNull();
+  }
+});
+
 test("raw donors are isolated by both origins and expire without removing exact outputs", () => {
   const directory = mkdtempSync(join(tmpdir(), "script-variant-partition-"));
   try {

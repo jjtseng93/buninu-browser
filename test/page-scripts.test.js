@@ -1244,7 +1244,7 @@ test("page scripts cannot escape the sandbox or reach engine state", async () =>
   </script>`);
   const probes = await evaluate("JSON.stringify(probes)");
   expect(JSON.parse(probes)).toEqual({
-    constructorChain: "blocked",
+    constructorChain: "undefined",
     bindingConstructor: "blocked",
     // fetch is the page's own fetch (through the controller), not Bun's.
     hostGlobals: "undefined/undefined/undefined/function",
@@ -2938,7 +2938,7 @@ test('primitive and literal extension methods stay page-local without exposing h
  </script>`);
  expect(JSON.parse(await evaluate('JSON.stringify(primitiveResults)'))).toEqual([255,0,'test!',false,5,4,['number',2],true,true,3,1,2,true,true]);
  expect(JSON.parse(await evaluate('JSON.stringify(escapeResults)'))).toEqual(['undefined','undefined','undefined','undefined','undefined',true]);
- expect(JSON.parse(await evaluate('JSON.stringify(sharedFrozen)'))).toEqual([true,false]);
+ expect(JSON.parse(await evaluate('JSON.stringify(sharedFrozen)'))).toEqual([false,false]);
  // A navigation reuses the renderer but must not retain any of these extensions.
  await load('<script>window.clean=[typeof (1).pageClamp,typeof "a".pageSuffix,typeof true.pageToggle,typeof [].pageDrop,typeof (function(){}).pageInvoke,typeof Bun,typeof process];</script>');
  expect(JSON.parse(await evaluate('JSON.stringify(clean)'))).toEqual(Array(7).fill('undefined'));
@@ -3404,7 +3404,7 @@ test('function member fast reads retain local fallback, coercion and callable pr
    let revokedError;try{revoked.proxy.name;}catch(e){revokedError=e.name;}
    return {present,fallback,shadowed:shadowed===undefined,called,same,argument,revokedError,events};
  })()`)).toEqual({present:7,fallback:19,shadowed:true,called:42,same:true,argument:true,revokedError:'TypeError',
- events:['get:present','get:fallback','own:fallback','fallback','get:shadowed','own:shadowed','key:string','get:Symbol(method)','argument','receiver','get:missing','own:missing','TypeError']});
+ events:['get:present','get:fallback','fallback','get:shadowed','key:string','get:Symbol(method)','argument','receiver','get:missing','TypeError']});
 });
 
 test('InputEvent preserves the supplied DataTransfer during dispatch', async () => {

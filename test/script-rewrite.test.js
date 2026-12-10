@@ -151,7 +151,7 @@ test('functions created by direct eval restore their global reads', () => {
   const prepared = prepareDirectEvalSource(`K=${fn}`, ['K', 'bt'], false);
   const code = rewriteMemberReads(rewriteConstructorReads(prepared.code).code).code;
   expect(code).toContain('$buninu$member');
-  const start = code.indexOf('function(');
+  const start = code.indexOf('function(l,P)');
   expect(restoreSourceText(code.slice(start, code.lastIndexOf('}') + 1))).toBe(fn);
 });
 
@@ -320,7 +320,7 @@ test('global-read rewrites preserve automatic semicolons and original function s
   const rewritten = rewriteClassicScriptSource(source);
   const g = {input:{value:'text'},output:{},$buninu$self:x=>x,$buninu$member:(o,k,c)=>c&&typeof o[k]==='function'?o[k].bind(o):o[k]};
   g.$buninu$ref = referenceHelper(g);
-  Function('globalThis', 'input', 'output', '$buninu$member', `let convert; ${rewritten.code}; globalThis.convert=convert;`)(g,g.input,g.output,g.$buninu$member);
+  Function('globalThis', 'input', 'output', '$buninu$member', '$buninu$function', `let convert; ${rewritten.code}; globalThis.convert=convert;`)(g,g.input,g.output,g.$buninu$member,value=>value);
   g.convert();
   expect(g.output).toEqual({value:'text',extra:'text',done:true,count:0});
   expect(restoreSourceText(g.convert.toString())).toBe(source);
@@ -362,7 +362,7 @@ test('member adaptation preserves ASI before reparsing local calls in scripts an
   const code=rewrite(source).code;
   const values=[],$=()=>({css:(key,value)=>values.push([key,value])});
   const member=(object,key,call)=>call&&typeof object[key]==='function'?object[key].bind(object):object[key];
-  const fn=Function('$buninu$member',`${code}; return local;`)(member);
+  const fn=Function('$buninu$member','$buninu$object','$buninu$function',`${code}; return local;`)(member,value=>value,value=>value);
   expect(fn($)).toBe(3);expect(values).toEqual([['value',5]]);
   expect(restoreSourceText(fn.toString())).toBe(source);
  }
