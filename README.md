@@ -647,6 +647,14 @@ native dependency. Depth testing, perspective varyings and basic 2D image/canvas
 textures are supported; this is not a conformant or complete WebGL implementation
 (framebuffers, cube maps, mipmaps and general blending remain incomplete).
 
+Supported WebGL extensions have cached, non-cloneable interface objects with
+readonly prototype constants and no global constructors. Document contexts
+keep these prototypes in their originating document, including borrowed calls
+from another iframe. `OES_element_index_uint` is exposed only for WebGL 1;
+unsigned integer indices are core functionality in WebGL 2. Worker extensions
+have the same brands and constants, but OffscreenCanvas still shares interfaces
+from its creating document, so Worker prototype ownership remains incomplete.
+
 The renderer defers unobserved draws, caches exact geometry/shading results while
 reapplying current depth, and skips polygon clipping for meshes wholly inside
 the view. CSS rotation, canvas-local pointer coordinates, HTML drag events and
