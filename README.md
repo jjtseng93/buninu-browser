@@ -232,6 +232,12 @@ caret blinking, Shift+arrows, and Ctrl+C/X/V editing with QML controls. Paste
 replaces the selection, or inserts at the cursor. Up/Down currently follow
 explicit textarea line breaks, not soft-wrapped visual lines.
 
+Clipboard and Permissions operations return document-local promises, preserving
+`Promise.resolve()` identity and microtask ordering. Invalid receivers and
+argument conversions reject asynchronously with the operation's local error
+types. Clipboard text conversion runs before activation is consumed or any host
+write occurs; Symbols reject instead of being copied as text.
+
 PowerShell clipboard quoting and newline handling are reused from jsmdcui
 under its [MIT license](LICENSES/jsmdcui.txt).
 
