@@ -455,6 +455,13 @@ structured cloning, messages and IndexedDB storage, and received exceptions use
 the receiving environment's prototype. `Error.isError()` recognizes these
 exceptions even after their public prototype is replaced.
 
+`TextEncoder` uses Bun's UTF-8 codec and exposes newly allocated byte arrays,
+buffers, and `encodeInto()` result records in the encoder's originating
+environment. Borrowed methods preserve that ownership and leave the caller's
+destination buffer unchanged apart from the encoded bytes. Argument errors use
+the invoked method's captured error constructor; replacing page globals does
+not redirect allocation or error creation.
+
 Some older bindings, including failures generated inside Bun's native
 `structuredClone`, still throw backend-owned DOMExceptions. They retain legacy
 `instanceof` compatibility through a constructor hook, but their constructor
