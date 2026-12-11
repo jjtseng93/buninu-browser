@@ -1,0 +1,577 @@
+[
+  {
+    "name": "exposure",
+    "value": [
+      "function",
+      true,
+      false,
+      {
+        "value": "function",
+        "writable": true,
+        "enumerable": false,
+        "configurable": true
+      }
+    ]
+  },
+  {
+    "name": "interface",
+    "value": [
+      "BarProp",
+      0,
+      true,
+      true,
+      true,
+      [
+        "length",
+        "name",
+        "prototype"
+      ],
+      [
+        "visible",
+        "constructor",
+        "Symbol(Symbol.toStringTag)"
+      ],
+      {
+        "value": "object",
+        "writable": false,
+        "enumerable": false,
+        "configurable": false
+      }
+    ]
+  },
+  {
+    "name": "construct",
+    "error": "TypeError",
+    "message": "Failed to construct 'BarProp': Illegal constructor",
+    "local": true
+  },
+  {
+    "name": "call",
+    "error": "TypeError",
+    "message": "Illegal constructor",
+    "local": true
+  },
+  {
+    "name": "locationbar-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      true,
+      [],
+      {
+        "get": "get locationbar",
+        "set": "set locationbar",
+        "getLength": 0,
+        "setLength": 1,
+        "enumerable": true,
+        "configurable": true
+      },
+      false
+    ]
+  },
+  {
+    "name": "locationbar-replaceable",
+    "value": [
+      17,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      true
+    ]
+  },
+  {
+    "name": "menubar-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      true,
+      [],
+      {
+        "get": "get menubar",
+        "set": "set menubar",
+        "getLength": 0,
+        "setLength": 1,
+        "enumerable": true,
+        "configurable": true
+      },
+      false
+    ]
+  },
+  {
+    "name": "menubar-replaceable",
+    "value": [
+      17,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      true
+    ]
+  },
+  {
+    "name": "personalbar-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      true,
+      [],
+      {
+        "get": "get personalbar",
+        "set": "set personalbar",
+        "getLength": 0,
+        "setLength": 1,
+        "enumerable": true,
+        "configurable": true
+      },
+      false
+    ]
+  },
+  {
+    "name": "personalbar-replaceable",
+    "value": [
+      17,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      true
+    ]
+  },
+  {
+    "name": "scrollbars-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      true,
+      [],
+      {
+        "get": "get scrollbars",
+        "set": "set scrollbars",
+        "getLength": 0,
+        "setLength": 1,
+        "enumerable": true,
+        "configurable": true
+      },
+      false
+    ]
+  },
+  {
+    "name": "scrollbars-replaceable",
+    "value": [
+      17,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      true
+    ]
+  },
+  {
+    "name": "statusbar-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      true,
+      [],
+      {
+        "get": "get statusbar",
+        "set": "set statusbar",
+        "getLength": 0,
+        "setLength": 1,
+        "enumerable": true,
+        "configurable": true
+      },
+      false
+    ]
+  },
+  {
+    "name": "statusbar-replaceable",
+    "value": [
+      17,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      true
+    ]
+  },
+  {
+    "name": "toolbar-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      true,
+      [],
+      {
+        "get": "get toolbar",
+        "set": "set toolbar",
+        "getLength": 0,
+        "setLength": 1,
+        "enumerable": true,
+        "configurable": true
+      },
+      false
+    ]
+  },
+  {
+    "name": "toolbar-replaceable",
+    "value": [
+      17,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      },
+      true
+    ]
+  },
+  {
+    "name": "distinct",
+    "value": 6
+  },
+  {
+    "name": "visible-descriptor",
+    "value": {
+      "get": "get visible",
+      "getLength": 0,
+      "enumerable": true,
+      "configurable": true
+    }
+  },
+  {
+    "name": "tag-descriptor",
+    "value": [
+      "BarProp",
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "visible-write",
+    "value": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "name": "visible-shadow",
+    "value": [
+      7,
+      true
+    ]
+  },
+  {
+    "name": "visible-receiver-undefined",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "visible-receiver-null",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "visible-receiver-object",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "visible-receiver-window",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "visible-receiver-prototype",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "visible-receiver-proxy",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-getter-undefined",
+    "value": true
+  },
+  {
+    "name": "window-getter-null",
+    "value": true
+  },
+  {
+    "name": "window-getter-object",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-getter-window-prototype",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-getter-inherited",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-getter-proxy",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-setter-undefined",
+    "value": [
+      null,
+      71,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      }
+    ]
+  },
+  {
+    "name": "window-setter-null",
+    "value": [
+      null,
+      71,
+      {
+        "value": "number",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true
+      }
+    ]
+  },
+  {
+    "name": "window-setter-object",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-setter-window-prototype",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-setter-inherited",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "window-setter-proxy",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "function-source",
+    "value": [
+      [
+        "BarProp",
+        0,
+        true,
+        true,
+        "function BarProp() { [native code] }"
+      ],
+      [
+        "get visible",
+        0,
+        false,
+        true,
+        "function get visible() { [native code] }"
+      ],
+      [
+        "get menubar",
+        0,
+        false,
+        true,
+        "function get menubar() { [native code] }"
+      ],
+      [
+        "set menubar",
+        1,
+        false,
+        true,
+        "function set menubar() { [native code] }"
+      ]
+    ]
+  },
+  {
+    "name": "clone",
+    "value": [
+      "DataCloneError",
+      25
+    ]
+  },
+  {
+    "name": "foreign-instance",
+    "value": [
+      "[object BarProp]",
+      true,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "foreign-visible",
+    "value": true
+  },
+  {
+    "name": "foreign-window-get",
+    "value": true
+  },
+  {
+    "name": "foreign-window-set",
+    "value": [
+      13,
+      "object"
+    ]
+  },
+  {
+    "name": "foreign-errors",
+    "value": [
+      [
+        "TypeError",
+        "Illegal invocation",
+        false,
+        true
+      ],
+      [
+        "TypeError",
+        "Illegal invocation",
+        false,
+        true
+      ]
+    ]
+  },
+  {
+    "name": "foreign-null-window-get",
+    "value": true
+  },
+  {
+    "name": "visible-prototype-replacement",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "visible-forged",
+    "error": "TypeError",
+    "message": "Illegal invocation",
+    "local": true
+  },
+  {
+    "name": "clone-after-prototype-replacement",
+    "value": [
+      "DataCloneError",
+      25
+    ]
+  },
+  {
+    "name": "attribute-delete",
+    "value": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "replace-with-object",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "captured-intrinsics",
+    "value": [
+      [
+        [
+          "TypeError",
+          true
+        ],
+        [
+          "TypeError",
+          true
+        ],
+        [
+          "TypeError",
+          true
+        ]
+      ],
+      true
+    ]
+  },
+  {
+    "name": "detached-visible",
+    "value": false
+  },
+  {
+    "name": "worker-classic",
+    "value": [
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined"
+    ]
+  },
+  {
+    "name": "worker-module",
+    "value": [
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined",
+      "undefined"
+    ]
+  }
+]

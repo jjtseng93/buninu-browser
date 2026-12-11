@@ -658,6 +658,16 @@ Secure documents and workers expose WebGPU adapter discovery through
 returns `rgba8unorm`. This supports capability checks and fallback selection;
 it does not provide WebGPU rendering, compute, or device/resource interfaces.
 
+### Historical Window bars
+
+Window exposes the six historical `BarProp` objects (`locationbar`, `menubar`,
+`personalbar`, `scrollbars`, `statusbar`, and `toolbar`). Their `visible` property
+reports an ordinary browsing context, independent of actual frontend controls.
+Popup creation is not implemented. Retained bars from detached frames return
+`false`, matching Chromium; the current HTML specification instead says `true`
+when the browsing context is absent. The attributes are replaceable, and bars
+cannot be constructed or structured-cloned.
+
 ### Mobile presentation
 
 Pages see a desktop browser unless `--mobile` is given. With it, requests
