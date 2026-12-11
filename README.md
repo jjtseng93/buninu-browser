@@ -668,6 +668,17 @@ Popup creation is not implemented. Retained bars from detached frames return
 when the browsing context is absent. The attributes are replaceable, and bars
 cannot be constructed or structured-cloned.
 
+### Location ancestor origins
+
+`location.ancestorOrigins` exposes a stable `DOMStringList` snapshot, ordered
+from the nearest parent to the top-level document. Repeated and opaque origins
+are retained. A removed frame's Location returns a stable empty list; lists
+obtained before removal retain their contents. Worker locations do not expose
+this attribute. The cross-origin Window facade still lacks a restricted
+Location object, and WorkerLocation's interface brand remains incomplete.
+Readonly indexed writes to `DOMStringList` return `false` as specified by Web
+IDL; the Chromium reference build returns `true` while ignoring those writes.
+
 ### Mobile presentation
 
 Pages see a desktop browser unless `--mobile` is given. With it, requests
