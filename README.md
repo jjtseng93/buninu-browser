@@ -462,6 +462,11 @@ destination buffer unchanged apart from the encoded bytes. Argument errors use
 the invoked method's captured error constructor; replacing page globals does
 not redirect allocation or error creation.
 
+`navigator.languages` is a cached frozen array belonging to its Navigator's
+environment. Its Array prototype remains the document's ordinary mutable
+prototype, including for iteration and mapping. Workers receive independent
+snapshots from trusted language settings, unaffected by page replacements.
+
 Some older bindings, including failures generated inside Bun's native
 `structuredClone`, still throw backend-owned DOMExceptions. They retain legacy
 `instanceof` compatibility through a constructor hook, but their constructor
