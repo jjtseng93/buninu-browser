@@ -471,6 +471,16 @@ resolves that assignment again. The unfiltered comparison fixture records this
 difference. Author `with` proxies can still observe compiler helper lookups;
 this implementation does not claim full `with`/Proxy conformance.
 
+The legacy `Image`, `Audio`, and `Option` factories retain their HTML interface
+prototypes and brands, convert their arguments, and support subclassing.
+Their `newTarget.prototype` lookup happens once before argument conversion;
+a non-object prototype falls back to the target function's document-owned
+`Object.prototype`, including through bound functions and callable Proxies.
+These two legacy details follow Chromium's observed behavior rather than the
+current Web IDL conversion-first and interface-prototype fallback algorithms.
+Native errors checking a Proxy trap against an already revoked target still
+have backend error ownership; author-thrown getter errors retain their identity.
+
 Ordinary web pages use the following isolation mechanisms:
 
 1. **SES and bindings.** The renderer calls `lockdown()`, and each document

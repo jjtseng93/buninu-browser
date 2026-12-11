@@ -51,7 +51,7 @@ test('Option initializes selectedness without making subsequent attribute change
     expect(child instanceof window.HTMLOptionElement).toBeTrue();
     function Alternate() {}
     Alternate.prototype = null;
-    expect(Object.getPrototypeOf(Reflect.construct(Option, [], Alternate))).toBe(Option.prototype);
+    expect(Object.getPrototypeOf(Reflect.construct(Option, [], Alternate))).toBe(Object.prototype);
     let prototypeReads = 0;
     const Target = new Proxy(SubOption, { get(target, key, receiver) {
       if (key === 'prototype') prototypeReads++;

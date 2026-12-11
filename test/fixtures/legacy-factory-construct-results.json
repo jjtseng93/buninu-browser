@@ -1,0 +1,662 @@
+[
+  {
+    "name": "image-default",
+    "value": [
+      null,
+      null,
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-undefined",
+    "value": [
+      null,
+      null,
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-null",
+    "value": [
+      "0",
+      "0",
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-negative",
+    "value": [
+      "0",
+      "0",
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-fraction",
+    "value": [
+      "3",
+      "3",
+      3,
+      3
+    ]
+  },
+  {
+    "name": "image-overflow",
+    "value": [
+      "3",
+      "3",
+      3,
+      3
+    ]
+  },
+  {
+    "name": "image-nan",
+    "value": [
+      "0",
+      "0",
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-infinity",
+    "value": [
+      "0",
+      "0",
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-string",
+    "value": [
+      "7",
+      "7",
+      7,
+      7
+    ]
+  },
+  {
+    "name": "image-empty",
+    "value": [
+      "0",
+      "0",
+      0,
+      0
+    ]
+  },
+  {
+    "name": "image-bigint",
+    "error": "TypeError"
+  },
+  {
+    "name": "image-symbol",
+    "error": "TypeError"
+  },
+  {
+    "name": "image-order",
+    "value": [
+      "prototype",
+      "number3",
+      "number4"
+    ]
+  },
+  {
+    "name": "image-convert-throw",
+    "value": [
+      true,
+      [
+        "prototype",
+        "width"
+      ]
+    ]
+  },
+  {
+    "name": "image-extra-ignored",
+    "value": [
+      "3",
+      "4",
+      3,
+      4
+    ]
+  },
+  {
+    "name": "Image-shape",
+    "value": [
+      "Image",
+      0,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      "[object HTMLImageElement]",
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Image-call",
+    "error": "TypeError"
+  },
+  {
+    "name": "Image-subclass",
+    "value": [
+      true,
+      true,
+      true,
+      "img",
+      true
+    ]
+  },
+  {
+    "name": "Image-prototype-read",
+    "value": [
+      1,
+      true
+    ]
+  },
+  {
+    "name": "Image-primitive-prototype",
+    "value": [
+      false,
+      false
+    ]
+  },
+  {
+    "name": "Image-proxy-constructor",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Image-prototype-throws",
+    "value": true
+  },
+  {
+    "name": "Audio-shape",
+    "value": [
+      "Audio",
+      0,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      "[object HTMLAudioElement]",
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Audio-call",
+    "error": "TypeError"
+  },
+  {
+    "name": "Audio-subclass",
+    "value": [
+      true,
+      true,
+      true,
+      "audio",
+      true
+    ]
+  },
+  {
+    "name": "Audio-prototype-read",
+    "value": [
+      1,
+      true
+    ]
+  },
+  {
+    "name": "Audio-primitive-prototype",
+    "value": [
+      false,
+      false
+    ]
+  },
+  {
+    "name": "Audio-proxy-constructor",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Audio-prototype-throws",
+    "value": true
+  },
+  {
+    "name": "Option-shape",
+    "value": [
+      "Option",
+      0,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      "[object HTMLOptionElement]",
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Option-call",
+    "error": "TypeError"
+  },
+  {
+    "name": "Option-subclass",
+    "value": [
+      true,
+      true,
+      true,
+      "option",
+      true
+    ]
+  },
+  {
+    "name": "Option-prototype-read",
+    "value": [
+      1,
+      true
+    ]
+  },
+  {
+    "name": "Option-primitive-prototype",
+    "value": [
+      false,
+      false
+    ]
+  },
+  {
+    "name": "Option-proxy-constructor",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Option-prototype-throws",
+    "value": true
+  },
+  {
+    "name": "audio-default",
+    "value": [
+      "auto",
+      "auto",
+      null
+    ]
+  },
+  {
+    "name": "audio-undefined",
+    "value": null
+  },
+  {
+    "name": "audio-null",
+    "value": "null"
+  },
+  {
+    "name": "audio-symbol",
+    "error": "TypeError"
+  },
+  {
+    "name": "audio-bigint",
+    "value": "2"
+  },
+  {
+    "name": "audio-order",
+    "value": [
+      "prototype",
+      "string"
+    ]
+  },
+  {
+    "name": "Image-order",
+    "value": [
+      "prototype",
+      "number"
+    ]
+  },
+  {
+    "name": "Image-fallback-detail",
+    "value": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "Image-argument-throw",
+    "value": [
+      true,
+      [
+        "prototype",
+        "arg"
+      ]
+    ]
+  },
+  {
+    "name": "Audio-order",
+    "value": [
+      "prototype",
+      "string"
+    ]
+  },
+  {
+    "name": "Audio-fallback-detail",
+    "value": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "Audio-argument-throw",
+    "value": [
+      true,
+      [
+        "prototype",
+        "arg"
+      ]
+    ]
+  },
+  {
+    "name": "Option-order",
+    "value": [
+      "prototype",
+      "string"
+    ]
+  },
+  {
+    "name": "Option-fallback-detail",
+    "value": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "name": "Option-argument-throw",
+    "value": [
+      true,
+      [
+        "prototype",
+        "arg"
+      ]
+    ]
+  },
+  {
+    "name": "Image-foreign-own",
+    "value": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "Image-foreign-newtarget",
+    "value": [
+      false,
+      true
+    ]
+  },
+  {
+    "name": "Image-foreign-fallback",
+    "value": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "name": "Audio-foreign-own",
+    "value": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "Audio-foreign-newtarget",
+    "value": [
+      false,
+      true
+    ]
+  },
+  {
+    "name": "Audio-foreign-fallback",
+    "value": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "name": "Option-foreign-own",
+    "value": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "name": "Option-foreign-newtarget",
+    "value": [
+      false,
+      true
+    ]
+  },
+  {
+    "name": "Option-foreign-fallback",
+    "value": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "name": "Image-foreign-fallback-detail",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Image-foreign-proxy-fallback",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Image-foreign-bound-fallback",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Audio-foreign-fallback-detail",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Audio-foreign-proxy-fallback",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Audio-foreign-bound-fallback",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Option-foreign-fallback-detail",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Option-foreign-proxy-fallback",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Option-foreign-bound-fallback",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Image-prototype-before-arguments",
+    "value": [
+      true,
+      [
+        "prototype"
+      ]
+    ]
+  },
+  {
+    "name": "Image-call-error-realm",
+    "value": [
+      true,
+      false
+    ]
+  },
+  {
+    "name": "Image-foreign-prototype-mutated",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Image-revoked-function-realm",
+    "value": [
+      true,
+      "TypeError"
+    ]
+  },
+  {
+    "name": "Audio-prototype-before-arguments",
+    "value": [
+      true,
+      [
+        "prototype"
+      ]
+    ]
+  },
+  {
+    "name": "Audio-call-error-realm",
+    "value": [
+      true,
+      false
+    ]
+  },
+  {
+    "name": "Audio-foreign-prototype-mutated",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Audio-revoked-function-realm",
+    "value": [
+      true,
+      "TypeError"
+    ]
+  },
+  {
+    "name": "Option-prototype-before-arguments",
+    "value": [
+      true,
+      [
+        "prototype"
+      ]
+    ]
+  },
+  {
+    "name": "Option-call-error-realm",
+    "value": [
+      true,
+      false
+    ]
+  },
+  {
+    "name": "Option-foreign-prototype-mutated",
+    "value": [
+      true,
+      true
+    ]
+  },
+  {
+    "name": "Option-revoked-function-realm",
+    "value": [
+      true,
+      "TypeError"
+    ]
+  },
+  {
+    "name": "bind-shape",
+    "value": [
+      "bind",
+      1,
+      true,
+      false,
+      "function bind() { [native code] }"
+    ]
+  },
+  {
+    "name": "bound-creation",
+    "value": [
+      [
+        true,
+        1,
+        2
+      ],
+      "bound fn",
+      1,
+      true,
+      [
+        "length",
+        "name"
+      ]
+    ]
+  },
+  {
+    "name": "image-prototypes-before-numeric-conversion",
+    "value": [
+      true,
+      [
+        "prototype"
+      ]
+    ]
+  }
+]
