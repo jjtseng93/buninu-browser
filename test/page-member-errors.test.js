@@ -55,3 +55,21 @@ test('optional member calls retain short circuiting, receivers and required-call
   expect(result).toEqual({values:[...Array(6).fill('undefined'),true,true],events:['required argument'],requiredError:'TypeError',outerError:true});
  }finally{await host.close();}
 },30000);
+
+test('a successful undefined read survives revocation inside a proxy get trap', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument',{url:'https://errors.test/',source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(() => {
+      const results = [];
+      for (const target of [[], {}, function(){}]) {
+        for (const key of ['x', {toString(){return 'x'}}]) {
+          const {proxy, revoke} = Proxy.revocable(target, {get(){revoke();return undefined}});
+          results.push(proxy[key] === undefined);
+        }
+      }
+      return results;
+    })()`);
+    expect(result).toEqual(Array(6).fill(true));
+  } finally { host.close(); }
+});
