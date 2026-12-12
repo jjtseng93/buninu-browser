@@ -125,6 +125,10 @@ test("packed cache hits verify the source key, metadata and payload before trans
     const original = readFileSync(path);
     expect(original[0] & 16).toBe(16);
     expect(read("first", false)).toEqual(result);
+    const hit = read("first");
+    const received = structuredClone(hit, {transfer:[hit.packed.buffer]});
+    expect(hit.packed.byteLength).toBe(0);
+    expect(unpackPreparedScript(received)).toEqual(result);
     expect(unpackPreparedScript(read("first"))).toEqual(result);
     expect(misses).toBe(1);
     for (const index of [0, 1, 5, original.length - 1]) {
