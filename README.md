@@ -864,6 +864,10 @@ The controller hashes the fetched bytes and the
 rewrite version with SHA-256. Module entries also retain import specifiers and attributes. Each page resolves
 those imports and evaluates the code in its own realm. Large entries use lossless compression within the same disk budget.
 Responses with `Cache-Control: no-store` skip the disk cache.
+For explicitly public classic scripts from 1 to 16 MiB, the cache can also
+reuse a rewrite when only verified literals change. It keeps compressed
+source and literal positions separately by document and script origin.
+These records expire after 24 hours and share a 32 MiB budget.
 To clear it, remove the `buninu-browser/scripts` directory under
 `$XDG_CACHE_HOME` (default `~/.cache`), `~/Library/Caches` on macOS, or
 `%LOCALAPPDATA%` on Windows. The cache retains up to 256 MiB.

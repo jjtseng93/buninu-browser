@@ -170,7 +170,7 @@ test("highly compressed donors are limited by entry count as well as bytes", () 
 test("packed literal lookup includes a changed token end and seeks to the final span", () => {
   const directory = mkdtempSync(join(tmpdir(), "script-variant-seek-"));
   try {
-    const prefix = '/*' + 'a'.repeat(2 * 1024 * 1024) + '*/';
+    const prefix = '/*' + 'a'.repeat(1024 * 1024) + '*/';
     const suffix = '/*' + 'b'.repeat(128) + '*/';
     const values = Array.from({length:513}, (_,i) => 10000 + i);
     const source = () => prefix + '(function(o){o.use(' + values.join(',') + ');})(globalThis)' + suffix;
