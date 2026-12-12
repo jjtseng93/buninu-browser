@@ -284,3 +284,39 @@ test('priority requests share one wakeup and release it on cancellation or dispo
   idle.dispose();
   expect(tasks.size).toBe(0);
 });
+
+test('priority runs imminent deadlines before long tasks and yields at the slice boundary', () => {
+  const {idle,clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {seen.push('long');clock.consume(30);}, 3000);
+    idle.request(2, deadline => {
+      seen.push(['urgent',deadline.didTimeout]);
+      clock.consume(10);
+    }, 4);
+    idle.request(3, () => seen.push('equal'), 4);
+    runPriorityIdleCallbacks();
+    expect(seen).toEqual([['urgent',false]]);
+    runPriorityIdleCallbacks();
+    expect(seen).toEqual([['urgent',false],'equal','long']);
+    clock.run();
+    expect(seen).toHaveLength(3);
+  } finally {idle.dispose();}
+});
+
+test('priority callbacks share time and a nested request gets a separate turn', () => {
+  const {idle,clock,tasks} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, d => {seen.push(d.timeRemaining());clock.consume(3);}, 100);
+    idle.request(2, d => {
+      seen.push(d.timeRemaining());
+      idle.request(3, next => seen.push(next.timeRemaining()), 5);
+    }, 100);
+    runPriorityIdleCallbacks();
+    expect(seen).toEqual([10,7]);
+    clock.run();
+    expect(seen).toEqual([10,7,10]);
+    expect(tasks.size).toBe(0);
+  } finally {idle.dispose();}
+});

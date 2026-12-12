@@ -830,14 +830,13 @@ Restart the browser after changing it. The setting also applies to iframe
 renderers, and only its validated numeric value is forwarded to the renderer
 process; the ordinary renderer does not inherit the host environment.
 
-Set `BUNINU_IDLE_PRIORITY=1` (experimental) to run `requestIdleCallback`
-callbacks that pass a `timeout` at the next task boundary, ahead of timers,
-messages and rendering, instead of waiting for an idle period. Pages that
-split long computations into timed idle slices then finish them sooner while
-the renderer is busy (for example during video playback); untimed idle
-callbacks are unchanged. A prioritized callback gets a 10 ms budget while
-its timeout is pending and zero once it expires. Repeated requests can delay
-rendering.
+Set `BUNINU_IDLE_PRIORITY=1` (experimental) to prioritize timed
+`requestIdleCallback` requests at renderer task boundaries. Each scheduler
+serves the earliest deadline first, breaking ties in registration order.
+Callbacks share a 10 ms budget per boundary. Expired requests report zero
+time remaining. New requests made during a callback wait for another
+boundary. A running callback can still exceed the budget and delay rendering.
+Untimed requests keep their normal scheduling.
 
 ```sh
 env BUNINU_IDLE_PRIORITY=1 bun index.js URL
