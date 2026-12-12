@@ -153,3 +153,22 @@ test('an idle frame request waits only for the remainder of the frame interval',
   expect(pending.delay).toBe(11);
   frames.dispose();
 });
+
+test('only consecutive frames pass their rendering cost to the next pre-frame callback',()=>{
+  let time=0;
+  const costs=[];
+  const frames=createAnimationFrames({
+    now:()=>time,checkpoint:null,invoke:callback=>callback(),
+    beforeFrame:cost=>{costs.push(cost);time+=8;},
+    afterFrame:()=>{time+=3;},
+  });
+  try{
+    frames.request(()=>{time+=7;frames.request(()=>{time+=5;});});
+    frames.flush();
+    frames.flush();
+    time+=100;
+    frames.request(()=>{});
+    frames.flush();
+    expect(costs).toEqual([0,10,0]);
+  }finally{frames.dispose();}
+});

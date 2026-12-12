@@ -577,3 +577,25 @@ test('pre-task recovery serves the earliest existing deadline even without a nes
     } finally {idle.dispose();}
   }
 });
+
+test('frame cost predicts imminent deadlines without increasing the recovery budget',()=>{
+  for(const [cost,work,timeout,expected] of [
+    [0,14,4,[]],[3,14,4,[]],[5,14,4,[[false,2]]],[80,14,11,[]],[80,16,1,[]],
+  ]){
+    const {idle,clock}=fixture({priority:true});
+    const seen=[];
+    try{
+      idle.request(1,()=>{
+        clock.consume(work);
+        idle.request(2,d=>{
+          seen.push([d.didTimeout,d.timeRemaining()]);
+          idle.request(3,()=>seen.push('later'),1);
+        },timeout);
+      },1);
+      runPriorityIdleCallbacks(true,cost);
+      expect(seen).toEqual(expected);
+      clock.run();
+      expect(seen.at(-1)).toBe('later');
+    }finally{idle.dispose();}
+  }
+});
