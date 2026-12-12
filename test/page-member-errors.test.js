@@ -83,11 +83,16 @@ test('member calls forward exact arity and receiver without reading callable pro
      get(){throw Error('unexpected function lookup')}
    });
    const a={id:'a',method},b={id:'b',method};
+   String.prototype.inspectArgs=new Proxy(function(){'use strict';return [typeof this,this,arguments.length,...arguments]},{
+     get(){throw Error('unexpected primitive method lookup')}
+   });
    return [a.method(),b.method(1),a.method(2,3),b.method(4,5,6),
-     a.method(...[7,8,9,10]),b.method(11,12,13,14,15)];
+     a.method(...[7,8,9,10]),b.method(11,12,13,14,15),
+     'x'.inspectArgs(),'y'.inspectArgs(1,2),'z'.inspectArgs(...[3,4,5,6])];
   })()`);
   expect(result).toEqual([['a',0],['b',1,1],['a',2,2,3],['b',3,4,5,6],
-    ['a',4,7,8,9,10],['b',5,11,12,13,14,15]]);
+    ['a',4,7,8,9,10],['b',5,11,12,13,14,15],
+    ['string','x',0],['string','y',2,1,2],['string','z',4,3,4,5,6]]);
  }finally{await host.close();}
 });
 
