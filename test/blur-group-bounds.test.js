@@ -531,3 +531,37 @@ test('nested rounded radial alpha masks match full-surface rasterization', async
     }
   } finally { kit.LTRBRect = rect; renderer.dispose(); }
 });
+
+test('off-origin rectangular blur snapshots clip empty pixels without moving rounded coverage', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const original = kit.Canvas.prototype.clipRect;
+  let bounded = false, clips = 0;
+  kit.Canvas.prototype.clipRect = function(rect, op, aa) {
+    if (!aa && rect[0] >= 64 && rect[1] >= 64 && rect[0] % 64 === 0 && rect[1] % 64 === 0) {
+      clips++;
+      if (!bounded) rect = kit.LTRBRect(0, 0, rect[2], rect[3]);
+    }
+    return original.call(this, rect, op, aa);
+  };
+  try {
+    for (const [radius, scale, sigma] of [[0,1,5],[0,1.25,1],[0,1.5,4.5],[10.3,1,5]]) {
+      const frames = [];
+      for (bounded of [false,true]) {
+        const renderer = await createPageRenderer({});
+        try {
+          clips = 0;
+          renderer.resize(540,430,scale);
+          await renderer.loadDocument({url:'https://blur.test/',contentType:'text/html',source:`
+            <style>body{margin:0;background:#ffe}i{display:block;margin:-2px;width:39.7px;height:30.1px;
+              background:#5829;border-radius:${radius}px;filter:blur(${sigma}px)}
+              section{overflow:hidden;position:absolute;top:334.45px;left:412.3px;width:44px;height:37px}</style>
+            <section><i></i></section>`});
+          await renderer.whenLoaded();
+          frames.push((await renderer.screenshot({format:'rgba'})).pixels);
+          expect(clips > 0).toBe(radius === 0);
+        } finally { renderer.dispose(); }
+      }
+      expect(Bun.deepEquals(...frames)).toBe(true);
+    }
+  } finally { kit.Canvas.prototype.clipRect = original; }
+});
