@@ -557,3 +557,23 @@ test('a continuation expiring during its parent still gets the bounded recovery 
     expect(seen).toEqual([[true, 0]]);
   } finally { idle.dispose(); }
 });
+
+test('pre-task recovery serves the earliest existing deadline even without a nested request', () => {
+  for (const nested of [false, true]) {
+    const {idle,clock} = fixture({priority:true});
+    const seen = [];
+    try {
+      idle.request(1, () => {
+        clock.consume(12);
+        if (nested) idle.request(4, () => seen.push('distant'), 100);
+      }, 1);
+      idle.request(2, d => seen.push([d.didTimeout,d.timeRemaining()]), 15);
+      idle.request(3, () => seen.push('next'), 16);
+      runPriorityIdleCallbacks(true);
+      expect(seen).toEqual([[false,4]]);
+      clock.consume(100);
+      clock.run();
+      expect(seen).toEqual(nested ? [[false,4],'next','distant'] : [[false,4],'next']);
+    } finally {idle.dispose();}
+  }
+});
