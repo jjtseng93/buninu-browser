@@ -109,3 +109,24 @@ test('root dimensions avoid synchronous restyles and preserve pending descendant
   expect(stderr).toBe('');
   expect(exit).toBe(0);
 },30000);
+
+test('a single client read stops at the principal box and promotes on a distinct query', () => {
+  const a = {nodeType:1}, b = {nodeType:1};
+  const nodes = [
+    {id:1, domNode:a, pseudo:'before'},
+    {id:2, domNode:a, type:'block'},
+    {id:3, domNode:a, type:'block'},
+    {id:4, domNode:b, type:'block'},
+  ];
+  const tree = Object.freeze({nodesById:new Map(nodes.map(n => [n.id,n]))});
+  let reads = 0;
+  const layout = {boxes:[{nodeId:1}, {nodeId:3}, {nodeId:2, width:60},
+    {get nodeId() { reads++; return 4; }, width:90}]};
+  const first = elementClientBox(tree, layout, a);
+  expect(first.box.width).toBe(60);
+  expect(elementClientBox(tree, layout, a)).toBe(first);
+  expect(reads).toBe(0);
+  expect(elementClientBox(tree, layout, b).box.width).toBe(90);
+  expect(elementClientBox(tree, layout, a)).toBe(first);
+  expect(reads).toBe(1);
+});
