@@ -115,3 +115,20 @@ test('nested writes honor the nearest live declaration and the external setter r
   expect(events).toEqual([['lexical',1],['lexical',3],['external',4,true],
     ['readonly',5,true],['throwing',6,true]]);
 });
+
+test('repeated lexical reads keep the receiver, live values and configurable replacements',()=>{
+  let receiver, reads=0;
+  const key=Symbol('name');
+  const env=evalEnvironment({},null,{
+    [key]:{get(){receiver??=this;expect(this).toBe(receiver);return ++reads;}},
+    replace:{configurable:true,get(){
+      Object.defineProperty(this,'replace',{value:9});
+      return 7;
+    }},
+  });
+  expect([env[key],env[key],env.replace,env.replace]).toEqual([1,2,7,9]);
+  declareEvalBinding(env,key);
+  expect(env[key]).toBeUndefined();
+  delete env[key];
+  expect(env[key]).toBe(3);
+});
