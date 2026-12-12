@@ -54,6 +54,23 @@ for (const scope of ['Window','Worker']) {
   });
 }
 
+test('changing task priorities preserves ready order across controllers and fixed tasks', async () => {
+  expect(await host.call('evaluate', `(async () => {
+    const results = [];
+    for (const priority of ['background', 'user-blocking']) {
+      const a = new TaskController({priority}), b = new TaskController({priority});
+      const order = [];
+      const jobs = [a,null,b,a,null,b].map((controller, i) =>
+        scheduler.postTask(() => order.push(i), controller ? {signal:controller.signal} : {}));
+      b.setPriority('user-visible');
+      a.setPriority('user-visible');
+      await Promise.all(jobs);
+      results.push(order);
+    }
+    return results;
+  })()`)).toEqual([[0,1,2,3,4,5], [0,1,2,3,4,5]]);
+});
+
 test('yield continuations run ahead of queued tasks at their inherited priority', async () => {
   expect(await host.call('evaluate', `(async () => {
     const order = [];
