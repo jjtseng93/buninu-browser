@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { startScriptRewriter } from "../lib/renderer/script-rewriter.js";
+import { createDiskRewriter, startScriptRewriter } from "../lib/renderer/script-rewriter.js";
 import { prepareModuleOffThread, prepareModuleSource } from "../lib/renderer/module-preparation.js";
 import { prepareClassicScript } from "../lib/renderer/prepared-script-cache.js";
 import { transformModule } from "../lib/renderer/module-transform.js";
@@ -180,4 +180,30 @@ test('an external abort cancels a lazy worker before it reports ready', async ()
   expect((await done)[0].status).toBe('rejected');
   expect(worker.terminated).toBeTrue();
   rewrite.close();
+});
+
+for (const parallel of [false,true]) test('disk rewrite overlap bounds worker count and preserves replies, parallel='+parallel, async()=>{
+  const workers=[], controller=new AbortController();
+  const rewrite=createDiskRewriter({parallel,signal:controller.signal,createWorker(){
+    const worker=new FakeWorker();
+    workers.push(worker);
+    queueMicrotask(()=>worker.emit('message',{data:{type:'ready'}}));
+    return worker;
+  }});
+  const send=(name,byteLength=3000000)=>rewrite({name,byteLength},{module:false});
+  const pending=[send('first'),send('small',70000)];
+  expect(workers.length).toBe(1);
+  pending.push(send('second'),send('third'));
+  await Bun.sleep(0);
+  expect(workers.length).toBe(parallel?2:1);
+  for(const worker of workers.slice().reverse())for(const m of worker.messages.slice().reverse())
+    worker.emit('message',{data:{id:m.id,result:m.source.name}});
+  expect(await Promise.all(pending)).toEqual(['first','small','second','third']);
+  const last=send('last');
+  await Bun.sleep(0);
+  expect(workers[0].messages.at(-1).source.name).toBe('last');
+  controller.abort();
+  await expect(last).rejects.toThrow('closed');
+  expect(workers.every(w=>w.terminated)).toBe(true);
+  expect(await send('after')).toBeNull();
 });
