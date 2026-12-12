@@ -40,7 +40,7 @@ test('computed declarations preserve their own property order and accessor descr
       flags:named.every(name=>descriptors[name].enumerable&&descriptors[name].configurable
         &&typeof descriptors[name].get==='function'&&typeof descriptors[name].set==='function'
         &&!('value' in descriptors[name])&&!('writable' in descriptors[name])),
-      prototype:Object.getPrototypeOf(a)===Object.prototype,
+      prototype:Object.getPrototypeOf(a)===CSSStyleDeclaration.prototype,
       independent:a!==b};
   `)).toEqual({order:true, enumerable:true, aliases:true, flags:true, prototype:true, independent:true});
 });
