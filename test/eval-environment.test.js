@@ -50,3 +50,24 @@ test('nested eval reads probe the outer global only once per lookup',()=>{
   expect(c[Symbol.iterator]).toBeUndefined();
   expect(probes).toBe(3);
 });
+
+test('nested private scopes resolve against the original external parent and keep its proxy traps', () => {
+  const events = [];
+  const parent = new Proxy({x: 7}, {
+    has(target, key) { events.push('has'); return key in target; },
+    get(target, key, receiver) { events.push('get'); return Reflect.get(target, key, receiver); },
+  });
+  const outer = evalEnvironment({x: 1}, parent);
+  const middle = evalEnvironment({x: 2}, outer);
+  const inner = evalEnvironment({x: 3}, middle);
+  expect(inner.x).toBe(7);
+  expect(events).toEqual(['has','get']);
+  declareEvalBinding(middle, 'x');
+  middle.x = 42;
+  expect(inner.x).toBe(42);
+  expect(evalBindingOwner(inner,'x',middle)).toBeNull();
+  expect(events).toEqual(['has','get']);
+  expect(delete inner.x).toBe(true);
+  expect(inner.x).toBe(7);
+  expect(events).toEqual(['has','get','has','get']);
+});
