@@ -10,7 +10,8 @@ function fixture(secure = true) {
   const global = {TypeError:PageTypeError};
   const realm = new BindingRealm(parsed.window, {pageGlobal:() => global,
     call:(callback, receiver, args) => Reflect.apply(callback, receiver, args)});
-  realm.inputValueIntrinsics = {TypeError:PageTypeError, DOMException};
+  realm.inputValueIntrinsics = {TypeError:PageTypeError, DOMException,
+    ObjectPrototype:Object.prototype, ArrayPrototype:Array.prototype};
   const events = eventConstructors(realm, {secure});
   installKeyboardEventMethods(realm);
   const targets = eventTargetConstructor(realm);
