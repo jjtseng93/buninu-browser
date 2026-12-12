@@ -408,3 +408,14 @@ test('source restoration pairs nested computed and dotted calls across repeated 
   const source = 'function f(obj){const marker="($buninu$member((";' + expression.repeat(150) + '}';
   expect(restoreSourceText(rewriteMemberReads(source).code)).toBe(source);
 });
+
+test("function wrappers survive optional chains, parameter defaults and nested declarations", () => {
+  for (const call of ["input?.map", "input.map"]) {
+    const source = call + "(({f = () => 1}) => { function g(){return f()} return g() })";
+    const {code} = rewriteMemberReads(source);
+    expect(restoreSourceText(code)).toBe(source);
+    expect(code.match(/\$buninu\$function\(/g)).toHaveLength(3);
+    expect(code).toContain('/*$buninu$function*/,"f",1');
+    expect(code).toContain('$buninu$function(g)');
+  }
+});
