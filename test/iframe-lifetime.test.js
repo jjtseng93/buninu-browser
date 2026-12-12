@@ -94,3 +94,26 @@ test('removing an outer iframe disposes descendants in the same DOM operation', 
     expect(await host.call('evaluate', 'calls')).toEqual([]);
   } finally { host.close(); }
 }, 20000);
+
+test('destroying a frame does not dispatch custom element reactions into its discarded realm', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://example.test/',contentType:'text/html',source:'<body></body>'});
+    expect(await host.call('evaluate', `(() => {
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const child = frame.contentWindow, seen = [];
+      child.customElements.define('x-lifetime', class extends child.HTMLElement {
+        disconnectedCallback() { seen.push(this.id); }
+      });
+      const first = child.document.createElement('x-lifetime');
+      first.id = 'removed';
+      child.document.body.append(first);
+      first.remove();
+      first.id = 'discarded';
+      child.document.body.append(first);
+      frame.remove();
+      return seen;
+    })()`)).toEqual(['removed']);
+  } finally { host.close(); }
+}, 20000);
