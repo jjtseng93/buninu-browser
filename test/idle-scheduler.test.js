@@ -333,3 +333,29 @@ test('priority wakeup alone handles expired work and rearms after an overrun', (
     expect(tasks.size).toBe(0);
   } finally { idle.dispose(); }
 });
+
+test('priority uses cancellable tasks while untimed callbacks retain their timer', () => {
+  const queued = new Set(), seen = [];
+  const {idle, tasks, clock} = fixture({
+    priority: true,
+    queueTask(callback) { queued.add(callback); return callback; },
+    clearTask: callback => queued.delete(callback),
+  });
+  try {
+    idle.request(1, () => seen.push('cancelled'), 4);
+    expect(queued.size).toBe(1);
+    expect(tasks.size).toBe(0);
+    idle.cancel(1);
+    expect(queued.size).toBe(0);
+    idle.request(2, () => seen.push('untimed'), 0);
+    idle.request(3, () => seen.push('timed'), 4);
+    expect(tasks.size).toBe(1);
+    expect(queued.size).toBe(1);
+    runPriorityIdleCallbacks();
+    expect(queued.size).toBe(0);
+    clock.run();
+    expect(seen).toEqual(['timed','untimed']);
+    idle.request(4, () => {}, 4);
+  } finally { idle.dispose(); }
+  expect(queued.size).toBe(0);
+});
