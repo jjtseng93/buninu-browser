@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createTimers } from '../lib/renderer/timers.js';
-function fixture() {
+function fixture(options = {}) {
   let id=0, handle=0;
   const pending=new Map(), tasks=new Map(), delays=[], errors=[];
-  const timers=createTimers({nextId:()=>++id, invoke(fn){try{fn();}catch(error){errors.push(error.message);}},
+  const timers=createTimers({...options,nextId:()=>++id, invoke(fn){try{fn();}catch(error){errors.push(error.message);}},
     setTimer(callback,delay){delays.push(delay);pending.set(++handle,callback);return handle;},
     clearTimer(handle){pending.delete(handle);},
     queueTask(callback){tasks.set(++handle,callback);return handle;},clearTask(handle){tasks.delete(handle);}});
@@ -55,4 +55,28 @@ test('cancel inside callback, exceptions and disposal keep one live repeat and n
   const never=f.timers.schedule(()=>{throw Error('canceled');},0);f.timers.cancel(never);expect(f.pending.size).toBe(0);
   f.timers.schedule(()=>f.timers.dispose(),0,true);f.fire();expect(f.pending.size).toBe(0);expect(f.tasks.size).toBe(0);
   f.timers.schedule(()=>{throw Error('disposed');},0);expect(f.pending.size).toBe(0);
+});
+
+test('synchronous checkpoints end nesting without an extra cleanup job',()=>{
+  const f=fixture({invokeDrainsMicrotasks:true});
+  let count=0;
+  const step=()=>{if(++count<8) f.timers.schedule(step,0);};
+  f.timers.schedule(step,0);
+  for(let i=0;i<8;i++) f.fire();
+  expect(f.tasks.size).toBe(0);
+  f.timers.schedule(()=>{},0);
+  expect(f.delays).toEqual([0,0,0,0,0,0,4,4,0]);
+  f.timers.dispose();
+});
+
+test('pre-task work can cancel an eligible timeout or interval before its invocation',()=>{
+  for(const repeat of [false,true]){
+    const f=fixture({beforeTask:()=>f.timers.cancel(id)});
+    let invoked=false;
+    const id=f.timers.schedule(()=>{invoked=true;},0,repeat);
+    f.fire();
+    expect(invoked).toBe(false);
+    expect(f.pending.size).toBe(0);
+    f.timers.dispose();
+  }
 });
