@@ -124,3 +124,20 @@ test('borrowed frame and microtask methods validate in the calling realm and sch
   expect(a.calls).toEqual([]);
   expect(b.calls).toEqual([['frame',fn],['cancel',1],['microtask',fn]]);
 });
+
+test('IdleDeadline rejects cloning without traversing author properties', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://idle-interface.test/', source:'<!doctype html>'});
+    const result = await host.call('evaluate', `new Promise(resolve => requestIdleCallback(deadline => {
+      let reads = 0;
+      Object.defineProperty(deadline, 'own', {enumerable:true, get(){ reads++; }});
+      function clone(value) {
+        try { structuredClone(value); return 'ok'; } catch (error) { return error.name; }
+      }
+      const getter = Object.getOwnPropertyDescriptor(IdleDeadline.prototype, 'didTimeout').get;
+      resolve([clone(deadline), clone([deadline]), reads, getter.name, getter.call(deadline)]);
+    }))`);
+    expect(result).toEqual(['DataCloneError', 'DataCloneError', 0, 'get didTimeout', false]);
+  } finally { host.close(); }
+});
