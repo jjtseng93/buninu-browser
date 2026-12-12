@@ -92,3 +92,39 @@ test.skipIf(!supportsFrameCheckpoint())('a rendering opportunity reports a singl
     expect(result).toEqual([1,true,true]);
   } finally { host.close(); }
 },15000);
+
+test.skipIf(!supportsFrameCheckpoint())('PerformanceObserver delivery reports one long task across callbacks and their microtasks', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      let start, end;
+      const events = [], tasks = [];
+      const long = new PerformanceObserver(list => tasks.push(...list.getEntries()));
+      long.observe({type:'longtask'});
+      for (let i = 0; i < 2; i++) {
+        const observer = new PerformanceObserver(() => {
+          observer.disconnect();
+          events.push(i);
+          const t = performance.now();
+          if (!i) start = t;
+          while (performance.now() - t < 35) {}
+          queueMicrotask(() => events.push('m' + i));
+          if (i) {
+            end = performance.now();
+            setTimeout(() => {
+              tasks.push(...long.takeRecords());
+              long.disconnect();
+              const batch = tasks.filter(e => e.startTime < end && e.startTime + e.duration > start);
+              resolve([events, batch.length, batch[0]?.startTime <= start, batch[0]?.duration >= 69]);
+            }, 20);
+          }
+        });
+        observer.observe({type:'mark'});
+      }
+      performance.mark('begin');
+    })`);
+    expect(result).toEqual([[0,'m0',1,'m1'],1,true,true]);
+  } finally { host.close(); }
+},15000);
