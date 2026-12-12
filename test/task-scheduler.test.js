@@ -71,3 +71,22 @@ test('yield continuations run ahead of queued tasks at their inherited priority'
     return order;
   })()`)).toEqual(['first','continue','second','yield','visible']);
 });
+
+test('idle callbacks yield at background priority without demoting subsequent timers', async () => {
+  expect(await host.call('evaluate', `new Promise(resolve => {
+    async function probe() {
+      const order = [];
+      await Promise.resolve();
+      await Promise.all([
+        scheduler.postTask(() => order.push('visible')),
+        scheduler.postTask(() => order.push('background'), {priority:'background'}),
+        scheduler.yield().then(() => order.push('yield')),
+      ]);
+      return order;
+    }
+    requestIdleCallback(() => {
+      const idle = probe();
+      setTimeout(() => Promise.all([idle, probe()]).then(resolve), 0);
+    }, {timeout:50});
+  })`)).toEqual([['visible','yield','background'], ['yield','visible','background']]);
+});
