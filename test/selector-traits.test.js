@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
 import { sheetTraits } from "../lib/style/selector-traits.js";
 
+test('state dependencies preserve adjacent pseudos, boundaries and nested groups', () => {
+  expect(sheetTraits('@media all{input:VALID:disabled:lang(en):dir(ltr){color:red}}')).toMatchObject({
+    validity:true, textValueState:true, controlState:true, language:true, directionality:true,
+  });
+  expect(sheetTraits('input:user-invalid:enabled-extra:lang:dir{}')).toMatchObject({
+    validity:false, textValueState:true, controlState:false, language:false, directionality:false,
+  });
+  expect(sheetTraits('input:invalid-extra:autofill-more{}').textValueState).toBeFalse();
+});
+
 test("validity dependencies include nested and escaped selectors but not declaration text", () => {
   expect(sheetTraits('@media (min-width:1px) { form:invalid > label { color:red } }').validity).toBeTrue();
   expect(sheetTraits(String.raw`fieldset:v\61lid { color:green }`).validity).toBeTrue();
