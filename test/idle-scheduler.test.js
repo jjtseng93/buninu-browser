@@ -272,7 +272,7 @@ test('without idle priority a task boundary leaves timed callbacks alone', () =>
 test('priority requests share one wakeup and release it on cancellation or disposal', () => {
   const { idle, tasks, clock } = fixture({ priority: true });
   for (let id = 1; id <= 100; id++) idle.request(id, () => {}, 500);
-  expect(tasks.size).toBe(3);
+  expect(tasks.size).toBe(1);
   for (let id = 1; id <= 100; id++) idle.cancel(id);
   expect(tasks.size).toBe(0);
   let remaining;
@@ -319,4 +319,17 @@ test('priority callbacks share time and a nested request gets a separate turn', 
     expect(seen).toEqual([10,7,10]);
     expect(tasks.size).toBe(0);
   } finally {idle.dispose();}
+});
+
+test('priority wakeup alone handles expired work and rearms after an overrun', () => {
+  const {idle, clock, tasks} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, d => { seen.push(d.didTimeout); clock.consume(12); }, 4);
+    idle.request(2, d => seen.push(d.didTimeout), 5);
+    expect(tasks.size).toBe(1);
+    clock.run();
+    expect(seen).toEqual([false,true]);
+    expect(tasks.size).toBe(0);
+  } finally { idle.dispose(); }
 });
