@@ -3,8 +3,22 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from "nod
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {zstdCompressSync} from "node:zlib";
-import {unpackPreparedScript} from "../lib/renderer/script-transport.js";
+import {encodePreparedScript, unpackPreparedScript} from "../lib/renderer/script-transport.js";
 import {prepareDiskCached} from "../lib/renderer/script-disk-cache.js";
+
+test("large mixed scripts transfer losslessly without detaching the cached source", () => {
+  const ascii = "x".repeat(1024 * 1024);
+  const result = {code:"\uFEFF" + ascii + "中文🐈", parsed:true, strict:false};
+  const encoded = encodePreparedScript(result);
+  const received = structuredClone(encoded, {transfer:[encoded.packed.buffer]});
+  expect(encoded.packed.byteLength).toBe(0);
+  expect(unpackPreparedScript(received)).toEqual(result);
+  expect(() => unpackPreparedScript({...received, length:received.length-1})).toThrow();
+  received.packed[0] = 0xff;
+  expect(() => unpackPreparedScript(received)).toThrow();
+  for (const code of ["字", ascii, ascii + "é", ascii + "\ud800", "字".repeat(ascii.length)])
+    expect(encodePreparedScript({...result, code})).toBeNull();
+});
 
 test("disk preparation reuses code and flags across readers and distinguishes source and rewrite version", () => {
   const directory = mkdtempSync(join(tmpdir(), "script-cache-"));
