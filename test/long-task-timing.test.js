@@ -1,3 +1,4 @@
+import {supportsFrameCheckpoint} from "../lib/renderer/animation-frames.js";
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 import {createLongTaskTiming} from '../lib/renderer/long-task-timing.js';
@@ -57,3 +58,37 @@ test('long task history is capped independently of live observations', () => {
   const read = Object.getOwnPropertyDescriptor(timing.TaskAttributionTiming.prototype,'containerType').get;
   expect(() => read.call(seen[0])).toThrow(TypeError);
 });
+
+test.skipIf(!supportsFrameCheckpoint())('a rendering opportunity reports a single long task spanning animation callbacks and their microtasks', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      let start, end;
+      const entries = [];
+      const observer = new PerformanceObserver(list => entries.push(...list.getEntries()));
+      observer.observe({type:'longtask'});
+      function work(ms) {
+        const until = performance.now() + ms;
+        while (performance.now() < until) {}
+      }
+      requestAnimationFrame(() => {
+        start = performance.now();
+        work(55);
+        queueMicrotask(() => work(15));
+      });
+      requestAnimationFrame(() => {
+        work(55);
+        end = performance.now();
+        setTimeout(() => {
+          entries.push(...observer.takeRecords());
+          observer.disconnect();
+          const frames = entries.filter(e => e.startTime < end && e.startTime + e.duration > start);
+          resolve([frames.length, frames[0]?.startTime <= start, frames[0]?.duration >= 124]);
+        }, 20);
+      });
+    })`);
+    expect(result).toEqual([1,true,true]);
+  } finally { host.close(); }
+},15000);
