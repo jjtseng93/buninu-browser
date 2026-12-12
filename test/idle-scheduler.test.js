@@ -517,3 +517,43 @@ test('timeout recovery never starts a turn past the frame budget or for distant 
     } finally { idle.dispose(); }
   }
 });
+
+test('priority can use remaining frame time for one imminent continuation after an on-time overrun', () => {
+  for (const [work, timeout, beforeWork, expected] of [
+    [11, 4, true, [[false, 5]]],
+    [11, 4, false, []],
+    [13, 4, true, []],
+    [16, 1, true, []],
+  ]) {
+    const {idle, clock} = fixture({priority:true});
+    const seen = [];
+    try {
+      idle.request(1, first => {
+        expect(first.didTimeout).toBe(false);
+        clock.consume(work);
+        idle.request(2, next => {
+          seen.push([next.didTimeout, next.timeRemaining()]);
+          idle.request(3, () => seen.push('later'), 1);
+        }, timeout);
+      }, 4);
+      runPriorityIdleCallbacks(beforeWork);
+      expect(seen).toEqual(expected);
+      clock.consume(100);
+      clock.run();
+      expect(seen.at(-1)).toBe('later');
+    } finally { idle.dispose(); }
+  }
+});
+
+test('a continuation expiring during its parent still gets the bounded recovery turn', () => {
+  const {idle, clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      idle.request(2, next => seen.push([next.didTimeout, next.timeRemaining()]), 4);
+      clock.consume(11);
+    }, 4);
+    runPriorityIdleCallbacks(true);
+    expect(seen).toEqual([[true, 0]]);
+  } finally { idle.dispose(); }
+});
