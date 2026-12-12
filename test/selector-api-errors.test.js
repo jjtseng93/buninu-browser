@@ -32,3 +32,20 @@ test('selector APIs share the alias and expose standard parser and conversion ex
   })()`)).toEqual([true,'matches',true,'undefined',...Array.from({length:5},()=>['SyntaxError',12,true,true,true,true]).flat()]);
  }finally {await host.close();}
 });
+
+test('selector objects convert once with the string hint before parsing', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://test.local/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(() => {
+      const seen = [];
+      const selector = {[Symbol.toPrimitive](hint) { seen.push(hint); return 'body'; }};
+      for (const [node, key] of [[document,'querySelector'],[document,'querySelectorAll'],
+        [document.body,'matches'],[document.body,'closest'],[document.createDocumentFragment(),'querySelector']])
+        node[key](selector);
+      const match = document.querySelector({valueOf(){throw Error('unexpected valueOf')},toString(){return 'body'}});
+      return [seen,match === document.body];
+    })()`)).toEqual([Array(5).fill('string'),true]);
+  } finally { host.close(); }
+});
