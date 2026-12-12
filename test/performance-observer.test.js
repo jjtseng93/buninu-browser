@@ -70,3 +70,33 @@ test('PerformanceObserver reports dropped entries once per registration and chec
     expect(result).toEqual([['first',3,0,true], 'micro', 'measure', ['second',3,-1,true], ['third',3,1,true]]);
   } finally { host.close(); }
 });
+
+test('observer list queries ignore page Array overrides and expose Web IDL operations', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      const observer = new PerformanceObserver(list => {
+        observer.disconnect();
+        const original = Array.prototype.filter;
+        const descriptor = Object.getOwnPropertyDescriptor(PerformanceObserver,'supportedEntryTypes');
+        const out = [Object.keys(PerformanceObserver.prototype),
+          Object.getOwnPropertyNames(PerformanceObserverEntryList.prototype),
+          observer.observe.length,descriptor.enumerable,descriptor.configurable,typeof descriptor.get];
+        try {
+          Array.prototype.filter = () => [];
+          out.push(list.getEntriesByType('mark').length, list.getEntriesByName('sample').length);
+          for (const key of ['getEntriesByName','getEntriesByType']) {
+            try { list[key](); out.push(false); } catch (e) { out.push(e instanceof TypeError); }
+          }
+        } finally { Array.prototype.filter = original; }
+        resolve(out);
+      });
+      observer.observe({type:'mark'});
+      performance.mark('sample');
+    })`);
+    expect(result).toEqual([['disconnect','observe','takeRecords'],
+      ['getEntries','getEntriesByName','getEntriesByType','constructor'],0,true,true,'function',1,1,true,true]);
+  } finally { host.close(); }
+});
