@@ -93,3 +93,17 @@ test('cloned errors keep public stack strings and their receiving Error prototyp
     })()`)).toEqual([true,true,true,true,true]);
   } finally {host.close();}
 },20000);
+
+test('large scripts retain trailing source names across short and long mapping directives',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://stack.test/fallback.js',source:'<!doctype html>'});
+    const script='/*'+'x'.repeat(5000)+'*/; new Error().stack';
+    for(const length of [40,6000]) {
+      const stack=await host.call('evaluate',script+'\n//# sourceURL=https://stack.test/real.js\n//# sourceMappingURL='+'a'.repeat(length));
+      expect(stack).toContain('https://stack.test/real.js');
+    }
+    const stack=await host.call('evaluate','//# sourceURL=https://stack.test/ignored.js\n'+script);
+    expect(stack).toContain('https://stack.test/fallback.js');
+  } finally {host.close();}
+},20000);
