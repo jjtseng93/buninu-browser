@@ -83,6 +83,21 @@ test('namespace keys cannot collide and duplicate qualified names keep list orde
   expect(e.getAttributeNode('q:c')).toBeNull();
 }));
 
+test('literal attribute names cannot alias encoded namespace keys', () => dom(document => {
+  const e = document.createElement('div');
+  e.setAttribute(':3:abcd', 'literal');
+  e.setAttribute('::3:abcd', 'escaped');
+  e.setAttributeNS('abc', 'd', 'long');
+  e.setAttributeNS('a', 'bcd', 'short');
+  expect(e.attributes.length).toBe(4);
+  expect(e.getAttributeNS(null, ':3:abcd')).toBe('literal');
+  expect(e.getAttributeNS('', '::3:abcd')).toBe('escaped');
+  expect(e.getAttributeNS('abc', 'd')).toBe('long');
+  e.removeAttributeNS('abc', 'd');
+  expect(e.getAttributeNS('a', 'bcd')).toBe('short');
+  expect(e.getAttribute(':3:abcd')).toBe('literal');
+}));
+
 test('HTML and XML creation preserve the appropriate case and non-namespace colon names', () => dom((document, window) => {
   const xml = new window.XMLDocument();
   xml.append(xml.createElementNS(null, 'root'));
