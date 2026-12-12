@@ -113,3 +113,30 @@ test('worker takes exclusive control and paints the original placeholder',async(
     })()`)).toEqual([0,255,0,255]);
   } finally {await host.close();}
 });
+
+test('canvas transfers preserve graph identity and validate before detaching buffers',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://canvas.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const canvas=new OffscreenCanvas(3,2),buffer=new ArrayBuffer(4);
+      const error=fn=>{try{fn();return null}catch(e){return e.name}};
+      const omitted=error(()=>structuredClone(canvas));
+      const duplicate=error(()=>structuredClone(canvas,{transfer:[canvas,canvas]}));
+      const busy=new OffscreenCanvas(1,1);
+      const late=error(()=>structuredClone({get ctx(){busy.getContext('2d');return 0}},
+        {transfer:[buffer,busy]}));
+      const before=buffer.byteLength;
+      let reads=0;
+      Object.defineProperty(canvas,'expando',{enumerable:true,get(){reads++;return 1}});
+      const graph={canvas,buffer,map:new Map([[canvas,new Set([canvas])]])};
+      graph.self=graph;
+      const copy=structuredClone(graph,{transfer:[canvas,buffer]});
+      const moved=copy.canvas;
+      const detached=error(()=>structuredClone(canvas,{transfer:[canvas]}));
+      return [omitted,duplicate,late,before,reads,canvas.width,buffer.byteLength,
+        copy.self===copy,copy.map.get(moved).has(moved),moved instanceof OffscreenCanvas,
+        moved.width,copy.buffer.byteLength,detached];
+    })()`)).toEqual(['DataCloneError','DataCloneError','InvalidStateError',4,0,0,0,true,true,true,3,4,'DataCloneError']);
+  }finally{await host.close();}
+});
