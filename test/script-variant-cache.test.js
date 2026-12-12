@@ -166,3 +166,26 @@ test("highly compressed donors are limited by entry count as well as bytes", () 
     rmSync(directory,{recursive:true,force:true});
   }
 });
+
+test("packed literal lookup includes a changed token end and seeks to the final span", () => {
+  const directory = mkdtempSync(join(tmpdir(), "script-variant-seek-"));
+  try {
+    const prefix = '/*' + 'a'.repeat(2 * 1024 * 1024) + '*/';
+    const suffix = '/*' + 'b'.repeat(128) + '*/';
+    const values = Array.from({length:513}, (_,i) => 10000 + i);
+    const source = () => prefix + '(function(o){o.use(' + values.join(',') + ');})(globalThis)' + suffix;
+    const fresh = (text, spans) => {
+      const {code, parsed, strict} = rewriteClassicScriptSource(text, true, spans);
+      return {code, parsed, strict};
+    };
+    let hits = 0;
+    const prepare = () => prepareDiskCached(new TextEncoder().encode(source()), directory, 'seek', fresh,
+      undefined, {partition:'public',prepare:fresh,reused(){ hits++; }});
+    prepare();
+    values[0] = 100001;
+    values[256] = 20000;
+    values[512] = 105129;
+    expect(prepare()).toEqual(fresh(source()));
+    expect(hits).toBe(1);
+  } finally { rmSync(directory,{recursive:true,force:true}); }
+});
