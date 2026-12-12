@@ -126,8 +126,8 @@ test("CookieChangeEvent snapshots cookie dictionaries into frozen page arrays", 
       let seen;cookieStore.addEventListener("change",e=>seen=e);cookieStore.dispatchEvent(event);
       return [seen===event,event instanceof Event,event.bubbles,event.changed===event.changed,
         Object.isFrozen(event.changed),Object.getPrototypeOf(event.changed)===Object.getPrototypeOf([]),
-        event.changed[0].name,"unknown" in event.changed[0],event.deleted.length];
-    })()`)).toEqual([true,true,true,true,true,true,"first",false,0]);
+        Object.getPrototypeOf(event.changed[0])===Object.prototype,event.changed[0].name,"unknown" in event.changed[0],event.deleted.length];
+    })()`)).toEqual([true,true,true,true,true,true,true,"first",false,0]);
     await load("http://cookie.test/");
     expect(await evaluate("'CookieChangeEvent' in window")).toBe(false);
   } finally { await renderer.close(); }
