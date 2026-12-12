@@ -86,6 +86,19 @@ test("a structural miss prepares fresh and confirmed variants get exact entries"
     expect(prepare(two)).toEqual(fresh(two));
     expect(prepare(three)).toEqual(fresh(three));
     expect(phases).toEqual(["fresh","variant","fresh"]);
+    // An exact hit would hide whether both layouts can still be reused.
+    for (const source of [one, three]) {
+      const changed = source.replace("prefixlong", "next-value");
+      expect(prepare(changed)).toEqual(fresh(changed));
+      expect(phases.at(-1)).toBe("variant");
+    }
+    const fourth = one.replace("object.flag", "object.thirdFlag");
+    expect(prepare(fourth)).toEqual(fresh(fourth));
+    expect(phases.at(-1)).toBe("fresh");
+    expect(readdirSync(directory).filter(name => name.startsWith("v-"))).toHaveLength(2);
+    const evicted = one.replace("prefixlong", "last-value");
+    expect(prepare(evicted)).toEqual(fresh(evicted));
+    expect(phases.at(-1)).toBe("fresh");
   } finally { rmSync(directory,{recursive:true,force:true}); }
 });
 
