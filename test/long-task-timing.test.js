@@ -1,0 +1,59 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+import {createLongTaskTiming} from '../lib/renderer/long-task-timing.js';
+
+test('long tasks include microtasks and support buffered observer delivery outside the public timeline', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `(async () => {
+      if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return 'unsupported';
+      let start;
+      const entry = await new Promise(resolve => {
+        const observer = new PerformanceObserver(list => {
+          const record = list.getEntriesByName('self','longtask').find(e => e.startTime <= start && e.startTime + e.duration >= start + 60);
+          if (record) { observer.disconnect(); resolve(record); }
+        });
+        observer.observe({type:'longtask'});
+        setTimeout(() => {
+          start = performance.now();
+          while (performance.now() - start < 30) {}
+          queueMicrotask(() => { while (performance.now() - start < 65) {} });
+        },0);
+      });
+      const late = await new Promise(resolve => {
+        const observer = new PerformanceObserver(list => { observer.disconnect(); resolve(list.getEntries().includes(entry)); });
+        observer.observe({type:'longtask', buffered:true});
+      });
+      const a = entry.attribution[0];
+      return [
+        entry instanceof PerformanceLongTaskTiming, entry instanceof PerformanceEntry,
+        Number.isInteger(entry.duration), entry.duration >= 64, late,
+        entry.attribution === entry.attribution, Object.isFrozen(entry.attribution),
+        entry.attribution instanceof Array, entry.toJSON().attribution[0] === a,
+        a instanceof TaskAttributionTiming, a instanceof PerformanceEntry, a.toJSON(),
+        performance.getEntriesByType('longtask').length, performance.getEntries().includes(entry),
+      ];
+    })()`);
+    expect(result).toEqual([true,true,true,true,true,true,true,true,true,true,true,{
+      name:'unknown', entryType:'taskattribution', startTime:0, duration:0,
+      containerType:'window', containerSrc:'', containerId:'', containerName:'',
+    },0,false]);
+  } finally { host.close(); }
+},15000);
+
+test('long task history is capped independently of live observations', () => {
+  const data = new WeakMap(), seen = [];
+  const timing = createLongTaskTiming(class {}, data, {relative:t=>t}, entry => seen.push(entry),
+    () => ({TypeError,ArrayPrototype:Array.prototype}));
+  timing.record(0,50);
+  expect(seen).toHaveLength(0);
+  for (let i=0; i<201; i++) timing.record(i*100, i*100+51.7);
+  expect(seen).toHaveLength(201);
+  expect(timing.buffer).toHaveLength(200);
+  expect(timing.buffer.at(-1)).toBe(seen[199]);
+  expect(data.get(seen[0]).duration).toBe(51);
+  const read = Object.getOwnPropertyDescriptor(timing.TaskAttributionTiming.prototype,'containerType').get;
+  expect(() => read.call(seen[0])).toThrow(TypeError);
+});

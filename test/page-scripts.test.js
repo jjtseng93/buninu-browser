@@ -2698,7 +2698,7 @@ test("compareDocumentPosition, document.styleSheets and user timing with Perform
     .toEqual([1, null, null, "STYLE"]);
   await waitFor("window.observed.length === 3");
   expect(await evaluate(`[observed, performance.getEntriesByType("measure").length, PerformanceObserver.supportedEntryTypes]`))
-    .toEqual([["mark:start", "measure:span", "mark:end"], 1, ["mark", "measure", "navigation", "paint", "resource"]]);
+    .toEqual([["mark:start", "measure:span", "mark:end"], 1, ["longtask", "mark", "measure", "navigation", "paint", "resource"]]);
   expect(await evaluate(`[timingList instanceof PerformanceObserverEntryList,
     timingList.getEntriesByName("span", "measure")[0].name,
     performance.getEntries().filter(entry=>["mark","measure"].includes(entry.entryType)).map(entry => entry.name)]`)).toEqual([true, "span", ["start", "span", "end"]]);
