@@ -72,6 +72,28 @@ test("rel membership is refreshed synchronously without rescanning other resourc
   });
 });
 
+test("anchor rel changes retain document and shadow sheet lists while link as changes refresh them", async () => {
+  await fixture(async ({document, cache}) => {
+    const host = document.createElement("section");
+    const root = host.attachShadow({mode:"closed"});
+    document.body.append(host);
+    for (const scope of [document.body, root]) {
+      const anchor = document.createElement("a");
+      const link = document.createElement("link");
+      link.rel = "preload";
+      scope.append(anchor, link);
+      const tree = scope.getRootNode();
+      const sheets = cache.get("sheets", tree);
+      anchor.rel = "noopener";
+      expect(cache.get("sheets", tree)).toBe(sheets);
+      link.setAttribute("as", "style");
+      expect(cache.get("sheets", tree)).toEqual([...sheets, link]);
+      link.removeAttribute("as");
+      expect(cache.get("sheets", tree)).toEqual(sheets);
+    }
+  });
+});
+
 test("text and comment replacement preserves element discovery but stylesheet contents stay live", async () => {
   await fixture(async ({ document, cache, queries }) => {
     const counter = document.createElement("span");
