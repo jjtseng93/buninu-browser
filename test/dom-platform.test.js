@@ -2056,3 +2056,23 @@ test("stylesheet and rule lists expose branded prototypes and live indexed gette
     return [...checks,rules.length,rules[1]===rules.item(1)];
   })()`)).toEqual([true,true,2,true]);
 });
+
+test('ResizeObserver measures layout before transforms and delivers initial zero sizes', async () => {
+  await load(`<section style="transform:scale(2);transform-origin:0 0">
+    <div id="b" style="width:50.25px;height:20px;padding:3px;border:2px solid;transform:scale(2)"></div>
+    <span id="s">inline</span><div id="h" hidden></div><i id="n" style="display:contents">hi</i>
+    <div id="control" style="width:10px;height:1px"></div></section>`);
+  await evaluate(`window.sizes = []; window.observer = new ResizeObserver(entries => {
+    sizes.push(entries.map(e => [e.target.id,e.contentRect.width,e.contentRect.height,e.borderBoxSize[0].inlineSize]));
+  });
+  for (const id of ['b','s','h','n','control']) observer.observe(document.getElementById(id));`);
+  await eventually('sizes.length', 1);
+  expect(await evaluate('sizes[0]')).toEqual([
+    ['b',50.25,20,60.25],['s',0,0,0],['h',0,0,0],['n',0,0,0],['control',10,1,10],
+  ]);
+  await evaluate(`document.querySelector('section').style.transform='scale(3)';
+    document.getElementById('control').style.width='15px'`);
+  await eventually('sizes.length', 2);
+  expect(await evaluate('sizes[1]')).toEqual([['control',15,1,15]]);
+  expect(await evaluate("document.getElementById('b').getBoundingClientRect().width")).toBe(361.5);
+});
