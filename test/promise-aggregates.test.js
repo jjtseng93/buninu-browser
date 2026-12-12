@@ -47,3 +47,29 @@ test('aggregation rejection events retain the original output promise without an
     })`)).toEqual([['unhandledrejection',true,true],['rejectionhandled',true,true]]);
   } finally {host.close();}
 },20000);
+
+test('intrinsic aggregation snapshots resolve once per call and keeps reentrant results separate', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://aggregates.test/',source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(async () => {
+      const original = Object.getOwnPropertyDescriptor(Promise, 'resolve');
+      let reads = 0, nested;
+      const log = [];
+      try {
+        Object.defineProperty(Promise, 'resolve', {configurable:true, get() {
+          const id = ++reads;
+          log.push(this === Promise);
+          return function(value) {
+            log.push([id, this === Promise, arguments.length, value]);
+            if (value === 1) nested = Promise.allSettled([3]);
+            return original.value.call(this, value);
+          };
+        }});
+        const values = await Promise.all([1,2]);
+        return [values, (await nested)[0].value, log];
+      } finally { Object.defineProperty(Promise, 'resolve', original); }
+    })()`);
+    expect(result).toEqual([[1,2],3,[true,[1,true,1,1],true,[2,true,1,3],[1,true,1,2]]]);
+  } finally { host.close(); }
+});
