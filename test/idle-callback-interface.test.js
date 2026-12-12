@@ -109,20 +109,41 @@ test('idle, animation frame and microtask callbacks preserve strict receivers wh
 
 test('borrowed frame and microtask methods validate in the calling realm and schedule on the receiver', () => {
   const a = fixture(), b = fixture(), fn = () => {};
-  const {requestAnimationFrame, cancelAnimationFrame, queueMicrotask} = a.global;
-  for (const method of [requestAnimationFrame, cancelAnimationFrame, queueMicrotask]) {
+  const {requestAnimationFrame, cancelAnimationFrame, webkitRequestAnimationFrame, webkitCancelAnimationFrame, queueMicrotask} = a.global;
+  for (const method of [requestAnimationFrame, cancelAnimationFrame, webkitRequestAnimationFrame, webkitCancelAnimationFrame, queueMicrotask]) {
     expect(() => method.call({}, fn)).toThrow(a.global.TypeError);
     expect(() => method.call(b.global)).toThrow(a.global.TypeError);
   }
-  for (const method of [requestAnimationFrame, queueMicrotask]) {
+  for (const method of [requestAnimationFrame, webkitRequestAnimationFrame, queueMicrotask]) {
     expect(() => method(null)).toThrow(a.global.TypeError);
   }
   expect(() => cancelAnimationFrame(1n)).toThrow(a.global.TypeError);
+  expect(() => webkitCancelAnimationFrame(1n)).toThrow(a.global.TypeError);
   expect(requestAnimationFrame.call(b.global,fn)).toBe(1);
   cancelAnimationFrame.call(b.global,4294967297);
   queueMicrotask.call(b.global,fn);
   expect(a.calls).toEqual([]);
   expect(b.calls).toEqual([['frame',fn],['cancel',1],['microtask',fn]]);
+});
+
+test('prefixed animation frames share cancellation and use the frame epoch timestamp', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://frames.test/', source:'<!doctype html>'});
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      const calls = [];
+      webkitCancelAnimationFrame(requestAnimationFrame(() => calls.push('cancelled')));
+      cancelAnimationFrame(webkitRequestAnimationFrame(() => calls.push('cancelled')));
+      let relative;
+      requestAnimationFrame(t => { relative = t; calls.push('modern'); });
+      webkitRequestAnimationFrame(function(t) {
+        'use strict';
+        calls.push('legacy', this === undefined, Math.abs(t - performance.timeOrigin - relative) < 1);
+        resolve(calls);
+      });
+    })`);
+    expect(result).toEqual(['modern','legacy',true,true]);
+  } finally { host.close(); }
 });
 
 test('IdleDeadline rejects cloning without traversing author properties', async () => {
