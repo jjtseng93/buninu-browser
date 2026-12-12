@@ -52,7 +52,7 @@ test('function adaptation keeps inferred names, hoisting, source and author-defi
   await host.call('loadDocument',{url:'https://functions.test/',contentType:'text/html',source:'<!doctype html>'});
   expect(await host.call('evaluate',`(()=>{
    const a=()=>{},b=function(){},c=class{},key='computed',symbol=Symbol('method');
-   const o={[key]:function(){},[symbol]:()=>{},method(){},get value(){return 1},set value(v){}};
+   const o={[key]:function(){},[symbol]:()=>{},...{extra:1},method(){},get value(){return 1},set value(v){}};
    const foreign=Object.setPrototypeOf(function(){},null);
    const overwritten={method(){},...{method:foreign}};
    function local(){'use strict';return Object.getPrototypeOf(inner)===Function.prototype;function inner(){}}

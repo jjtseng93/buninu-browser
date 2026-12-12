@@ -46,6 +46,9 @@ test('Object operations and JSON parsing create document-owned objects before au
    checks.push(object(Object.fromEntries(entries)),array(entries),array(entries[0]),object(descriptors),object(descriptors.a),object(Object.getOwnPropertyDescriptor({a:1},'a')),
     array(Object.keys({a:1})),array(Object.values({a:1})),array(Object.getOwnPropertyNames({})),array(Object.getOwnPropertySymbols({})),
     Object.getPrototypeOf(Object.assign(1,{a:2}))===Number.prototype,Object.getPrototypeOf(1)===Number.prototype);
+   const plain=JSON.parse('{"items":[{"__proto__":{"n":1}},null]}',null);
+   checks.push(object(plain),array(plain.items),object(plain.items[0]),object(plain.items[0].__proto__),
+    plain.items[0].__proto__.n===1,plain.items[1]===null,JSON.parse('false')===false);
    const sentinel=Object.create(null),calls=[];
    const value=JSON.parse('{"items":[{"a":1}],"sentinel":{}}',function(key,item,context){
     calls.push(key===''?object(this):object(this)||array(this));
@@ -56,6 +59,6 @@ test('Object operations and JSON parsing create document-owned objects before au
    checks.push(object(value),value.sentinel===sentinel,Object.getPrototypeOf(sentinel)===null,calls.every(Boolean),object(JSON.parse('{}')),
     Object.getPrototypeOf(Navigator.prototype)===Object.prototype);
    return checks;
-  })()`)).toEqual(Array(20).fill(true));
+  })()`)).toEqual(Array(27).fill(true));
  }finally{host.close();}
 },20000);
