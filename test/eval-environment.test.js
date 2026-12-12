@@ -91,3 +91,27 @@ test('nested eval presence checks skip getters and preserve the external has tra
   expect('external' in inner).toBe(true);
   expect(probes).toEqual(['local', 'external']);
 });
+
+test('nested writes honor the nearest live declaration and the external setter receiver',()=>{
+  const events=[], marker={};
+  const parent=new Proxy({}, {set(target,key,value,receiver){
+    events.push([key,value,receiver===parent]);
+    if(key==='throwing')throw marker;
+    return key!=='readonly';
+  }});
+  const outer=evalEnvironment({},parent,{x:{set(value){events.push(['lexical',value]);}}});
+  const middle=evalEnvironment({},outer),inner=evalEnvironment({},middle);
+  inner.x=1;
+  declareEvalBinding(middle,'x');
+  inner.x=2;
+  expect(middle.x).toBe(2);
+  delete middle.x;
+  inner.x=3;
+  inner.external=4;
+  expect(()=>{inner.readonly=5;}).toThrow(TypeError);
+  let error;
+  try{inner.throwing=6;}catch(e){error=e;}
+  expect(error).toBe(marker);
+  expect(events).toEqual([['lexical',1],['lexical',3],['external',4,true],
+    ['readonly',5,true],['throwing',6,true]]);
+});
