@@ -71,3 +71,23 @@ test('nested private scopes resolve against the original external parent and kee
   expect(inner.x).toBe(7);
   expect(events).toEqual(['has','get','has','get']);
 });
+
+test('nested eval presence checks skip getters and preserve the external has trap', () => {
+  const probes = [];
+  const key = Symbol('outer');
+  const parent = new Proxy({external:true}, {
+    has(target, name) { probes.push(name); return Reflect.has(target, name); },
+    get() { throw Error('unexpected read'); },
+  });
+  const outer = evalEnvironment({}, parent, {[key]:{get() { throw Error('unexpected getter'); }}});
+  const middle = evalEnvironment({}, outer);
+  const inner = evalEnvironment({}, middle);
+  expect(key in inner).toBe(true);
+  declareEvalBinding(middle, 'local');
+  expect('local' in inner).toBe(true);
+  expect(probes).toEqual([]);
+  expect(delete middle.local).toBe(true);
+  expect('local' in inner).toBe(false);
+  expect('external' in inner).toBe(true);
+  expect(probes).toEqual(['local', 'external']);
+});
