@@ -125,3 +125,39 @@ test('PerformanceMark and PerformanceMeasure use branded detail getters and stan
       ['TypeError','TypeError','TypeError','TypeError','TypeError','SyntaxError','DataCloneError']]);
   } finally { host.close(); }
 });
+
+test('measures use chronological marks and resolve explicit boundary options', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(() => {
+      const measure = (...args) => {
+        try {
+          const m = performance.measure('span', ...args);
+          return [m.startTime,m.duration];
+        } catch (e) {return e.name;}
+      };
+      const marks = [];
+      for (const startTime of [40,3,50,2]) {
+        performance.mark('m',{startTime});
+        marks.push(measure('navigationStart','m'));
+      }
+      const order = [];
+      const range = measure({
+        get start(){order.push('start');return 4},
+        get end(){order.push('end');return 'm'},
+        get duration(){order.push('duration')},
+        get detail(){order.push('detail')},
+      });
+      performance.clearMarks('m');
+      const missing = measure('m');
+      performance.mark('m',{startTime:6});
+      return [marks,range,order,missing,measure({},'m'),measure({end:'m',duration:2}),
+        measure({start:3,duration:-1}),measure({start:0,end:1,duration:1}),
+        measure({duration:3}),measure({start:NaN}),measure({start:2},'m'),
+        performance.getEntriesByName('span').length];
+    })()`);
+    expect(result).toEqual([[[0,40],[0,40],[0,50],[0,50]],[4,46],['detail','duration','end','start'],
+      'SyntaxError',[0,6],[4,2],[3,-1],'TypeError','TypeError','TypeError','TypeError',8]);
+  } finally { host.close(); }
+});
