@@ -206,3 +206,20 @@ test('empty substitution pieces preserve adjacent token boundaries and dependenc
   expect(resolveVariables('var(--empty,var(--word))',variables,undefined,dependencies)).toBe('');
   expect([...dependencies.variableReads]).toEqual(['--empty']);
 });
+
+test('successive inherited edits compare the full custom map when the previous differing key now matches', () => {
+  const {window, document} = parseHTMLDocument('<main><span></span><span></span></main>');
+  const parent = document.querySelector('main'), engine = new StyleEngine();
+  const sheets = ['main{--x:10px;--y:20px}span{width:var(--x);height:var(--y)}'];
+  try {
+    engine.compute(document, sheets);
+    for (const [name, value, width, height] of [['--y','24px',10,24],['--x','15px',15,24],['--y','20px',15,20]]) {
+      parent.style.setProperty(name, value);
+      engine.compute(document, sheets, {}, new Set([parent]));
+      for (const child of parent.children) {
+        expect(engine.customPropertiesOf(child)).toBe(engine.customPropertiesOf(parent));
+        expect([engine.get(child).width, engine.get(child).height]).toEqual([width, height]);
+      }
+    }
+  } finally { window.happyDOM.close(); }
+});
