@@ -65,7 +65,7 @@ test("a structural miss prepares fresh and confirmed variants get exact entries"
   try {
     const stable = `/*${'a'.repeat(2 * 1024 * 1024)}*/`;
     const one = `${stable}${original}/*${'b'.repeat(128)}*/`;
-    const two = one.replace("prefixlong", "a new-length-token");
+    const two = one.replace("prefixlong", "a new-length-token").replace("token property", "another property");
     const three = one.replace("object.flag", "object.otherFlag");
     const fresh = source => {
       const {code, parsed, strict} = rewriteClassicScriptSource(source, true);
