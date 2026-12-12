@@ -1,8 +1,13 @@
 import {test, expect} from 'bun:test';
-import {textEncoderInterface} from '../lib/renderer/text-encoder.js';
+import {createTextEncoderInterface} from '../lib/renderer/text-encoder.js';
 
 const errors = {TypeError: class PageTypeError extends TypeError {}};
-const Encoder = textEncoderInterface(() => errors);
+function makeEncoder() {
+  const api = createTextEncoderInterface();
+  api.initialize({...errors, Uint8Array, ArrayBuffer, Object});
+  return api.TextEncoder;
+}
+const Encoder = makeEncoder();
 
 test('TextEncoder validates receivers and Uint8Array slots without invoking user code', () => {
   const encoder = new Encoder();
@@ -46,6 +51,6 @@ test('TextEncoder preserves native UTF-8 boundaries, shared and detached buffers
   view.buffer.transfer();
   expect(encoder.encodeInto('a', view)).toEqual({read:0, written:0});
   class Derived extends Encoder {}
-  const borrowed = textEncoderInterface(() => errors).prototype.encode;
+  const borrowed = makeEncoder().prototype.encode;
   expect([...borrowed.call(new Derived(), 'A')]).toEqual([65]);
 });
