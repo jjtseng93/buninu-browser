@@ -24,6 +24,13 @@ test('resource timing buffers preloads, protects cross-origin responses and isol
     ]);
     expect(await evaluate(`(()=>{const e=performance.getEntriesByName('https://other.test/b.js')[0];
       return [e.domainLookupStart,e.requestStart,e.responseStart,e.transferSize,e.contentType]})()`)).toEqual([0,0,0,0,'']);
+    expect(await evaluate(`(()=>{
+      const [n]=performance.getEntriesByType('navigation'),[a,b]=performance.getEntriesByType('resource');
+      const metrics=a.serverTiming, json=a.toJSON().serverTiming;
+      return [metrics===a.serverTiming,metrics===b.serverTiming,metrics===n.serverTiming,
+        metrics===json,Object.isFrozen(metrics),Object.isFrozen(json),
+        Object.getPrototypeOf(metrics)===Array.prototype,n.serverTiming===n.serverTiming];
+    })()`)).toEqual([false,false,false,false,true,true,true,false]);
     await evaluate(`window.full=0;performance.onresourcetimingbufferfull=()=>full++;window.seen=[];new PerformanceObserver(list=>seen.push(...list.getEntries())).observe({type:'resource',buffered:true});
       performance.clearResourceTimings();performance.setResourceTimingBufferSize(1);
       for(const name of ['c','d']){const s=document.createElement('script');s.src='/'+name+'.js';document.body.appendChild(s)};void 0`);
