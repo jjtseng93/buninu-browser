@@ -5,7 +5,6 @@ import { StyleEngine } from "../../lib/style/computed-style.js";
 
 const font = await Bun.file(new URL("../../usr/share/fonts/DejaVuSansMono.ttf", import.meta.url)).bytes();
 const compute = StyleEngine.prototype.compute;
-const dependency = Object.getOwnPropertyDescriptor(StyleEngine.prototype, "usesFontMetrics");
 let computations, currentDocument;
 StyleEngine.prototype.compute = function (...args) {
   currentDocument = args[0];
@@ -15,11 +14,10 @@ StyleEngine.prototype.compute = function (...args) {
 };
 
 async function snapshot(extra, forceFull, mutate = false) {
-  if (forceFull) Object.defineProperty(StyleEngine.prototype, "usesFontMetrics", { configurable: true, get: () => true });
-  else Object.defineProperty(StyleEngine.prototype, "usesFontMetrics", dependency);
   let finish, requests = 0;
   const response = new Promise(resolve => { finish = resolve; });
   const renderer = await createPageRenderer({
+    fullStyle: forceFull,
     fetchResource: async url => ({ ok: false, status: 404, url, body: new Uint8Array() }),
     pageFetch: () => { requests++; return response; },
   });
@@ -56,22 +54,25 @@ async function snapshot(extra, forceFull, mutate = false) {
 }
 
 try {
-  for (const [name, extra, usesMetrics] of [
+  for (const [name, extra, needsCascade] of [
     ["ordinary text", "", false],
+    ["unrelated ch", ".atom{font-family:monospace;width:10ch}", false],
+    ["unrelated ex and lh", ".atom{font-family:monospace;width:10ex;height:2lh}", false],
     ["ch", "#probe{width:10ch}", true],
     ["custom variable", "body{--size:4ch}#probe{width:calc(var(--size) + 5px)}", true],
     ["pseudo", "#probe::before{content:'x';display:inline-block;width:2ch}", true],
-    ["root font size", "html{font-family:Delayed,sans-serif;font-size:2ch}#probe{width:10rem}", true],
+    ["root font size", "html{font-family:Delayed,sans-serif;font-size:2ch}#probe{width:10rem}", false],
   ]) {
     const candidate = await snapshot(extra, false);
     const reference = await snapshot(extra, true);
+    assert.ok(reference.computations.some(entry => entry.full), name + " full cascade control");
     assert.deepEqual(candidate.pixels, reference.pixels, name + " pixels must match a fresh full cascade");
     assert.equal(candidate.after, reference.after, name + " geometry must match");
     // Root font-size ch uses the initial/parent font while resolving size,
-    // so it is a conservative dependency even if this face cannot affect it.
+    // so loading the body face does not change this computed length.
     if (name !== "root font size") assert.ok(candidate.after > candidate.before, name + " must use the newly loaded face");
-    assert.equal(candidate.computations.some(entry => entry.full), usesMetrics, name + " cascade dependency");
-    if (!usesMetrics) assert.equal(candidate.computations.reduce((sum, entry) => sum + entry.count, 0), 0,
+    assert.equal(candidate.computations.some(entry => entry.full), needsCascade, name + " cascade dependency");
+    if (!needsCascade) assert.equal(candidate.computations.reduce((sum, entry) => sum + entry.count, 0), 0,
       "ordinary text changes font metrics without recomputing CSS");
   }
   const candidate = await snapshot("", false, true);
@@ -83,5 +84,4 @@ try {
   process.stdout.write("font metrics invalidation integration passed\n");
 } finally {
   StyleEngine.prototype.compute = compute;
-  Object.defineProperty(StyleEngine.prototype, "usesFontMetrics", dependency);
 }
