@@ -90,3 +90,23 @@ test('member calls forward exact arity and receiver without reading callable pro
     ['a',4,7,8,9,10],['b',5,11,12,13,14,15]]);
  }finally{await host.close();}
 });
+
+test('an undefined array proxy read skips local fallback and preserves author getter errors',async()=>{
+ const host=new RendererHost();
+ try{
+  await host.call('loadDocument',{url:'https://errors.test/',source:'<p>array fallback</p>'});
+  const result=await host.call('evaluate',`(()=>{
+   const events=[],sentinel={};
+   Object.defineProperty(Array.prototype,'missing',{get(){throw sentinel}});
+   const proxy=new Proxy([],{
+     get(){events.push('get');return undefined},
+     getOwnPropertyDescriptor(){events.push('descriptor');return undefined}
+   });
+   const absent=proxy.missing;
+   let caught=false;
+   try{[].missing}catch(error){caught=error===sentinel}
+   return [absent===undefined,events,caught];
+  })()`);
+  expect(result).toEqual([true,['get'],true]);
+ }finally{await host.close();}
+});
