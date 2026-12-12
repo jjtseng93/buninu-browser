@@ -52,3 +52,59 @@ test('memory feature detection and the fixed limit do not traverse the heap',()=
   expect(second.usedJSHeapSize).toBe(2);
   expect(first.usedJSHeapSize).toBe(1);
 });
+
+test('startup memory uses a matching GC pair once and stops observing on read or expiry', () => {
+  let starts=0, stops=0, scans=0, expire, time=0, current=38_947_298;
+  class Profiler {
+    start() { starts++; }
+    stop() {
+      stops++;
+      return {statistics:[{}, {afterGC:{heapStatistics:{usedHeapSize:38_947_298,totalHeapSize:50_000_000}}}]};
+    }
+  }
+  const sample=createMemoryStatistics({
+    Profiler, clock:()=>time, readSize:()=>current,
+    schedule(callback,delay) { expect(delay).toBe(10000); expire=callback; return 1; },
+    cancel:()=>{expire=null;},
+    readStats() { scans++; return {heapSize:current,heapCapacity:160_000_000}; },
+  });
+  sample.beginNavigation();
+  sample.beginNavigation();
+  expect([starts,stops,scans]).toEqual([1,0,0]);
+  expect(sample().totalJSHeapSize).toBe(quantizeMemorySize(50_000_000));
+  expect(expire).toBeNull();
+  sample.beginNavigation();
+  expect([starts,stops,scans]).toEqual([1,1,0]);
+  time+=1_200_000;
+  current=120_000_000;
+  sample.beginNavigation();
+  expect(sample().totalJSHeapSize).toBe(quantizeMemorySize(160_000_000));
+  expect([starts,stops,scans]).toEqual([2,2,1]);
+  time+=1_200_000;
+  sample.beginNavigation();
+  expire();
+  expect(stops).toBe(3);
+  sample();
+  expect(scans).toBe(2);
+});
+
+test('missing or incomplete GC observations fall back to a full memory sample', () => {
+  for (const Profiler of [null,class {start(){throw Error('unavailable');}},class {start(){} stop(){return {statistics:[]};}}]) {
+    const sample=createMemoryStatistics({Profiler, readStats:()=>({heapSize:38_947_298,heapCapacity:50_000_000})});
+    sample.beginNavigation();
+    expect(sample().usedJSHeapSize).toBe(39_600_000);
+  }
+});
+
+test('a busy renderer cannot consume an observation after the startup window', () => {
+  let time=0;
+  class Profiler {
+    start() {}
+    stop() { return {statistics:[{afterGC:{heapStatistics:{usedHeapSize:20_000_000,totalHeapSize:30_000_000}}}]}; }
+  }
+  const sample=createMemoryStatistics({Profiler, clock:()=>time, readSize:()=>20_000_000,
+    readStats:()=>({heapSize:20_000_000,heapCapacity:100_000_000})});
+  sample.beginNavigation();
+  time=10_001;
+  expect(sample().totalJSHeapSize).toBe(quantizeMemorySize(100_000_000));
+});
