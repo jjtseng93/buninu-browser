@@ -397,3 +397,38 @@ test('nested priority cancellation and replacement do not reinsert stale deadlin
     expect(tasks.size).toBe(0);
   } finally { idle.dispose(); }
 });
+
+test('before busy work a short nested deadline gets one follow-up turn within the original budget', () => {
+  const {idle, clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      clock.consume(2);
+      idle.request(2, d => {
+        seen.push(d.timeRemaining());
+        idle.request(3, () => seen.push('later'), 1);
+      }, 4);
+      idle.request(4, () => seen.push('long'), 100);
+    }, 5);
+    runPriorityIdleCallbacks(true);
+    expect(seen).toEqual([8]);
+    clock.consume(20);
+    clock.run();
+    expect(seen).toEqual([8,'later','long']);
+  } finally { idle.dispose(); }
+});
+
+test('priority follow-up leaves work beyond the slice deadline for the next boundary', () => {
+  const {idle, clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      clock.consume(9);
+      idle.request(2, () => seen.push(2), 4);
+    }, 1);
+    runPriorityIdleCallbacks(true);
+    expect(seen).toEqual([]);
+    clock.run();
+    expect(seen).toEqual([2]);
+  } finally { idle.dispose(); }
+});
