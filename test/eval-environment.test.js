@@ -1,0 +1,41 @@
+import {test,expect} from 'bun:test';
+import {evalEnvironment,evalBindingNames,evalBindingOwner,declareEvalBinding} from '../lib/renderer/eval-environment.js';
+
+test('eval declarations shadow live accessors without calling them and deletion restores lookup',()=>{
+  let value=7,reads=0,writes=0;
+  const global={x:1},outer=evalEnvironment(global,null,{x:{
+    get:()=>{reads++;return value;},set:v=>{writes++;value=v;},
+  }});
+  const inner=evalEnvironment(global,outer);
+  expect('x' in inner).toBe(true);
+  expect(reads).toBe(0);
+  declareEvalBinding(outer,'x');
+  expect(inner.x).toBeUndefined();
+  inner.x=8;
+  expect([reads,writes,value,inner.x]).toEqual([0,0,7,8]);
+  expect(evalBindingOwner(inner,'x')).toBe(outer);
+  expect([...evalBindingNames(inner)]).toEqual(['x']);
+  expect(delete inner.x).toBe(true);
+  expect(inner.x).toBe(7);
+  expect(Reflect.deleteProperty(inner,'x')).toBe(false);
+  inner.x=9;
+  expect([reads,writes,value,global.x]).toEqual([1,1,9,1]);
+});
+
+test('eval lookup follows late global definitions and keeps local declarations per invocation',()=>{
+  const global=Object.create(null),a=evalEnvironment(global),b=evalEnvironment(global);
+  expect('missing' in a).toBe(false);
+  expect(()=>a.missing).toThrow(ReferenceError);
+  expect(a[Symbol.iterator]).toBeUndefined();
+  global.missing=3;
+  expect(a.missing).toBe(3);
+  declareEvalBinding(a,'missing');
+  a.missing=5;
+  declareEvalBinding(a,'missing');
+  expect([a.missing,b.missing]).toEqual([5,3]);
+  expect(delete b.missing).toBe(true);
+  expect('missing' in b).toBe(false);
+  declareEvalBinding(a,'__proto__');
+  a.__proto__=42;
+  expect(a.__proto__).toBe(42);
+});
