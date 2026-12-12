@@ -39,3 +39,35 @@ test('rounded composite gradient mask snapshots preserve uncached pixels across 
   }
  }finally{kit.Surface.prototype.makeImageSnapshot=original;}
 },30000);
+
+test('small off-origin composite masks capture the first paint without changing the masked pixels', async () => {
+  const {CanvasKit:kit} = await loadGraphics();
+  const original = kit.Surface.prototype.makeImageSnapshot;
+  let captures = 0;
+  async function frame(enabled) {
+    kit.Surface.prototype.makeImageSnapshot = function(crop, ...args) {
+      if (crop) {
+        if (!enabled) return null;
+        captures++;
+      }
+      return original.call(this, crop, ...args);
+    };
+    const renderer = await createPageRenderer({});
+    try {
+      renderer.resize(790,720,1.25);
+      await renderer.loadDocument({url:'https://mask.test/', contentType:'text/html', source:`
+        <style>body{margin:0;background:#ffe}i{display:block;position:absolute;left:346.04px;top:483.79px;
+          width:125.96px;height:40px;padding:.5px;box-sizing:border-box;background:#3587;border-radius:20px;
+          mask-image:linear-gradient(#fff 0 0),linear-gradient(23deg,#f00,#000);mask-origin:content-box,border-box;
+          mask-clip:content-box,border-box;mask-composite:exclude}</style><i></i>`});
+      await renderer.whenLoaded();
+      return (await renderer.screenshot({format:'rgba'})).pixels;
+    } finally { renderer.dispose(); }
+  }
+  try {
+    const reference = await frame(false);
+    const cached = await frame(true);
+    expect(captures).toBe(1);
+    expect(Bun.deepEquals(reference,cached)).toBe(true);
+  } finally { kit.Surface.prototype.makeImageSnapshot = original; }
+});
