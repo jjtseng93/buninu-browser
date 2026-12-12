@@ -402,3 +402,9 @@ test('missing global reads use the captured realm ReferenceError without changin
   try { read('authorFailure'); } catch (error) { authorError = error; }
   expect(authorError).toBe(sentinel);
 });
+
+test('source restoration pairs nested computed and dotted calls across repeated expressions', () => {
+  const expression = '(obj.items) /* retain */ [obj.keys[obj.i]].run(obj.a.b);';
+  const source = 'function f(obj){const marker="($buninu$member((";' + expression.repeat(150) + '}';
+  expect(restoreSourceText(rewriteMemberReads(source).code)).toBe(source);
+});
