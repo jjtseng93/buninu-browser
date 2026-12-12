@@ -73,3 +73,20 @@ test('a successful undefined read survives revocation inside a proxy get trap', 
     expect(result).toEqual(Array(6).fill(true));
   } finally { host.close(); }
 });
+
+test('member calls forward exact arity and receiver without reading callable properties',async()=>{
+ const host=new RendererHost();
+ try{
+  await host.call('loadDocument',{url:'https://errors.test/',source:'<p>calls</p>'});
+  const result=await host.call('evaluate',`(()=>{
+   const method=new Proxy(function(){return [this.id,arguments.length,...arguments]},{
+     get(){throw Error('unexpected function lookup')}
+   });
+   const a={id:'a',method},b={id:'b',method};
+   return [a.method(),b.method(1),a.method(2,3),b.method(4,5,6),
+     a.method(...[7,8,9,10]),b.method(11,12,13,14,15)];
+  })()`);
+  expect(result).toEqual([['a',0],['b',1,1],['a',2,2,3],['b',3,4,5,6],
+    ['a',4,7,8,9,10],['b',5,11,12,13,14,15]]);
+ }finally{await host.close();}
+});
