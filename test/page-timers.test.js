@@ -16,7 +16,23 @@ const intervalScript = `new Promise(resolve => {
     if (++calls === 8) { clearTimeout(id); resolve({conversions, calls}); }
   }, {valueOf() { conversions++; return 0; }});
 })`;
+const conversionScript = `new Promise(resolve => {
+  const calls = [], marker = {};
+  for (const clear of [clearTimeout, clearInterval]) {
+    for (const value of [1n, Symbol(), {valueOf(){return 2n;}}]) {
+      try { clear(value); } catch (e) { calls.push(e.constructor === TypeError); }
+    }
+    try { clear({valueOf(){throw marker;}}); } catch (e) { calls.push(e === marker); }
+  }
+  for (const start of [setTimeout, setInterval]) {
+    try { start(() => {}, 1n); } catch (e) { calls.push(e.constructor === TypeError); }
+  }
+  clearTimeout(setTimeout(() => calls.push('wrapped'), 0) + 4294967296);
+  clearInterval(setTimeout(() => calls.push('fraction'), 0) + 0.75);
+  setTimeout(() => resolve(calls), 20);
+})`;
 const scripts = new Map([
+  ['/conversion.js', `${conversionScript}.then(result => postMessage(result))`],
   ['/nested.js', `${nestingScript}.then(gaps => postMessage(gaps))`],
   ['/interval.js', `${intervalScript}.then(result => postMessage(result))`],
 ]);
@@ -39,6 +55,10 @@ const worker = path => evaluate(`new Promise((resolve, reject) => {
 })`);
 
 for (const scope of ['Window', 'Worker']) {
+  test(`${scope} converts timer handles as Web IDL longs and reports conversion failures in its own realm`, async () => {
+    expect(scope === 'Window' ? await evaluate(conversionScript) : await worker('/conversion.js'))
+      .toEqual(Array(10).fill(true));
+  });
   test(`${scope} preserves nested timer depth through Promise and queueMicrotask`, async () => {
     const gaps = scope === 'Window' ? await evaluate(nestingScript) : await worker('/nested.js');
     expect(gaps).toHaveLength(12);
