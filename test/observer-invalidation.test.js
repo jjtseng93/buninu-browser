@@ -119,3 +119,29 @@ test('intersection delivery keeps later records available through the previous m
   expect(seen).toEqual(['first',[true]]);
   observers.dispose();
 });
+
+test('intersection geometry includes resize callback changes and their microtasks',()=>{
+  let measure,task,job,top=5;
+  const events=[];
+  const node={nodeType:1,isConnected:true};
+  const observers=createLayoutObservers({
+    nodeOf:value=>value,now:()=>0,viewport:()=>({width:100,height:100}),
+    boundsOf:()=>({left:0,top,width:10,height:10}),computedStyle:()=>({}),
+    measure:fn=>{measure=fn;return 1;},
+    checkpoint:()=>job?.(),
+    schedule:fn=>{task=fn;return 2;},
+    call:(callback,receiver,args)=>callback.apply(receiver,args),
+  });
+  const resize=new observers.ResizeObserver(()=>{
+    resize.disconnect();
+    events.push('resize');
+    job=()=>{events.push('micro');top=20000;};
+  });
+  resize.observe(node);
+  new observers.IntersectionObserver(([entry])=>events.push([entry.isIntersecting,entry.boundingClientRect.top])).observe(node);
+  measure();
+  expect(events).toEqual(['resize','micro']);
+  task();
+  expect(events).toEqual(['resize','micro',[false,20000]]);
+  observers.dispose();
+});
