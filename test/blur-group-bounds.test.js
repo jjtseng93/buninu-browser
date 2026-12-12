@@ -611,14 +611,16 @@ test('rounded fill blur filters a local bitmap with the original antialiased edg
     return snapshot.call(this, rect, ...args);
   };
   try {
-    for (const [scale,sigma] of [[1,5],[1.25,10],[1.5,2.2]]) {
+    for (const [scale,sigma,width=540,height=430] of [
+      [1,5],[1.25,10],[1.5,2.2], [1.25,10,460,430], [1,10,540,370], [1.5,8,460,370],
+    ]) {
       const images = [];
       for (const cached of [false,true]) {
         kit.Canvas.prototype.getDeviceClipBounds = cached ? clip : () => [1,1,8,8];
         local = 0;
         const renderer = await createPageRenderer({});
         try {
-          renderer.resize(540,430,scale);
+          renderer.resize(width,height,scale);
           await renderer.loadDocument({url:'https://blur.test/',contentType:'text/html',source:`
             <style>body{margin:0;background:#ffe}i{display:block;margin:-2px;width:39.7px;height:30.1px;
               background:#5829;border-radius:10.3px;filter:blur(${sigma}px)}
