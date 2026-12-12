@@ -39,3 +39,14 @@ test('eval lookup follows late global definitions and keeps local declarations p
   a.__proto__=42;
   expect(a.__proto__).toBe(42);
 });
+
+test('nested eval reads probe the outer global only once per lookup',()=>{
+  let probes=0;
+  const global=new Proxy({x:3},{has(target,key){probes++;return key in target;}});
+  const a=evalEnvironment(global),b=evalEnvironment(global,a),c=evalEnvironment(global,b);
+  expect(c.x).toBe(3);
+  expect(probes).toBe(1);
+  expect(()=>c.missing).toThrow(ReferenceError);
+  expect(c[Symbol.iterator]).toBeUndefined();
+  expect(probes).toBe(3);
+});
