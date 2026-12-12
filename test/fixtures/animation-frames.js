@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { createPageRenderer, loadGraphics } from "../../lib/renderer/page-renderer.js";
 import { supportsFrameCheckpoint } from "../../lib/renderer/animation-frames.js";
+import { setIdlePriority } from "../../lib/renderer/idle-callbacks.js";
 await import("../../vendor/ses/dist/ses.mjs");
 await loadGraphics();
 lockdown({ errorTaming: "safe", overrideTaming: "severe", consoleTaming: "unsafe",
@@ -49,7 +50,28 @@ try {
   // reporting. Subsequent animation callbacks must still run.
   assert.equal(result.errorEvents, 1); assert.deepEqual(errors, []);
   await renderer.evaluate(`requestAnimationFrame(() => { throw new Error("old frame"); })`);
+  setIdlePriority(true);
   await load("second");
+  if (supportsFrameCheckpoint()) {
+    const checkpoint = await renderer.evaluate(`new Promise(resolve => {
+      const events = [];
+      setTimeout(() => {
+        requestIdleCallback(() => resolve(events.slice()), {timeout: 1});
+        queueMicrotask(() => events.push("microtask"));
+      }, 0);
+    })`);
+    assert.deepEqual(checkpoint, ["microtask"]);
+    const order = await renderer.evaluate(`new Promise(resolve => {
+      const events = [];
+      requestAnimationFrame(() => {
+        events.push("first");
+        requestIdleCallback(() => { events.push("idle"); resolve(events.slice()); }, {timeout: 1});
+        queueMicrotask(() => events.push("microtask"));
+      });
+      requestAnimationFrame(() => events.push("second"));
+    })`);
+    assert.deepEqual(order, ["first", "microtask", "second", "idle"]);
+  }
   assert.equal(await renderer.evaluate(`new Promise(resolve => requestAnimationFrame(time => resolve(typeof time)))`), "number");
   await delay(25); assert.deepEqual(errors, []);
   await renderer.evaluate(`requestAnimationFrame(() => { throw new Error("disposed frame"); })`);
