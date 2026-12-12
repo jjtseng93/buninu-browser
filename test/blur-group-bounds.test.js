@@ -600,3 +600,39 @@ test('adjacent rounded blurs share filtering but retain independent coverage and
     }
   } finally { kit.Surface.prototype.makeImageSnapshot = snapshot; }
 });
+
+test('rounded fill blur filters a local bitmap with the original antialiased edges', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const snapshot = kit.Surface.prototype.makeImageSnapshot;
+  const clip = kit.Canvas.prototype.getDeviceClipBounds;
+  let local = 0;
+  kit.Surface.prototype.makeImageSnapshot = function(rect, ...args) {
+    if (rect && rect[2] - rect[0] < 70 && rect[3] - rect[1] < 60) local++;
+    return snapshot.call(this, rect, ...args);
+  };
+  try {
+    for (const [scale,sigma] of [[1,5],[1.25,10],[1.5,2.2]]) {
+      const images = [];
+      for (const cached of [false,true]) {
+        kit.Canvas.prototype.getDeviceClipBounds = cached ? clip : () => [1,1,8,8];
+        local = 0;
+        const renderer = await createPageRenderer({});
+        try {
+          renderer.resize(540,430,scale);
+          await renderer.loadDocument({url:'https://blur.test/',contentType:'text/html',source:`
+            <style>body{margin:0;background:#ffe}i{display:block;margin:-2px;width:39.7px;height:30.1px;
+              background:#5829;border-radius:10.3px;filter:blur(${sigma}px)}
+              section{overflow:hidden;position:absolute;top:334.45px;left:412.3px;width:44px;height:37px;
+              border-radius:14.9px}</style><section><i></i></section>`});
+          await renderer.whenLoaded();
+          images.push((await renderer.screenshot({format:'rgba'})).pixels);
+          expect(local > 0).toBe(cached);
+        } finally { renderer.dispose(); }
+      }
+      expect(Bun.deepEquals(...images)).toBe(true);
+    }
+  } finally {
+    kit.Surface.prototype.makeImageSnapshot = snapshot;
+    kit.Canvas.prototype.getDeviceClipBounds = clip;
+  }
+});
