@@ -76,3 +76,16 @@ test("moving a sheet into and out of nested noscript content updates its eligibi
     document.body.appendChild(ns); ns.appendChild(inner); inner.appendChild(document.getElementById("moving"))`)).toBe("rgb(255, 0, 0)");
   expect(await read('document.body.appendChild(document.getElementById("moving"))')).toBe("rgb(0, 0, 255)");
 });
+
+test("cached stylesheet resolution follows changes to the base and relative href", async () => {
+  requests.length = 0;
+  await load('<!doctype html><base href="/one/"><link rel="stylesheet" href="a.css"><div id="target"></div>');
+  expect(await read()).toBe("rgb(0, 0, 255)");
+  for (const update of ["document.querySelector('base').href='/two/'", "document.querySelector('link').href='b.css'"]) {
+    await read(update);
+    const deadline = Date.now() + 3000;
+    while (await read() !== "rgb(0, 0, 255)" && Date.now() < deadline) await Bun.sleep(10);
+    expect(await read()).toBe("rgb(0, 0, 255)");
+  }
+  expect(requests).toEqual(["https://style.test/one/a.css", "https://style.test/two/a.css", "https://style.test/two/b.css"]);
+});
