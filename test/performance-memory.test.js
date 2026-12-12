@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {RendererHost} from '../lib/renderer/host.js';
-import {quantizeMemorySize,createMemoryStatistics} from '../lib/renderer/performance-memory.js';
+import {quantizeMemorySize,createMemoryStatistics,createPerformanceMemory} from '../lib/renderer/performance-memory.js';
 
 test('memory buckets match Chromium boundary examples',()=>{
  for(const [input,expected] of [[0,10000000],[1024,10000000],[3894729,10000000],
@@ -35,3 +35,20 @@ test('MemoryInfo snapshots preserve Window exposure, receiver ownership and nati
   throw Error('MemoryInfo fixture did not finish');
  }finally{host.close();}
 },15000);
+
+test('memory feature detection and the fixed limit do not traverse the heap',()=>{
+  let reads=0;
+  const memory=createPerformanceMemory(()=>({usedJSHeapSize:++reads,totalJSHeapSize:100,jsHeapSizeLimit:1000}));
+  memory.initialize(globalThis);
+  const first=memory.snapshot();
+  expect('usedJSHeapSize' in first).toBe(true);
+  expect(first.jsHeapSizeLimit).toBeGreaterThan(0);
+  expect(reads).toBe(0);
+  expect(first.usedJSHeapSize).toBe(1);
+  expect(first.totalJSHeapSize).toBe(100);
+  expect(reads).toBe(1);
+  const second=memory.snapshot();
+  expect(reads).toBe(1);
+  expect(second.usedJSHeapSize).toBe(2);
+  expect(first.usedJSHeapSize).toBe(1);
+});
