@@ -93,9 +93,9 @@ test.skipIf(!supported)('pages and workers reuse URLPattern without exposing or 
       try{new URLPattern({get pathname(){throw sentinel}})}catch(e){caught=e}
       let bad;try{new URLPattern({pathname:'('})}catch(e){bad=e.constructor===TypeError}
       const original=URLPattern.prototype.test;try{URLPattern.prototype.test=()=>false}catch{}
-      let blocked;try{URLPattern.constructor('return typeof Bun')()}catch(e){blocked=e instanceof TypeError}
+      const isolated=URLPattern.constructor('return typeof Bun+":"+typeof process+":"+typeof require')();
       return [caught===sentinel,bad,URLPattern.prototype.test!==original,
-        blocked];})()`)).toEqual([true,true,true,true]);
+        isolated];})()`)).toEqual([true,true,true,'undefined:undefined:undefined']);
     expect(await run(`new Promise((resolve,reject)=>{
       const worker=new Worker('/pattern-worker.js');
       worker.onmessage=e=>{worker.terminate();resolve(e.data)};
