@@ -84,10 +84,38 @@ test("offscreen intersections skip ancestor styles but include contact with expa
   observer.observe(node);
   flush();
   expect(reads).toBe(0);
+  expect(results).toEqual([]);
+  flush();
   top=130;
   observers.update(1);
   flush();
   expect(reads).toBe(1);
+  flush();
   expect(results).toEqual([[false,0,131],[true,0,130]]);
+  observers.dispose();
+});
+
+test('intersection delivery keeps later records available through the previous microtask checkpoint',()=>{
+  let measure, checkpoint, task;
+  const seen=[];
+  const observers=createLayoutObservers({
+    nodeOf:value=>value,now:()=>0,viewport:()=>({width:100,height:100}),
+    boundsOf:()=>({left:0,top:0,width:10,height:10}),
+    measure:fn=>{measure=fn;return 1;},
+    checkpoint:()=>checkpoint?.(),
+    schedule:fn=>{task=fn;return 2;},
+    call:(callback,receiver,args)=>callback.apply(receiver,args),
+  });
+  const a={nodeType:1,isConnected:true},b={nodeType:1,isConnected:true};
+  const first=new observers.IntersectionObserver(()=>{
+    seen.push('first');
+    checkpoint=()=>{second.unobserve(a);seen.push(second.takeRecords().map(e=>e.target===b));};
+  });
+  const second=new observers.IntersectionObserver(()=>seen.push('second'));
+  first.observe(a);second.observe(a);second.observe(b);
+  measure();
+  expect(seen).toEqual([]);
+  task();
+  expect(seen).toEqual(['first',[true]]);
   observers.dispose();
 });
