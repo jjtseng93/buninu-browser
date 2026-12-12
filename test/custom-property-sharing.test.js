@@ -238,3 +238,24 @@ test('siblings share registered defaults only while the registry and inheritance
     }
   } finally { window.happyDOM.close(); }
 });
+
+test('variable propagation resets registered defaults without recascading unrelated descendants', () => {
+  const {document,window}=parseHTMLDocument('<main><section><b></b><i></i></section><em style="--reset:7px"></em>'+'<span></span>'.repeat(160)+'</main>');
+  const parent=document.querySelector('main');
+  const sheets=['@property --reset{syntax:"<length>";inherits:false;initial-value:3px} main{--x:10px} b,em{width:var(--x);height:var(--reset)} i::before{content:"x";width:var(--x)}'];
+  const engine=new StyleEngine();
+  try {
+    engine.compute(document,sheets);
+    for(const css of ['--x:20px','--reset:11px;--x:24px','--x:30px']) {
+      parent.style.cssText=css;
+      engine.compute(document,sheets,{},new Set(),new Set([parent]));
+      const full=new StyleEngine().compute(document,sheets);
+      for(const el of parent.querySelectorAll('*')){
+        expect(engine.get(el)).toEqual(full.get(el));
+        expect(engine.getPseudo(el,'before')).toEqual(full.getPseudo(el,'before'));
+        expect(engine.customPropertiesOf(el)).toEqual(full.customPropertiesOf(el));
+      }
+      expect(engine.restyled).toBeLessThan(10);
+    }
+  } finally { window.happyDOM.close(); }
+});
