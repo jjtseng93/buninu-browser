@@ -67,3 +67,24 @@ test('timing permission does not reveal no-cors bodies or a redirect destination
       .toEqual([['https://other.test/ok.js','blocking',true,0,0],['https://page.test/redirect','blocking',false,0,0]]);
   } finally {host.close();}
 });
+
+test('fetch and XMLHttpRequest record one entry at stream completion, not header delivery', async()=>{
+  let controller;
+  const host=new RendererHost({fetch: async url=>new Response(String(url).endsWith('/slow')?
+    new ReadableStream({start(value){controller=value;value.enqueue(new Uint8Array([1,2]));}}):'yes',
+    {headers:{'content-type':'text/plain'}})});
+  try {
+    await host.call('loadDocument',{url:'https://page.test/',contentType:'text/html',source:'<body>hello'});
+    await host.call('whenLoaded');
+    const evaluate=source=>host.call('evaluate',source);
+    await evaluate(`fetch('/slow').then(r=>{window.headersArrived=true;return r.text()}).then(()=>window.done=true);void 0`);
+    for(let i=0;i<50&&!await evaluate('window.headersArrived');i++)await Bun.sleep(20);
+    expect(await evaluate('[window.headersArrived,performance.getEntriesByType("resource").length]')).toEqual([true,0]);
+    controller.enqueue(new Uint8Array([3,4]));
+    controller.close();
+    await evaluate(`const x=new XMLHttpRequest();x.open('GET','/xhr');x.onload=()=>window.xhrDone=true;x.send();void 0`);
+    for(let i=0;i<60&&!await evaluate('window.done&&window.xhrDone');i++)await Bun.sleep(20);
+    expect(await evaluate(`performance.getEntriesByType('resource').map(e=>[e.initiatorType,e.name,e.decodedBodySize,e.responseStatus,e.responseStart<=e.responseEnd])`))
+      .toEqual([['fetch','https://page.test/slow',4,200,true],['xmlhttprequest','https://page.test/xhr',3,200,true]]);
+  }finally{host.close();}
+});
