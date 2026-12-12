@@ -50,3 +50,25 @@ test('withResolvers exposes native callbacks in the document and preserves custo
     })()`)).toEqual([[true,true,true,true],7,[true,true,true,true,true]]);
   } finally {host.close();}
 },20000);
+
+test('Promise allocation stays local across reentrant construction and changing newTarget prototypes',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://promises.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const a={},b={};
+      let reads=0,nested;
+      const target=new Proxy(function(){},{get(t,k,r){
+        if(k==='prototype')return ++reads===1?a:b;
+        return Reflect.get(t,k,r);
+      }});
+      const outer=Reflect.construct(Promise,[resolve=>{
+        nested=Reflect.construct(Promise,[r=>r()],target);
+        resolve();
+      }],target);
+      const plain=Promise.resolve(1);
+      return [reads,Object.getPrototypeOf(outer)===a,Object.getPrototypeOf(nested)===b,
+        Object.getPrototypeOf(plain)===Promise.prototype,Object.getPrototypeOf(plain.then())===Promise.prototype];
+    })()`)).toEqual([2,true,true,true,true]);
+  } finally {host.close();}
+});
