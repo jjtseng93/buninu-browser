@@ -432,3 +432,33 @@ test('priority follow-up leaves work beyond the slice deadline for the next boun
     expect(seen).toEqual([2]);
   } finally { idle.dispose(); }
 });
+
+test('a distant deadline cannot delay a nested urgent follow-up before busy work', () => {
+  const {idle, clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      clock.consume(2);
+      idle.request(3, d => seen.push(['nested', d.didTimeout, d.timeRemaining()]), 4);
+    }, 4);
+    idle.request(2, () => { seen.push('long'); clock.consume(30); }, 3000);
+    runPriorityIdleCallbacks(true);
+    expect(seen[0]).toEqual(['nested', false, 8]);
+    clock.run();
+    expect(seen).toEqual([['nested', false, 8], 'long']);
+  } finally { idle.dispose(); }
+});
+
+test('cancelling the urgent follow-up leaves the original priority batch eligible', () => {
+  const {idle} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      idle.request(3, () => seen.push('cancelled'), 4);
+      idle.cancel(3);
+    }, 4);
+    idle.request(2, () => seen.push('original'), 3000);
+    runPriorityIdleCallbacks(true);
+    expect(seen).toEqual(['original']);
+  } finally { idle.dispose(); }
+});
