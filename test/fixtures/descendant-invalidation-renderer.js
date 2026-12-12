@@ -17,6 +17,7 @@ try {
   renderer.resize(320,240,1);renderer.setScripting('host');
   await renderer.loadDocument({url:'https://invalidation.test/',contentType:'text/html',source:`<!doctype html><style>
     body{margin:0} .active .match{opacity:.5} .active .match::before{content:"ready"}
+    .temporary span{opacity:.2}
     [data-open] .attr-target{color:blue} [style] .style-target{opacity:.4}
     .active + section .sibling-target{color:red} .active x-host{color:green}
     main:focus-within .focus-target{color:purple}
@@ -33,6 +34,11 @@ try {
   assert.ok(passes.every(pass=>pass.restyled<15),'unrelated ordinary descendants must not recascade');
   assert.equal(await run(`getComputedStyle(document.querySelector('.sibling-target')).color`),'rgb(255, 0, 0)');
   assert.equal(engine.getPseudo(document.getElementById('target'),'before').content,'ready');
+  passes=[];
+  assert.equal(await run(`outer.className='temporary';outer.className='active';getComputedStyle(target).opacity`),'0.5');
+  assert.ok(passes.every(pass=>pass.restyled<15),'a transient ancestor class must not recascade all spans');
+  assert.equal(await run(`outer.className='temporary';outer.className='final';getComputedStyle(target).opacity`),'1');
+  assert.equal(await run(`outer.className='active';getComputedStyle(target).opacity`),'0.5');
   // Mixed ancestor/descendant changes and repeated CSSOM writes are batched.
   assert.equal(await run(`outer.removeAttribute('class');inner.setAttribute('data-open','yes');for(let n=0;n<20;n++)inner.style.width=(200+n)+'px';getComputedStyle(document.querySelector('.attr-target')).color`),'rgb(0, 0, 255)');
   assert.equal(await run(`getComputedStyle(document.querySelector('.style-target')).opacity`),'0.4');
