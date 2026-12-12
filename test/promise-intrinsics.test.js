@@ -72,3 +72,31 @@ test('Promise allocation stays local across reentrant construction and changing 
     })()`)).toEqual([2,true,true,true,true]);
   } finally {host.close();}
 });
+
+test('static settlement preserves promise identity, thenable jobs and borrowed constructors',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://promises.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const events=[],marker={};
+      const p=Promise.resolve(1);
+      Object.defineProperty(p,'constructor',{get(){events.push('constructor');return Promise}});
+      const same=Promise.resolve(p)===p;
+      const thenable={
+        get constructor(){throw marker},
+        get then(){events.push('get');return r=>{events.push('call');r(2)}}
+      };
+      const adopted=Promise.resolve(thenable);
+      events.push('sync');
+      const rejected=Promise.reject(thenable).catch(e=>e===thenable);
+      const other=Promise.resolve(3);
+      Object.defineProperty(other,'constructor',{get(){throw marker}});
+      let threw=false;
+      try{Promise.resolve(other)}catch(e){threw=e===marker}
+      class P extends Promise{}
+      const sub=P.reject(marker);
+      const reason=sub.catch(e=>e===marker);
+      return [same,threw,sub instanceof P,await adopted,await rejected,await reason,events];
+    })()`)).toEqual([true,true,true,2,true,true,['constructor','get','sync','call']]);
+  } finally {host.close();}
+},20000);
