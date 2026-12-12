@@ -132,3 +132,10 @@ test('repeated lexical reads keep the receiver, live values and configurable rep
   delete env[key];
   expect(env[key]).toBe(3);
 });
+
+test('cached lexical getters receive no arguments and never consult their own call property',()=>{
+  const getter=function(){return arguments.length;};
+  Object.defineProperty(getter,'call',{get(){throw new Error('observable call lookup');}});
+  const env=evalEnvironment({},null,{x:{get:getter}});
+  expect([env.x,env.x,env.x]).toEqual([0,0,0]);
+});
