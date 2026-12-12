@@ -565,3 +565,38 @@ test('off-origin rectangular blur snapshots clip empty pixels without moving rou
     }
   } finally { kit.Canvas.prototype.clipRect = original; }
 });
+
+test('adjacent rounded blurs share filtering but retain independent coverage and compositing', async () => {
+  const {CanvasKit: kit} = await loadGraphics();
+  const snapshot = kit.Surface.prototype.makeImageSnapshot;
+  async function frame(caching, radius) {
+    const events = [];
+    kit.Surface.prototype.makeImageSnapshot = function(crop, ...rest) {
+      return !caching && crop ? null : snapshot.call(this, crop, ...rest);
+    };
+    const renderer = await createPageRenderer({trace(message) {
+      if (message.startsWith('blur cache')) events.push(message);
+    }});
+    try {
+      renderer.resize(520, 360, 1.25);
+      await renderer.loadDocument({url:'https://blur.test/',contentType:'text/html',source:`
+        <style>body{margin:0;background:#ffe}section{position:absolute;top:140px;left:280px;
+          width:165px;height:150px;border-radius:15px;overflow:hidden}
+          i{display:block;position:absolute;left:3px;top:5px;width:94px;height:120px;
+          background:#3587;border-radius:17px;filter:blur(10px)}</style>
+        <section><i></i><i style="border-radius:${radius}px"></i></section>`});
+      await renderer.whenLoaded();
+      const {pixels} = await renderer.screenshot({format:'rgba'});
+      return {pixels, events};
+    } finally { renderer.dispose(); }
+  }
+  try {
+    for (const radius of [17,32]) {
+      const direct = await frame(false, radius);
+      const cached = await frame(true, radius);
+      expect(cached.events).toContain('blur cache miss');
+      expect(cached.events.includes('blur cache hit')).toBe(radius === 17);
+      expect(Bun.deepEquals(cached.pixels, direct.pixels)).toBe(true);
+    }
+  } finally { kit.Surface.prototype.makeImageSnapshot = snapshot; }
+});
