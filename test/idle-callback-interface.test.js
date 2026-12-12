@@ -5,7 +5,9 @@ import {RendererHost} from '../lib/renderer/host.js';
 
 function fixture() {
   const global = runInNewContext('({TypeError, Function, Object})'), calls = [];
-  const idle = createIdleCallbackInterface({request:(fn, timeout) => {calls.push([fn, timeout]); return calls.length;}, cancel:id => calls.push(id)});
+  const idle = createIdleCallbackInterface({request:(fn, timeout) => {calls.push([fn, timeout]); return calls.length;}, cancel:id => calls.push(id),
+    requestFrame:fn=>calls.push(['frame',fn]), cancelFrame:id=>calls.push(['cancel',id]),
+    enqueueMicrotask:fn=>calls.push(['microtask',fn])});
   idle.initialize(global);
   Object.assign(global, idle.api);
   return {global, calls, idle};
@@ -104,3 +106,21 @@ test('idle, animation frame and microtask callbacks preserve strict receivers wh
       ['didTimeout','timeRemaining','constructor'],['didTimeout','timeRemaining']]);
   } finally { host.close(); }
 },15000);
+
+test('borrowed frame and microtask methods validate in the calling realm and schedule on the receiver', () => {
+  const a = fixture(), b = fixture(), fn = () => {};
+  const {requestAnimationFrame, cancelAnimationFrame, queueMicrotask} = a.global;
+  for (const method of [requestAnimationFrame, cancelAnimationFrame, queueMicrotask]) {
+    expect(() => method.call({}, fn)).toThrow(a.global.TypeError);
+    expect(() => method.call(b.global)).toThrow(a.global.TypeError);
+  }
+  for (const method of [requestAnimationFrame, queueMicrotask]) {
+    expect(() => method(null)).toThrow(a.global.TypeError);
+  }
+  expect(() => cancelAnimationFrame(1n)).toThrow(a.global.TypeError);
+  expect(requestAnimationFrame.call(b.global,fn)).toBe(1);
+  cancelAnimationFrame.call(b.global,4294967297);
+  queueMicrotask.call(b.global,fn);
+  expect(a.calls).toEqual([]);
+  expect(b.calls).toEqual([['frame',fn],['cancel',1],['microtask',fn]]);
+});
