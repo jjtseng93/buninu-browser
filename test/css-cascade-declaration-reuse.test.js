@@ -131,3 +131,23 @@ test('a previously unmatched rule remains correct when it first applies after wa
     matchesFresh(engine, document, sheets, elements);
   } finally {window.happyDOM.close();}
 });
+
+test('interleaved selector buckets preserve source order across small and large candidate sets', () => {
+  const {document, window} = parseHTMLDocument('<div class="last first" data-item></div>');
+  try {
+    const element = document.querySelector('div');
+    const engine = new StyleEngine();
+    for (const count of [3, 63, 64, 65, 120]) {
+      const rules = Array.from({length:count}, (_, i) => {
+        const selector = ['.first', '[data-item]', ':is(.last,.first)'][i % 3];
+        return selector + '{color:' + (i === count - 1 ? 'blue' : 'red') + ';margin-left:' + i + 'px}';
+      });
+      engine.compute(document, [rules.join('\n')]);
+      expect(engine.get(element).color).toBe(blue);
+      expect(engine.get(element).margin[3]).toBe(count - 1);
+      engine.compute(document, [rules.reverse().join('\n')]);
+      expect(engine.get(element).color).toBe(red);
+      expect(engine.get(element).margin[3]).toBe(0);
+    }
+  } finally { window.happyDOM.abort(); }
+});
