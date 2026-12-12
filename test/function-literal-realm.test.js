@@ -63,3 +63,23 @@ test('function adaptation keeps inferred names, hoisting, source and author-defi
   })()`)).toEqual([['a','b','c','method','get value','computed','[method]'],true,true,true,true,true,true,'function original(){return{value:()=>1}}']);
  }finally{host.close();}
 },20000);
+
+test('literal name decoding and class accessor adoption preserve page identity',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://functions.test/',source:`<!doctype html><script>
+      const plain=()=>0, 測試=()=>1, obj={'a%20b':()=>2};
+      class Example {
+        static get x(){return 1}
+        set y(value){}
+        method(){}
+      }
+      window.result=[plain.name,測試.name,obj['a%20b'].name,
+        Object.getOwnPropertyDescriptor(Example,'x').get instanceof Function,
+        Object.getOwnPropertyDescriptor(Example.prototype,'y').set instanceof Function,
+        Example.prototype.method instanceof Function];
+    </script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','result')).toEqual(['plain','測試','a%20b',true,true,true]);
+  } finally {host.close();}
+});
