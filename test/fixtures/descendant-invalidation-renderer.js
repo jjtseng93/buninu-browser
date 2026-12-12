@@ -18,6 +18,7 @@ try {
   await renderer.loadDocument({url:'https://invalidation.test/',contentType:'text/html',source:`<!doctype html><style>
     body{margin:0} .active .match{opacity:.5} .active .match::before{content:"ready"}
     .temporary span{opacity:.2}
+    .address [data-key="x@y"] .attr-target{opacity:.25}
     [data-open] .attr-target{color:blue} [style] .style-target{opacity:.4}
     .active + section .sibling-target{color:red} .active x-host{color:green}
     main:focus-within .focus-target{color:purple}
@@ -28,6 +29,11 @@ try {
     <section><b class="sibling-target">sibling</b></section>`});
   await renderer.whenLoaded();
   await run(`globalThis.outer=document.getElementById('outer');globalThis.inner=document.getElementById('inner');globalThis.target=document.getElementById('target')`);
+  await run(`inner.setAttribute('data-key','x@y');globalThis.entry=inner.querySelector('.attr-target');getComputedStyle(entry).opacity`);
+  assert.equal(await run(`outer.className='address';getComputedStyle(entry).opacity`),'0.25');
+  assert.equal(await run(`inner.setAttribute('data-key','z');getComputedStyle(entry).opacity`),'1');
+  assert.equal(await run(`inner.setAttribute('data-key','x@y');getComputedStyle(entry).opacity`),'0.25');
+  assert.equal(await run(`outer.className='';getComputedStyle(entry).opacity`),'1');
   passes=[];
   assert.equal(await run(`outer.className='active';getComputedStyle(target).opacity`),'0.5');
   assert.ok(passes.some(pass=>pass.restyled>0));
