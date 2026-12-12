@@ -68,6 +68,7 @@ test('namespace keys cannot collide and duplicate qualified names keep list orde
   expect(e.getAttributeNS('urn:a:b','c')).toBe('two');
   const replacement = document.createAttributeNS('urn:a','p:c'); replacement.value = 'five';
   e.setAttributeNode(replacement);
+  expect(e.getAttributeNode('p:c').namespaceURI).toBe('urn:a:b');
   const first = document.createAttributeNS('urn:a:b','q:c'); first.value = 'replacement';
   const old = e.setAttributeNode(first);
   expect(old.ownerElement).toBeNull();
@@ -76,6 +77,10 @@ test('namespace keys cannot collide and duplicate qualified names keep list orde
   e.removeAttributeNS('urn:z','c');
   expect(e.getAttributeNode('p:c')).toBe(replacement);
   expect([...e.attributes].map(a => a.value)).toEqual(['one','replacement','four','five']);
+  const renamed = document.createAttributeNS('urn:a:b','p:c');
+  e.setAttributeNode(renamed);
+  expect(e.getAttributeNode('p:c')).toBe(renamed);
+  expect(e.getAttributeNode('q:c')).toBeNull();
 }));
 
 test('HTML and XML creation preserve the appropriate case and non-namespace colon names', () => dom((document, window) => {
