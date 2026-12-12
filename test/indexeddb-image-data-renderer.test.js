@@ -13,7 +13,7 @@ const source=`(async()=>{
  globalThis.ImageData=globalThis.Uint8ClampedArray=function(){throw 'changed constructor';};
  const out=await request(db.transaction('s').objectStore('s').get(1));db.close();
  const canvas=new OffscreenCanvas(1,1),ctx=canvas.getContext('2d');
- return {reads,detached,brands:[out.image instanceof Image,out.image.data instanceof Pixel,ctx.getImageData(0,0,1,1) instanceof Image],
+ return {reads,detached,brands:[out.image instanceof Image,out.image.data instanceof Pixel,out.image.data.buffer instanceof ArrayBuffer,ctx.getImageData(0,0,1,1) instanceof Image],
   size:[out.image.width,out.image.height,out.image.colorSpace],pixels:Array.from(out.image.data),outside:Array.from(out.pixels),
   aliases:[out.image===out.again,out.map.get(out.image)===17,out.error.cause===out.image,out.image.data!==out.pixels,out.image.data.buffer!==out.pixels.buffer]};
 })()`;
@@ -21,7 +21,7 @@ for(const worker of [false,true])test(`IndexedDB restores independent ImageData 
  const host=new RendererHost({timeout:20000});try{
   await host.call('loadDocument',{url:'https://idb-image.test/',source:'<!doctype html>'});
   const code=worker?`new Promise(resolve=>{const w=new Worker(URL.createObjectURL(new Blob([${JSON.stringify(source+'.then(postMessage,e=>postMessage({error:e.name,message:e.message}))')}])));w.onmessage=e=>{resolve(e.data);w.terminate();};w.onerror=e=>{resolve({error:e.message});w.terminate();};})`:source;
-  expect(await host.call('evaluate',code)).toEqual({reads:0,detached:'DataCloneError',brands:[true,true,true],size:[1,1,'display-p3'],pixels:[10,20,30,255],outside:[10,20,30,255],aliases:Array(5).fill(true)});
+  expect(await host.call('evaluate',code)).toEqual({reads:0,detached:'DataCloneError',brands:[true,true,true,true],size:[1,1,'display-p3'],pixels:[10,20,30,255],outside:[10,20,30,255],aliases:Array(5).fill(true)});
  }finally{await host.close();}
 },25000);
 
