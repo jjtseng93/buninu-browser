@@ -69,6 +69,17 @@ try {
     assert.deepEqual(await renderer.evaluate(geometry), retainedGeometry, `${label}: geometry`);
     assert.deepEqual(await pixels(), retainedPixels, `${label}: pixels`);
   }
+  const beforeClients = paintLists;
+  const clients = await renderer.evaluate(`(() => {
+    const box = document.getElementById('box'), values = [];
+    for (let w = 95; w < 107; w++) {
+      box.style.width = w + 'px';
+      values.push(box.clientWidth);
+    }
+    return values;
+  })()`);
+  assert.deepEqual(clients, Array.from({length:12}, (_, i) => clients[0]+i));
+  assert.ok(paintLists-beforeClients <= 1, 'client measurements coalesce deferred paint lists: '+(paintLists-beforeClients));
   const beforeRects = paintLists;
   const widths = await renderer.evaluate(`(() => {
     const box = document.getElementById('box'), widths = [];
