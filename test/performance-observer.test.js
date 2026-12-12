@@ -100,3 +100,28 @@ test('observer list queries ignore page Array overrides and expose Web IDL opera
       ['getEntries','getEntriesByName','getEntriesByType','constructor'],0,true,true,'function',1,1,true,true]);
   } finally { host.close(); }
 });
+
+test('PerformanceMark and PerformanceMeasure use branded detail getters and standalone marks stay off the timeline', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(() => {
+      class Custom extends PerformanceMark {}
+      const direct = new Custom('direct', {startTime:'3'});
+      const mark = performance.mark('start', {startTime:4, detail:0});
+      const measure = performance.measure('span', {start:4,end:8,detail:false});
+      const get = Object.getOwnPropertyDescriptor(PerformanceMark.prototype,'detail').get;
+      const errors = [()=>new PerformanceMeasure(), ()=>get.call(measure), ()=>performance.mark(),
+        ()=>new PerformanceMark('bad',{startTime:-1}), ()=>performance.mark('bad',{startTime:Infinity}),
+        ()=>performance.mark('navigationStart'), ()=>structuredClone(measure)].map(fn=>{
+          try {fn()} catch (e) {return e.name}
+        });
+      return [direct instanceof Custom, direct.startTime, performance.getEntriesByName('direct').length,
+        mark instanceof PerformanceMark, measure instanceof PerformanceMeasure, measure instanceof PerformanceEntry,
+        get.call(mark), measure.detail, Object.keys(mark), Object.keys(measure), 'detail' in mark.toJSON(),
+        performance.getEntriesByName('bad').length, errors];
+    })()`);
+    expect(result).toEqual([true,3,0,true,true,true,0,false,[],[],false,0,
+      ['TypeError','TypeError','TypeError','TypeError','TypeError','SyntaxError','DataCloneError']]);
+  } finally { host.close(); }
+});

@@ -2724,7 +2724,7 @@ test("user timing snapshots structured detail before recording an entry", async 
     let error;
     try { performance.mark("invalid", { detail: () => 0 }); } catch (reason) { error = reason.name; }
     return [mark.detail.values, measure.detail.values, mark.detail.self === mark.detail,
-      measure.toJSON().detail === measure.detail, error, performance.getEntriesByName("invalid").length];
+      !("detail" in measure.toJSON()), error, performance.getEntriesByName("invalid").length];
   })()`)).toEqual([[1], [1, 2], true, true, "DataCloneError", 0]);
 });
 
