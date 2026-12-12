@@ -65,3 +65,29 @@ test("changing writing mode swaps logical sizes and preserves the physical conte
   expect(sizes).toEqual([[90,30,90,30,180], [90,30,30,90,60]]);
   observers.dispose();
 });
+
+test("offscreen intersections skip ancestor styles but include contact with expanded root edges",()=>{
+  let flush, reads=0, top=131;
+  const parent={nodeType:1,isConnected:true};
+  const node={nodeType:1,isConnected:true,parentElement:parent};
+  const results=[];
+  const observers=createLayoutObservers({
+    nodeOf:value=>value,now:()=>0,viewport:()=>({width:100,height:100}),
+    boundsOf:()=>({left:10,top,width:10,height:10}),
+    computedStyle:()=>{reads++;return {};},
+    schedule:callback=>{flush=callback;return 1;},
+    call:(callback,receiver,args)=>callback.apply(receiver,args),
+  });
+  const observer=new observers.IntersectionObserver(([entry])=>{
+    results.push([entry.isIntersecting,entry.intersectionRatio,entry.boundingClientRect.top]);
+  },{rootMargin:"10px",scrollMargin:"20px"});
+  observer.observe(node);
+  flush();
+  expect(reads).toBe(0);
+  top=130;
+  observers.update(1);
+  flush();
+  expect(reads).toBe(1);
+  expect(results).toEqual([[false,0,131],[true,0,130]]);
+  observers.dispose();
+});
