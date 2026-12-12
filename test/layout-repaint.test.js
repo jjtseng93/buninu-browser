@@ -289,3 +289,15 @@ test('box-only and no-op paint updates keep unchanged fragment and record arrays
     expect(again.generation).toBe(unchanged.generation);
   } finally {f.window.happyDOM.abort();}
 });
+
+test('retained paint finds changes in separate subtrees without scanning the node map', () => {
+  const f = fixture('<body><div id="a">first</div><p>middle</p><div id="b">last</div></body>');
+  try {
+    f.element.style.backgroundColor = 'red';
+    f.document.getElementById('b').style.backgroundColor = 'green';
+    const next = f.builder.build(f.document, new StyleEngine().compute(f.document));
+    const nodesById = new Map(next.nodesById);
+    nodesById[Symbol.iterator] = () => { throw Error('unexpected full scan'); };
+    expectEquivalent(f, next, repaintLayout(f.layout, f.first, {...next, nodesById}));
+  } finally { f.window.happyDOM.abort(); }
+});
