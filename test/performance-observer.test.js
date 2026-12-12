@@ -161,3 +161,27 @@ test('measures use chronological marks and resolve explicit boundary options', a
       'SyntaxError',[0,6],[4,2],[3,-1],'TypeError','TypeError','TypeError','TypeError',8]);
   } finally { host.close(); }
 });
+
+test('clearing user timing entries converts names once and preserves unrelated marks and measures', async () => {
+  const host = new RendererHost({timeout:10000});
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `(() => {
+      let calls = 0, invalid = false, missing = false;
+      const key = {toString() { calls++; return 'x'; }};
+      performance.clearMeasures(key);
+      const empty = calls;
+      try { performance.clearMeasures(Symbol()); } catch (e) { invalid = e instanceof TypeError; }
+      performance.mark('x', {startTime:1});
+      performance.mark('y', {startTime:2});
+      for (const name of ['x','a','x','b']) performance.measure(name, 'x');
+      performance.clearMeasures(key);
+      performance.clearMarks('x');
+      try { performance.measure('bad', 'x'); } catch (e) { missing = e.name === 'SyntaxError'; }
+      const start = performance.measure('c', 'y').startTime;
+      return [empty, calls, invalid, missing, start, performance.getEntriesByType('measure').map(e => e.name)];
+    })()`);
+    expect(result).toEqual([1,2,true,true,2,['a','b','c']]);
+  } finally { host.close(); }
+});
