@@ -1,4 +1,4 @@
-import {registryForNode} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
+import {enqueueUpgrade, registryForNode} from '../../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import Element from '../element/Element.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import CSSStyleDeclaration from '../../css/declaration/CSSStyleDeclaration.js';
@@ -1027,12 +1027,7 @@ export default class HTMLElement extends Element {
 				this[PropertySymbol.onCustomElementConnected]();
 			} else if (!this[PropertySymbol.customElementDefineCallback]) {
 				const callback = this[PropertySymbol.onCustomElementConnected].bind(this);
-				const callbacks = allCallbacks.get(localName);
-				if (callbacks) {
-					callbacks.unshift(callback);
-				} else {
-					allCallbacks.set(localName, [callback]);
-				}
+				enqueueUpgrade(allCallbacks, localName, this, callback);
 				this[PropertySymbol.customElementDefineCallback] = callback;
 			}
 		}

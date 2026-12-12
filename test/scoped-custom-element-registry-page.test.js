@@ -220,3 +220,24 @@ test('whenDefined queues fulfillment before upgrade jobs and subsequent microtas
  })()`);
  expect(result).toEqual([true,true,'upgrade','after','scoped','last']);
 },30000);
+
+test('definition upgrades connected candidates in shadow-including tree order after moves',async()=>{
+ const order=await page(`(()=>{
+  const calls=[],host=document.querySelector('main');
+  const add=(parent,id)=>{
+   const el=document.createElement('x-child');
+   el.id=id;parent.append(el);return el;
+  };
+  const first=add(host,'first');
+  add(host,'second');
+  host.prepend(add(host,'third'));
+  add(first,'nested');
+  add(host.attachShadow({mode:'closed'}),'shadow');
+  add(host,'removed').remove();
+  customElements.define('x-child',class extends HTMLElement {
+   constructor(){super();calls.push(this.id);}
+  });
+  return calls;
+ })()`);
+ expect(order).toEqual(['shadow','third','first','nested','second']);
+},30000);

@@ -1,3 +1,4 @@
+import {orderUpgrades} from '../../../../../../lib/happy-dom/custom-element-registry-state.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import type HTMLElement from '../nodes/html-element/HTMLElement.js';
 import type Node from '../nodes/node/Node.js';
@@ -97,6 +98,7 @@ export default class CustomElementRegistry {
 		const callbacks = this[PropertySymbol.callbacks].get(name);
 		if (callbacks) {
 			this[PropertySymbol.callbacks].delete(name);
+			orderUpgrades(callbacks);
 			for (const callback of callbacks) {
 				callback();
 			}
