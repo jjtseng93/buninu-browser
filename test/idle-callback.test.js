@@ -14,6 +14,21 @@ beforeAll(async () => {
 afterAll(() => renderer?.close());
 const evaluate = (source) => renderer.call("evaluate", source);
 
+test("idle callbacks allocate handles independently of timeouts and intervals", async () => {
+  expect(await evaluate(`(() => {
+    const noop = () => {};
+    const timer = setTimeout(noop, 1000);
+    const first = requestIdleCallback(noop);
+    const interval = setInterval(noop, 1000);
+    const second = requestIdleCallback(noop);
+    clearTimeout(timer);
+    clearInterval(interval);
+    cancelIdleCallback(first);
+    cancelIdleCallback(second);
+    return [interval - timer, second - first];
+  })()`)).toEqual([1, 1]);
+});
+
 test("idle work consumes its monotonic budget and yields", async () => {
   const result = await evaluate(`new Promise(resolve => requestIdleCallback(deadline => {
     const start = performance.now(), before = deadline.timeRemaining();
