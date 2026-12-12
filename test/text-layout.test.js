@@ -589,8 +589,9 @@ test("tables size columns from their contents, span columns and center cells ver
   expect(at("Windows compatibility").x).toBe(43);
   // th is centered in column 2's 210px content box (from x 43): 43 + (210 - 70) / 2.
   expect(Math.round(at("Message").x)).toBe(113);
-  // A 60px-tall row centres its other cells.
-  expect(at("mid").y).toBe(at("x").y + 20);
+  // The cell setting the row height also centers its own text.
+  expect(at("x").y).toBe(65);
+  expect(at("mid").y).toBe(at("x").y);
   expect(at("wide cell here").x).toBe(1);
 });
 
@@ -722,4 +723,22 @@ test("anonymous flex text items do not reuse their parent's intrinsic width", ()
     ]);
   }
   window.happyDOM.abort();
+});
+
+test("inline table with non-baseline cells aligns its first row, not overflowing descendants", () => {
+  for (const [align, shift] of [["bottom",18],["middle",9],["top",0],["baseline",0]]) {
+    const { layout } = layoutOf(`<span style="display:inline-block">e<span style="display:inline-table;border-spacing:0"><span style="display:table-row"><span style="display:table-cell;height:18px;vertical-align:${align}"><span style="display:block;height:0;position:relative;top:-64px"><span style="display:inline-block;height:54px;width:1px"></span>p</span></span></span></span><span style="display:inline-block;width:1px"></span>+</span>`);
+    const table = layout.boxes.find(box=>box.style?.display==="inline-table");
+    const wrapper = layout.boxes.find(box=>box.style?.position==="relative");
+    const reference = layout.boxes.find(box=>box.style?.display==="inline-block" && box.width===1 && !box.height);
+    expect(wrapper.y-table.y).toBe(shift-64);
+    expect(reference.y-table.y).toBe(align==="baseline"?54:18);
+  }
+});
+
+test("inline table fallback baseline uses the first row content edge before padding and borders", () => {
+  const {layout} = layoutOf(`<span style="display:inline-table;border-spacing:0"><span style="display:table-row"><span style="display:table-cell;height:30px;vertical-align:bottom;padding-bottom:6px;border-bottom:3px solid">A</span></span><span style="display:table-row"><span style="display:table-cell;height:20px">B</span></span></span><span style="display:inline-block;width:1px"></span>`);
+  const cell = layout.boxes.find(box=>box.style?.display==="table-cell");
+  const reference = layout.boxes.find(box=>box.style?.display==="inline-block");
+  expect(reference.y).toBe(cell.y + cell.height - 9);
 });
