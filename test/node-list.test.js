@@ -98,3 +98,25 @@ test('BindingRealm static snapshots keep their nodes after DOM reordering and re
     expect(live.length).toBe(1);expect(live[0]).toBe(wrapper);expect(live[1]).toBeUndefined();
   } finally {window.happyDOM.close();}
 });
+
+test('repeated selector queries create independent views and retain unread nodes across invalidation', () => {
+  const {window,document}=parseHTMLDocument('<div><i></i><b></b></div>');
+  try {
+    const realm=new BindingRealm(window,{});realm.nodeLists=nodeListInterface();
+    const root=document.querySelector('div'), first=root.firstChild, second=root.lastChild;
+    const wrapper=realm.wrap(root);
+    const a=wrapper.querySelectorAll('*'), b=wrapper.querySelectorAll('*');
+    expect(a).not.toBe(b);
+    a.extra=true;
+    expect(b.extra).toBeUndefined();
+    root.appendChild(first);
+    second.remove();
+    const c=wrapper.querySelectorAll('*');
+    expect(c.length).toBe(1);
+    for (const list of [a,b]) {
+      expect(list.length).toBe(2);
+      expect(list[0]).toBe(c[0]);
+      expect(list[1]).toBe(realm.wrap(second));
+    }
+  } finally {window.happyDOM.close();}
+});
