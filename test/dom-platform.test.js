@@ -111,7 +111,7 @@ test("IntersectionObserver validates options and applies explicit root margins",
     observer.observe(document.getElementById('target'));
     result.push(observer instanceof IntersectionObserver,observer.root.id,observer.rootMargin,observer.thresholds.join(','));
     return result;
-  })())`)).toBe(JSON.stringify(["RangeError", "RangeError", "SyntaxError", "TypeError", true, "root", "0px 0px 100% 0px", "0,0.5,1"]));
+  })())`)).toBe(JSON.stringify(["RangeError", "TypeError", "SyntaxError", "TypeError", true, "root", "0px 0px 100% 0px", "0,0.5,1"]));
   await eventually("observations.length", 1);
   expect(await evaluate("observations[0]")).toBe(0.5);
 });
@@ -2075,4 +2075,34 @@ test('ResizeObserver measures layout before transforms and delivers initial zero
   await eventually('sizes.length', 2);
   expect(await evaluate('sizes[1]')).toEqual([['control',15,1,15]]);
   expect(await evaluate("document.getElementById('b').getBoundingClientRect().width")).toBe(361.5);
+});
+
+test('layout observers deliver document arrays and independent frozen threshold lists', async () => {
+  await load('<div id="target" style="width:40px;height:60px"></div>');
+  expect(await evaluate(`(async () => {
+    const check = a => [Object.getPrototypeOf(a)===Array.prototype,a.constructor===Array,Object.isFrozen(a)];
+    const result = await Promise.all([ResizeObserver,IntersectionObserver].map(C => new Promise(resolve => {
+      const o = new C(entries => {o.disconnect();resolve(check(entries))});
+      o.observe(document.getElementById('target'));
+    })));
+    const o = new IntersectionObserver(()=>{},{threshold:[.2,.3]});
+    result.push(check(o.thresholds),check(o.takeRecords()),o.thresholds===o.thresholds,
+      o.takeRecords()===o.takeRecords(),o.thresholds[0]);
+    return result;
+  })()`)).toEqual([[true,true,false],[true,true,false],[true,true,true],[true,true,false],false,false,Math.fround(.2)]);
+});
+
+test('IntersectionObserver converts threshold iterables once and distinguishes invalid numbers from range errors', async () => {
+  await load('<div></div>');
+  expect(await evaluate(`(() => {
+    let reads = 0;
+    const values = {get [Symbol.iterator]() { reads++; return function*(){ yield .3; yield .2; yield .2; }; }};
+    const thresholds = threshold => new IntersectionObserver(()=>{}, {threshold}).thresholds;
+    const result = [thresholds(values), reads, thresholds([]), thresholds(1.000000001)];
+    for (const value of [NaN,Infinity,{},1n,Symbol(),-1,[2]]) {
+      try { thresholds(value); } catch(e) { result.push([e.name, e instanceof window[e.name]]); }
+    }
+    return result;
+  })()`)).toEqual([[Math.fround(.2),Math.fround(.2),Math.fround(.3)], 1, [0], [1],
+    ...Array(5).fill(['TypeError',true]), ['RangeError',true], ['RangeError',true]]);
 });
