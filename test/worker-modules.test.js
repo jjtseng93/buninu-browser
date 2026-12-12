@@ -62,3 +62,41 @@ test('module workers can independently restrict their own constructor prototypes
     await host.close();
   }
 }, 20000);
+
+
+test('worker compiler bindings survive global cleanup without becoming sandbox globals', async () => {
+  const host = new RendererHost({timeout:15000});
+  try {
+    await host.call('loadDocument', {url:'https://module-worker.test/', contentType:'text/html', source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(async () => {
+      async function run(type) {
+        const source = \`(() => { const send = postMessage;
+          const root = globalThis;
+          const FunctionConstructor = Function;
+          const keys = Reflect.ownKeys(root).filter(key => typeof key === 'string' && key.startsWith('$buninu$'));
+          const keep = new Set(['Object', 'Reflect', 'Function', 'Array', 'Symbol', 'TypeError', 'SyntaxError', 'ReferenceError', 'globalThis', 'Infinity', 'NaN', 'undefined', 'eval']);
+          for (const key of Reflect.ownKeys(root)) {
+            if (typeof key === 'string' && keep.has(key)) continue;
+            try { Reflect.set(root, key, undefined); } catch {}
+            try { Reflect.deleteProperty(root, key); } catch {}
+            const descriptor = Object.getOwnPropertyDescriptor(root, key);
+            if (descriptor && !('value' in descriptor && descriptor.value === undefined)) throw Error('Cannot remove ' + String(key));
+          }
+          const dynamic = FunctionConstructor('return this');
+          let missing;
+          try { FunctionConstructor('return absentGlobal')(); } catch (e) { missing = e.name; }
+          send([keys, missing, dynamic() === root, FunctionConstructor('return 42')()]);
+        })();\`;
+        const worker = new Worker('data:text/javascript,' + encodeURIComponent(source), {type});
+        try {
+          return await new Promise((resolve, reject) => {
+            worker.onmessage = e => resolve(e.data);
+            worker.onerror = e => reject(Error(e.message));
+          });
+        } finally { worker.terminate(); }
+      }
+      return [await run('classic'), await run('module')];
+    })()`);
+    expect(result).toEqual([[[], 'ReferenceError', true, 42], [[], 'ReferenceError', true, 42]]);
+  } finally { await host.close(); }
+}, 20000);

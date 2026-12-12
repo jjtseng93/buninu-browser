@@ -287,7 +287,7 @@ test("global variable reads go through the script's global binding, keeping thei
     // Evaluated the way the page realm does: inside `with` scopes over the global.
     return Function("g", `with (g) { return eval(arguments[1]); }`)(global, code.replace("globalThis", "g"));
   };
-  expect(rewriteClassicScript("function f(x) { return Q(x) + n; }").code).toContain("($buninu$g.Q ?? $buninu$g.$buninu$ref(\"Q\"))");
+  expect(rewriteClassicScript("function f(x) { return Q(x) + n; }").code).toContain("($buninu$g.Q ?? $buninu$ref(\"Q\"))");
   expect(run("(function () { return nothing; })")()).toBe(null);
   expect(run("(function (x) { return Q(x) + n; })")(1)).toBe(4);
   expect(run("(function () { return [typeof missing, typeof Q]; })")()).toEqual(["undefined", "function"]);
@@ -320,7 +320,7 @@ test('global-read rewrites preserve automatic semicolons and original function s
   const rewritten = rewriteClassicScriptSource(source);
   const g = {input:{value:'text'},output:{},$buninu$self:x=>x,$buninu$member:(o,k,c)=>c&&typeof o[k]==='function'?o[k].bind(o):o[k]};
   g.$buninu$ref = referenceHelper(g);
-  Function('globalThis', 'input', 'output', '$buninu$member', '$buninu$function', `let convert; ${rewritten.code}; globalThis.convert=convert;`)(g,g.input,g.output,g.$buninu$member,value=>value);
+  Function('globalThis', 'input', 'output', '$buninu$member', '$buninu$function', '$buninu$ref', `let convert; ${rewritten.code}; globalThis.convert=convert;`)(g,g.input,g.output,g.$buninu$member,value=>value,g.$buninu$ref);
   g.convert();
   expect(g.output).toEqual({value:'text',extra:'text',done:true,count:0});
   expect(restoreSourceText(g.convert.toString())).toBe(source);
