@@ -72,7 +72,11 @@ test('combined module execution preserves receiver/key evaluation order and live
       const value=receiver[key];
       return call&&typeof value==='function'?value.bind(receiver):value;
     };
-    await new Function('$buninu$member',`return ${prepare(source).code}`)(member)(loader);
+    // This unit test isolates import/member semantics. Document prototype
+    // adaptation is exercised with the real renderer in the literal tests.
+    const identity=value=>value;
+    await new Function('$buninu$member','$buninu$function','$buninu$object',
+      `return ${prepare(source).code}`)(member,identity,identity)(loader);
     expect(exports.origin).toBe('https://module.test/main.js');
     expect(exports.result).toBe(7);
     expect(exports.dynamic).toBe(42);

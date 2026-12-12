@@ -7,7 +7,11 @@ async function evaluate(source,rewrite) {
   const exports={},loader={exports,namespaces:[{answer:42}],meta:{url:'https://module.test/default.js'},
     linked:Promise.resolve(),importDynamic:async()=>({answer:42}),exportStar(){}};
   const member=(object,key,call)=>{const value=object[key];return call&&typeof value==='function'?value.bind(object):value;};
-  await new Function('$buninu$member',`return ${code}`)(member)(loader);
+  // Prototype adaptation is covered by renderer tests; keep these module
+  // grouping tests independent of the document realm helpers.
+  const identity=value=>value;
+  await new Function('$buninu$member','$buninu$function','$buninu$object',
+    `return ${code}`)(member,identity,identity)(loader);
   return {exports,requests};
 }
 

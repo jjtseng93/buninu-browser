@@ -1,6 +1,31 @@
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
+for(const type of ['classic','module'])test(`minified ${type} prologues precede wrappers on their first expression`,async()=>{
+ const host=new RendererHost();try{
+  const sources=[
+   'function run(o){o.record(local);function local(){return 42}};run(window);',
+   'const bundle={100(o){o.record(local);function local(){return 42}}};bundle[100](window);',
+   'function run(o){o.record(local)\nfunction local(){return 42}};run(window);',
+   'function run(o){"use strict";o.record(local);function local(){return 42}};run(window);',
+   'function run(o){[local].forEach(o.record);function local(){return 42}};run(window);',
+   'function run(o){(()=>o.record(local))();function local(){return 42}};run(window);',
+   'function run(o){({run(){o.record(local)}}).run();function local(){return 42}};run(window);',
+   'window.record(local);function local(){return 42}',
+   '"use strict";window.record(local);function local(){return 42}',
+   '[local].forEach(window.record);function local(){return 42}',
+  ];
+  for(const source of sources){
+   await host.call('loadDocument',{url:'https://functions.test/',contentType:'text/html',source:`<!doctype html>
+    <script>window.results=[];window.record=fn=>results.push([fn(),Object.getPrototypeOf(fn)===Function.prototype,
+     Object.getPrototypeOf(fn.prototype)===Object.prototype,fn.toString()]);</script>
+    <script${type==='module'?' type="module"':''}>${source}</script>`});
+   await host.call('whenLoaded');
+   expect(await host.call('evaluate','results')).toEqual([[42,true,true,'function local(){return 42}']]);
+  }
+ }finally{host.close();}
+},30000);
+
 test('function and class literals initialize document prototypes before their first use',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://functions.test/',contentType:'text/html',source:'<!doctype html>'});
