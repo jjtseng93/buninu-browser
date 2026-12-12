@@ -197,3 +197,26 @@ test('definition getter reentry is guarded per registry and a thrown getter does
  })()`);
  expect(value).toEqual({nested:'NotSupportedError',failure:0,outer:true,other:true,absent:true,next:true});
 },30000);
+
+test('whenDefined queues fulfillment before upgrade jobs and subsequent microtasks',async()=>{
+ const result=await page(`(async()=>{
+  const order=[], scoped=new CustomElementRegistry();
+  const waiting=customElements.whenDefined('x-order');
+  const other=scoped.whenDefined('x-order');
+  order.push(waiting===customElements.whenDefined('x-order'));
+  waiting.then(value=>order.push(value===Item));
+  document.body.append(document.createElement('x-order'));
+  other.then(value=>order.push(value===Other?'scoped':'wrong'));
+  class Item extends HTMLElement {
+   constructor(){super();Promise.resolve().then(()=>order.push('upgrade'));}
+  }
+  class Other extends HTMLElement {}
+  customElements.define('x-order',Item);
+  Promise.resolve().then(()=>order.push('after'));
+  scoped.define('x-order',Other);
+  Promise.resolve().then(()=>order.push('last'));
+  await Promise.all([waiting,other]);
+  return order;
+ })()`);
+ expect(result).toEqual([true,true,'upgrade','after','scoped','last']);
+},30000);
