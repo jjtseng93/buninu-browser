@@ -479,3 +479,41 @@ test('idle deadlines quantize the remaining interval only after checking exact e
     expect(seen).toEqual([false, 9.9, 0]);
   } finally { idle.dispose(); }
 });
+
+test('a timeout task that consumes the slice leaves one bounded urgent turn before busy work', () => {
+  const {idle, clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, d => {
+      seen.push([d.didTimeout,d.timeRemaining()]);
+      clock.consume(12);
+      idle.request(2, next => {
+        seen.push([next.didTimeout,next.timeRemaining()]);
+        idle.request(3, () => seen.push('later'), 1);
+      }, 4);
+    }, 4);
+    clock.consume(6);
+    runPriorityIdleCallbacks(true);
+    expect(seen).toEqual([[true,0],[false,4]]);
+    clock.run();
+    expect(seen.at(-1)).toBe('later');
+  } finally { idle.dispose(); }
+});
+
+test('timeout recovery never starts a turn past the frame budget or for distant work', () => {
+  for (const [cost, timeout] of [[16,1],[12,100]]) {
+    const {idle,clock} = fixture({priority:true});
+    let calls = 0;
+    try {
+      idle.request(1, () => {
+        clock.consume(cost);
+        idle.request(2, () => calls++, timeout);
+      }, 1);
+      clock.consume(2);
+      runPriorityIdleCallbacks(true);
+      expect(calls).toBe(0);
+      clock.run();
+      expect(calls).toBe(1);
+    } finally { idle.dispose(); }
+  }
+});
