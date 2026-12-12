@@ -108,3 +108,25 @@ test('a busy renderer cannot consume an observation after the startup window', (
   time=10_001;
   expect(sample().totalJSHeapSize).toBe(quantizeMemorySize(100_000_000));
 });
+
+test('startup can cache a natural GC snapshot across a bucket edge within measured capacity', () => {
+  class Profiler {
+    start() {}
+    stop() { return {statistics:[{afterGC:{heapStatistics:{
+      usedHeapSize:39_599_999, totalHeapSize:50_000_000,
+    }}}]}; }
+  }
+  for (const current of [39_600_001, 49_000_000, 50_000_001, 20_000_000]) {
+    let scans = 0;
+    const sample = createMemoryStatistics({
+      Profiler, readSize:() => current,
+      readStats() { scans++; return {heapSize:current, heapCapacity:80_000_000}; },
+    });
+    sample.beginNavigation();
+    const snapshot = sample();
+    const reuse = current === 39_600_001;
+    expect(scans).toBe(reuse ? 0 : 1);
+    expect(snapshot.usedJSHeapSize).toBe(quantizeMemorySize(reuse ? 39_599_999 : current));
+    expect(snapshot.totalJSHeapSize).toBe(quantizeMemorySize(reuse ? 50_000_000 : 80_000_000));
+  }
+});
