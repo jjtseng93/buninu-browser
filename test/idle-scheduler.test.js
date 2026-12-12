@@ -359,3 +359,41 @@ test('priority uses cancellable tasks while untimed callbacks retain their timer
   } finally { idle.dispose(); }
   expect(queued.size).toBe(0);
 });
+
+test('a nested earlier deadline cannot hide already eligible work from the current priority slice', () => {
+  const {idle, clock, tasks} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      seen.push('first');
+      idle.request(3, () => seen.push('nested'), 1);
+    }, 4);
+    idle.request(2, d => seen.push(d.didTimeout ? 'late' : 'ready'), 4);
+    runPriorityIdleCallbacks();
+    expect(seen).toEqual(['first', 'ready']);
+    clock.consume(20);
+    clock.run();
+    expect(seen).toEqual(['first', 'ready', 'nested']);
+    expect(tasks.size).toBe(0);
+  } finally { idle.dispose(); }
+});
+
+test('nested priority cancellation and replacement do not reinsert stale deadlines', () => {
+  const {idle, clock, tasks} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, () => {
+      idle.request(2, () => seen.push('cancelled'), 1);
+      idle.request(3, () => seen.push('replaced'), 1);
+      idle.request(4, () => seen.push('untimed'), 0);
+    }, 4);
+    idle.request(5, () => {
+      idle.cancel(2);
+      idle.request(3, () => seen.push('current'), 2);
+    }, 4);
+    runPriorityIdleCallbacks();
+    clock.run();
+    expect(seen).toEqual(['current', 'untimed']);
+    expect(tasks.size).toBe(0);
+  } finally { idle.dispose(); }
+});
