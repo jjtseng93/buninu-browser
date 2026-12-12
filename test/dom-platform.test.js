@@ -2106,3 +2106,31 @@ test('IntersectionObserver converts threshold iterables once and distinguishes i
   })()`)).toEqual([[Math.fround(.2),Math.fround(.2),Math.fround(.3)], 1, [0], [1],
     ...Array(5).fill(['TypeError',true]), ['RangeError',true], ['RangeError',true]]);
 });
+
+test("IntersectionObserver scrollMargin expands scroll clips separately from reported rootBounds", async () => {
+  await load(`<div id="root" style="width:100px;height:80px;overflow:auto;position:relative">
+    <div id="item" style="position:absolute;top:90px;left:0;width:40px;height:40px"></div></div>`);
+  const probe = `(async () => {
+    document.body.style.margin = '0';
+    const root = document.getElementById('root'), item = document.getElementById('item');
+    return Promise.all([{scrollMargin:'30px'}, {root, scrollMargin:'25%'},
+      {root,scrollMargin:'10px',rootMargin:'5px'}, {root,scrollMargin:'-1.1px 2pt'},
+      {root,scrollMargin:'1em'}].map(options => new Promise(resolve => {
+        try {
+          const observer = new IntersectionObserver(([e]) => {
+            observer.disconnect();
+            resolve([observer.scrollMargin,e.isIntersecting,e.intersectionRatio,e.rootBounds.y,e.rootBounds.height]);
+          }, options);
+          observer.observe(item);
+        } catch (e) {resolve([e.name,e instanceof DOMException]);}
+      })));
+  })()`;
+  expect(await evaluate(probe)).toEqual([
+    ['30px 30px 30px 30px',true,.5,0,300],['25% 25% 25% 25%',true,.25,0,80],
+    ['10px 10px 10px 10px',true,.125,-5,90],['-2px 2px -2px 2px',false,0,0,80],['SyntaxError',true],
+  ]);
+  await evaluate("document.getElementById('root').style.overflow = 'clip'");
+  expect((await evaluate(probe)).slice(0,2)).toEqual([
+    ['30px 30px 30px 30px',false,0,0,300],['25% 25% 25% 25%',false,0,0,80],
+  ]);
+});
