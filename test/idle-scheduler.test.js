@@ -462,3 +462,20 @@ test('cancelling the urgent follow-up leaves the original priority batch eligibl
     expect(seen).toEqual(['original']);
   } finally { idle.dispose(); }
 });
+
+test('idle deadlines quantize the remaining interval only after checking exact expiration', () => {
+  const {idle,clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    clock.consume(0.09);
+    idle.request(1, deadline => {
+      clock.consume(0.01);
+      seen.push(deadline.didTimeout, deadline.timeRemaining());
+      clock.consume(9.95);
+      seen.push(deadline.timeRemaining());
+    }, 4);
+    clock.consume(3.95);
+    runPriorityIdleCallbacks();
+    expect(seen).toEqual([false, 9.9, 0]);
+  } finally { idle.dispose(); }
+});
