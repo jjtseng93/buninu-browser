@@ -79,8 +79,9 @@ test('inline text/image padding preserves its containing basis through line cach
       expect(f.box('image').style.padding).toEqual([padding,padding,padding,padding]);expect(f.box('image')).toMatchObject({width:20+padding*2,height:10+padding*2});
     }
   }finally{f.close();}
+  // The cell defaults to middle: 20px padding plus half the 5px spare height.
   const table=fixture('<table style="width:200px;border-spacing:0;table-layout:fixed"><tr><td id=box style="padding:10%;height:10px"><div id=inner style="width:5px;height:5px"></div></td></tr></table>');
-  try {table.render();expect(table.box('box').style.padding).toEqual([20,20,20,20]);expect(table.box('inner')).toMatchObject({x:20,y:20});}finally{table.close();}
+  try {table.render();expect(table.box('box').style.padding).toEqual([20,20,20,20]);expect(table.box('inner')).toMatchObject({x:20,y:22.5});}finally{table.close();}
 });
 
 test('padding renderer paints used geometry, updates pending rules and retains scroll end padding',async()=>{
