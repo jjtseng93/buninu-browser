@@ -223,3 +223,18 @@ test('successive inherited edits compare the full custom map when the previous d
     }
   } finally { window.happyDOM.close(); }
 });
+
+test('siblings share registered defaults only while the registry and inheritance match', () => {
+  const {window, document} = parseHTMLDocument('<main style="--reset:40px"><i></i><b></b><u style="--reset:9px"></u></main>');
+  const engine = new StyleEngine();
+  const parent = document.querySelector('main'), [a,b,c] = parent.children;
+  try {
+    for (const initial of ['3px','5px']) {
+      engine.compute(document, ['@property --reset{syntax:"<length>";inherits:false;initial-value:' + initial + '}']);
+      expect(engine.customPropertiesOf(a)).toBe(engine.customPropertiesOf(b));
+      expect(engine.customPropertiesOf(a).get('--reset')).toBe(initial);
+      expect(engine.customPropertiesOf(c).get('--reset')).toBe('9px');
+      expect(engine.customPropertiesOf(parent).get('--reset')).toBe('40px');
+    }
+  } finally { window.happyDOM.close(); }
+});
