@@ -69,5 +69,16 @@ test('small off-origin composite masks capture the first paint without changing 
     const cached = await frame(true);
     expect(captures).toBe(1);
     expect(Bun.deepEquals(reference,cached)).toBe(true);
+
+    // If the temporary XOR image cannot be created, the first gradient
+    // must not remain under the ordinary composite fallback.
+    const makeImage = kit.MakeImage;
+    let attempts = 0;
+    try {
+      kit.MakeImage = () => { attempts++; return null; };
+      const fallback = await frame(true);
+      expect(attempts).toBeGreaterThan(0);
+      expect(Bun.deepEquals(reference,fallback)).toBe(true);
+    } finally { kit.MakeImage = makeImage; }
   } finally { kit.Surface.prototype.makeImageSnapshot = original; }
 });
