@@ -62,3 +62,27 @@ test('Object operations and JSON parsing create document-owned objects before au
   })()`)).toEqual(Array(27).fill(true));
  }finally{host.close();}
 },20000);
+
+test('dense JSON arrays use local prototypes without invoking page enumeration hooks',async()=>{
+ const host=new RendererHost();try{
+  await host.call('loadDocument',{url:'https://objects.test/',source:'<!doctype html>'});
+  expect(await host.call('evaluate',`(()=>{
+   const keys=Object.keys, iterator=Array.prototype[Symbol.iterator];
+   let value;
+   try {
+    Object.keys=Array.prototype[Symbol.iterator]=()=>{throw Error('page hook')};
+    value=JSON.parse('[[0,null,{"nested":[true,[]]}],[],{"length":8,"0":{}}]');
+   } finally {
+    Object.keys=keys;
+    Array.prototype[Symbol.iterator]=iterator;
+   }
+   const arrays=[value,value[0],value[0][2].nested,value[0][2].nested[1],value[1]];
+   const methods=['keys','values','entries','fromEntries','getOwnPropertyDescriptor','getOwnPropertyDescriptors',
+     'getOwnPropertyNames','getOwnPropertySymbols','getPrototypeOf','assign'];
+   return [arrays.every(x=>Object.getPrototypeOf(x)===Array.prototype),
+     Object.getPrototypeOf(value[2][0])===Object.prototype,value[2].length,
+     methods.every(k=>Object[k].name===k&&!Object.hasOwn(Object[k],'prototype')),
+     Object.assign({}, {x:1}, {x:2}).x, Object.getOwnPropertyDescriptor.length];
+  })()`)).toEqual([true,true,8,true,2,2]);
+ }finally{host.close();}
+},20000);
