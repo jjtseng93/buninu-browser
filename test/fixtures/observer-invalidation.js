@@ -1,4 +1,5 @@
 // Host scripting and the style-read counter stay outside the test runner.
+import { supportsFrameCheckpoint } from "../../lib/renderer/animation-frames.js";
 import { strict as assert } from "node:assert";
 import { createPageRenderer } from "../../lib/renderer/page-renderer.js";
 import { nodeOf } from "../../lib/renderer/bindings.js";
@@ -123,6 +124,17 @@ try {
     window.visibility=[];
     new IntersectionObserver(entries=>visibility.push(entries[0].isIntersecting)).observe(probe)`);
   await eventually("visibility.at(-1)===true", Boolean, "viewport overflow must not clip to a zero-height body");
+  if (supportsFrameCheckpoint()) {
+    await evaluate(`window.order=[];
+      for (let i=0;i<2;i++) new ResizeObserver(([entry], observer)=>{
+        observer.disconnect();
+        order.push(entry.contentRect.width);
+        Promise.resolve().then(()=>order.push('microtask'));
+      }).observe(probe);
+      requestAnimationFrame(()=>{order.push('frame');probe.style.width='42px'})`);
+    await eventually("order.length >= 5", Boolean, "frame and resize callbacks must run");
+    assert.deepEqual(await evaluate("order.join(',')"), "frame,42,microtask,42,microtask");
+  }
   process.stdout.write("observer invalidation integration passed\n");
 } finally {
   StyleEngine.prototype.get = originalGet;
