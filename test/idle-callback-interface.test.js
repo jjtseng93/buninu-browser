@@ -79,3 +79,28 @@ test('page idle callbacks expose page-realm brands, errors and ordinary callback
     expect(result.remaining).toBeGreaterThanOrEqual(0);expect(result.remaining).toBeLessThanOrEqual(10);expect(result.timeout).toBeFalse();
   } finally {host.close();}
 },30000);
+
+test('idle, animation frame and microtask callbacks preserve strict receivers while timers receive Window', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://idle-interface.test/',source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(async () => {
+      const seen = [];
+      for (const schedule of [requestIdleCallback,requestAnimationFrame,queueMicrotask,setTimeout]) {
+        await new Promise(resolve => schedule(function() {
+          'use strict';
+          seen.push([this === undefined,this === window]);
+          resolve();
+        }));
+        await new Promise(resolve => schedule(function() {
+          seen.push([this === undefined,this === window]);
+          resolve();
+        }));
+      }
+      return [seen,Object.getOwnPropertyNames(IdleDeadline.prototype),Object.keys(IdleDeadline.prototype)];
+    })()`);
+    const strict = [true,false], global = [false,true];
+    expect(result).toEqual([[strict,global,strict,global,strict,global,global,global],
+      ['didTimeout','timeRemaining','constructor'],['didTimeout','timeRemaining']]);
+  } finally { host.close(); }
+},15000);
