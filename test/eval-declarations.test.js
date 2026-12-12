@@ -175,3 +175,28 @@ test('direct eval in arrows inherits arguments from the nearest ordinary functio
   expect(await host.call('evaluate','result')).toEqual([7,7,9,11,13,17]);
  }finally{host.close();}
 },20000);
+
+test('nested eval environments can delete a parent eval binding and reveal the outer lexical', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://eval.test/', source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate', `(() => {
+      let x = 1;
+      function outer() {
+        eval('var x=2');
+        let y = 3;
+        function inner() {
+          eval('');
+          const before = [x, y];
+          x = 4;
+          y = 5;
+          const removed = delete x;
+          return [...before, removed, x, y];
+        }
+        return [inner(), x, y];
+      }
+      return [outer(), x];
+    })()`)).toEqual([[[2, 3, true, 1, 5], 1, 5], 1]);
+  } finally { host.close(); }
+});
