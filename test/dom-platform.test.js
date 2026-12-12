@@ -2134,3 +2134,31 @@ test("IntersectionObserver scrollMargin expands scroll clips separately from rep
     ['30px 30px 30px 30px',false,0,0,300],['25% 25% 25% 25%',false,0,0,80],
   ]);
 });
+
+test('layout observer option dictionaries reject invalid boxes and preserve conversion errors', async () => {
+  await load('<div></div>');
+  expect(await evaluate(`(() => {
+    const target = document.querySelector('div'), ro = new ResizeObserver(()=>{}), result = [];
+    const reason = {};
+    for (const options of [null,1,'box',{}, {box:null},{box:undefined},{box:Symbol()},
+      {box:{toString(){return 'content-box'}}}, {get box(){throw reason}}]) {
+      try { ro.observe(target,options); result.push('ok'); }
+      catch (e) { result.push(e === reason ? 'author' : e instanceof TypeError); }
+    }
+    ro.disconnect();
+    try { new IntersectionObserver(()=>{}, 1); } catch (e) { result.push(e instanceof TypeError); }
+    return result;
+  })()`)).toEqual(['ok',true,true,'ok',true,'ok',true,'ok','author',true]);
+});
+
+test('layout observer Web IDL prototype attributes and operations are enumerable in interface order',async()=>{
+  await load('<div></div>');
+  expect(await evaluate(`[ResizeObserver,ResizeObserverEntry,ResizeObserverSize,IntersectionObserver,IntersectionObserverEntry]
+    .map(C => Object.keys(C.prototype))`)).toEqual([
+    ['disconnect','observe','unobserve'],
+    ['target','contentRect','contentBoxSize','borderBoxSize','devicePixelContentBoxSize'],
+    ['inlineSize','blockSize'],
+    ['root','rootMargin','scrollMargin','thresholds','delay','trackVisibility','disconnect','observe','takeRecords','unobserve'],
+    ['time','rootBounds','boundingClientRect','intersectionRect','isIntersecting','isVisible','intersectionRatio','target'],
+  ]);
+});
