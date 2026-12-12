@@ -3,7 +3,7 @@
 export const scenario=String.raw`(async()=>{
  const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
  const results=[];
- let throws=0;const suppress=e=>{if(e.message==='intentional success listener'||e.message==='intentional error listener')e.preventDefault();};globalThis.addEventListener('error',suppress);
+ let throws=0;const suppress=e=>{if(e.message==='Uncaught Error: intentional success listener'||e.message==='Uncaught Error: intentional error listener')e.preventDefault();};globalThis.addEventListener('error',suppress);
  try{
   for(const mode of ['running-throw','commit-before-throw','commit-inside-throw','running-error','running-cancel','commit-before-error','commit-before-cancel','cancel-then-commit','cancel-commit-throw']){
    const open=indexedDB.open('explicit-commit-'+crypto.randomUUID());
