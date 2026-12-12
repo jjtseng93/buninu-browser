@@ -84,11 +84,45 @@ test("compact script entries preserve a leading BOM and mixed Unicode on cache h
     expect(() => unpackPreparedScript({...packed, length:packed.length-1})).toThrow();
     expect(misses).toBe(1);
 
-    // A compressed entry can have the right length but invalid text.
+    // Legacy entries remain readable and still require strict UTF-8
+    // validation even when the decompressed byte length is correct.
+    const header = Buffer.from(entry.subarray(0, 5));
+    header[0] &= ~16;
+    writeFileSync(join(directory, readdirSync(directory)[0]), Buffer.concat([header, packed.packed]));
+    const legacy = prepareDiskCached(bytes, directory, "v", () => { throw Error("unexpected miss"); }, undefined, null, true);
+    expect(unpackPreparedScript(legacy)).toEqual(result);
     const badPayload = zstdCompressSync(Buffer.alloc(packed.length, 0xff));
-    writeFileSync(join(directory, readdirSync(directory)[0]), Buffer.concat([entry.subarray(0,5), badPayload]));
+    writeFileSync(join(directory, readdirSync(directory)[0]), Buffer.concat([header, badPayload]));
     const repaired = prepareDiskCached(bytes, directory, "v", () => { misses++; return result; }, undefined, null, true);
     expect(repaired).toEqual(result);
     expect(misses).toBe(2);
+  } finally { rmSync(directory, {recursive:true, force:true}); }
+});
+
+test("packed cache hits verify the source key, metadata and payload before transport", () => {
+  const directory = mkdtempSync(join(tmpdir(), "script-checksum-"));
+  let misses = 0;
+  const result = {code:"let a;\n".repeat(180000), parsed:true, strict:true};
+  const read = (name, transport = true) => prepareDiskCached(Buffer.from(name), directory, "v",
+    () => { misses++; return result; }, undefined, null, transport);
+  try {
+    read("first");
+    const file = readdirSync(directory)[0], path = join(directory, file);
+    const original = readFileSync(path);
+    expect(original[0] & 16).toBe(16);
+    expect(read("first", false)).toEqual(result);
+    expect(unpackPreparedScript(read("first"))).toEqual(result);
+    expect(misses).toBe(1);
+    for (const index of [0, 1, 5, original.length - 1]) {
+      const corrupted = Buffer.from(original);
+      corrupted[index] ^= 1;
+      writeFileSync(path, corrupted);
+      expect(read("first")).toEqual(result);
+    }
+    expect(misses).toBe(5);
+    read("second");
+    writeFileSync(join(directory, readdirSync(directory).find(name => name !== file)), original);
+    expect(read("second")).toEqual(result);
+    expect(misses).toBe(7);
   } finally { rmSync(directory, {recursive:true, force:true}); }
 });
