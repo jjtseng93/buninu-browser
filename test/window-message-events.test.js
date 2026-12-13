@@ -31,3 +31,34 @@ test('posted Window messages ignore public dispatch overrides while author dispa
     })()`)).toEqual([true,true,false,false,false,true]);
   }finally{host.close();}
 },20000);
+
+test('Window messages take one queued turn alongside MessagePort deliveries', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://window-message.test/',source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(async () => {
+      const order = [], channel = new MessageChannel();
+      await new Promise(resolve => {
+        let count = 0;
+        const record = event => {
+          order.push(event.data);
+          queueMicrotask(() => {
+            order.push('micro:' + event.data);
+            if (++count === 4) resolve();
+          });
+        };
+        addEventListener('message', record);
+        channel.port1.onmessage = record;
+        postMessage('a', '*');
+        channel.port2.postMessage('p');
+        postMessage('b', '*');
+        channel.port2.postMessage('q');
+        order.push('sync');
+      });
+      channel.port1.close();
+      channel.port2.close();
+      return order;
+    })()`);
+    expect(result).toEqual(['sync','a','micro:a','p','micro:p','b','micro:b','q','micro:q']);
+  } finally { await host.close(); }
+}, 20000);
