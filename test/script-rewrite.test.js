@@ -174,9 +174,9 @@ test('only proven private eval lexical reads skip member adaptation', () => {
   const compile = extra => rewriteClassicScriptSource(
     'let outer; (function f(){eval("");' + extra + 'return outer.trim()})'
   ).code;
-  expect(compile('')).toContain('$buninu$member(($buninu$ev0.outer), "trim", true');
+  expect(compile('')).toContain('$buninu$member(($buninu$ev0.outer),"trim",1');
   for (const extra of ['with({}){}', 'let $buninu$ev9;', 'let $buninu$e\\u00769;']) {
-    expect(compile(extra)).toContain('$buninu$member(($buninu$ev0), "outer"');
+    expect(compile(extra)).toContain('$buninu$member(($buninu$ev0),"outer"');
   }
 });
 
@@ -347,6 +347,7 @@ test('member adaptation preserves source, call order, computed keys, parentheses
   'function f(a){return(a,b).x}',
   'function f(a){return new (a.Ctor)(a.x)}',
   'function f(a){return a[a.key](a.x)}',
+  'function f(a,i){return new a[i++,i][a[i].key](a[ i ][i](i))}',
   'function f(a){({x:a.x=2,...a.rest}=a.source);[a.y]=a.values;return a.x}',
   'function f(a){a.x++;delete a.x;for(a.x of a.values){};return a?.x}',
   'class C extends B{#x=1;f(){return super.f(this.#x)}}',
