@@ -122,3 +122,18 @@ test('resource timing minimizes MIME types without rewriting response headers', 
       .toEqual(expected.map((type,i)=>['https://page.test/'+i,type,type]));
   } finally {host.close()}
 });
+
+test('compressed fetch timing separates encoded bytes from decoded stream chunks', async () => {
+  const host = new RendererHost({fetch: async url => new Response('abcd'.repeat(100), {headers:{
+    'content-type':'text/plain', 'content-encoding':'gzip',
+    ...(String(url).endsWith('/known') ? {'content-length':'30'} : {}),
+  }})});
+  try {
+    await host.call('loadDocument',{url:'https://page.test/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      for (const path of ['/known','/stream']) await (await fetch(path)).text();
+      return performance.getEntriesByType('resource').map(e=>[e.contentEncoding,e.decodedBodySize,e.encodedBodySize,e.transferSize]);
+    })()`)).toEqual([['gzip',400,30,330],['gzip',400,0,0]]);
+  } finally {host.close();}
+});
