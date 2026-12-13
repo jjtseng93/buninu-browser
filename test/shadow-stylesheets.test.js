@@ -226,3 +226,24 @@ test('closed shadow roots load linked CSS and images without leaking styles into
     } finally {image.delete();}
   } finally {await host.close();server.stop(true);}
 });
+
+test('successive geometry reads see shadow sheet edits after a hidden read', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://geometry.test/', source:'<!doctype html><div></div>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate', `(() => {
+      const root = document.querySelector('div').attachShadow({mode:'closed'});
+      root.innerHTML = '<style>p{display:none}</style><p>text</p>';
+      const sheet = root.firstChild, box = root.lastChild;
+      const widths = [box.clientWidth];
+      sheet.textContent = 'p{width:72px}';
+      widths.push(box.offsetWidth);
+      sheet.textContent = 'p{width:43px}';
+      widths.push(box.getBoundingClientRect().width);
+      sheet.textContent = 'p{width:85px}';
+      widths.push(box.clientWidth);
+      return widths;
+    })()`)).toEqual([0,72,43,85]);
+  } finally { host.close(); }
+});
