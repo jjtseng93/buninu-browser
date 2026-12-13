@@ -75,7 +75,7 @@ test('live NodeList reads changed indices and evaluates query sources once per l
 
 test('indexed traps preserve canonical index boundaries and prototype fallbacks', () => {
   const {create,NodeList}=nodeListInterface(), first={}, list=create([first],node=>node,{static:true});
-  for(const key of ['', '-0','00','01','1.0','1e0',' 0','0 ','0\n','1\n','4294967295',Symbol('index')]) {
+  for(const key of ['', '-0','00','01','1.0','1e0',' 0','0 ','0\n','1\n','1x','4294967295','4294967296','10000000000',Symbol('index')]) {
     expect(Reflect.set(list,key,'expando')).toBe(true);expect(list[key]).toBe('expando');
     expect(Reflect.deleteProperty(list,key)).toBe(true);
   }
@@ -119,4 +119,17 @@ test('repeated selector queries create independent views and retain unread nodes
       expect(list[1]).toBe(realm.wrap(second));
     }
   } finally {window.happyDOM.close();}
+});
+
+test('NodeList.item converts indices with ToNumber before reading the live collection', () => {
+  const {create} = nodeListInterface();
+  const first = {}, sentinel = new Error('author');
+  let reads = 0;
+  const list = create(() => { reads++; return [first]; }, node => node);
+  for (const index of [0n, Object(0n), Symbol(), {[Symbol.toPrimitive]() { return 0n; }}])
+    expect(() => list.item(index)).toThrow(TypeError);
+  expect(() => list.item({valueOf() { throw sentinel; }})).toThrow(sentinel);
+  expect(reads).toBe(0);
+  expect(list.item(2 ** 32)).toBe(first);
+  expect(reads).toBe(1);
 });
