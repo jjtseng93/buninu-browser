@@ -22,6 +22,30 @@ test('PerformanceObserver exposes page arrays without sharing its registration a
   } finally { host.close(); }
 });
 
+test('timeline and delivered list queries require DOMStrings and propagate conversion errors', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      function check(api) {
+        const bad = Symbol(), marker = {};
+        const throwing = {toString(){throw marker;}};
+        return [() => api.getEntriesByType(), () => api.getEntriesByName(),
+          () => api.getEntriesByName(bad), () => api.getEntriesByType(bad),
+          () => api.getEntriesByName('a', bad), () => api.getEntriesByName(throwing)]
+          .map((query,i) => {try {query();return false;} catch(e) {return i===5 ? e===marker : e instanceof TypeError;}});
+      }
+      const observer = new PerformanceObserver(list => {
+        observer.disconnect();
+        resolve([check(performance),check(list)]);
+      });
+      observer.observe({type:'mark'});
+      performance.mark('a');
+    })`);
+    expect(result).toEqual([Array(6).fill(true),Array(6).fill(true)]);
+  } finally { host.close(); }
+});
+
 test('PerformanceObserver keeps its registration mode and replaces only valid type lists', async () => {
   const host = new RendererHost({timeout:10000});
   try {
