@@ -255,8 +255,12 @@ test('a saturated idle slice can yield a scheduled animation once without starvi
   } finally { frames.dispose(); }
 });
 
-test('urgent idle continuations can run before a long frame after exhausting the pre-frame slice', () => {
-  for (const timeout of [4, 100]) {
+test('urgent idle continuations can run before a long frame across the pre-frame slice boundary', () => {
+  // At 6.25 ms a nested 4 ms deadline misses the slice by 0.25 ms
+  // but is still due within this frame. A 10 ms deadline is outside both.
+  for (const [work, timeout, shouldYield] of [
+    [17, 4, true], [17, 100, false], [6.25, 4, true], [6.25, 10, false],
+  ]) {
     let time = 0, wake;
     const events = [];
     const idle = createIdleCallbacks({
@@ -271,12 +275,13 @@ test('urgent idle continuations can run before a long frame after exhausting the
     try {
       frames.request(() => { events.push('frame'); time += 190; });
       idle.request(1, () => {
-        time += 17;
+        time += work;
         idle.request(2, d => events.push(d.didTimeout), timeout);
       }, 4);
       wake();
-      if (timeout === 4) {
+      if (shouldYield) {
         expect(events).toEqual([]);
+        time += 1;
         wake();
         expect(events).toEqual([false, 'frame']);
       } else expect(events).toEqual(['frame']);
