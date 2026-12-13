@@ -24,6 +24,25 @@ const renderer = await createPageRenderer({
   },
 });
 
+async function probeEvaluation() {
+  await renderer.evaluate("setTimeout(() => document.getElementById('marker').style.background = 'blue', 1)");
+  await Bun.sleep(50);
+  const before = frames.length;
+  for (let i = 0; i < 2; i++) {
+    assert.equal(await renderer.evaluate("document.getElementById('marker').style.background"), 'blue');
+  }
+  assert.equal(frames.length, before, 'read-only evaluation should not force a pending paint');
+  await Bun.sleep(350);
+  assert.equal(frames.length, before + 1, 'the pending paint must still be presented');
+  const first = await renderer.screenshot({format:'png'});
+  await renderer.evaluate("setTimeout(() => document.getElementById('marker').style.background = 'purple', 1)");
+  await Bun.sleep(50);
+  const painted = frames.length;
+  await renderer.evaluate("document.getElementById('marker').style.background = 'lime'");
+  assert.ok(frames.length > painted, 'an edit must reach the compositor before evaluation resolves');
+  assert.notEqual(first, await renderer.screenshot({format:'png'}));
+}
+
 try {
   renderer.resize(64,36,1);
   renderer.setScripting('host');
@@ -39,19 +58,7 @@ try {
     await Bun.sleep(400);
     assert(frames.length > 0);
     assert(frames.every(tile => tile.height === 36), 'pending scripts must not expand an already visible tile');
-    if (scenario === 'loading-evaluate') {
-      const before = frames.length;
-      for (const color of ['blue', 'lime']) {
-        await renderer.evaluate(`document.getElementById('marker').style.background = '${color}'`);
-      }
-      assert.equal(frames.length, before, 'evaluation should not force synchronous raster while loading');
-      await Bun.sleep(350);
-      assert.equal(frames.length, before + 1, 'one frame must present both edits while the script is pending');
-      const first = await renderer.screenshot({format:'png'});
-      await renderer.evaluate("document.getElementById('marker').style.background = 'blue'");
-      const second = await renderer.screenshot({format:'png'});
-      assert.notEqual(first, second, 'an immediate capture still flushes the new paint');
-    }
+    if (scenario === 'loading-evaluate') await probeEvaluation();
     if (scenario === 'loading-scroll') {
       renderer.applyCompositorScroll(0,140);
       await Bun.sleep(90);
@@ -66,7 +73,10 @@ try {
     assert(frames.some(tile => tile.height > 36), 'prepaint resumes after a no-op load settles');
   } else {
     await renderer.whenLoaded();
-    if (scenario === 'urgent-idle') {
+    if (scenario === 'pending-evaluate') {
+      await Bun.sleep(450);
+      await probeEvaluation();
+    } else if (scenario === 'urgent-idle') {
       await Bun.sleep(450);
       frames.length = 0;
       let time = 0;
