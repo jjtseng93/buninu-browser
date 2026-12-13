@@ -8,12 +8,12 @@ test('unknown pseudo-classes throw before matching, with forgiving is/where bran
    const el=document.querySelector('.x'),r=[];
    for(const selector of [':visible',':hidden',':first','.absent:unknown',':not(:unknown)',':has(:unknown)',':checked(1)'])
     for(const [node,method] of [[el,'matches'],[el,'closest'],[el,'querySelector'],[document,'querySelectorAll'],[document.createDocumentFragment(),'querySelector']]){
-     try{node[method](selector);r.push(false)}catch(e){r.push(e.name==='SyntaxError'&&e instanceof DOMException)}
+     for(let attempt=0;attempt<2;attempt++)try{node[method](selector);r.push(false)}catch(e){r.push(e.name==='SyntaxError'&&e instanceof DOMException)}
     }
    return [r.every(Boolean),r.length,document.querySelectorAll(':is(:unknown,.x)').length,
     document.querySelectorAll(':where(:not(:unknown),.x)').length,document.querySelectorAll(':is(:unknown)').length,
     document.querySelectorAll('[data-value=":visible"]').length];
-  })()`)).toEqual([true,35,1,1,0,1]);
+  })()`)).toEqual([true,70,1,1,0,1]);
  }finally {await host.close();}
 });
 test('selector APIs share the alias and expose standard parser and conversion exceptions',async()=>{

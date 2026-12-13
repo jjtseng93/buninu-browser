@@ -142,3 +142,4 @@ letter spacing through CSSOM.
 `0028-ascii-token-boundaries.patch` preserves Unicode spaces in DOMTokenList names.
 
 `0029-selector-identifier-spaces.patch` keeps non-ASCII spaces inside selector identifiers.
+`0030-validate-before-query-cache.patch` parses selectors before caching first matches so invalid selectors consistently throw.

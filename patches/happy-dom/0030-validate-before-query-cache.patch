@@ -1,0 +1,83 @@
+diff --git a/packages/happy-dom/src/query-selector/QuerySelector.ts b/packages/happy-dom/src/query-selector/QuerySelector.ts
+index 481e477d..b534376f 100644
+--- a/packages/happy-dom/src/query-selector/QuerySelector.ts
++++ b/packages/happy-dom/src/query-selector/QuerySelector.ts
+@@ -303,6 +303,15 @@ export default class QuerySelector {
+ 			node[PropertySymbol.cache].querySelector.delete(selector);
+ 		}
+ 
++		// A parse failure is not a cached miss. Repeated invalid queries must throw.
++		const scope =
++			node[PropertySymbol.nodeType] === NodeTypeEnum.documentNode
++				? (<Document>node).documentElement
++				: node;
++		const globalMatchFunction = this.globalMatchFunction;
++
++		const groups = new SelectorParser({window, scope, globalMatchFunction}).getSelectorGroups(selector);
++
+ 		const cachedItem: ICachedQuerySelectorItem = {
+ 			result: { element: null }
+ 		};
+@@ -319,13 +328,6 @@ export default class QuerySelector {
+ 
+ 		let bestMatch: DocumentPositionAndElement | null = null;
+ 		const matchesMap: Map<string, boolean> = new Map();
+-		const scope =
+-			node[PropertySymbol.nodeType] === NodeTypeEnum.documentNode
+-				? (<Document>node).documentElement
+-				: node;
+-		const globalMatchFunction = this.globalMatchFunction;
+-
+-		const groups = new SelectorParser({window, scope, globalMatchFunction}).getSelectorGroups(selector);
+ 		if (groups.some(group => group.some(item =>
+ 			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
+ 			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
+@@ -420,7 +422,7 @@ export default class QuerySelector {
+ 
+ 		// A :has() match depends on the whole subtree, which no affected-cache
+ 		// registration covers, so it is not cached.
+-		const cacheable = !selector.includes(':has(');
++		const cacheable = !ignoreErrors && !selector.includes(':has(');
+ 		const cachedResult = cacheable ? element[PropertySymbol.cache].matches.get(selector) : null;
+ 
+ 		if (cachedResult) {
+@@ -430,6 +432,19 @@ export default class QuerySelector {
+ 			element[PropertySymbol.cache].matches.delete(selector);
+ 		}
+ 
++		const scopeOrElement = options?.scope || element;
++		const scope =
++			scopeOrElement[PropertySymbol.nodeType] === NodeTypeEnum.documentNode
++				? (<Document>scopeOrElement).documentElement
++				: scopeOrElement;
++		const globalMatchFunction = this.globalMatchFunction;
++		const groups = new SelectorParser({
++			ignoreErrors: options?.ignoreErrors,
++			window,
++			scope,
++			globalMatchFunction
++		}).getSelectorGroups(selector);
++
+ 		const cachedItem: ICachedMatchesItem = {
+ 			result: { match: null }
+ 		};
+@@ -451,18 +466,7 @@ export default class QuerySelector {
+ 			}
+ 		}
+ 
+-		const scopeOrElement = options?.scope || element;
+-		const scope =
+-			scopeOrElement[PropertySymbol.nodeType] === NodeTypeEnum.documentNode
+-				? (<Document>scopeOrElement).documentElement
+-				: scopeOrElement;
+-		const globalMatchFunction = this.globalMatchFunction;
+-		for (const items of new SelectorParser({
+-			ignoreErrors: options?.ignoreErrors,
+-			window,
+-			scope,
+-			globalMatchFunction
+-		}).getSelectorGroups(selector)) {
++		for (const items of groups) {
+ 			const result = this.matchSelector({
+ 				scope,
+ 				element,
