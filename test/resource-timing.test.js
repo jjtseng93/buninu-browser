@@ -187,3 +187,26 @@ test('CORS fetch exposes response details separately from Timing-Allow-Origin', 
     })()`)).toEqual([false,true,true,true,false].map(row));
   } finally {host.close();}
 });
+
+test('streamed redirects time the final same-origin hop and keep cross-origin chains private', async () => {
+  const host = new RendererHost({fetch: async url => {
+    await Bun.sleep(8);
+    const {pathname} = new URL(url);
+    const next = {'/first':'/second','/second':'/final','/out':'https://other.test/back','/back':'https://page.test/final'}[pathname];
+    const headers = {'access-control-allow-origin':'*'};
+    if (next) return new Response(null,{status:302,headers:{...headers,location:next}});
+    return new Response('done',{headers:{...headers,'timing-allow-origin':'*'}});
+  }});
+  try {
+    await host.call('loadDocument',{url:'https://page.test/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      for (const path of ['/first','/out']) await (await fetch(path)).text();
+      const [a,b] = performance.getEntriesByType('resource');
+      return [a.name,a.responseStatus,a.decodedBodySize,a.redirectStart===a.startTime,
+        a.redirectEnd>a.redirectStart,a.fetchStart>=a.redirectEnd,a.requestStart>=a.fetchStart,
+        a.responseStart>a.requestStart,a.responseEnd>=a.responseStart,
+        b.name,b.redirectStart,b.redirectEnd,b.requestStart,b.responseStart,b.transferSize];
+    })()`)).toEqual(['https://page.test/first',200,4,true,true,true,true,true,true,'https://page.test/out',0,0,0,0,0]);
+  } finally {host.close();}
+});
