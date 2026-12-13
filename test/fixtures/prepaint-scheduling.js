@@ -73,7 +73,25 @@ try {
     assert(frames.some(tile => tile.height > 36), 'prepaint resumes after a no-op load settles');
   } else {
     await renderer.whenLoaded();
-    if (scenario === 'pending-evaluate') {
+    if (scenario === 'measured-frame') {
+      await Bun.sleep(450);
+      frames.length = 0;
+      let finish;
+      const nextFrame = new Promise(resolve => { finish = resolve; });
+      globalThis.recordFrame = () => finish(frames.length);
+      try {
+        await renderer.evaluate(`requestAnimationFrame(() => {
+          const marker = document.getElementById('marker');
+          marker.style.height = '550px';
+          marker.style.background = 'blue';
+          void marker.offsetHeight;
+          requestAnimationFrame(recordFrame);
+        })`);
+        assert.equal(await nextFrame, 1, 'a layout read must not postpone the completed frame');
+        await Bun.sleep(250);
+        assert.equal(frames.length, 1, 'the mutation timer must not repaint the same frame');
+      } finally { delete globalThis.recordFrame; }
+    } else if (scenario === 'pending-evaluate') {
       await Bun.sleep(450);
       await probeEvaluation();
     } else if (scenario === 'idle-evaluate') {
