@@ -2233,6 +2233,23 @@ test("script, image and link fetch priorities reflect canonical keywords while r
     ['font','font'],['fetch','fetch'],['worker',''],['video','']]);
 });
 
+test("script scanner starts critical fetches first without reordering deferred execution", async () => {
+  const base = "https://page.test/priority/";
+  for (const name of ["early","block","urgent","last","module"])
+    scripts.set(base+name+".js", `(window.order??=[]).push("${name}")`);
+  requests.length = 0;
+  await load(`<head>
+    <script defer src="/priority/early.js"></script>
+    <script fetchpriority="low" src="/priority/block.js"></script>
+    <script defer fetchpriority="HIGH" src="/priority/urgent.js"></script>
+    <script defer fetchpriority="low" src="/priority/last.js"></script>
+    <link rel="modulepreload" href="/priority/module.js" fetchpriority="high">
+    <script type="module" fetchpriority="low" src="/priority/module.js"></script></head>`);
+  expect(requests.filter(r=>r.url.startsWith(base)).map(r=>r.url.slice(base.length)))
+    .toEqual(["block.js","urgent.js","module.js","early.js","last.js"]);
+  expect(await evaluate("window.order")).toEqual(["block","early","urgent","last","module"]);
+});
+
 test("scripts and module preloads are fetched while the stylesheets load, each once", async () => {
   const base = "https://page.test/preload/";
   scripts.set(`${base}main.js`, "import { value } from './dep.js'; window.preloaded = value;");
