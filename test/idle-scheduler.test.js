@@ -685,3 +685,34 @@ test('a continuing idle chain can use the frame tail before an unmeasured task',
     } finally { idle.dispose(); }
   }
 });
+
+test('a renderer message finishes prior microtasks before selecting priority work', () => {
+  const {idle, clock} = fixture({priority:true});
+  const order = [];
+  const checkpoint = () => {
+    order.push('previous reaction');
+    idle.cancel(1);
+    idle.request(2, deadline => order.push(['idle',deadline.didTimeout]), 2);
+    runPriorityIdleCallbacks(true);
+    order.push('checkpoint end');
+  };
+  try {
+    runPriorityIdleCallbacks(true, 0, checkpoint);
+    expect(order).toEqual([]);
+    idle.request(1, () => order.push('cancelled'), 1);
+    runPriorityIdleCallbacks(true, 0, checkpoint);
+    order.push('message');
+    clock.run();
+    expect(order).toEqual(['previous reaction','checkpoint end',['idle',false],'message']);
+  } finally { idle.dispose(); }
+});
+
+test('priority deadlines include the preceding renderer message checkpoint', () => {
+  const {idle,clock} = fixture({priority:true});
+  const seen = [];
+  try {
+    idle.request(1, deadline => seen.push([deadline.didTimeout,deadline.timeRemaining()]), 3);
+    runPriorityIdleCallbacks(true, 0, () => clock.consume(5));
+    expect(seen).toEqual([[true,0]]);
+  } finally { idle.dispose(); }
+});
