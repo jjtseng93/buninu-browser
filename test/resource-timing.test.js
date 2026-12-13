@@ -160,3 +160,30 @@ test('resource and navigation timing minimize Content-Encoding independently of 
       .map((value,i)=>[encodings[i],value,value])]);
   } finally {host.close();}
 });
+
+test('CORS fetch exposes response details separately from Timing-Allow-Origin', async () => {
+  const host = new RendererHost({fetch: async url => {
+    const path = new URL(url).pathname;
+    const permission = {'/exact':'https://page.test','/wild':'*','/list':'https://a.test, https://page.test',
+      '/other':'https://page.test.invalid'}[path];
+    return new Response('text',{headers:{'access-control-allow-origin':'*','content-type':'text/plain',
+      'content-encoding':'gzip','content-length':'27',...(permission && {'timing-allow-origin':permission})}});
+  }});
+  try {
+    await host.call('loadDocument',{url:'https://page.test/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const row = allowed => [null,null,200,'text/plain','gzip',allowed,allowed,allowed?4:0,allowed?27:0,allowed?327:0];
+    expect(await host.call('evaluate',`(async()=>{
+      const out = [];
+      for (const name of ['none','exact','wild','list','other']) {
+        const r = await fetch('https://other.test/'+name);
+        await r.text();
+        const e = performance.getEntriesByName(r.url)[0];
+        out.push([r.headers.get('timing-allow-origin'),r.headers.get('content-encoding'),
+          e.responseStatus,e.contentType,e.contentEncoding,e.requestStart>0,e.responseStart>0,
+          e.decodedBodySize,e.encodedBodySize,e.transferSize]);
+      }
+      return out;
+    })()`)).toEqual([false,true,true,true,false].map(row));
+  } finally {host.close();}
+});
