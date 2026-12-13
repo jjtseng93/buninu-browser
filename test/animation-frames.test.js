@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createAnimationFrames, supportsFrameCheckpoint } from "../lib/renderer/animation-frames.js";
+import { createIdleCallbacks, runPriorityIdleCallbacks } from "../lib/renderer/idle-callbacks.js";
 
 // Bun.version hides the suffix of unsafe 1.4.3 canaries. Require the later
 // 1.4.4 branch and retain timers for unknown prerelease channels.
@@ -171,4 +172,58 @@ test('only consecutive frames pass their rendering cost to the next pre-frame ca
     frames.flush();
     expect(costs).toEqual([0,10,0]);
   }finally{frames.dispose();}
+});
+
+test('a queued frame burst remembers a recent overrun even when delivery is delayed', () => {
+  for (const [gap, count, cost, expected] of [
+    [300, 4, 65, 65], [300, 1, 65, 0], [1001, 4, 65, 0], [300, 4, 5, 0],
+  ]) {
+    let time = 0;
+    const costs = [];
+    const frames = createAnimationFrames({
+      now: () => time, checkpoint: null, invoke: fn => fn(),
+      beforeFrame: cost => costs.push(cost),
+    });
+    try {
+      frames.request(() => { time += cost; });
+      frames.flush();
+      time += gap;
+      for (let i = 0; i < count; i++) frames.request(() => {});
+      time += 1100;
+      frames.flush();
+      expect(costs).toEqual([0, expected]);
+    } finally { frames.dispose(); }
+  }
+});
+
+test('before a delayed animation batch one urgent idle continuation fits the remaining frame budget', () => {
+  let time = 0;
+  const seen = [];
+  const idle = createIdleCallbacks({
+    priority: true, now: () => time, setTimer: setTimeout, clearTimer: clearTimeout,
+    invoke: (fn, deadline) => fn(deadline),
+  });
+  const frames = createAnimationFrames({
+    now: () => time, checkpoint: null, invoke: fn => fn(),
+    beforeFrame: cost => runPriorityIdleCallbacks(true, cost),
+  });
+  try {
+    frames.request(() => { time += 65; });
+    frames.flush();
+    time += 300;
+    frames.request(() => { seen.push('frame'); time += 1745; });
+    frames.request(() => seen.push('second'));
+    time += 1100;
+    idle.request(1, () => {
+      time += 13;
+      idle.request(2, d => {
+        seen.push([d.didTimeout, d.timeRemaining()]);
+        idle.request(3, () => seen.push('later'), 4);
+      }, 4);
+    }, 4);
+    frames.flush();
+    expect(seen).toEqual([[false, 3], 'frame', 'second']);
+    runPriorityIdleCallbacks();
+    expect(seen.at(-1)).toBe('later');
+  } finally { frames.dispose(); idle.dispose(); }
 });
