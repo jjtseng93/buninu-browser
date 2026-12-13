@@ -292,6 +292,23 @@ test("classic scripts share globals, load in order and fire DOMContentLoaded the
   expect(await evaluate("document.readyState")).toBe("complete");
 });
 
+test("classic script MIME aliases work for parser and dynamic scripts", async () => {
+  const types = ['application/x-ecmascript', 'text/x-javascript', 'text/x-ecmascript',
+    ...Array.from({length:6}, (_,i) => 'text/javascript1.' + i),
+    'text/javascript1.6', 'text/javascript; charset=utf-8', 'text/json'];
+  await load('<script>window.ran=[]</script>' + types.map((type,i) =>
+    `<script type="${type}">ran.push(${i})</script>`).join(''));
+  expect(await evaluate(`(() => {
+    for (const [i,type] of ${JSON.stringify(types)}.entries()) {
+      const script = document.createElement('script');
+      script.type = type;
+      script.textContent = 'ran.push(' + (i+10) + ')';
+      document.body.append(script);
+    }
+    return ran;
+  })()`)).toEqual([0,1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,18]);
+});
+
 test("ready async scripts execute while deferred and earlier async scripts are fetching", async () => {
   const blocking = Promise.withResolvers();
   scripts.set("https://page.test/held-blocking.js", blocking.promise);
