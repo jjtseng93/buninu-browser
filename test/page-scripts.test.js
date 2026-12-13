@@ -3443,7 +3443,8 @@ test('borrowed same-origin iframe platform operations use the actual receiver', 
 
 test('page event and worker timestamps use coarsened independent monotonic timelines', async () => {
   scripts.set('https://page.test/clock-worker.js', `onmessage=e=>{
-    performance.mark('worker-only');postMessage({origin:performance.timeOrigin,now:performance.now(),stamp:e.timeStamp});
+    performance.mark('worker-only');postMessage({origin:performance.timeOrigin,now:performance.now(),stamp:e.timeStamp,
+      legacy: 'timing' in performance || 'navigation' in performance || 'PerformanceTiming' in self || 'PerformanceNavigation' in self});
   };`);
   await load('<script>window.clockResult=null;</script>');
   await Bun.sleep(30);
@@ -3453,6 +3454,7 @@ test('page event and worker timestamps use coarsened independent monotonic timel
   await waitFor('window.clockResult');
   const values=await evaluate('({times:eventTimes,result:clockResult,parent:parentOrigin,entries:performance.getEntriesByName("worker-only").length})');
   expect(values.result.origin).toBeGreaterThan(values.parent);
+  expect(values.result.legacy).toBeFalse();
   expect(values.entries).toBe(0);
   expect(values.times[1]).toBeGreaterThanOrEqual(values.times[0]);
   expect(values.times[1]).toBeLessThanOrEqual(values.times[2]);

@@ -95,3 +95,33 @@ test('controller navigation timing preserves actual response boundaries, redirec
     expect([cross.entry.redirectStart,cross.entry.redirectEnd,cross.entry.redirectCount]).toEqual([0,0,0]);
   }finally{browser.close();}
 },30000);
+
+test('legacy timing and navigation expose branded live Window interfaces and private snapshots', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/',source:'<!doctype html><iframe></iframe>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const error = fn => { try { fn(); } catch(e) { return e.name; } };
+      const result = [];
+      for (const [key,name,field] of [['timing','PerformanceTiming','navigationStart'],['navigation','PerformanceNavigation','type']]) {
+        const C = window[name], v = performance[key], p = C.prototype;
+        const get = Object.getOwnPropertyDescriptor(p,field).get;
+        const other = document.querySelector('iframe').contentWindow.performance[key];
+        result.push([v === performance[key], Object.getPrototypeOf(v) === p, Object.prototype.toString.call(v),
+          Object.keys(v), Object.isExtensible(v), error(()=>new C()), error(()=>get.call({})),
+          error(()=>p.toJSON.call({})),error(()=>structuredClone(v)),get.call(other)===other[field],
+          Object.getPrototypeOf(v.toJSON())===Object.prototype]);
+      }
+      const n = performance.navigation, t = performance.timing, start = t.navigationStart;
+      Object.defineProperty(t,'navigationStart',{value:1});
+      Object.defineProperty(n,'type',{value:99});
+      const descriptor = Object.getOwnPropertyDescriptor(PerformanceNavigation.prototype,'TYPE_RESERVED');
+      return [result, n.toJSON(), PerformanceNavigation.TYPE_RESERVED, n.TYPE_RELOAD,
+        descriptor.writable,descriptor.configurable,t.toJSON().navigationStart===start,
+        performance.measure('since','navigationStart').startTime];
+    })()`)).toEqual([['PerformanceTiming','PerformanceNavigation'].map(name=>[
+      true,true,'[object '+name+']',[],true,'TypeError','TypeError','TypeError','DataCloneError',true,true]),
+      {type:0,redirectCount:0},255,1,false,false,true,0]);
+  } finally {host.close();}
+});
