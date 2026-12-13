@@ -34,3 +34,21 @@ test('array literal adaptation preserves minified keywords and automatic semicol
   expect(await host.call('evaluate','result')).toEqual([[1,2],3,1]);
  }finally{host.close();}
 },20000);
+
+test('copying array methods and Reflect.ownKeys allocate in the method document', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://arrays.test/', source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(() => {
+      const a = [2, 1], A = Array;
+      Object.defineProperty(a, 'constructor', {get(){throw Error('unexpected species lookup')}});
+      try {
+        window.Array = null;
+        const results = [a.toReversed(), a.toSorted(), a.toSpliced(1, 1), a.with(1, 3),
+          Reflect.ownKeys({x:1}), A.prototype.toReversed.call({length:1, 0:7})];
+        return [results.every(v => Object.getPrototypeOf(v) === A.prototype),
+          results.map(v => v.join()), A.prototype.with.length, Reflect.ownKeys.length];
+      } finally { window.Array = A; }
+    })()`)).toEqual([true, ['1,2','1,2','2','2,3','x','7'], 2, 1]);
+  } finally { host.close(); }
+}, 20000);
