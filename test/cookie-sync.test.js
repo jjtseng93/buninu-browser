@@ -187,3 +187,20 @@ test("parallel fetches reuse the applied cookie snapshot until the controller ja
     expect(copies).toBe(2);
   } finally { renderer.close(); }
 });
+
+test("overlapping fetches reuse a cookie update sent while their requests were pending", async () => {
+  const waiting = [];
+  const {renderer, network, evaluate} = await fixture(() => new Promise(resolve => waiting.push(resolve)));
+  try {
+    const jar = network.cookies, snapshot = jar.scriptSnapshot.bind(jar);
+    let copies = 0;
+    jar.scriptSnapshot = url => { copies++; return snapshot(url); };
+    await evaluate("window.batch = Promise.all(Array.from({length: 6}, (_,i) => fetch('/r'+i).then(() => document.cookie))); undefined");
+    for (let i=0; i<100 && waiting.length<6; i++) await Bun.sleep(5);
+    expect(waiting.length).toBe(6);
+    await evaluate("document.cookie='fresh=yes; Path=/'; undefined");
+    for (const resolve of waiting) resolve(new Response('ok'));
+    expect(await evaluate("batch")).toEqual(Array(6).fill("fresh=yes"));
+    expect(copies).toBe(1);
+  } finally { renderer.close(); }
+});
