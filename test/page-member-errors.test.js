@@ -149,3 +149,23 @@ test('method forwarding captures each receiver before nested arguments and sprea
     expect(result).toEqual([1,[2],null,3,4,5]);
   } finally { await host.close(); }
 });
+
+test('primitive string reads distinguish own indices from document prototype keys', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument', {url:'https://errors.test/', source:'<p>indices</p>'});
+    const result = await host.call('evaluate', `(() => {
+      const text = 'abcdefghijk', symbol = Symbol(), events = [];
+      for (const key of ['01','11','-0',symbol]) {
+        Object.defineProperty(String.prototype, key, {get() {
+          'use strict';
+          return this === text;
+        }});
+      }
+      const key = {[Symbol.toPrimitive](hint) { events.push(hint); return '10'; }};
+      try { text[0](events.push('argument')); } catch (e) { events.push(e instanceof TypeError); }
+      return [text.length,text[-0],text['1'],text[key],text['01'],text[11],text['-0'],text[symbol],events];
+    })()`);
+    expect(result).toEqual([11,'a','b','k',true,true,true,true,['argument',true,'string']]);
+  } finally { await host.close(); }
+});
