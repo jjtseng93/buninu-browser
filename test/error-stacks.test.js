@@ -103,6 +103,12 @@ test('large scripts retain trailing source names across short and long mapping d
       const stack=await host.call('evaluate',script+'\n//# sourceURL=https://stack.test/real.js\n//# sourceMappingURL='+'a'.repeat(length));
       expect(stack).toContain('https://stack.test/real.js');
     }
+    // A long metadata suffix may itself contain punctuation followed by
+    // whitespace at the end of each value, with no intervening code.
+    const mapping='a'.repeat(5000)+',)}]';
+    const mapped=await host.call('evaluate',script+'\n//# sourceURL=https://stack.test/long.js\n'+
+      '/*# sourceMappingURL='+mapping+' */\n//# other=value)\n//# version=1');
+    expect(mapped).toContain('https://stack.test/long.js');
     const stack=await host.call('evaluate','//# sourceURL=https://stack.test/ignored.js\n'+script);
     expect(stack).toContain('https://stack.test/fallback.js');
   } finally {host.close();}
