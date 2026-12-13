@@ -27,6 +27,11 @@ test('resource timing buffers preloads, protects cross-origin responses and isol
     expect(await evaluate(`(()=>{
       const [n]=performance.getEntriesByType('navigation'),[a,b]=performance.getEntriesByType('resource');
       const metrics=a.serverTiming, json=a.toJSON().serverTiming;
+      for (const entry of [a,b]) {
+        const snapshot = entry.toJSON();
+        for (const field of ['workerStart','redirectStart','redirectEnd','secureConnectionStart','firstInterimResponseStart'])
+          if (entry[field] !== 0 || snapshot[field] !== 0) throw Error(field);
+      }
       return [metrics===a.serverTiming,metrics===b.serverTiming,metrics===n.serverTiming,
         metrics===json,Object.isFrozen(metrics),Object.isFrozen(json),
         Object.getPrototypeOf(metrics)===Array.prototype,n.serverTiming===n.serverTiming];
