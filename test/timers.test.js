@@ -80,3 +80,35 @@ test('pre-task work can cancel an eligible timeout or interval before its invoca
     f.timers.dispose();
   }
 });
+
+test('urgent idle work gets one turn before due timers without reordering or starving them',()=>{
+  const order=[];
+  const f=fixture({invokeDrainsMicrotasks:true,measureNow:()=>0,beforeTask:()=>true});
+  try {
+    f.timers.schedule(()=>order.push('first'),0);
+    const middle=f.timers.schedule(()=>order.push('cancelled'),0);
+    f.timers.schedule(()=>order.push('last'),0);
+    f.fire(); f.fire(); f.fire();
+    expect(order).toEqual([]);
+    f.timers.cancel(middle);
+    f.checkpoint();
+    expect(order).toEqual(['first','last']);
+    expect(f.tasks.size).toBe(0);
+  } finally {f.timers.dispose();}
+});
+
+test('a yielded interval can be cancelled before rearming and disposal clears queued tasks',()=>{
+  const f=fixture({invokeDrainsMicrotasks:true,measureNow:()=>0,beforeTask:()=>true});
+  let calls=0;
+  const id=f.timers.schedule(()=>calls++,0,true);
+  f.fire();
+  f.timers.cancel(id);
+  expect(f.tasks.size).toBe(0);
+  f.timers.schedule(()=>calls++,0,true);
+  f.fire();
+  expect(f.tasks.size).toBe(1);
+  f.timers.dispose();
+  expect(f.tasks.size).toBe(0);
+  expect(f.pending.size).toBe(0);
+  expect(calls).toBe(0);
+});

@@ -629,15 +629,16 @@ test('recent timer cost admits one imminent idle continuation only for the same 
   for (const mode of ['same','different','stale','disabled']) {
     const {idle, clock} = fixture({priority:true});
     const seen = [], wakes = [];
-    let id = 0;
+    let id = 0, calls = 0;
     const timers = createTimers({
       invoke: callback => callback(), nextId: () => ++id,
       invokeDrainsMicrotasks:true, measureNow:mode === 'disabled' ? null : clock.now,
       beforeTask: cost => runPriorityIdleCallbacks(true, cost),
       setTimer: callback => wakes.push(callback),
+      queueTask: callback => clock.setTimer(callback, 0), clearTask: clock.clearTimer,
     });
     try {
-      const handler = () => clock.consume(200);
+      const handler = () => { calls++; clock.consume(200); };
       timers.schedule(() => handler(), 0, false, true, handler);
       wakes.shift()();
       if (mode === 'stale') clock.consume(2000);
@@ -652,7 +653,8 @@ test('recent timer cost admits one imminent idle continuation only for the same 
       wakes.shift()();
       expect(seen).toEqual(mode === 'same' ? [[false,2]] : []);
       clock.run();
-      expect(seen).toEqual([mode === 'same' ? [false,2] : [true,0], 'later']);
+      expect(seen).toEqual([mode === 'same' ? [false,2] : mode === 'disabled' ? [true,0] : [false,10], 'later']);
+      expect(calls).toBe(2);
     } finally { timers.dispose(); idle.dispose(); }
   }
 });
