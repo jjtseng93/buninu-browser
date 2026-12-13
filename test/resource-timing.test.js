@@ -95,3 +95,25 @@ test('fetch and XMLHttpRequest record one entry at stream completion, not header
       .toEqual([['fetch','https://page.test/slow',4,200,true],['xmlhttprequest','https://page.test/xhr',3,200,true]]);
   }finally{host.close();}
 });
+
+test('resource timing minimizes MIME types without rewriting response headers', async()=>{
+  const types=['application/javascript','text/json','application/ld+json','application/rss+xml',
+    'image/svg+xml','application/octet-stream','text/css','video/mp4'];
+  const host=new RendererHost({fetch:async url=>new Response('data',{
+    headers:{'content-type':types[Number(new URL(url).pathname.slice(1))]},
+  })});
+  try {
+    await host.call('loadDocument',{url:'https://page.test/',contentType:'text/html',source:'<body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`Promise.all(Array.from({length:${types.length}},async (_,i)=>{
+      const response=await fetch('/'+i);
+      await response.text();
+      return response.headers.get('content-type');
+    }))`)).toEqual(types);
+    const expected=['text/javascript','application/json','application/json','application/xml',
+      'image/svg+xml','','text/css','video/mp4'];
+    expect(await host.call('evaluate',`performance.getEntriesByType('resource').map(e=>
+      [e.name,e.contentType,e.toJSON().contentType]).sort()`))
+      .toEqual(expected.map((type,i)=>['https://page.test/'+i,type,type]));
+  } finally {host.close()}
+});
