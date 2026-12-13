@@ -1,6 +1,6 @@
 import {expect, test} from 'bun:test';
 
-for (const scenario of ['loading', 'loading-scroll', 'pending-frame', 'video']) {
+for (const scenario of ['loading', 'loading-scroll', 'pending-frame', 'urgent-idle', 'video']) {
   test(`prepaint scheduling preserves visible work and eventual idle expansion: ${scenario}`, async () => {
     const child = Bun.spawn([process.execPath,
       new URL('./fixtures/prepaint-scheduling.js', import.meta.url).pathname, scenario], {stdout:'pipe', stderr:'pipe'});

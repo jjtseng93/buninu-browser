@@ -2,6 +2,8 @@
 import {strict as assert} from 'node:assert';
 import {createPageRenderer} from '../../lib/renderer/page-renderer.js';
 
+import {createIdleCallbacks, setIdlePriority} from '../../lib/renderer/idle-callbacks.js';
+
 const scenario = process.argv[2];
 const frames = [], errors = [], videos = [];
 let finishScript;
@@ -51,7 +53,36 @@ try {
     assert(frames.some(tile => tile.height > 36), 'prepaint resumes after a no-op load settles');
   } else {
     await renderer.whenLoaded();
-    if (media) {
+    if (scenario === 'urgent-idle') {
+      await Bun.sleep(450);
+      frames.length = 0;
+      let time = 0;
+      const seen = [];
+      setIdlePriority(true);
+      // Leave delivery to the scheduled paint boundary, using a virtual
+      // clock for the idle work so the host's timer precision is irrelevant.
+      const idle = createIdleCallbacks({
+        now: () => time, queueTask: () => 1, clearTask() {},
+        invoke: (callback, deadline) => callback(deadline),
+      });
+      try {
+        globalThis.startIdleProbe = () => idle.request(1, () => {
+          time += 17;
+          idle.request(2, () => seen.push(frames.length), 4);
+        }, 4);
+        await renderer.evaluate(`setTimeout(() => {
+          document.getElementById('marker').style.background = 'blue';
+          startIdleProbe();
+        }, 1)`);
+        await Bun.sleep(500);
+        assert.deepEqual(seen, [0]);
+        assert(frames.length > 0, 'the deferred mutation must still paint');
+      } finally {
+        delete globalThis.startIdleProbe;
+        idle.dispose();
+        setIdlePriority(false);
+      }
+    } else if (media) {
       await renderer.evaluate('document.getElementById("v").play()');
       await Bun.sleep(400);
       assert(videos.some(message => message.type === 'video-open'));
