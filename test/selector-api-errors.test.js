@@ -49,3 +49,17 @@ test('selector objects convert once with the string hint before parsing', async 
     })()`)).toEqual([Array(5).fill('string'),true]);
   } finally { host.close(); }
 });
+
+test('quoted parentheses in functional selectors preserve matching and style buckets', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://test.local/', source:`<!doctype html>
+      <style>:is([data-x=") .trap"], .real) {color:rgb(1,2,3)}
+      :where([title="(, )"],.real){width:123px}</style>
+      <div class=real></div><p data-x=") .trap"></p>`});
+    expect(await host.call('evaluate', `(() => {
+      const s = getComputedStyle(document.querySelector('.real'));
+      return [s.color, s.width, document.querySelectorAll(':is([data-x=") .trap"], .real)').length];
+    })()`)).toEqual(['rgb(1, 2, 3)','123px',2]);
+  } finally { host.close(); }
+});

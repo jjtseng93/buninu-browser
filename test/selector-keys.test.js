@@ -37,3 +37,14 @@ test(":is() and :where() alternatives each need a key; anything not understood i
     expect(selectorKeys(selector)).toEqual({ subject: null, ancestors: [] });
   }
 });
+
+test("functional alternatives ignore delimiters in strings and escaped commas", () => {
+  for (const selector of [':is([data-x=") .trap"], .real)', String.raw`:where([data-x='a\',)'],.real)`]) {
+    expect(selectorKeys(selector).subject).toEqual([
+      {kind:'attr', name:'data-x'}, {kind:'class', name:'real'},
+    ]);
+  }
+  expect(selectorKeys(String.raw`:is(.a\,b,.c)`).subject).toEqual([
+    {kind:'class', name:'a,b'}, {kind:'class', name:'c'},
+  ]);
+});

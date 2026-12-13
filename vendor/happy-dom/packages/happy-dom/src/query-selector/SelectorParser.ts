@@ -66,7 +66,8 @@ const SELECTOR_REGEXP =
  * Group 1: Pseudo name (e.g. "nth-child")
  * Group 2: Parentheses or brackets.
  */
-const SELECTOR_PSEUDO_REGEXP = /:([a-zA-Z-]+)|([()])/g;
+// Consume strings and escapes before counting functional pseudo delimiters.
+const SELECTOR_PSEUDO_REGEXP = /\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|:([a-zA-Z-]+)|([()])/g;
 
 /**
  * CSS Escape RegExp.
