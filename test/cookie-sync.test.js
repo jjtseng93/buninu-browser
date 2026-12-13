@@ -168,3 +168,22 @@ test("an idle Cookie Store listener receives natural expiry without another snap
     })()`)).toEqual(["short"]);
   } finally { await renderer.close(); }
 });
+
+test("parallel fetches reuse the applied cookie snapshot until the controller jar changes", async () => {
+  const {renderer, network, evaluate} = await fixture(() => new Response("ok"));
+  try {
+    const jar = network.cookies, snapshot = jar.scriptSnapshot.bind(jar);
+    let copies = 0;
+    jar.scriptSnapshot = url => { copies++; return snapshot(url); };
+    const read = () => evaluate("fetch('/read').then(() => document.cookie)");
+    await evaluate("Promise.all(Array.from({length: 8}, () => fetch('/read').then(r => r.text()))).then(() => true)");
+    expect(copies).toBe(0);
+    network.setDocumentCookie(origin, "external=1; Path=/");
+    expect(await read()).toBe("external=1");
+    expect(await read()).toBe("external=1");
+    expect(copies).toBe(1);
+    network.setDocumentCookie(origin, "external=; Max-Age=0; Path=/");
+    expect(await read()).toBe("");
+    expect(copies).toBe(2);
+  } finally { renderer.close(); }
+});
