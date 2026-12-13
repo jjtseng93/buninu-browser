@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createIdleCallbacks, runPriorityIdleCallbacks } from '../lib/renderer/idle-callbacks.js';
+import { createTimers } from '../lib/renderer/timers.js';
 
 function fixture(options = {}) {
   let time = 0, id = 0;
@@ -597,5 +598,37 @@ test('frame cost predicts imminent deadlines without increasing the recovery bud
       clock.run();
       expect(seen.at(-1)).toBe('later');
     }finally{idle.dispose();}
+  }
+});
+
+test('recent timer cost admits one imminent idle continuation only for the same handler', () => {
+  for (const mode of ['same','different','stale','disabled']) {
+    const {idle, clock} = fixture({priority:true});
+    const seen = [], wakes = [];
+    let id = 0;
+    const timers = createTimers({
+      invoke: callback => callback(), nextId: () => ++id,
+      invokeDrainsMicrotasks:true, measureNow:mode === 'disabled' ? null : clock.now,
+      beforeTask: cost => runPriorityIdleCallbacks(true, cost),
+      setTimer: callback => wakes.push(callback),
+    });
+    try {
+      const handler = () => clock.consume(200);
+      timers.schedule(() => handler(), 0, false, true, handler);
+      wakes.shift()();
+      if (mode === 'stale') clock.consume(2000);
+      idle.request(1, () => {
+        clock.consume(14);
+        idle.request(2, d => {
+          seen.push([d.didTimeout,d.timeRemaining()]);
+          idle.request(3, () => seen.push('later'), 1);
+        },4);
+      },4);
+      timers.schedule(() => handler(), 0, false, true, mode === 'different' ? () => {} : handler);
+      wakes.shift()();
+      expect(seen).toEqual(mode === 'same' ? [[false,2]] : []);
+      clock.run();
+      expect(seen).toEqual([mode === 'same' ? [false,2] : [true,0], 'later']);
+    } finally { timers.dispose(); idle.dispose(); }
   }
 });
