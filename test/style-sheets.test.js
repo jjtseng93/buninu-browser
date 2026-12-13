@@ -89,3 +89,17 @@ test("cached stylesheet resolution follows changes to the base and relative href
   }
   expect(requests).toEqual(["https://style.test/one/a.css", "https://style.test/two/a.css", "https://style.test/two/b.css"]);
 });
+
+test("style preloads track base changes and become active only after promotion", async () => {
+  requests.length = 0;
+  await load(`<!doctype html><base href="/initial/"><style>#target{color:red}</style>
+    <link id="linked" rel="preload" as="style" href="theme.css"><div id="target">Text</div>`);
+  expect(await read()).toBe("rgb(255, 0, 0)");
+  expect(await read("document.querySelector('base').href='/updated/'")).toBe("rgb(255, 0, 0)");
+  await read("document.getElementById('linked').rel='stylesheet'");
+  const deadline = Date.now() + 3000;
+  while (await read() !== "rgb(0, 0, 255)" && Date.now() < deadline) await Bun.sleep(10);
+  expect(await read()).toBe("rgb(0, 0, 255)");
+  expect(await read("document.getElementById('linked').rel='preload'")).toBe("rgb(255, 0, 0)");
+  expect(requests).toEqual(["https://style.test/initial/theme.css", "https://style.test/updated/theme.css"]);
+});
