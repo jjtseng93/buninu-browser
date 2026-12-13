@@ -20,6 +20,16 @@ test("large mixed scripts transfer losslessly without detaching the cached sourc
     expect(encodePreparedScript({...result, code})).toBeNull();
 });
 
+test("script transport accepts the exact UTF-8 savings threshold", () => {
+  const unit = 256 * 1024;
+  const code = "a".repeat(3 * unit) + "字".repeat(unit);
+  const result = {code, parsed:true, strict:true};
+  const encoded = encodePreparedScript(result);
+  expect(encoded.length).toBe(6 * unit);
+  expect(unpackPreparedScript(encoded)).toEqual(result);
+  expect(encodePreparedScript({...result, code:code + "字"})).toBeNull();
+});
+
 test("disk preparation reuses code and flags across readers and distinguishes source and rewrite version", () => {
   const directory = mkdtempSync(join(tmpdir(), "script-cache-"));
   const calls = [];
