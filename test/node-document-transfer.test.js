@@ -156,3 +156,30 @@ test('page transfer repaints removed and imported nodes, preserves identities an
     expect(await host.call('evaluate',`(()=>{const result=[];for(const method of ['adoptNode','importNode']){for(const receiver of [{},Document.prototype,new Proxy(document,{})])try{Document.prototype[method].call(receiver,saved);result.push(false)}catch(e){result.push(e instanceof TypeError)}try{document[method]({});result.push(false)}catch(e){result.push(e instanceof TypeError)}try{document[method](other);result.push(false)}catch(e){result.push(e instanceof DOMException&&e.name==='NotSupportedError')}}document.adoptNode(saved);other.adoptNode(saved);result.push(saved.ownerDocument===other);return result})()`)).toEqual(Array(11).fill(true));
   } finally {await host.close();}
 });
+
+test('custom elements receive adoption reactions in tree order after owner changes',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://adopt.test/',source:'<body>'});
+    expect(await host.call('evaluate',`(()=>{
+      const log=[],other=document.implementation.createHTMLDocument();
+      class Adopt extends HTMLElement {
+        disconnectedCallback(){log.push(['disconnect',this.id,this.ownerDocument===other])}
+        adoptedCallback(from,to){
+          log.push([this.id,from===document,to===other,this.ownerDocument===to,child.ownerDocument===to]);
+        }
+      }
+      customElements.define('test-adopt',Adopt);
+      Adopt.prototype.adoptedCallback=()=>log.push('late');
+      const root=new Adopt();root.id='root';
+      const child=root.appendChild(new Adopt());child.id='child';
+      document.body.appendChild(root);
+      other.adoptNode(root);
+      other.adoptNode(root);
+      document.body.appendChild(root);
+      return log;
+    })()`)).toEqual([['disconnect','root',true],['root',true,true,true,true],
+      ['disconnect','child',true],['child',true,true,true,true],
+      ['root',false,false,true,true],['child',false,false,true,true]]);
+  } finally {host.close();}
+});
