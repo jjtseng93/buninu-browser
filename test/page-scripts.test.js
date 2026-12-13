@@ -309,6 +309,21 @@ test("classic script MIME aliases work for parser and dynamic scripts", async ()
   })()`)).toEqual([0,1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,18]);
 });
 
+test("dynamic script async defaults are independent of the attribute until explicitly set", async () => {
+  await load('<script id="parsed"></script>');
+  expect(await evaluate(`(()=>{
+    const s=document.createElement('script'),t=document.createElement('script');
+    const out=[document.getElementById('parsed').async,s.async,s.hasAttribute('async')];
+    s.removeAttribute('async');out.push(s.async);
+    s.setAttribute('async','');s.removeAttribute('async');out.push(s.async);
+    t.async=false;out.push(t.async,t.cloneNode().async);
+    t.async=true;out.push(t.async,t.getAttribute('async'));
+    const clone=t.cloneNode();clone.removeAttribute('async');out.push(clone.async);
+    const x=document.createElement('script');x.textContent='void 0';document.head.append(x);
+    out.push(x.async);return out;
+  })()`)).toEqual([false,true,false,true,false,false,true,true,'',false,true]);
+});
+
 test("ready async scripts execute while deferred and earlier async scripts are fetching", async () => {
   const blocking = Promise.withResolvers();
   scripts.set("https://page.test/held-blocking.js", blocking.promise);
