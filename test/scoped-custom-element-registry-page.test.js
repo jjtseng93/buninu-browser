@@ -291,3 +291,15 @@ test('custom element observed names stay case-sensitive during upgrades and late
  })()`,'<body><scope-case foo="prev" bar="prev"></scope-case></body>');
  expect(value).toEqual([['bar',null,'prev'],['bar','prev','next'],['FOO',null,'upper']]);
 },30000);
+
+test('custom element construction preserves non-ASCII names and uses built-in extension tags',async()=>{
+ const value=await page(`(()=>{
+  class Sample extends HTMLElement {constructor(){super();this.seen=this.tagName}}
+  class Button extends HTMLButtonElement {constructor(){super();this.seen=this.tagName}}
+  customElements.define('scope-é',Sample);
+  customElements.define('scope-button',Button,{extends:'button'});
+  return [document.querySelector('scope-é'),new Sample(),document.createElement('scope-é'),new Button()]
+    .map(e=>[e.seen,e.localName]);
+ })()`,'<body><scope-é></scope-é></body>');
+ expect(value).toEqual([['SCOPE-é','scope-é'],['SCOPE-é','scope-é'],['SCOPE-é','scope-é'],['BUTTON','button']]);
+},30000);
