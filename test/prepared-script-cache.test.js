@@ -61,6 +61,18 @@ test("different strictness and invalid sources never share a prepared result", (
   expect(cache.prepare("var = ;").parsed).toBeFalse();
 });
 
+test("direct eval skips only the private scope lookup when adapting a member chain", () => {
+  const prepare = createDirectEvalPreparation();
+  const compile = source => prepare(source, ["item"], false).code;
+  expect(compile("item.value")).toContain('$buninu$member(($buninu$s.item), "value"');
+  for (const source of [
+    "with({}) item.value",
+    "(function($buninu$\\u0073){return item.value})",
+    "(function $buninu$s(){return item.value})",
+    "(class $buninu$s {get value(){return item.value}})",
+  ]) expect(compile(source)).toContain('$buninu$member(($buninu$s), "item"');
+});
+
 test("direct eval reuses rewrites only for matching binding names and strictness", () => {
   const prepare = createDirectEvalPreparation();
   const source = "item.value";
