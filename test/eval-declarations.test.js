@@ -1,5 +1,28 @@
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
+test('closures track outer writes, eval shadowing and deletion through guarded member reads',async()=>{
+ const host=new RendererHost();
+ try {
+  await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:'<!doctype html>'});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate',`(()=>{
+    let x='abc';
+    function probe(){
+      const read=()=>x.trim();
+      const a=read();
+      x=' d ';
+      const b=read();
+      eval("var x=' inner '");
+      const c=read();
+      x+='!';
+      const d=read();
+      delete x;
+      return [a,b,c,d,read(),read.toString()];
+    }
+    return [probe(),x];
+  })()`)).toEqual([['abc','d','inner','inner !','d','()=>x.trim()'],' d ']);
+ } finally {host.close();}
+});
 test('sloppy direct eval declares caller-local functions and vars without leaking between calls',async()=>{
  const host=new RendererHost();try{
   await host.call('loadDocument',{url:'https://eval.test/',contentType:'text/html',source:`<script>
