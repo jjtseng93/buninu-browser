@@ -236,3 +236,29 @@ test("text measurements can read inherited typography and shorthands as strings"
   expect(typeof result[0][4]).toBe("string");
   expect(result[1]).toBe("normal");
 });
+
+test("used percentage edges stay live across style changes, resize and tree replacement", async () => {
+  await renderer.call("loadDocument", {url:"https://edges.test/", source:`<!doctype html>
+    <style>main{width:400px} section{padding-left:5%;margin-right:10%;height:20px}</style>
+    <main><section></section><section></section></main>`});
+  await renderer.call("whenLoaded");
+  const result = await renderer.call("evaluate", `(()=>{
+    const parent=document.querySelector("main"), [a,b]=parent.children;
+    const x=getComputedStyle(a),y=getComputedStyle(b);
+    const read=()=>[y.marginRight,x.paddingLeft,x.marginRight,y.paddingLeft];
+    const first=read(), repeated=read();
+    a.style.paddingLeft='15%';
+    const changed=read();
+    parent.style.width='200px';
+    const resized=read();
+    b.remove();
+    const detached=read();
+    parent.prepend(b);
+    return [first,repeated,changed,resized,detached,read()];
+  })()`);
+  expect(result).toEqual([
+    ["40px","20px","40px","20px"],["40px","20px","40px","20px"],
+    ["40px","60px","40px","20px"],["20px","30px","20px","10px"],
+    ["","30px","20px",""],["20px","30px","20px","10px"],
+  ]);
+});
