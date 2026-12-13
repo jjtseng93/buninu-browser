@@ -210,3 +210,35 @@ test('streamed redirects time the final same-origin hop and keep cross-origin ch
     })()`)).toEqual(['https://page.test/first',200,4,true,true,true,true,true,true,'https://page.test/out',0,0,0,0,0]);
   } finally {host.close();}
 });
+
+test('CORS redirect timing requires permission at each hop for its current request origin', async () => {
+  const page = 'https://page.test', other = 'https://other.test';
+  const host = new RendererHost({fetch: async url => {
+    const [route,first,last] = new URL(url).pathname.slice(1);
+    const headers = {'access-control-allow-origin':'*','content-type':'text/plain'};
+    const permission = {a:'*',p:page,n:'null'}[route === 'd' ? last : first];
+    if (permission) headers['timing-allow-origin'] = permission;
+    if (route === 'd') return new Response('done',{headers});
+    await Bun.sleep(5);
+    headers.location = (route === 'r' ? page : other) + '/d' + first + last;
+    return new Response(null,{status:302,headers});
+  }});
+  try {
+    await host.call('loadDocument',{url:page+'/',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate',`(async()=>{
+      const out = [];
+      for (const route of ['l--','l-a','l-p','c--','c-a','ca-','caa','cpp','raa','rap','ran','r-a']) {
+        const url = (route[0] === 'l' ? 'https://page.test/' : 'https://other.test/') + route;
+        const response = await fetch(url);
+        await response.text();
+        const e = performance.getEntriesByName(url)[0];
+        out.push([e.name===url,response.type,e.responseStatus,e.contentType,e.decodedBodySize,
+          e.transferSize,e.requestStart>0,e.redirectEnd>0,e.fetchStart>e.startTime]);
+      }
+      return out;
+    })()`);
+    expect(result).toEqual([false,true,true,false,false,false,true,true,true,false,true,false].map(allowed =>
+      [true,'cors',200,'text/plain',allowed?4:0,allowed?304:0,allowed,allowed,allowed]));
+  } finally {host.close();}
+});
