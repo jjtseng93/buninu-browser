@@ -169,3 +169,29 @@ test('primitive string reads distinguish own indices from document prototype key
     expect(result).toEqual([11,'a','b','k',true,true,true,true,['argument',true,'string']]);
   } finally { await host.close(); }
 });
+
+test('an undefined inherited getter runs once and detached prototypes stay detached', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://errors.test/', source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(() => {
+      const events = [];
+      for (const [proto, obj] of [[Array.prototype, []], [Function.prototype, () => 0]]) {
+        Object.defineProperty(proto, 'probe', {configurable:true, get() {
+          events.push(this === obj ? 'get' : 'wrong receiver');
+          return undefined;
+        }});
+        const key = {toString() { events.push('key'); return 'probe'; }};
+        obj.probe;
+        obj[key];
+        Object.setPrototypeOf(obj, Object.create(proto));
+        obj.probe;
+        Object.setPrototypeOf(obj, null);
+        obj.probe;
+        delete proto.probe;
+      }
+      return events;
+    })()`);
+    expect(result).toEqual(['get','key','get','get','get','key','get','get']);
+  } finally { host.close(); }
+});
