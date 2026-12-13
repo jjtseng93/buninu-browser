@@ -742,3 +742,15 @@ test("inline table fallback baseline uses the first row content edge before padd
   const reference = layout.boxes.find(box=>box.style?.display==="inline-block");
   expect(reference.y).toBe(cell.y + cell.height - 9);
 });
+
+test("percentage replaced flex items resolve both the box and its pixels against the container", () => {
+  for (const tag of ["img", "video", "canvas"]) {
+    const {window,box,layout} = layoutFixture(`<main><${tag} style="width:50%;height:100%"></${tag}></main>`,
+      'main{display:flex;width:84px;height:84px}');
+    try {
+      expect(box(tag)).toMatchObject({width:42,height:84});
+      const image = layout.fragments.flatMap(fragment=>fragment.runs).find(run=>run.type==='image');
+      expect(image).toMatchObject({width:42,height:84});
+    } finally { window.happyDOM.abort(); }
+  }
+});
