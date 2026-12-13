@@ -78,3 +78,18 @@ test('upgrade and fragment dependencies use normalized pseudo names', () => {
   expect(sheetTraits('x-foo:defined-other{} #bar:target-extra{} p{content:":defined :target"}'))
     .toMatchObject({defined:false, target:false});
 });
+
+test('adjacent nested rules retain selector dependencies across empty and nonempty blocks', () => {
+  const result = sheetTraits(`
+    @layer app { @media all {
+      .a:hover .b { content: ":disabled" }
+      .c:valid .d {}
+    } }
+    .e:lang(en) > .f { content: ":target" }
+  `);
+  expect(result.validity).toBeTrue();
+  expect(result.language).toBeTrue();
+  expect(result.target).toBeFalse();
+  expect(result.controlState).toBeFalse();
+  for (const name of ['.a', '.c', '.e']) expect(result.descendantFeatures.has(name)).toBeTrue();
+});
