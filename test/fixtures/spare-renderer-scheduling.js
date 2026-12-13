@@ -95,6 +95,24 @@ try{
   assert.equal(hosts.length,beforeClose,'closing cancels pending prewarming');
   assert.equal(timers.size,0);
 
+  for (const busyIntervals of [1, 5]) {
+    const animated=await createBrowser({network});browsers.push(animated);
+    await animated.context.navigate('https://animated.test/fast');
+    const foreground=hostFor(animated);
+    for (let i=0; i<busyIntervals; i++) {
+      foreground.options.onFrame();
+      foreground.options.onFrame();
+      await advance(1000);
+      if(i<4)assert.equal(animated.sparePid,null,'foreground frames delay speculative startup');
+    }
+    if(busyIntervals===1){
+      foreground.options.onFrame();
+      await advance(1000);
+    }
+    assert.ok(animated.sparePid,'warm up in a quiet interval or after the bounded delay');
+    animated.close();
+  }
+
   const disabled=await createBrowser({network,spareRenderer:false});browsers.push(disabled);
   const beforeDisabled=hosts.length;
   await disabled.context.navigate('https://disabled.test/fast');
