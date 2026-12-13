@@ -54,3 +54,23 @@ test('RegExp construction observes IsRegExp, source, flags and newTarget once in
     ]);
   } finally {host.close();}
 },20000);
+
+test('split creates document arrays and preserves separator lookup order and custom results', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://regexp.test/', source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(() => {
+      const order = [], custom = Object.freeze({});
+      const separator = {
+        get [Symbol.split]() { order.push('get'); },
+        toString() { order.push('separator'); return ','; }
+      };
+      const receiver = {toString() { order.push('receiver'); return 'x,y'; }};
+      const limit = {valueOf() { order.push('limit'); return 2; }};
+      const result = String.prototype.split.call(receiver, separator, limit);
+      const arrays = [result, 'a'.split(), 'a-b'.split(/-/), /x/[Symbol.split]('x')];
+      return [order, result, arrays.every(a => Object.getPrototypeOf(a) === Array.prototype),
+        'x'.split({[Symbol.split]() {return custom;}}) === custom];
+    })()`)).toEqual([['get','receiver','limit','separator'], ['x','y'], true, true]);
+  } finally { host.close(); }
+}, 20000);
