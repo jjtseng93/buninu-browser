@@ -170,6 +170,16 @@ test('source restoration preserves long literals and all direct-eval marker stag
   expect(restoreSourceText('function sqrt() { [native code] }')).toBe('function sqrt() { [native code] }');
 });
 
+test('only proven private eval lexical reads skip member adaptation', () => {
+  const compile = extra => rewriteClassicScriptSource(
+    'let outer; (function f(){eval("");' + extra + 'return outer.trim()})'
+  ).code;
+  expect(compile('')).toContain('$buninu$member(($buninu$ev0.outer), "trim", true');
+  for (const extra of ['with({}){}', 'let $buninu$ev9;', 'let $buninu$e\\u00769;']) {
+    expect(compile(extra)).toContain('$buninu$member(($buninu$ev0), "outer"');
+  }
+});
+
 test('direct-eval typeof restoration removes only the inserted parentheses', () => {
   for (const expression of ['typeof missing', 'typeof (missing)', 'typeof ((missing))',
     'typeof /* before */ missing', 'typeof ( /* inside */ missing /* after */ )']) {
@@ -187,7 +197,8 @@ test("the classic-script pipeline parses once when earlier rewrites change nothi
     "return 1;",
   ];
   for (const source of sources) {
-    const stepwise = rewriteClassicScript(rewriteMemberReads(rewriteConstructorReads(rewriteDirectEval(source).code).code).code);
+    const direct = rewriteDirectEval(source);
+    const stepwise = rewriteClassicScript(rewriteMemberReads(rewriteConstructorReads(direct.code).code, "script", null, direct.lexicalReads).code);
     expect(rewriteClassicScriptSource(source)).toEqual(stepwise);
   }
   const direct = rewriteDirectEval("var s = 'eval(1)';");
@@ -225,7 +236,7 @@ test("expression-only classic scripts combine member and lexical edits without c
     for (const ses of [false, true]) {
       const direct = rewriteDirectEval(source);
       const constructors = rewriteConstructorReads(direct.code, "script", direct.program);
-      const members = rewriteMemberReads(constructors.code, "script", constructors.program);
+      const members = rewriteMemberReads(constructors.code, "script", constructors.program, direct.lexicalReads);
       const stepwise = rewriteClassicScript(members.code, members.program, ses);
       if (ses) stepwise.code = escapeSesHtmlComments(stepwise.code);
       expect(rewriteClassicScriptSource(source, ses)).toEqual(stepwise);
@@ -264,7 +275,7 @@ test("dotted constructor reuse preserves receiver offsets and falls back on ambi
     for (const ses of [false, true]) {
       const direct = rewriteDirectEval(source);
       const constructors = rewriteConstructorReads(direct.code, "script", direct.program);
-      const members = rewriteMemberReads(constructors.code, "script", constructors.program);
+      const members = rewriteMemberReads(constructors.code, "script", constructors.program, direct.lexicalReads);
       const stepwise = rewriteClassicScript(members.code, members.program, ses);
       if (ses) stepwise.code = escapeSesHtmlComments(stepwise.code);
       expect(rewriteClassicScriptSource(source, ses)).toEqual(stepwise);
