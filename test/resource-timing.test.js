@@ -137,3 +137,26 @@ test('compressed fetch timing separates encoded bytes from decoded stream chunks
     })()`)).toEqual([['gzip',400,30,330],['gzip',400,0,0]]);
   } finally {host.close();}
 });
+
+test('resource and navigation timing minimize Content-Encoding independently of response headers', async () => {
+  const encodings = ['GZIP','br','dcb','dcz','deflate','zstd','identity','x-private','br, gzip'];
+  const host = new RendererHost({fetch: async url => new Response('abcd', {headers:{
+    'content-encoding':encodings[Number(new URL(url).pathname.slice(1))],
+  }})});
+  try {
+    await host.call('loadDocument',{url:'https://page.test/',source:'<!doctype html><body>',
+      navigationTiming:{contentEncoding:'x-private'}});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      const out = [performance.getEntriesByType('navigation')[0].contentEncoding];
+      for (let i=0;i<${encodings.length};i++) {
+        const r = await fetch('/'+i);
+        await r.text();
+        const entry = performance.getEntriesByName(r.url)[0];
+        out.push([r.headers.get('content-encoding'),entry.contentEncoding,entry.toJSON().contentEncoding]);
+      }
+      return out;
+    })()`)).toEqual(['@unknown',...['gzip','br','dcb','dcz','deflate','zstd','@unknown','@unknown','multiple']
+      .map((value,i)=>[encodings[i],value,value])]);
+  } finally {host.close();}
+});
