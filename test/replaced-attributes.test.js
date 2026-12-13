@@ -66,3 +66,31 @@ test('images without intrinsic dimensions use zero auto sizes and honor explicit
     })()`)).toEqual([[0,0],[0,0],[40,0],[0,20],[0,0],[40,0],[40,0],[0,20],[40,20],[40,20],[0,0],[40,0]]);
   } finally { host.close(); }
 });
+
+test('empty image source uses inline fallback until both dimensions are available', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://size.test/', source:'<!doctype html><body>'});
+    expect(await host.call('evaluate', `(() => {
+      const out = [], el = document.body.appendChild(document.createElement('img'));
+      const read = () => out.push([el.offsetWidth,el.offsetHeight]);
+      el.width = 40;
+      read();
+      el.setAttribute('src','');
+      read();
+      el.style.display = 'inline-block';
+      read();
+      el.style.display = 'inline';
+      el.height = 23;
+      read();
+      el.removeAttribute('height');
+      read();
+      el.style.aspectRatio = '2';
+      read();
+      el.style.aspectRatio = '';
+      el.src = 'about:blank';
+      read();
+      return out;
+    })()`)).toEqual([[40,0],[0,0],[40,0],[40,23],[0,0],[40,20],[40,0]]);
+  } finally { host.close(); }
+});
