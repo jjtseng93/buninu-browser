@@ -154,3 +154,15 @@ test("packed cache hits verify the source key, metadata and payload before trans
     expect(misses).toBe(7);
   } finally { rmSync(directory, {recursive:true, force:true}); }
 });
+
+test('large compressed transfers enforce exact output lengths in both directions', () => {
+  const fragments = Array.from({length:60000}, (_, i) => Bun.hash(String(i)).toString(16)).join('');
+  const code = fragments.repeat(3);
+  const length = code.length;
+  const packed = zstdCompressSync(Buffer.from(code));
+  expect(length).toBeGreaterThan(1024 * 1024);
+  expect(length).toBeLessThan(packed.length * 8);
+  expect(unpackPreparedScript({packed,length}).code).toBe(code);
+  expect(() => unpackPreparedScript({packed,length:length - 1})).toThrow();
+  expect(() => unpackPreparedScript({packed,length:length + 1})).toThrow();
+});
