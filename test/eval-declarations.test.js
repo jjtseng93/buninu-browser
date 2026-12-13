@@ -1,5 +1,24 @@
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
+import {evalDeclarations} from '../lib/renderer/script-rewrite.js';
+
+test('eval finds caller vars through statement containers and stops at nested variable scopes',()=>{
+ const {names}=evalDeclarations(`
+   label: while(false) { var a; }
+   do { var b; } while(false);
+   for (var i=0;i<1;i++) if(i) var c;
+   for (var key in {}) { var d; }
+   for (var value of []) { var e; }
+   with ({}) { var f; }
+   switch (0) { case 0: var g; }
+   try { var h; } catch (err) { var j; } finally { var k; }
+   (function(){var inner;})();
+   (()=>{var arrow;})();
+   class C { static {var local;} }
+ `);
+ expect(names).toEqual(['a','b','i','c','key','d','value','e','f','g','h','j','k']);
+});
+
 test('closures track outer writes, eval shadowing and deletion through guarded member reads',async()=>{
  const host=new RendererHost();
  try {
