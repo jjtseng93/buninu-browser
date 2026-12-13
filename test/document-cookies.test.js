@@ -158,3 +158,24 @@ test("concurrent confirmed writes resolve by sequence after the authoritative sn
   expect(await Promise.all([first, second])).toEqual([true, false]);
   expect(mirror.get(url)).toBe("visible=1");
 });
+
+test("repeated document.cookie reads respect expiry, paths, overwrites and snapshot replacement", () => {
+  const { jar, advance } = fixture();
+  jar.store(url, ["key=app; Path=/app; Max-Age=1", "key=root; Path=/"]);
+  expect(jar.documentCookie(url)).toBe("key=app; key=root");
+  expect(jar.documentCookie(url)).toBe("key=app; key=root");
+  advance(1000);
+  expect(jar.documentCookie(url)).toBe("key=root");
+  jar.store(url, ["key=private; HttpOnly; Path=/"]);
+  expect(jar.documentCookie(url)).toBe("");
+  jar.store(url, ["key=next; Path=/app"]);
+  expect(jar.documentCookie(url)).toBe("key=next");
+  const target = new URL(url);
+  expect(jar.documentCookie(target)).toBe("key=next");
+  target.pathname = "/";
+  expect(jar.documentCookie(target)).toBe("");
+  expect(jar.documentCookie(target.href)).toBe("");
+  expect(jar.documentCookie(url)).toBe("key=next");
+  jar.replaceScriptSnapshot([]);
+  expect(jar.documentCookie(url)).toBe("");
+});
