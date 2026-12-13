@@ -324,6 +324,55 @@ test("dynamic script async defaults are independent of the attribute until expli
   })()`)).toEqual([false,true,false,true,false,false,true,true,'',false,true]);
 });
 
+test("dynamic async=false scripts fetch in parallel and deliver classic, error and module results in order", async () => {
+  const held = Promise.withResolvers();
+  scripts.set("https://page.test/order-held.js",held.promise);
+  for (const name of ["free","next","module","last"])
+    scripts.set("https://page.test/order-"+name+".js",`window.order.push('${name}')`);
+  requests.length=0;
+  await renderer.call("loadDocument",{url:"https://page.test/",contentType:"text/html",source:`
+    <!doctype html><script>
+      window.order=[];
+      for(const name of ['held','next','missing','module','last','free']){
+        const s=document.createElement('script');
+        if(name!=='free')s.async=false;
+        if(name==='module')s.type='module';
+        s.src='/order-'+name+'.js';
+        s.onerror=()=>order.push('error');
+        document.head.append(s);
+        s.async=true;
+      }
+      window.onload=()=>order.push('load');
+    </script>`});
+  try {
+    for(let i=0;i<100 && !(await evaluate("window.order?.includes('free')"));i++) await Bun.sleep(10);
+    expect(requests.filter(r=>r.url.includes("/order-")).length).toBe(6);
+    expect(await evaluate("order")).toEqual(["free"]);
+  } finally {
+    held.resolve("order.push('held')");
+    await renderer.call("whenLoaded");
+  }
+  expect(await evaluate("order")).toEqual(["free","held","next","error","module","last","load"]);
+});
+
+test("ordered dynamic modules release following classics before top-level await settles", async () => {
+  scripts.set("https://page.test/order-start.js",
+    "order.push('start');await new Promise(resolve=>window.resumeModule=resolve);order.push('finish')");
+  scripts.set("https://page.test/order-resume.js","order.push('resume');window.resumeModule()");
+  await load(`<script>
+    window.order=[];
+    for (const name of ['start','resume']) {
+      const s=document.createElement('script');
+      s.async=false;
+      if(name==='start')s.type='module';
+      s.src='/order-'+name+'.js';
+      document.head.append(s);
+    }
+    setTimeout(()=>window.resumeModule?.(),500);
+  </script>`);
+  expect(await evaluate("order")).toEqual(["start","resume","finish"]);
+});
+
 test("ready async scripts execute while deferred and earlier async scripts are fetching", async () => {
   const blocking = Promise.withResolvers();
   scripts.set("https://page.test/held-blocking.js", blocking.promise);
