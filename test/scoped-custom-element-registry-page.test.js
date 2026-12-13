@@ -241,3 +241,36 @@ test('definition upgrades connected candidates in shadow-including tree order af
  })()`);
  expect(order).toEqual(['shadow','third','first','nested','second']);
 },30000);
+
+test('definition reads the prototype once and validates the attribute callback and observed sequence',async()=>{
+ const value=await page(`(()=>{
+  const registry=new CustomElementRegistry(),access=[];
+  class Sample extends HTMLElement {attributeChangedCallback(){}}
+  const Author=new Proxy(Sample,{get(t,k,r){
+    if(typeof k==='string')access.push(k);
+    return Reflect.get(t,k,r);
+  }});
+  registry.define('scope-probe',Author);
+  const log=[];
+  let attempt=0;
+  function trial(callback,attrs){
+    const name="scope-invalid-"+attempt++;
+    class X extends HTMLElement {static get observedAttributes(){return attrs}}
+    X.prototype.attributeChangedCallback=callback;
+    try{registry.define(name,X);return false}
+    catch(e){return e instanceof TypeError&&registry.get(name)===undefined}
+  }
+  const invalid=[null,3].map(cb=>trial(cb,[]));
+  for(const attrs of [null,{},'xy',[Symbol()],{length:1,0:'hi'}])invalid.push(trial(()=>{},attrs));
+  invalid.push(trial(()=>{},(function*(){try{yield Symbol()}finally{log.push('closed')}})()));
+  class Valid extends HTMLElement {
+    static get observedAttributes(){return new Set(['data-x'])}
+    attributeChangedCallback(name){log.push(name)}
+  }
+  registry.define('scope-invalid',Valid);
+  document.createElement('scope-invalid',{customElementRegistry:registry}).setAttribute('data-x','1');
+  return [access,invalid,log];
+ })()`);
+ expect(value).toEqual([['prototype','observedAttributes','disabledFeatures','formAssociated'],
+  Array(8).fill(true),['closed','data-x']]);
+},30000);
