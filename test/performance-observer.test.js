@@ -46,6 +46,35 @@ test('timeline and delivered list queries require DOMStrings and propagate conve
   } finally { host.close(); }
 });
 
+test('observer options convert in dictionary order before registration or mode checks', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(() => {
+      const observer = new PerformanceObserver(()=>{}), order = [];
+      const fails = options => {
+        try { observer.observe(options); return false; } catch (e) { return e instanceof TypeError; }
+      };
+      const invalid = fails({
+        get buffered(){order.push('buffered');},
+        get durationThreshold(){order.push('duration');return 0;},
+        get entryTypes(){
+          order.push('types');
+          return (function*(){
+            yield {toString(){order.push('first');return 'mark';}};
+            order.push('second');yield Symbol();order.push('third');
+          })();
+        },
+        get type(){order.push('type');}
+      });
+      const rejected = [NaN,Infinity,1n,Symbol()].map(durationThreshold => fails({type:'mark',durationThreshold}));
+      observer.observe({type:'mark'});
+      return [invalid,order,rejected,fails({type:Symbol()}),fails({entryTypes:[Symbol()]})];
+    })()`);
+    expect(result).toEqual([true,['buffered','duration','types','first','second'],[true,true,true,true],true,true]);
+  } finally { host.close(); }
+});
+
 test('PerformanceObserver keeps its registration mode and replaces only valid type lists', async () => {
   const host = new RendererHost({timeout:10000});
   try {
