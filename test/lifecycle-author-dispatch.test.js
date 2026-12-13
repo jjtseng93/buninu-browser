@@ -1,6 +1,27 @@
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('browser load events are trusted and Window load targets the document until author redispatch',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://lifecycle.test/',source:`<!doctype html><script>
+      window.events=[];
+      document.addEventListener('DOMContentLoaded',e=>events.push([e.isTrusted,e.target===document]));
+      window.addEventListener('load',e=>{
+        events.push([e.isTrusted,e.target===document,e.currentTarget===window]);
+        window.saved=e;
+      },{once:true});
+    </script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      events.push([saved.isTrusted,saved.target===document]);
+      window.dispatchEvent(saved);
+      events.push([saved.isTrusted,saved.target===window]);
+      return events;
+    })()`)).toEqual([[true,true],[true,true,true],[true,true],[false,true]]);
+  }finally{host.close();}
+});
+
 test('author lifecycle dispatch reaches listeners and handlers on Document and Window',async()=>{
   const host=new RendererHost();
   try{
