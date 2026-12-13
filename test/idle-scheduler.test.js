@@ -434,6 +434,30 @@ test('priority follow-up leaves work beyond the slice deadline for the next boun
   } finally { idle.dispose(); }
 });
 
+test('a near-frame continuation gets the slice tail before distant callbacks or predicted work', () => {
+  for (const mode of ['queued', 'predicted', 'short', 'cancelled']) {
+    const {idle, clock} = fixture({priority:true});
+    const seen = [];
+    try {
+      idle.request(1, () => {
+        clock.consume(9);
+        idle.request(3, d => {
+          seen.push([d.didTimeout, d.timeRemaining()]);
+          idle.request(4, () => seen.push('next'), 1);
+        }, 4);
+        if (mode === 'cancelled') idle.cancel(3);
+      }, 4);
+      if (mode === 'queued' || mode === 'cancelled') {
+        idle.request(2, () => { seen.push('distant'); clock.consume(30); }, 3000);
+      }
+      runPriorityIdleCallbacks(true, mode === 'predicted' ? 6 : 2);
+      expect(seen).toEqual(mode === 'short' ? [] : mode === 'cancelled' ? ['distant'] : [[false, 1]]);
+      clock.run();
+      if (mode === 'queued') expect(seen).toEqual([[false, 1], 'next', 'distant']);
+    } finally { idle.dispose(); }
+  }
+});
+
 test('a distant deadline cannot delay a nested urgent follow-up before busy work', () => {
   const {idle, clock} = fixture({priority:true});
   const seen = [];
