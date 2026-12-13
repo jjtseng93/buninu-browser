@@ -183,3 +183,32 @@ test('intersection updates share one timestamp and skip delayed root geometry', 
   expect(roots).toBe(2);
   observers.dispose();
 });
+
+test("resize measurement consumes layout invalidation before reading the first target", () => {
+  const events = [], tasks = [];
+  let width = 0;
+  const observers = createLayoutObservers({
+    nodeOf: node => node,
+    prepareResize() {
+      events.push("layout");
+      width = 42;
+      observers.update(1);
+    },
+    boundsOf(node) {
+      events.push(node.name);
+      return node.name === "hidden" ? null : {width, height:10};
+    },
+    computedStyle: () => ({}), viewport: () => ({devicePixelRatio:1}),
+    schedule: fn => tasks.push(fn),
+    call: (fn, receiver, args) => fn.apply(receiver, args),
+  });
+  const observer = new observers.ResizeObserver(entries => {
+    events.push(entries.map(entry => entry.contentRect.width));
+  });
+  observer.observe({nodeType:1, isConnected:true, name:"hidden"});
+  observer.observe({nodeType:1, isConnected:true, name:"visible"});
+  tasks.shift()();
+  expect(events).toEqual(["layout","hidden","visible",[0,42]]);
+  expect(tasks).toHaveLength(0);
+  observers.dispose();
+});
