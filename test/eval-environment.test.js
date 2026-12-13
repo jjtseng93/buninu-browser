@@ -133,6 +133,19 @@ test('repeated lexical reads keep the receiver, live values and configurable rep
   expect(env[key]).toBe(3);
 });
 
+test('reflective definitions shadow cached lexical reads until deleted',()=>{
+  let value=1;
+  const env=evalEnvironment({},null,{x:{get:()=>value}});
+  expect(env.x).toBe(1);
+  Object.defineProperty(env,'x',{value:4,configurable:true});
+  value=2;
+  expect(env.x).toBe(4);
+  delete env.x;
+  expect(env.x).toBe(2);
+  Object.defineProperty(env,'x',{value:undefined});
+  expect(env.x).toBeUndefined();
+});
+
 test('cached lexical getters receive no arguments and never consult their own call property',()=>{
   const getter=function(){return arguments.length;};
   Object.defineProperty(getter,'call',{get(){throw new Error('observable call lookup');}});
