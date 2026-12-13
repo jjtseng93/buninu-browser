@@ -15,3 +15,16 @@ test('empty-looking iterator failure precedes message cloning and preserves exac
 test('empty transfers still reject native uncloneable values and invoke message getters once',()=>{
  const ports=fixture();try{let reads=0;expect(()=>ports.pack({get value(){reads++;return ()=>0;}},[])).toThrow(DOMException);expect(reads).toBe(1);let caught=false,error;try{ports.pack(()=>0);}catch(value){caught=true;error=value;}expect(caught).toBe(true);expect(error.name).toBe('DataCloneError');expect(Object.getPrototypeOf(error)).toBe(DOMException.prototype);}finally{ports.dispose(true);}
 });
+
+test('primitive payloads keep their value without skipping transfer and clone errors', () => {
+  const ports = fixture();
+  try {
+    for (const value of [null,undefined,true,false,'text',0,-0,NaN,Infinity,3n]) {
+      expect(ports.pack(value).data).toBe(value);
+    }
+    expect(() => ports.pack(Symbol('x'))).toThrow(DOMException);
+    const buffer = new ArrayBuffer(16);
+    expect(ports.pack(false,[buffer]).data).toBe(false);
+    expect(buffer.byteLength).toBe(0);
+  } finally { ports.dispose(true); }
+});
