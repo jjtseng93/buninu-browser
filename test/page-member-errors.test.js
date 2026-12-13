@@ -115,3 +115,23 @@ test('an undefined array proxy read skips local fallback and preserves author ge
   expect(result).toEqual([true,['get'],true]);
  }finally{await host.close();}
 });
+
+test('missing array and function properties never consult replacement global constructors', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://errors.test/', source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(() => {
+      const a = [], f = () => {}, A = Array, F = Function;
+      let reads = 0;
+      const fake = {get prototype() { reads++; return {absent:123}; }};
+      const key = {toString() { return 'absent'; }};
+      try {
+        window.Array = window.Function = fake;
+        return [a.absent, f.absent, a[key], f[key]].every(x => x === undefined) && reads === 0;
+      } finally {
+        window.Array = A;
+        window.Function = F;
+      }
+    })()`)).toBe(true);
+  } finally { host.close(); }
+}, 20000);
