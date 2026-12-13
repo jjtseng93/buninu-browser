@@ -94,3 +94,23 @@ test('global match uses a document array and advances empty matches by code poin
     })()`)).toEqual([['flags','exec'], null, true, 3, 4, true, true]);
   } finally { host.close(); }
 }, 20000);
+
+test('exec allocates matches and index pairs without consulting author Array hooks', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://regexp.test/', source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(() => {
+      const A = Array, p = A.prototype, iterator = p[Symbol.iterator];
+      let reads = 0;
+      try {
+        Object.defineProperty(p, 'indices', {configurable:true, get(){reads++;}});
+        p[Symbol.iterator] = function(){reads++; return iterator.call(this);};
+        window.Array = {get prototype(){reads++; return p;}};
+        const plain = /x/.exec('x'), match = /(x)(y)?/d.exec('x');
+        return [reads, Object.getPrototypeOf(plain) === p, Object.getPrototypeOf(match) === p,
+          Object.getPrototypeOf(match.indices) === p, Object.getPrototypeOf(match.indices[1]) === p,
+          match.indices[2] === undefined];
+      } finally { window.Array = A; delete p.indices; p[Symbol.iterator] = iterator; }
+    })()`)).toEqual([0,true,true,true,true,true]);
+  } finally { host.close(); }
+}, 20000);
