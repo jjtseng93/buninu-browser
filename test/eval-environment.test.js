@@ -1,5 +1,19 @@
 import {test,expect} from 'bun:test';
-import {evalEnvironment,evalBindingNames,evalBindingOwner,declareEvalBinding} from '../lib/renderer/eval-environment.js';
+import {evalEnvironment,evalBindingNames,evalBindingOwner,declareEvalBinding,mayHaveEvalBindings} from '../lib/renderer/eval-environment.js';
+
+test('a previously empty eval scope sees later declarations and definitions on its parent',()=>{
+  for (const declare of [parent=>declareEvalBinding(parent,'x'),
+    parent=>Object.defineProperty(parent,'x',{value:1,enumerable:true,configurable:true})]) {
+    const parent=evalEnvironment({});
+    const child=evalEnvironment({},parent);
+    expect(mayHaveEvalBindings(child)).toBe(false);
+    declare(parent);
+    expect(mayHaveEvalBindings(child)).toBe(true);
+    expect([...evalBindingNames(child)]).toEqual(['x']);
+    delete parent.x;
+    expect([...evalBindingNames(child)]).toEqual([]);
+  }
+});
 
 test('eval declarations shadow live accessors without calling them and deletion restores lookup',()=>{
   let value=7,reads=0,writes=0;
