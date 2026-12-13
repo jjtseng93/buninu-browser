@@ -274,3 +274,20 @@ test('definition reads the prototype once and validates the attribute callback a
  expect(value).toEqual([['prototype','observedAttributes','disabledFeatures','formAssociated'],
   Array(8).fill(true),['closed','data-x']]);
 },30000);
+
+test('custom element observed names stay case-sensitive during upgrades and later mutations',async()=>{
+ const value=await page(`(()=>{
+  const calls=[];
+  class Case extends HTMLElement {
+   static observedAttributes=['FOO','bar'];
+   attributeChangedCallback(name,oldValue,newValue){calls.push([name,oldValue,newValue])}
+  }
+  customElements.define('scope-case',Case);
+  const e=document.querySelector('scope-case');
+  e.setAttribute('FOO','next');
+  e.setAttribute('bar','next');
+  e.setAttributeNS(null,'FOO','upper');
+  return calls;
+ })()`,'<body><scope-case foo="prev" bar="prev"></scope-case></body>');
+ expect(value).toEqual([['bar',null,'prev'],['bar','prev','next'],['FOO',null,'upper']]);
+},30000);

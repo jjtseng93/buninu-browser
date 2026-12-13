@@ -79,7 +79,7 @@ export default class CustomElementRegistry {
 
 		if (Array.isArray(elementObservervedAttributes)) {
 			for (const attribute of elementObservervedAttributes) {
-				observedAttributes.add(String(attribute).toLowerCase());
+				observedAttributes.add(String(attribute));
 			}
 		}
 
