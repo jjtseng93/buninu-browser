@@ -78,6 +78,12 @@ test('controller navigation timing preserves actual response boundaries, redirec
     expect(e.name).toBe('https://navigation.test/first');
     expect(e.redirectCount).toBe(1);expect(e.redirectEnd).toBeGreaterThanOrEqual(10);
     expect(e.fetchStart).toBe(e.redirectEnd);
+    expect(first.legacy.fetchStart).toBe(first.legacy.redirectEnd);
+    for (const phase of ['domainLookupStart','domainLookupEnd','connectStart','connectEnd'])
+      expect(first.legacy[phase]).toBe(first.legacy.fetchStart);
+    expect(first.legacy.navigationStart).toBe(Math.floor(first.origin));
+    for (const phase of ['domInteractive','domComplete','loadEventStart','loadEventEnd'])
+      expect(first.legacy[phase]).toBe(Math.floor(first.origin + e[phase]));
     expect(e.requestStart).toBeGreaterThanOrEqual(e.redirectEnd);
     expect(e.responseStart-e.requestStart).toBeGreaterThanOrEqual(10);
     expect(e.responseEnd-e.responseStart).toBeGreaterThanOrEqual(20);
@@ -92,6 +98,9 @@ test('controller navigation timing preserves actual response boundaries, redirec
     await browser.context.goBack();const back=await read();
     expect(back.entry.name).toBe('https://navigation.test/first');expect(back.entry.type).toBe('back_forward');expect(back.type).toBe(2);
     await browser.context.navigate('https://navigation.test/cross');const cross=await read();
+    expect(cross.legacy.redirectStart).toBe(0);
+    expect(cross.legacy.redirectEnd).toBe(0);
+    expect(cross.legacy.fetchStart).toBe(cross.legacy.navigationStart);
     expect([cross.entry.redirectStart,cross.entry.redirectEnd,cross.entry.redirectCount]).toEqual([0,0,0]);
   }finally{browser.close();}
 },30000);
@@ -123,5 +132,19 @@ test('legacy timing and navigation expose branded live Window interfaces and pri
     })()`)).toEqual([['PerformanceTiming','PerformanceNavigation'].map(name=>[
       true,true,'[object '+name+']',[],true,'TypeError','TypeError','TypeError','DataCloneError',true,true]),
       {type:0,redirectCount:0},255,1,false,false,true,0]);
+  } finally {host.close();}
+});
+
+test('legacy navigation timestamps never round fractional milliseconds into the future', async () => {
+  const host = new RendererHost();
+  try {
+    const base = Date.now() - 500;
+    await host.call('loadDocument', {url:'https://timing.test/',source:'<!doctype html><body>',
+      navigationTiming:{timeOrigin:base+0.9, requestStart:base+4.8, responseStart:base+6.7, responseEnd:base+9.9}});
+    expect(await host.call('evaluate',`(() => {
+      const t = performance.timing;
+      return [t.navigationStart, t.requestStart, t.responseStart, t.responseEnd,
+        performance.measure('response','responseStart').startTime];
+    })()`)).toEqual([base,base+4,base+6,base+9,6]);
   } finally {host.close();}
 });
