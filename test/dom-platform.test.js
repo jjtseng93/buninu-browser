@@ -54,6 +54,18 @@ test("dataset is a DOMStringMap with live named properties and a mutable page pr
     "after", "live", false, "SyntaxError", "TypeError", 7, true, false, "data attribute", "data attribute", true]));
 });
 
+test("dataset reports repeated writes and excludes uppercase attribute names from enumeration", async () => {
+  await load('<div data-name="same"></div>');
+  expect(await evaluate(`JSON.stringify((() => {
+    const element = document.querySelector('div');
+    element.setAttributeNS(null, 'data-X', 'ignored');
+    const observer = new MutationObserver(() => {});
+    observer.observe(element, {attributes:true, attributeOldValue:true});
+    element.dataset.name = 'same';
+    return [Reflect.ownKeys(element.dataset), observer.takeRecords().map(r => [r.attributeName, r.oldValue])];
+  })())`)).toBe(JSON.stringify([['name'], [['data-name', 'same']]]));
+});
+
 test("IntersectionObserver batches targets and updates as scrolling crosses thresholds", async () => {
   await load(`<div id="first" style="position:absolute;left:0;top:400px;width:100px;height:100px"></div>
     <div id="second" style="position:absolute;left:120px;top:400px;width:100px;height:100px"></div>
