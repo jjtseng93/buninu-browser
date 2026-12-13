@@ -76,7 +76,7 @@ try {
     if (scenario === 'pending-evaluate') {
       await Bun.sleep(450);
       await probeEvaluation();
-    } else if (scenario === 'urgent-idle') {
+    } else if (scenario === 'urgent-idle' || scenario === 'idle-repaint') {
       await Bun.sleep(450);
       frames.length = 0;
       let time = 0;
@@ -91,6 +91,7 @@ try {
       try {
         globalThis.startIdleProbe = () => idle.request(1, () => {
           time += 17;
+          if (scenario === 'idle-repaint') CSS.registerProperty({name:'--tone', syntax:'*', inherits:false});
           idle.request(2, () => seen.push(frames.length), 4);
         }, 4);
         await renderer.evaluate(`setTimeout(() => {
