@@ -1457,18 +1457,19 @@ test("page-inserted scripts run; innerHTML scripts do not; on* handlers fire", a
     blobScript.src = URL.createObjectURL(new Blob(["log.push('blob script ran')"], { type: 'text/javascript' }));
     document.head.appendChild(blobScript);
   </script>`);
-  await Bun.sleep(100);
-  expect(await evaluate("log.join(' | ')")).toBe([
+  const entries = await evaluate("log");
+  expect(entries.slice(0,4)).toEqual([
     "inline ran during insertion",
     "after inline insertion",
     "before connecting fragment",
     "fragment script ran",
-    // A script inserted during loading delays the window load event.
-    "blob script ran",
-    "external ran:true",
-    "external onload",
-    "window.onload",
-  ].join(" | "));
+  ]);
+  // Both dynamic scripts default to async. Either transfer can finish first,
+  // but execution and its load handler stay together and both delay load.
+  expect([
+    ["blob script ran","external ran:true","external onload","window.onload"],
+    ["external ran:true","external onload","blob script ran","window.onload"],
+  ]).toContainEqual(entries.slice(4));
 });
 
 test("a GET form submitted by page script navigates with its field values", async () => {
@@ -2395,10 +2396,13 @@ test("classic script links preload during stylesheet fetch and stay inert until 
   expect(await evaluate(`new Promise(resolve=>{
     const s=document.createElement('script');
     s.src="/link-script/late.js";
-    s.onload=()=>resolve(window.executions);
+    let checkpoint=false, n=0;
+    s.onload=()=>resolve([window.executions,checkpoint]);
     s.onerror=()=>resolve('error');
     document.body.append(s);
-  })`)).toBe(1);
+    function tick(){if(++n<100)queueMicrotask(tick);else checkpoint=true}
+    queueMicrotask(tick);
+  })`)).toEqual([1,true]);
   expect(requested().length).toBe(2);
   expect(await evaluate(`performance.getEntriesByName('${base}late.js').map(e=>e.initiatorType)`)).toEqual(["link"]);
 });
