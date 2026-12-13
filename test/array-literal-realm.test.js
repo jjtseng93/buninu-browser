@@ -52,3 +52,18 @@ test('copying array methods and Reflect.ownKeys allocate in the method document'
     })()`)).toEqual([true, ['1,2','1,2','2','2,3','x','7'], 2, 1]);
   } finally { host.close(); }
 }, 20000);
+
+test('Array instanceof follows the prototype chain and distinguishes subclasses from array brands', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://arrays.test/', source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(() => {
+      class Derived extends Array {}
+      const a = [], inherited = Object.create(Array.prototype);
+      const result = [a instanceof Derived, new Derived() instanceof Array,
+        inherited instanceof Array, Array.isArray(inherited), Object.hasOwn(Array, Symbol.hasInstance)];
+      Object.setPrototypeOf(a, null);
+      return [...result, a instanceof Array, Array.isArray(a)];
+    })()`)).toEqual([false, true, true, false, false, false, true]);
+  } finally { host.close(); }
+}, 20000);
