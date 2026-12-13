@@ -259,3 +259,37 @@ test('clearing user timing entries converts names once and preserves unrelated m
     expect(result).toEqual([1,2,true,true,2,['a','b','c']]);
   } finally { host.close(); }
 });
+
+test('each Window exposes initial visibility in its timeline and buffered observer', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(async () => {
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      frame.style.display = 'none';
+      const child = frame.contentWindow;
+      const seen = await new Promise(resolve => {
+        const observer = new PerformanceObserver(list => {
+          observer.disconnect();
+          resolve(list.getEntriesByType('visibility-state'));
+        });
+        if (!PerformanceObserver.supportedEntryTypes.includes('visibility-state')) return resolve([]);
+        observer.observe({type:'visibility-state', buffered:true});
+      });
+      const entry = seen[0];
+      if (!entry) return 'missing';
+      const second = child.performance.getEntriesByType('visibility-state')[0];
+      let illegal = false, clone = false;
+      try { new VisibilityStateEntry(); } catch (e) { illegal = e instanceof TypeError; }
+      try { structuredClone(entry); } catch (e) { clone = e.name === 'DataCloneError'; }
+      return [entry === performance.getEntriesByName('visible','visibility-state')[0],
+        entry instanceof VisibilityStateEntry, entry instanceof PerformanceEntry,
+        Object.prototype.toString.call(entry), illegal, clone,
+        entry.name,entry.startTime,entry.duration,entry.toJSON().entryType,
+        second.name,second !== entry,second instanceof child.VisibilityStateEntry,
+        performance.getEntries().slice(0,2).map(e=>e.entryType)];
+    })()`);
+    expect(result).toEqual([true,true,true,'[object VisibilityStateEntry]',true,true,
+      'visible',0,0,'visibility-state','visible',true,true,['navigation','visibility-state']]);
+  } finally { host.close(); }
+});
