@@ -55,3 +55,21 @@ test('internal parser lifecycle events do not duplicate renderer lifecycle notif
     expect(await host.call('evaluate','counts')).toEqual([1,1,0,1]);
   }finally{host.close();}
 },20000);
+
+test('document readiness events and microtasks precede deferred scripts and the load timing mark',async()=>{
+  const host=new RendererHost({fetch:async()=>new Response("steps.push('defer')",{headers:{'content-type':'text/javascript'}})});
+  try{
+    await host.call('loadDocument',{url:'https://lifecycle.test/',source:`<!doctype html><script>
+      window.steps=[document.readyState];
+      document.onreadystatechange=e=>steps.push([document.readyState,e.target===document,e.isTrusted,
+        e.bubbles,e.cancelable,performance.getEntriesByType('navigation')[0].loadEventStart>0]);
+      document.addEventListener('readystatechange',()=>queueMicrotask(()=>steps.push('micro')));
+      document.addEventListener('DOMContentLoaded',()=>steps.push('dom'));
+      window.addEventListener('load',()=>steps.push('load'));
+    </script><script defer src="/late.js"></script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','steps')).toEqual(['loading',
+      ['interactive',true,true,false,false,false],'micro','defer','dom',
+      ['complete',true,true,false,false,false],'micro','load']);
+  }finally{host.close();}
+});
