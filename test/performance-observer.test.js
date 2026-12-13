@@ -293,3 +293,28 @@ test('each Window exposes initial visibility in its timeline and buffered observ
       'visible',0,0,'visibility-state','visible',true,true,['navigation','visibility-state']]);
   } finally { host.close(); }
 });
+
+test('navigationId follows the entry across borrowed getters, serialization and same-document changes', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(() => {
+      const nav = performance.getEntriesByType('navigation')[0];
+      const id = nav.navigationId;
+      history.replaceState(null,'','#next');
+      const entries = [nav,performance.mark('a'),new PerformanceMark('b'),performance.measure('c'),
+        performance.getEntriesByType('visibility-state')[0]];
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const child = frame.contentWindow.performance.mark('child');
+      const d = Object.getOwnPropertyDescriptor(PerformanceEntry.prototype,'navigationId');
+      if (!d) return 'missing';
+      let illegal = false;
+      try { d.get.call({}); } catch (e) { illegal = e instanceof TypeError; }
+      return [Number.isInteger(id) && id > 0, entries.every(e=>e.navigationId === id && e.toJSON().navigationId === id),
+        d.get.call(child) === child.navigationId, child.navigationId > 0, d.enumerable, d.configurable, illegal,
+        Object.keys(PerformanceEntry.prototype)];
+    })()`);
+    expect(result).toEqual([true,true,true,true,true,true,true,
+      ['name','entryType','startTime','duration','navigationId','toJSON']]);
+  } finally { host.close(); }
+});

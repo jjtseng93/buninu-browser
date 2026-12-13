@@ -33,12 +33,14 @@ test('long tasks include microtasks and support buffered observer delivery outsi
         Number.isInteger(entry.duration), entry.duration >= 64, late,
         entry.attribution === entry.attribution, Object.isFrozen(entry.attribution),
         entry.attribution instanceof Array, entry.toJSON().attribution[0] === a,
-        a instanceof TaskAttributionTiming, a instanceof PerformanceEntry, a.toJSON(),
+        a instanceof TaskAttributionTiming, a instanceof PerformanceEntry,
+        entry.navigationId === performance.getEntriesByType('navigation')[0].navigationId &&
+          a.navigationId === entry.navigationId && a.toJSON().navigationId === entry.navigationId, a.toJSON(),
         performance.getEntriesByType('longtask').length, performance.getEntries().includes(entry),
       ];
     })()`);
-    expect(result).toEqual([true,true,true,true,true,true,true,true,true,true,true,{
-      name:'unknown', entryType:'taskattribution', startTime:0, duration:0,
+    expect(result).toEqual([true,true,true,true,true,true,true,true,true,true,true,true,{
+      name:'unknown', entryType:'taskattribution', startTime:0, duration:0, navigationId:expect.any(Number),
       containerType:'window', containerSrc:'', containerId:'', containerName:'',
     },0,false]);
   } finally { host.close(); }
