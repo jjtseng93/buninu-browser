@@ -3,8 +3,24 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from "nod
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {zstdCompressSync} from "node:zlib";
-import {encodePreparedScript, unpackPreparedScript} from "../lib/renderer/script-transport.js";
+import {decompressScriptBytes, encodePreparedScript, unpackPreparedScript} from "../lib/renderer/script-transport.js";
 import {prepareDiskCached} from "../lib/renderer/script-disk-cache.js";
+
+test("variable-size proof tables can span chunks but never exceed the output cap", () => {
+  const bytes = Buffer.alloc(3 * 1024 * 1024);
+  let seed = 1;
+  for (let i = 0; i < 100000; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    bytes.writeUInt32LE(seed, i * 4);
+  }
+  for (const length of [1024 * 1024, bytes.length]) {
+    const input = bytes.subarray(0, length);
+    const packed = zstdCompressSync(input);
+    expect(packed.length).toBeGreaterThan(256 * 1024);
+    expect(decompressScriptBytes(packed, length).equals(input)).toBe(true);
+    expect(() => decompressScriptBytes(packed, length - 1)).toThrow();
+  }
+});
 
 test("large mixed scripts transfer losslessly without detaching the cached source", () => {
   const ascii = "x".repeat(1024 * 1024);
