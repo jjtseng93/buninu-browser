@@ -130,3 +130,33 @@ test('startup can cache a natural GC snapshot across a bucket edge within measur
     expect(snapshot.totalJSHeapSize).toBe(quantizeMemorySize(reuse ? 50_000_000 : 80_000_000));
   }
 });
+
+test('startup GC reuse follows adjacent published buckets and the observed capacity', () => {
+  const usedHeapSize = 653_316_571;
+  const bucket = quantizeMemorySize(usedHeapSize);
+  const next = quantizeMemorySize(bucket + 1);
+  for (const [current, capacity, scans] of [
+    [694_390_001, 885_175_691, 0],
+    [next, 885_175_691, 0],
+    [next + 1, 885_175_691, 1],
+    [bucket, bucket - 1, 1],
+    [next, next - 1, 1],
+  ]) {
+    let reads = 0;
+    class Profiler {
+      start() {}
+      stop() {
+        return {statistics:[{afterGC:{heapStatistics:{usedHeapSize, totalHeapSize:capacity}}}]};
+      }
+    }
+    const sample = createMemoryStatistics({
+      Profiler, readSize: () => current,
+      readStats() { reads++; return {heapSize:current, heapCapacity:900_000_000}; },
+    });
+    sample.beginNavigation();
+    const stats = sample();
+    expect(reads).toBe(scans);
+    expect(stats.usedJSHeapSize).toBe(quantizeMemorySize(scans ? current : usedHeapSize));
+    expect(stats.totalJSHeapSize).toBe(quantizeMemorySize(scans ? 900_000_000 : capacity));
+  }
+});
