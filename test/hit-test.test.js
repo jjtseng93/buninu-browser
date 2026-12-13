@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseHTMLDocument } from "../lib/happy-dom/parser.js";
 import { elementAtPoint, elementBounds, elementBox, hitTest, interactiveRegions } from "../lib/input/hit-test.js";
-import { buildDisplayList } from "../lib/paint/display-list.js";
+import { buildDisplayList, unscrolledBoxTransforms } from "../lib/paint/display-list.js";
 import { layoutText } from "../lib/layout/text-layout.js";
 import { RenderTreeBuilder } from "../lib/render-tree/index.js";
 import { StyleEngine } from "../lib/style/computed-style.js";
@@ -127,4 +127,24 @@ test("pointer events target the topmost element painted at a point, whatever its
   expect(at(10, 65)).toBe("over");
   expect(at(60, 65)).toBe("under");
   window.happyDOM.abort();
+});
+
+test("transform and element queries share the first block box without sharing DOM ownership", () => {
+  const element = {nodeType:1};
+  const pseudo = {id:1, pseudo:"before", domNode:element};
+  const root = {id:2, domNode:element, children:[pseudo],
+    style:{transform:{scaleX:2, scaleY:2}, transformOrigin:[0,0]}};
+  const tree = {root, nodesById:new Map([[1,pseudo],[2,root]])};
+  let scans = 0;
+  const first = {nodeId:2, x:20, y:10, width:40, height:30};
+  const boxes = [{nodeId:1}, {nodeId:2, inline:true}, first, {...first,x:100}];
+  boxes[Symbol.iterator] = function () { scans++; return Array.prototype.values.call(this); };
+  const layout = {boxes:Object.freeze(boxes)};
+  expect(unscrolledBoxTransforms(tree,layout).get(2).e).toBe(-20);
+  expect(elementBox(tree,layout,element).box).toBe(first);
+  const replacement = {...root, domNode:{nodeType:1}};
+  const next = {root:replacement,nodesById:new Map([[2,replacement]])};
+  expect(elementBox(next,layout,element)).toBeNull();
+  expect(elementBox(next,layout,replacement.domNode).box).toBe(first);
+  expect(scans).toBe(1);
 });
