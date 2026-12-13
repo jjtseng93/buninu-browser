@@ -147,34 +147,8 @@ export default class QuerySelector {
 
 		// Independent compound selectors need one document-order walk. A node
 		// matching several groups still contributes only one result and dependency.
-		if (groups.length && groups.every(group => group.length === 1 &&
-			group[0].combinator === SelectorCombinatorEnum.none && !group[0].pseudos)) {
-			if (node[PropertySymbol.nodeType] !== NodeTypeEnum.documentNode) {
-				this.affectsCache(<Element | DocumentFragment>node, cachedItem);
-			}
-			// A comma-separated list of type selectors needs one tag lookup per
-			// descendant. Use the parsed names and SelectorItem.match's casing.
-			const selectors = groups.map(group => group[0]);
-			const tags = selectors.every(item => item.tagName && !item.id && !item.classNames && !item.attributes && !item.isPseudoElement)
-				? new Set(selectors.map(item => item.tagName!)) : null;
-			const universal = tags?.has('*');
-			const pending = node[PropertySymbol.elementArray].slice().reverse();
-			while (pending.length) {
-				const child = pending.pop()!;
-				this.affectsCache(child, cachedItem);
-				if (tags) {
-					if (universal || tags.has(child[PropertySymbol.tagName]!.toUpperCase())) items.push(child);
-				} else {
-					for (const item of selectors) {
-						if (item.match(scope, child)) {
-							items.push(child);
-							break;
-						}
-					}
-				}
-				const children = child[PropertySymbol.elementArray];
-				for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]);
-			}
+		if (this.independentCompounds(groups)) {
+			this.findCompounds(node, scope, groups, cachedItem, items);
 			return nodeList;
 		}
 
@@ -326,8 +300,11 @@ export default class QuerySelector {
 			}
 		}
 
-		let bestMatch: DocumentPositionAndElement | null = null;
-		const matchesMap: Map<string, boolean> = new Map();
+		if (groups.length > 1 && this.independentCompounds(groups)) {
+			const element = this.findCompounds(node, scope, groups, cachedItem);
+			cachedItem.result = {element: element ? new WeakRef(element) : null};
+			return element;
+		}
 		if (groups.some(group => group.some(item =>
 			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
 			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
@@ -336,6 +313,8 @@ export default class QuerySelector {
 			return element;
 		}
 
+		let bestMatch: DocumentPositionAndElement | null = null;
+		const matchesMap: Map<string, boolean> = new Map();
 		for (const selectorItems of groups) {
 			const rootElement =
 				node[PropertySymbol.nodeType] === NodeTypeEnum.elementNode ||
@@ -636,6 +615,52 @@ export default class QuerySelector {
 			}
 		}
 
+		return null;
+	}
+
+	private static independentCompounds(groups: SelectorItem[][]): boolean {
+		return groups.length > 0 && groups.every(group => group.length === 1 &&
+			group[0].combinator === SelectorCombinatorEnum.none && !group[0].pseudos);
+	}
+
+	/** Without an output list, stop at the first match in tree order. */
+	private static findCompounds(
+		node: Element | Document | DocumentFragment,
+		scope: Element | DocumentFragment,
+		groups: SelectorItem[][],
+		cachedItem: ICachedQuerySelectorItem | ICachedQuerySelectorAllItem,
+		items?: Element[]
+	): Element | null {
+		if (node[PropertySymbol.nodeType] !== NodeTypeEnum.documentNode) {
+			this.affectsCache(<Element | DocumentFragment>node, cachedItem);
+		}
+		// A comma-separated list of type selectors needs one tag lookup per
+		// descendant. Use the parsed names and SelectorItem.match's casing.
+		const selectors = groups.map(group => group[0]);
+		const tags = selectors.every(item => item.tagName && !item.id && !item.classNames && !item.attributes && !item.isPseudoElement)
+			? new Set(selectors.map(item => item.tagName!)) : null;
+		const universal = tags?.has('*');
+		const pending = node[PropertySymbol.elementArray].slice().reverse();
+		while (pending.length) {
+			const child = pending.pop()!;
+			this.affectsCache(child, cachedItem);
+			if (tags) {
+				if (universal || tags.has(child[PropertySymbol.tagName]!.toUpperCase())) {
+					if (!items) return child;
+					items.push(child);
+				}
+			} else {
+				for (const item of selectors) {
+					if (item.match(scope, child)) {
+						if (!items) return child;
+						items.push(child);
+						break;
+					}
+				}
+			}
+			const children = child[PropertySymbol.elementArray];
+			for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]);
+		}
 		return null;
 	}
 

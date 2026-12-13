@@ -51,3 +51,21 @@ test('functional pseudo arguments accept CSS whitespace without changing string 
   expect(()=>document.querySelector(':lang()')).toThrow();
  }finally{window.happyDOM.close()}
 });
+
+test('compound lists stop at the first descendant and invalidate earlier candidates',()=>{
+ const {window,document}=parseHTMLDocument('<main class="hit"><div><i></i></div><em class="hit"></em></main>');
+ try {
+  const root=document.querySelector('main'), early=root.firstChild.firstChild, late=root.lastChild;
+  const list='em, [data-first], .hit';
+  expect(root.querySelector(list)).toBe(late);
+  early.setAttribute('data-first','');
+  expect(root.querySelector(list)).toBe(early);
+  expect(Array.from(root.querySelectorAll(list))).toEqual([early,late]);
+  early.removeAttribute('data-first');
+  expect(root.querySelector(list)).toBe(late);
+  expect(root.querySelector('em, i')).toBe(early);
+  early.remove();
+  expect(root.querySelector('em, i')).toBe(late);
+  expect(root.querySelector('em, *')).toBe(root.firstChild);
+ } finally { window.happyDOM.close(); }
+});

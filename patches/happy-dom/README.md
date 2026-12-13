@@ -143,3 +143,4 @@ letter spacing through CSSOM.
 
 `0029-selector-identifier-spaces.patch` keeps non-ASCII spaces inside selector identifiers.
 `0030-validate-before-query-cache.patch` parses selectors before caching first matches so invalid selectors consistently throw.
+`0031-query-compound-lists-once.patch` shares a document-order traversal for independent compound lists and stops at the first querySelector match.
