@@ -39,6 +39,19 @@ try {
     await Bun.sleep(400);
     assert(frames.length > 0);
     assert(frames.every(tile => tile.height === 36), 'pending scripts must not expand an already visible tile');
+    if (scenario === 'loading-evaluate') {
+      const before = frames.length;
+      for (const color of ['blue', 'lime']) {
+        await renderer.evaluate(`document.getElementById('marker').style.background = '${color}'`);
+      }
+      assert.equal(frames.length, before, 'evaluation should not force synchronous raster while loading');
+      await Bun.sleep(350);
+      assert.equal(frames.length, before + 1, 'one frame must present both edits while the script is pending');
+      const first = await renderer.screenshot({format:'png'});
+      await renderer.evaluate("document.getElementById('marker').style.background = 'blue'");
+      const second = await renderer.screenshot({format:'png'});
+      assert.notEqual(first, second, 'an immediate capture still flushes the new paint');
+    }
     if (scenario === 'loading-scroll') {
       renderer.applyCompositorScroll(0,140);
       await Bun.sleep(90);
