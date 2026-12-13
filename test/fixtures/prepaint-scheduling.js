@@ -76,6 +76,26 @@ try {
     if (scenario === 'pending-evaluate') {
       await Bun.sleep(450);
       await probeEvaluation();
+    } else if (scenario === 'idle-evaluate') {
+      await Bun.sleep(450);
+      setIdlePriority(true);
+      const idle = createIdleCallbacks({
+        now: () => 0, queueTask: () => 1, clearTask() {},
+        invoke: (callback, deadline) => callback(deadline),
+      });
+      try {
+        const before = frames.length;
+        idle.request(1, () => {
+          document.getElementById('marker').style.background = 'blue';
+        }, 4);
+        assert.equal(await renderer.evaluate("document.getElementById('marker').style.background"), 'blue');
+        assert.equal(frames.length, before, 'idle work ahead of a read should retain its scheduled frame');
+        await Bun.sleep(350);
+        assert.equal(frames.length, before + 1, 'the idle edit must still paint');
+      } finally {
+        idle.dispose();
+        setIdlePriority(false);
+      }
     } else if (scenario === 'urgent-idle' || scenario === 'idle-repaint') {
       await Bun.sleep(450);
       frames.length = 0;
