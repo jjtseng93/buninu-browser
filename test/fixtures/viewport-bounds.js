@@ -119,7 +119,7 @@ try {
     window.ro=new ResizeObserver(es=>resizeWidths.push(es[0].contentRect.width));ro.observe(leaf);
     window.io=new IntersectionObserver(es=>intersections.push(es[0].isIntersecting));io.observe(leaf)`);
   await settle();
-  equal(await evaluate(`[resizeWidths.length,intersections.at(-1)]`), [0, false], "initial zero size does not notify ResizeObserver");
+  equal(await evaluate(`[resizeWidths,intersections.at(-1)]`), [[0], false], "ResizeObserver delivers the initial zero width once");
   await evaluate(`document.getElementById('hidden').style.display='block'`);
   await settle();
   equal(await evaluate(`[resizeWidths.at(-1),intersections.at(-1)]`), [81, true], "reveal updates observer geometry");
