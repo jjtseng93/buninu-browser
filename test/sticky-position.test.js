@@ -72,3 +72,19 @@ for (const {name,html,expected} of cases) test(`sticky matches desktop Chromium:
     expect(actual).toEqual(expected);
   } finally {host.close();}
 });
+
+test('synchronous geometry follows sticky and transform changes across render trees', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('resize', 320, 200, 1);
+    await host.call('loadDocument', {url:'https://sticky.test/', source:
+      '<!doctype html><style>body{margin:0}main{height:500px}div{height:25px}</style><main><div></div></main>'});
+    expect(await host.call('evaluate', `(() => {
+      const el = document.querySelector('div');
+      return ['', 'position:sticky;top:30px', '', 'transform:translateY(15px)', ''].map(css => {
+        el.style.cssText = css;
+        return el.getBoundingClientRect().top;
+      });
+    })()`)).toEqual([0,30,0,15,0]);
+  } finally { host.close(); }
+}, 15000);
