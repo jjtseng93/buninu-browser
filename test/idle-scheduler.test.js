@@ -656,3 +656,32 @@ test('recent timer cost admits one imminent idle continuation only for the same 
     } finally { timers.dispose(); idle.dispose(); }
   }
 });
+
+test('a continuing idle chain can use the frame tail before an unmeasured task', () => {
+  for (const [duration, timeout, beforeWork, expected] of [
+    [14, 4, true, [[false, 2]]],
+    [14, 7, true, []],
+    [16, 4, true, []],
+    [14, 4, false, []],
+  ]) {
+    const {idle, clock} = fixture({priority:true});
+    const seen = [];
+    try {
+      idle.request(1, () => {
+        idle.request(2, () => {
+          clock.consume(duration);
+          idle.request(3, deadline => {
+            seen.push([deadline.didTimeout, deadline.timeRemaining()]);
+            idle.request(4, () => seen.push('later'), 1);
+          }, timeout);
+        }, 4);
+      }, 4);
+      runPriorityIdleCallbacks();
+      runPriorityIdleCallbacks(beforeWork);
+      expect(seen).toEqual(expected);
+      clock.consume(150);
+      clock.run();
+      expect(seen.at(-1)).toBe('later');
+    } finally { idle.dispose(); }
+  }
+});
