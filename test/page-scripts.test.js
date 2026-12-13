@@ -1352,6 +1352,31 @@ test("errors in one script do not stop the next", async () => {
   expect((await renderer.call("consoleMessages")).some((entry) => entry.text.includes("first fails"))).toBeTrue();
 });
 
+test("connected empty scripts run once when populated with text or a source URL", async () => {
+  await load("<body>");
+  expect(await evaluate(`(async()=>{
+    window.runs=[];
+    const add=()=>{const s=document.createElement('script');document.head.append(s);return s};
+    const t=add();t.textContent="runs.push('content')";t.text="runs.push('again')";
+    add().text="runs.push('text')";
+    add().append("runs.push('append')");
+    add().innerHTML="runs.push('inner')";
+    add().innerText="runs.push('innerText')";
+    const n=document.createTextNode('');add().appendChild(n);n.data="runs.push('data')";
+    const f=add();f.type='text/plain';f.text="runs.push('type')";f.type='text/javascript';
+    const done=['src','attribute'].map((key,i)=>new Promise(resolve=>{
+      const s=add();s.async=false;
+      s.onload=e=>{runs.push('load:'+e.isTrusted);resolve()};
+      const url='data:text/javascript,runs.push('+i+')';
+      if(!i)s.src=url;else s.setAttribute('src',url);
+      s.src='data:text/javascript,runs.push(2)';
+    }));
+    runs.push('sync');
+    await Promise.race([Promise.all(done),new Promise(r=>setTimeout(r,500))]);
+    return runs;
+  })()`)).toEqual(['content','text','append','inner','innerText','sync',0,'load:true',1,'load:true']);
+});
+
 test("a skipped dynamic nomodule script stays inert after reinsertion", async () => {
   await load("<body></body>");
   expect(await evaluate(`(() => {
