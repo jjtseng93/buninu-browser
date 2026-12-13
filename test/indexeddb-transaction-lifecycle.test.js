@@ -85,3 +85,34 @@ test('commit failure aborts rather than reporting completion or exposing backing
  await s.task();expect(s.events).toEqual(['abort']);expect(s.tx.error.name).toBe('QuotaExceededError');
  expect(s.tx.error.message).not.toContain('/private');expect(s.tasks).toHaveLength(0);
 });
+
+test('pre-task idle work cannot use a transaction or race its request delivery', async () => {
+ for (const abort of [false, true]) {
+  const tasks = [], seen = [];
+  let before = true;
+  const tx = new IDBTransactionLifecycle({
+   transport: {request: async () => 1, commit: async () => {}, abort: async () => {}},
+   queueTask: fn => tasks.push(fn),
+   runTask(fn) {
+    if (before) {
+     before = false;
+     seen.push(tx.active);
+     if (abort) tx.abort();
+    }
+    const response = fn();
+    seen.push(tx.active); // synchronous microtask checkpoint
+    return response;
+   },
+  });
+  tx.request('read', [], result => seen.push(result.aborted ? 'aborted' : 'success'));
+  tx.finishTask();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  tasks.shift()();
+  expect(tx.active).toBe(false);
+  if (abort) {
+   for (let i = 0; i < 8; i++) await Promise.resolve();
+   tasks.shift()();
+  }
+  expect(seen).toEqual(abort ? [false, false, 'aborted', false] : [false, 'success', true]);
+ }
+});
