@@ -242,3 +242,21 @@ test('nested eval environments can delete a parent eval binding and reveal the o
     })()`)).toEqual([[[2, 3, true, 1, 5], 1, 5], 1]);
   } finally { host.close(); }
 });
+
+test('direct eval closures retain writable but nondeletable caller bindings per invocation',async()=>{
+ const host=new RendererHost();
+ try {
+  await host.call('loadDocument',{url:'https://eval.test/',source:'<!doctype html>'});
+  expect(await host.call('evaluate',`(()=>{
+    function make(x){
+      const read=eval("()=>[x,arguments[0]]");
+      const erase=eval("()=>[delete x,delete arguments]");
+      const update=eval("n=>x=n");
+      return {read,erase,update};
+    }
+    const a=make(1),b=make(2);
+    a.update(7);
+    return [a.erase(),a.read(),b.read()];
+  })()`)).toEqual([[false,false],[7,7],[2,2]]);
+ } finally {host.close();}
+});
