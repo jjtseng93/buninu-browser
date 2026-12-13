@@ -2211,6 +2211,28 @@ function pulseServerRunning() {
   });
 }
 
+test("script, image and link fetch priorities reflect canonical keywords while retaining raw attributes", async () => {
+  await load('<body>');
+  const values=await evaluate(`['script','img','link'].map(tag=>{
+    const element=document.createElement(tag);
+    const out=[Object.hasOwn(Object.getPrototypeOf(element),'fetchPriority'),element.fetchPriority];
+    for(const value of ['HIGH','lOw','normal',' high',null]){
+      element.fetchPriority=value;
+      out.push([element.getAttribute('fetchpriority'),element.fetchPriority]);
+    }
+    try{element.fetchPriority=Symbol()}catch(error){out.push(error instanceof TypeError)}
+    return out;
+  })`);
+  expect(values).toEqual(Array(3).fill([true,'auto',['HIGH','high'],['lOw','low'],
+    ['normal','auto'],[' high','auto'],['null','auto'],true]));
+  expect(await evaluate(`['SCRIPT','style','image','track','font','fetch','worker','video'].map(value=>{
+    const link=document.createElement('link');
+    link.as=value;
+    return [link.getAttribute('as'),link.as];
+  })`)).toEqual([['SCRIPT','script'],['style','style'],['image','image'],['track','track'],
+    ['font','font'],['fetch','fetch'],['worker',''],['video','']]);
+});
+
 test("scripts and module preloads are fetched while the stylesheets load, each once", async () => {
   const base = "https://page.test/preload/";
   scripts.set(`${base}main.js`, "import { value } from './dep.js'; window.preloaded = value;");
