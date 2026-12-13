@@ -74,3 +74,23 @@ test('split creates document arrays and preserves separator lookup order and cus
     })()`)).toEqual([['get','receiver','limit','separator'], ['x','y'], true, true]);
   } finally { host.close(); }
 }, 20000);
+
+test('global match uses a document array and advances empty matches by code point in Unicode mode', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://regexp.test/', source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(() => {
+      const log = [], custom = Object.freeze({}), single = /a/;
+      single.exec = () => custom;
+      const receiver = {get flags(){log.push('flags');return 'g'},
+        exec(){log.push('exec');return null}};
+      const result = RegExp.prototype[Symbol.match].call(receiver, 'abc');
+      const matches = 'a💚'.match(/(?:)/gu);
+      const fixed = Object.freeze(/a/g);
+      let local = false;
+      try { 'a'.match(fixed); } catch(e) { local = e instanceof TypeError; }
+      return [log, result, Object.getPrototypeOf(matches) === Array.prototype, matches.length,
+        'a💚'.match(/(?:)/g).length, 'a'.match(single) === custom, local];
+    })()`)).toEqual([['flags','exec'], null, true, 3, 4, true, true]);
+  } finally { host.close(); }
+}, 20000);
