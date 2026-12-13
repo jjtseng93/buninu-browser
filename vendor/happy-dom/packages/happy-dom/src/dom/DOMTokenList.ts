@@ -338,11 +338,9 @@ export default class DOMTokenList {
 
 		// It is possible to make this statement shorter by using Array.from() and Set, but this is faster when comparing using a bench test.
 		const items: string[] = [];
-		const trimmed = attributeValue.trim();
-
-		if (trimmed) {
-			for (const item of trimmed.split(ATTRIBUTE_SPLIT_REGEXP)) {
-				if (!items.includes(item)) {
+		if (attributeValue) {
+			for (const item of attributeValue.split(ATTRIBUTE_SPLIT_REGEXP)) {
+				if (item && !items.includes(item)) {
 					items.push(item);
 				}
 			}
