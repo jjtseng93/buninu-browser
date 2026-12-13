@@ -1377,6 +1377,26 @@ test("connected empty scripts run once when populated with text or a source URL"
   })()`)).toEqual(['content','text','append','inner','innerText','sync',0,'load:true',1,'load:true']);
 });
 
+test("empty and invalid script URLs queue one error and never fall back to inline text", async () => {
+  requests.length=0;
+  await load(`<script>window.log=[]</script>
+    <script src="" onerror="log.push('parser:'+event.isTrusted)">log.push('inline')</script>
+    <script>
+      for(const src of ['', 'http://[']){
+        const s=document.createElement('script');
+        s.onerror=e=>log.push('error:'+e.isTrusted);
+        document.head.append(s);
+        s.src=src;
+        s.textContent="log.push('fallback')";
+        s.src="data:text/javascript,log.push('again')";
+      }
+      log.push('sync');
+    </script>`);
+  await Bun.sleep(50);
+  expect(await evaluate("log")).toEqual(["sync","parser:true","error:true","error:true"]);
+  expect(requests.filter(r=>r.url==="https://page.test/")).toEqual([]);
+});
+
 test("a skipped dynamic nomodule script stays inert after reinsertion", async () => {
   await load("<body></body>");
   expect(await evaluate(`(() => {
