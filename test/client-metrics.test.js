@@ -130,3 +130,19 @@ test('a single client read stops at the principal box and promotes on a distinct
   expect(elementClientBox(tree, layout, a)).toBe(first);
   expect(reads).toBe(1);
 });
+
+test('promoting client geometry resolves only requested boxes and preserves the first fragment', () => {
+  let reads = 0;
+  const nodes = [1,2,3].map(id => ({id, type:'block', domNode:{nodeType:1}}));
+  Object.defineProperty(nodes[2], 'style', {get() { reads++; return {display:'block'}; }});
+  const tree = Object.freeze({nodesById:new Map(nodes.map(node => [node.id,node]))});
+  const layout = {boxes:[{nodeId:1}, {nodeId:2}, {nodeId:3,width:7}, {nodeId:3,width:8}]};
+  const read = i => elementClientBox(tree, layout, nodes[i].domNode);
+  read(0);
+  read(1);
+  expect(reads).toBe(0);
+  const first = read(2), after = reads;
+  expect(first.box.width).toBe(7);
+  expect(read(2)).toBe(first);
+  expect(reads).toBe(after);
+});
