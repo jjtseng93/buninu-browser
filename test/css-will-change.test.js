@@ -138,3 +138,25 @@ test('will-change renderer paints stacking and fixed scroll capture, then restor
     expect(await pixel(5,5)).toEqual([255,0,0,255]);
   }finally{image?.delete();await host.close();}
 },30000);
+
+test('viewport scroll moves a captured fixed box and its descendants without a transform matrix',async()=>{
+  const {RendererHost}=await import('../lib/renderer/host.js');
+  const host=new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://will-change.test/',source:`<!doctype html>
+      <style>body{height:2000px;margin:0}
+        #holder{margin-top:120px;will-change:transform;width:100px;height:100px}
+        #fixed{position:fixed;top:0;left:0;width:40px;height:40px}
+        #child{width:10px;height:10px}</style>
+      <div id="holder"><div id="fixed"><div id="child"></div></div></div>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const read=()=>['fixed','child'].map(id=>document.getElementById(id).getBoundingClientRect().top);
+      const first=read();
+      window.scrollTo(0,50);
+      const second=read();
+      document.getElementById('holder').style.willChange='auto';
+      return [first,second,read()];
+    })()`)).toEqual([[120,120],[70,70],[0,0]]);
+  } finally {host.close();}
+},30000);
