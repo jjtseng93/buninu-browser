@@ -1,6 +1,27 @@
 import {expect, test} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('PerformanceObserver exposes page arrays without sharing its registration and delivery storage', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(() => {
+      const types = PerformanceObserver.supportedEntryTypes;
+      const observer = new PerformanceObserver(() => {});
+      observer.observe({type:'mark'});
+      performance.mark('a');
+      const first = observer.takeRecords();
+      performance.mark('b');
+      const second = observer.takeRecords(), empty = observer.takeRecords();
+      observer.disconnect();
+      return [types === PerformanceObserver.supportedEntryTypes, Object.isFrozen(types),
+        [types, first, second, empty].every(a => Object.getPrototypeOf(a) === Array.prototype),
+        first[0].name, second[0].name, empty.length, Object.isFrozen(first)];
+    })()`);
+    expect(result).toEqual([true,true,true,'a','b',0,false]);
+  } finally { host.close(); }
+});
+
 test('PerformanceObserver keeps its registration mode and replaces only valid type lists', async () => {
   const host = new RendererHost({timeout:10000});
   try {
