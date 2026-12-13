@@ -227,3 +227,59 @@ test('before a delayed animation batch one urgent idle continuation fits the rem
     expect(seen.at(-1)).toBe('later');
   } finally { frames.dispose(); idle.dispose(); }
 });
+
+test('a saturated idle slice can yield a scheduled animation once without starving the frame', () => {
+  let time = 0, wake, turns = 0;
+  const events = [];
+  const timers = {
+    schedule(run, delay) { wake = {run, delay}; return 1; },
+    cancel() { wake = null; }, dispose() {},
+  };
+  const frames = createAnimationFrames({
+    now: () => time, checkpoint: null, invoke: fn => fn(), frameTimers: timers,
+    beforeFrame() { turns++; time += 12; return true; },
+  });
+  try {
+    frames.request(() => events.push('first'));
+    const cancelled = frames.request(() => events.push('cancelled'));
+    wake.run();
+    expect(events).toEqual([]);
+    expect(wake.delay).toBe(0);
+    frames.cancel(cancelled);
+    wake.run();
+    expect(turns).toBe(2);
+    expect(events).toEqual(['first']);
+    frames.request(() => events.push('paint'));
+    expect(frames.flush()).toBe(true);
+    expect(events).toEqual(['first','paint']);
+  } finally { frames.dispose(); }
+});
+
+test('urgent idle continuations can run before a long frame after exhausting the pre-frame slice', () => {
+  for (const timeout of [4, 100]) {
+    let time = 0, wake;
+    const events = [];
+    const idle = createIdleCallbacks({
+      priority: true, now: () => time, setTimer: setTimeout, clearTimer: clearTimeout,
+      invoke: (fn, deadline) => fn(deadline),
+    });
+    const frames = createAnimationFrames({
+      now: () => time, checkpoint: null, invoke: fn => fn(),
+      frameTimers: {schedule(run) { wake = run; return 1; }, dispose() {}},
+      beforeFrame: cost => runPriorityIdleCallbacks(true, cost),
+    });
+    try {
+      frames.request(() => { events.push('frame'); time += 190; });
+      idle.request(1, () => {
+        time += 17;
+        idle.request(2, d => events.push(d.didTimeout), timeout);
+      }, 4);
+      wake();
+      if (timeout === 4) {
+        expect(events).toEqual([]);
+        wake();
+        expect(events).toEqual([false, 'frame']);
+      } else expect(events).toEqual(['frame']);
+    } finally { frames.dispose(); idle.dispose(); }
+  }
+});
