@@ -145,3 +145,41 @@ test('intersection geometry includes resize callback changes and their microtask
   expect(events).toEqual(['resize','micro',[false,20000]]);
   observers.dispose();
 });
+
+test('intersection updates share one timestamp and skip delayed root geometry', () => {
+  let measure, notify, time = 0, ticks = 0, roots = 0;
+  const root = {nodeType:1, isConnected:true, contains:()=>true};
+  const observers = createLayoutObservers({
+    nodeOf: value => value, now: () => time + ticks++,
+    viewport: () => ({width:100, height:100}),
+    boundsOf: node => {
+      if (node === root) roots++;
+      return {left:0, top:0, width:10, height:10};
+    },
+    measure: fn => { measure = fn; return 1; },
+    schedule: (fn, delay) => { if (!delay) notify = fn; return 2; },
+    cancel: () => {},
+    call: (fn, receiver, args) => fn.apply(receiver, args),
+  });
+  const seen = [];
+  for (const options of [{root, delay:100}, {}]) {
+    const observer = new observers.IntersectionObserver(entries => {
+      for (const entry of entries) seen.push(entry.time);
+    }, options);
+    for (let i = 0; i < 2; i++) observer.observe({nodeType:1, isConnected:true});
+  }
+  measure();
+  notify();
+  expect(seen).toEqual([0,0,0,0]);
+  expect(ticks).toBe(1);
+  expect(roots).toBe(1);
+  time = 20;
+  observers.update(1);
+  measure();
+  expect(roots).toBe(1);
+  time = 101;
+  observers.update(2);
+  measure();
+  expect(roots).toBe(2);
+  observers.dispose();
+});
