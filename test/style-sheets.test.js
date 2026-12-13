@@ -103,3 +103,19 @@ test("style preloads track base changes and become active only after promotion",
   expect(await read("document.getElementById('linked').rel='preload'")).toBe("rgb(255, 0, 0)");
   expect(requests).toEqual(["https://style.test/initial/theme.css", "https://style.test/updated/theme.css"]);
 });
+
+test("mixed-case state selectors update layout on upgrade and fragment navigation", async () => {
+  await load(`<!doctype html><style>
+    x-probe:DEFINED {width:42px} #target:Target {width:54px}
+    x-probe, #target {display:block; width:10px}
+  </style><x-probe></x-probe><div id="target"></div>`);
+  const widths = () => renderer.call("evaluate",
+    '[document.querySelector("x-probe").offsetWidth, document.getElementById("target").offsetWidth]');
+  expect(await widths()).toEqual([10, 10]);
+  await renderer.call("evaluate", 'customElements.define("x-probe", class extends HTMLElement {})');
+  expect(await widths()).toEqual([42, 10]);
+  await renderer.call("evaluate", 'location.hash = "target"');
+  expect(await widths()).toEqual([42, 54]);
+  await renderer.call("evaluate", 'location.hash = "other"');
+  expect(await widths()).toEqual([42, 10]);
+});

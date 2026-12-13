@@ -70,3 +70,11 @@ test("observed attributes include nested, subject and escaped selectors", () => 
     :is([title],[data-foo\:bar]){}.x[DATA-STATE]{}[ns|data-mode]{}[|data-empty]{}[data\2d escaped]{}`);
   expect([...traits.observedAttributes].sort()).toEqual(["aria-expanded","data-empty","data-escaped","data-foo:bar","data-mode","data-open","data-state","title"]);
 });
+
+test('upgrade and fragment dependencies use normalized pseudo names', () => {
+  for (const sheet of ['x-foo:DEFINED{} #bar:Target{}', String.raw`@media all{x-foo:d\65 fined{} #bar:t\61 rget{}}`]) {
+    expect(sheetTraits(sheet)).toMatchObject({defined:true, target:true});
+  }
+  expect(sheetTraits('x-foo:defined-other{} #bar:target-extra{} p{content:":defined :target"}'))
+    .toMatchObject({defined:false, target:false});
+});
