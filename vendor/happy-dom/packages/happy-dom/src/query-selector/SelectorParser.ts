@@ -16,7 +16,19 @@ import type { TGlobalMatchFunction } from './TGlobalMatchFunction.js';
  * Group 2: Combinator (" ", ",", "+", ">", "̣~")
  * Group 3: Parentheses, brackets or quotes.
  */
-const SELECTOR_GROUP_REGEXP = /(\\[0-9a-fA-F]{1,6}\s?|\\[\s\S])|(\s*[\s,+>~]\s*)|([\[\]\(\)"'])/g;
+const SELECTOR_GROUP_REGEXP = /(\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\[\s\S])|([\t\n\f\r ]*[\t\n\f\r ,+>~][\t\n\f\r ]*)|([\[\]\(\)"'])/g;
+
+// CSS whitespace excludes Unicode spaces, which are valid identifier characters.
+function trimSelector(text: string): string {
+	let start = 0, end = text.length;
+	while (start < end && isWhitespace(text.charCodeAt(start))) start++;
+	while (end > start && isWhitespace(text.charCodeAt(end - 1))) end--;
+	return text.slice(start, end);
+}
+
+function isWhitespace(code: number): boolean {
+	return code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
+}
 
 /**
  * Selector RegExp.
@@ -46,7 +58,7 @@ const SELECTOR_GROUP_REGEXP = /(\\[0-9a-fA-F]{1,6}\s?|\\[\s\S])|(\s*[\s,+>~]\s*)
  * Group 23: Pseudo element (e.g. "::after", "::-webkit-inner-spin-button").
  */
 const SELECTOR_REGEXP =
-	/(\*)|((?:[a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|#(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|\.(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*("((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)')\s*(s|i){0,1}\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*(([a-zA-Z0-9\u00A0-\uFFFF_¤£-]|\\[0-9a-fA-F]{1,6}\s?|\\.)+)\]|:([a-zA-Z-]+)\s*\([\s\S]*\)|:([a-zA-Z-]+)|::([a-zA-Z-]+)/g;
+	/(\*)|((?:[a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)|#(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)|\.(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*("((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)')\s*(s|i){0,1}\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*(([a-zA-Z0-9\u00A0-\uFFFF_¤£-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\]|:([a-zA-Z-]+)\s*\([\s\S]*\)|:([a-zA-Z-]+)|::([a-zA-Z-]+)/g;
 
 /**
  * Selector pseudo RegExp.
@@ -62,7 +74,7 @@ const SELECTOR_PSEUDO_REGEXP = /:([a-zA-Z-]+)|([()])/g;
  * Matches CSS escape sequences: hex escapes (e.g. \30 , \0041) and character escapes (e.g. \:, \\).
  * Hex escapes consist of 1-6 hex digits optionally followed by a single whitespace character.
  */
-const CSS_UNESCAPE_REGEXP = /\\([0-9a-fA-F]{1,6})\s?|\\(.)/g;
+const CSS_UNESCAPE_REGEXP = /\\([0-9a-fA-F]{1,6})[\t\n\f\r ]?|\\(.)/g;
 
 /**
  * Attribute Escape RegExp.
@@ -129,7 +141,7 @@ export default class SelectorParser {
 	 * @returns Selector groups.
 	 */
 	public getSelectorGroups(selector: string): Array<Array<SelectorItem>> {
-		selector = selector.trim();
+		selector = trimSelector(selector);
 
 		const cached = this.window[PropertySymbol.querySelectorCache].get(selector);
 
@@ -197,7 +209,7 @@ export default class SelectorParser {
 					depth.singleApostrophe === 0 &&
 					depth.doubleApostrophe === 0
 				) {
-					const childSelector = selector.substring(lastIndex, match.index).trim();
+					const childSelector = trimSelector(selector.substring(lastIndex, match.index));
 
 					switch (match[2].trim()) {
 						case ',':
@@ -333,7 +345,7 @@ export default class SelectorParser {
 		selector: string,
 		combinator: SelectorCombinatorEnum
 	): SelectorItem | null {
-		selector = selector.trim();
+		selector = trimSelector(selector);
 		if (!selector) {
 			return null;
 		}
@@ -355,7 +367,7 @@ export default class SelectorParser {
 		let lastIndex = 0;
 
 		while ((match = regexp.exec(selector))) {
-			if (selector.substring(lastIndex, match.index).trim() !== '') {
+			if (trimSelector(selector.substring(lastIndex, match.index)) !== '') {
 				return null;
 			}
 
@@ -537,7 +549,7 @@ export default class SelectorParser {
 		const lowerName = name.toLowerCase();
 
 		if (args) {
-			args = args.trim();
+			args = trimSelector(args);
 		}
 
 		if (!args) {
@@ -550,7 +562,7 @@ export default class SelectorParser {
 				const nthOfIndex = args.indexOf(' of ');
 				const nthFunction = nthOfIndex !== -1 ? args.substring(0, nthOfIndex) : args;
 				const selectorItem =
-					nthOfIndex !== -1 ? this.getSelectorItem(args.substring(nthOfIndex + 4).trim()) : null;
+					nthOfIndex !== -1 ? this.getSelectorItem(trimSelector(args.substring(nthOfIndex + 4))) : null;
 				return {
 					name: lowerName,
 					arguments: args,

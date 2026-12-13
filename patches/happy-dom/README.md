@@ -140,3 +140,5 @@ ancestor and uses a validated cursor for sequential sibling traversal.
 letter spacing through CSSOM.
 
 `0028-ascii-token-boundaries.patch` preserves Unicode spaces in DOMTokenList names.
+
+`0029-selector-identifier-spaces.patch` keeps non-ASCII spaces inside selector identifiers.

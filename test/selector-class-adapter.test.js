@@ -23,3 +23,16 @@ test('class token edges retain non-ASCII spaces through matching and mutation', 
     expect(e.matches('.abc')).toBe(true);
   }
 });
+
+test('literal Unicode spaces in class selectors are identifier characters', async () => {
+  const {parseHTMLDocument} = await import('../lib/happy-dom/parser.js');
+  const {document} = parseHTMLDocument('<body><div></div></body>');
+  const e = document.querySelector('div');
+  for (const edge of ['\u00a0','\ufeff','\u2028']) {
+    e.className = edge + 'abc  abc' + edge;
+    expect(e.matches('.'+edge+'abc')).toBe(true);
+    expect(e.matches('.abc'+edge)).toBe(true);
+    expect(document.querySelector('body > .abc'+edge+' ')).toBe(e);
+    expect(e.matches('.abc')).toBe(false);
+  }
+});
