@@ -135,3 +135,17 @@ test('missing array and function properties never consult replacement global con
     })()`)).toBe(true);
   } finally { host.close(); }
 }, 20000);
+
+test('method forwarding captures each receiver before nested arguments and spread', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument', {url:'https://errors.test/', source:'<p>methods</p>'});
+    const result = await host.call('evaluate', `(() => {
+      function collect(...args) { return [this.id, ...args]; }
+      Object.defineProperty(collect, 'call', {get(){throw Error('unexpected call lookup')}});
+      const outer = {id:1, collect}, inner = {id:2, collect};
+      return outer.collect(inner.collect(), (outer.collect = null), ...[3,4,5]);
+    })()`);
+    expect(result).toEqual([1,[2],null,3,4,5]);
+  } finally { await host.close(); }
+});
