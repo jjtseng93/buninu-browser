@@ -46,3 +46,23 @@ test('inline replaced content exposes its border box and the computed content si
     })()`)).toEqual([100, ...Array.from({length:8}, () => ['119px','87px',129,97,125,129])]);
   } finally { host.close(); }
 });
+
+test('images without intrinsic dimensions use zero auto sizes and honor explicit ratios', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://size.test/', source:'<!doctype html><body>'});
+    expect(await host.call('evaluate', `(() => {
+      const sizes = [];
+      for (const attrs of ['', 'alt=""', 'width=40', 'height=20', 'width=0 height=0',
+        'width=40 height=0', 'style="width:40px"', 'style="height:20px"',
+        'style="aspect-ratio:2;width:40px"', 'width=40 height=20 style="width:auto"',
+        'width=40 height=20 style="width:auto;height:auto"', 'src="about:blank" width=40']) {
+        document.body.innerHTML = '<img ' + attrs + '>';
+        const img = document.body.firstChild;
+        const rect = img.getBoundingClientRect();
+        sizes.push([rect.width, rect.height]);
+      }
+      return sizes;
+    })()`)).toEqual([[0,0],[0,0],[40,0],[0,20],[0,0],[40,0],[40,0],[0,20],[40,20],[40,20],[0,0],[40,0]]);
+  } finally { host.close(); }
+});
