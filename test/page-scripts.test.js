@@ -1397,6 +1397,24 @@ test("empty and invalid script URLs queue one error and never fall back to inlin
   expect(requests.filter(r=>r.url==="https://page.test/")).toEqual([]);
 });
 
+test("immediately available dynamic external scripts wait for the current microtask checkpoint", async () => {
+  await load("<body>");
+  expect(await evaluate(`new Promise(resolve=>{
+    window.order=[];
+    const bad=document.createElement('script');
+    bad.onerror=()=>order.push('error');
+    bad.src='';
+    document.head.append(bad);
+    const s=document.createElement('script');
+    s.src="data:text/javascript,order.push('running')";
+    s.onload=()=>{order.push('loaded');resolve(order.slice())};
+    document.head.append(s);
+    let n=0;
+    function tick(){if(++n<100)queueMicrotask(tick);else order.push('micro')}
+    queueMicrotask(tick);
+  })`)).toEqual(["micro","error","running","loaded"]);
+});
+
 test("a skipped dynamic nomodule script stays inert after reinsertion", async () => {
   await load("<body></body>");
   expect(await evaluate(`(() => {
