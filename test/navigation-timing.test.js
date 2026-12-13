@@ -148,3 +148,18 @@ test('legacy navigation timestamps never round fractional milliseconds into the 
     })()`)).toEqual([base,base+4,base+6,base+9,6]);
   } finally {host.close();}
 });
+
+test('Performance.toJSON returns fresh page objects with the original Window timing objects', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(() => {
+      const p = performance, {timing,navigation,timeOrigin} = p;
+      for (const key of ['timeOrigin','timing','navigation']) Object.defineProperty(p,key,{value:null});
+      const value = p.toJSON(), serialized = JSON.parse(JSON.stringify(p));
+      return [Object.keys(value), Object.getPrototypeOf(value) === Object.prototype, value !== p.toJSON(),
+        value.timeOrigin === timeOrigin, value.timing === timing, value.navigation === navigation,
+        serialized.navigation, serialized.timing?.navigationStart === timing.navigationStart];
+    })()`)).toEqual([['timeOrigin','timing','navigation'],true,true,true,true,true,{type:0,redirectCount:0},true]);
+  } finally {host.close();}
+});
