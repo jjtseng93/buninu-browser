@@ -2250,6 +2250,49 @@ test("script scanner starts critical fetches first without reordering deferred e
   expect(await evaluate("window.order")).toEqual(["block","early","urgent","last","module"]);
 });
 
+test("classic script links preload during stylesheet fetch and stay inert until a dynamic script consumes them", async () => {
+  const base = "https://page.test/link-script/";
+  scripts.set(base+"late.js", "window.executions=(window.executions??0)+1");
+  requests.length = 0;
+  await load(`<link rel="stylesheet" href="/slow.css">
+    <script>window.events=[]</script>
+    <link rel="PRELOAD" as="Script" href="/link-script/late.js" onload="events.push('load:'+event.isTrusted)">
+    <link rel="preload" as="script" href="/link-script/missing.js" onerror="events.push('error:'+event.isTrusted)">
+    <link rel="preload" as="script" href="/link-script/no.js" media="not all">
+    <link rel="preload" as="script" href="/link-script/off.js" media="(min-width: 9999px)">`);
+  const requested = () => requests.filter(r=>r.url.startsWith(base));
+  expect(requested().map(r=>r.url).sort()).toEqual([base+"late.js",base+"missing.js"]);
+  expect(requested()[0].at).toBeLessThan(requests.find(r=>r.url.endsWith("/slow.css")).at+300);
+  await Bun.sleep(40);
+  expect(await evaluate("[events.sort(),window.executions??0]")).toEqual([["error:true","load:true"],0]);
+  expect(await evaluate(`new Promise(resolve=>{
+    const s=document.createElement('script');
+    s.src="/link-script/late.js";
+    s.onload=()=>resolve(window.executions);
+    s.onerror=()=>resolve('error');
+    document.body.append(s);
+  })`)).toBe(1);
+  expect(requested().length).toBe(2);
+  expect(await evaluate(`performance.getEntriesByName('${base}late.js').map(e=>e.initiatorType)`)).toEqual(["link"]);
+});
+
+test("link script preloads share matching parser requests but keep distinct request policies separate", async () => {
+  const base = "https://page.test/link-policy/";
+  for (const name of ['shared','cors','integrity']) scripts.set(base+name+'.js', "window.count=(window.count??0)+1");
+  requests.length = 0;
+  await load(`<link rel="preload" as="script" href="/link-policy/shared.js">
+    <link rel="preload" as="script" href="/link-policy/cors.js">
+    <link rel="preload" as="script" href="/link-policy/integrity.js">
+    <script src="/link-policy/shared.js"></script>
+    <script crossorigin src="/link-policy/cors.js"></script>
+    <script integrity="unknown-algo" src="/link-policy/integrity.js"></script>`);
+  expect(await evaluate("window.count")).toBe(3);
+  // Concurrent requests can still share a transport in the HTTP service.
+  expect(await evaluate(`['shared','cors','integrity'].map(name=>
+    performance.getEntriesByName('${base}'+name+'.js').map(e=>e.initiatorType).sort())`))
+    .toEqual([['link'],['link','script'],['link','script']]);
+});
+
 test("scripts and module preloads are fetched while the stylesheets load, each once", async () => {
   const base = "https://page.test/preload/";
   scripts.set(`${base}main.js`, "import { value } from './dep.js'; window.preloaded = value;");
