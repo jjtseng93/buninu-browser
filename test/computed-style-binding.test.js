@@ -262,3 +262,23 @@ test("used percentage edges stay live across style changes, resize and tree repl
     ["","30px","20px",""],["20px","30px","20px","10px"],
   ]);
 });
+
+test("visibility and clipping probes preserve live values and CSS aliases", async () => {
+  await renderer.call("loadDocument",{url:"https://style.test/",source:'<!doctype html><div></div>'});
+  await renderer.call("whenLoaded");
+  const result = await renderer.call("evaluate",`(()=>{
+    const el=document.querySelector('div'), s=getComputedStyle(el);
+    const read=()=>[s.visibility,s.opacity,s.pointerEvents,s.getPropertyValue('pointer-events'),
+      s.contentVisibility,s.boxSizing,s.overflowX,s.getPropertyValue('overflow-y')];
+    const initial=read();
+    el.style.cssText='opacity:0;visibility:hidden;pointer-events:none;content-visibility:auto;box-sizing:border-box;overflow:hidden scroll';
+    const changed=read();
+    el.remove();
+    const detached=read();
+    document.body.appendChild(el);
+    return [initial,changed,detached,read()];
+  })()`);
+  const changed=["hidden","0","none","none","auto","border-box","hidden","scroll"];
+  expect(result).toEqual([["visible","1","auto","auto","visible","content-box","visible","visible"],
+    changed,Array(8).fill(""),changed]);
+});
