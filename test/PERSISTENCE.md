@@ -41,7 +41,17 @@
 
 ## 目錄與檔案
 
-Linux 和 Termux 的預設根目錄為 `$XDG_CONFIG_HOME/buninu-browser`，未設或非絕對路徑時用 `~/.config/buninu-browser`。腳本快取仍在 `$XDG_CACHE_HOME/buninu-browser/scripts`，預設為 `~/.cache/buninu-browser/scripts`。
+未傳入 `--user-data-dir` 時，依下表由左至右選擇可用的絕對路徑。家目錄由 `homeDirectory()` 取得。
+
+| 平台 | Profile 預設路徑 | 備用路徑（依序） |
+| --- | --- | --- |
+| Linux、Termux | `$XDG_CONFIG_HOME/buninu-browser` | `~/.config/buninu-browser` |
+| Windows | `%LOCALAPPDATA%\buninu-browser` | `%APPDATA%\buninu-browser`、`%USERPROFILE%\AppData\Local\buninu-browser` |
+| macOS | `~/Library/Application Support/buninu-browser` | 無 |
+
+找不到根目錄時發出警告並維持 volatile，不能暗中使用工作目錄。明確指定的資料根目錄優先，即使沒有家目錄也可用。若已選定的目錄無法開啟，應回報錯誤，避免誤用另一份 Profile。
+
+腳本快取沿用 `scriptCacheDirectory()`，不隨 Profile 搬移。Linux 和 Termux 使用 `$XDG_CACHE_HOME` 或 `~/.cache`，Windows 使用 `%LOCALAPPDATA%` 或家目錄下的 `AppData\Local`，macOS 使用 `~/Library/Caches`。其下皆為 `buninu-browser/scripts`。
 
 ```text
 ~/.config/buninu-browser/
