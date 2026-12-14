@@ -52,6 +52,8 @@ Without a URL, the endpoint waits for a CDP client to create/navigate a target.
 
 Options:
   --remote-debugging-port=<port>  CDP port (0 picks a free one; default 9222)
+  --user-data-dir=PATH            Profile root when persistence is enabled
+  --incognito                     Keep website data in memory, ignore profile settings
   --no-sandbox                    Accepted for Chromium compatibility and ignored
   --dangerously-allow-host-js     Turn the page sandbox off for every page
   --mobile                        Present as a phone: mobile user agent and touch media
@@ -69,6 +71,8 @@ Options:
   --help, -h                      Print this help
 
 Environment:
+  BUNINU_PERSISTENT=1             Persist cookies, localStorage, IndexedDB and Cache Storage
+  BUNINU_RESTORE_SESSION=1        Also restore session cookies and the primary tab's sessionStorage
   BUNINU_LOG=1                    Also log to ./buninu-browser.log (page errors,
                                   console output, timings, renderer crashes)
   BUNINU_LOG=<path>               Log to that file instead`);

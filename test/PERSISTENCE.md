@@ -2,7 +2,7 @@
 
 本文件記錄設計與驗收計畫。**Profile 持久化**保存一般網站資料，**Session Restore** 選擇性延續上次瀏覽階段。兩者預設都關閉。
 
-現有程式已支援 IndexedDB 與 Cache Storage 共用指定目錄，另有獨立的腳本快取。下列新開關及分頁還原行為仍待實作。
+目前實作適用於 headless 和 Wayland 主視窗。每個 Profile 同時只允許一個主程序寫入。Headless 以 `headless`、Wayland 以 `wayland` 作為單一主分頁的還原 ID。嵌入端可傳入 `restoreTabId`，關閉時需等待 `await browser.close()`。還原範圍限網站資料，不重開網址。獨立的 QML WebView 子控制器不取得外層 Profile 的寫入鎖。多分頁還原、opener 複製及完整的跨頁 Storage 事件仍為後續工作。未啟用時保留原本的記憶體生命週期。
 
 ## 啟用與隔離
 
@@ -55,6 +55,7 @@
 
 ```text
 ~/.config/buninu-browser/
+├── profile-lock.sqlite       SQLite 單寫入者鎖
 ├── cookies.sqlite
 ├── local-storage.sqlite
 ├── session-storage.sqlite    僅啟用還原時建立
@@ -79,7 +80,7 @@ Casty 的 `startBrowser()` 傳入 `~/.casty/profile`。它的 `cleanProfile()` �
         └── cache-storage.sqlite
 ```
 
-實作後可在專案目錄執行以下命令驗證。Casty 的測試應使用隔離的測試 HOME，避免清理日常 Profile。
+可在專案目錄執行以下命令驗證。Casty 的測試應使用隔離的測試 HOME，避免清理日常 Profile。
 
 ```sh
 BUNINU_PERSISTENT=1 bun buninu-browser.js --headless --user-data-dir=/tmp/my-browser
@@ -138,7 +139,7 @@ TCG 和 unkernel 中，Worker 仍可能和 renderer 共用有限的 CPU 與磁�
 - Worker 以單調時鐘量測從開始交易到 COMMIT 返回的耗時，包含同步 I/O。主程序利用既有排程計時器量測實際觸發時間減預定時間，負值取零。分開記錄送出至收到回覆的總時間，以區分交易與排隊成本。即使缺少細粒度計時，也保留最低等待時間。
 - 單批交易超過 8 ms，或計時器遲到超過 16 ms，下一輪等待時間加倍，最高 4 s，並清除連續順暢計數。交易低於 2 ms 且遲到低於 4 ms，連續 4 批才將等待時間減半，最低 250 ms。其他情況保持間隔並重設計數。失敗的交易走有界重試，不能算作順暢批次。
 - 交易慢且批次含多鍵時，下一批的鍵數和位元組上限也減半，最低 16 鍵和 16 KiB。連續 4 批順暢時再倍增至初始上限。若只有排程延遲，先降低頻率。單筆合法值超過批次上限時可單獨送出，不拆散鍵值，不改變網站配額。單次 fsync 本身很慢時，縮小批次無法消除該次停頓。
-- 滿批不直接觸發同步寫入。積壓時依最舊時間選批，在各批之間讓出事件迴圈。對同一範圍維持操作順序，尤其是 clear 與後續新增。佇列達記憶體預算時優先合併可替代的項目，向上游施加流量控制並回報持續超載。不得靜默丟棄已接受的更動。持續超載時無法同時保證固定延遲、有限記憶體及無限寫入吞吐量。
+- 滿批不直接觸發同步寫入。待寫資料估計達 4 MiB 時跳過一般等待，依最舊時間選批，在各批之間讓出事件迴圈。降到 2 MiB 後恢復一般排程。這兩個門檻只調整頻率，無法限制記憶體用量。持續超載時的上游流量控制仍待實作。
 - 優先刪除與正常關閉可跳過一般等待，仍須遵守先後順序和單批在途限制。不得為了縮短提交耗時而關閉同步保護。另監測 WAL 大小和 checkpoint 耗時，避免只量一般提交而漏掉偶發長停頓。
 
 例如從 250 ms 開始，連續三批偏慢會依序變成 500 ms、1 s、2 s。之後四批連續順暢才回到 1 s。若佇列已清空且接下來 10 秒都沒有異動，這段期間提交次數為零。
@@ -202,9 +203,28 @@ try {
 }
 ```
 
+## 原生 Termux 瀏覽器初測
+
+同一 Bun 程序逐次建立瀏覽器，關閉備用 renderer，載入本機 HTTP 頁面。每輪輪替三組順序，第一輪暖機，以下為其餘五輪中位數。每次寫入測試透過一次 evaluate 將 localStorage 同一鍵從 0 改寫至 999，計時包含往返通訊。已有資料組每輪都先確認讀到上次的 999。
+
+| 模式 | 建立至 navigate 返回 | 同鍵連寫 1,000 次 | 等待 close 完成 |
+| --- | ---: | ---: | ---: |
+| volatile | 862.75 ms | 3.90 ms | 0.67 ms |
+| 空 Profile | 901.75 ms | 4.53 ms | 5.62 ms |
+| 已有資料 | 880.31 ms | 4.44 ms | 5.40 ms |
+
+在 renderer 合併重複寫入前，已有資料組的同鍵連寫中位數為 6.18 ms。這組短測只涵蓋單一鍵，無法推估整頁效能、持續寫入或 TCG 和 unkernel 的表現。
+
+## 已有測試
+
+- 原生 Termux 使用獨立 HOME，透過 Casty 的 startBrowser 和 CDP 依序啟動一般、無痕、一般三次，每次以 SIGTERM 正常退出。第一次寫入 Session Cookie、localStorage 和 sessionStorage，無痕讀不到，第三次三項均恢復。資料位於 `~/.casty/profile/buninu-browser/`。
+- `bun test test/persistence.test.js` 驗證平台路徑、模擬時鐘、鎖競爭、合併異動、未完成的還原記錄及清除整個分頁。
+- `BUNINU_IDLE_PRIORITY=1 bun test test/persistence-browser.test.js` 以本機 HTTP 頁面及獨立程序驗證初次讀取、跨來源切換、重啟、無痕及還原開關。
+- 平台路徑單元測試透過傳入平台名稱驗證。Windows 與 macOS 仍需實機驗證，尤其是 Windows 強制終止程序時無法依靠 SIGTERM 清空佇列。
+
 ## 實作驗收清單
 
-- [ ] 用本機 HTTP 測試頁與兩次獨立的瀏覽器程序，檢查首個請求的 Cookie 和首段腳本的 localStorage、IndexedDB。不要用同一程序重新整理代替重啟。
+- [x] 用本機 HTTP 測試頁與獨立瀏覽器程序，檢查首個請求的 Cookie、首段腳本的 localStorage 和載入後的 IndexedDB 資料庫清單。
 - [ ] 分別驗證預設關閉、顯式啟用、僅指定資料根目錄、IndexedDB 覆寫、無痕模式與兩個不同 Profile。無痕不得讀到已存在的值，也不得改寫該 Profile。
 - [ ] 驗證僅啟用持久化時 Session Cookie 和 sessionStorage 不跨程序恢復。覆蓋 HttpOnly、Secure、過期、刪除、同名不同路徑、持久轉 Session 及建立順序。
 - [ ] 驗證單獨開啟還原不啟用持久化。兩個開關同時啟用並重啟後，首個請求帶有適用的 Session Cookie，HttpOnly 仍不可由腳本讀取。驗證登出、關閉還原後再次開啟、快照中斷和世代不符時不復活舊值。

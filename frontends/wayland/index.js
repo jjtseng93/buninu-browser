@@ -5,7 +5,7 @@ import {configureQmlCache} from '../../lib/qml/cache-options.js';
 import {readFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {createBrowser} from '../../lib/headless-shell.js';
+import {createBrowser,profileOptions} from '../../lib/headless-shell.js';
 import {WaylandClient,WaylandWindow} from './client.js';
 import {attachInput} from './input.js';
 import {attachClipboard} from './clipboard.js';
@@ -19,7 +19,7 @@ import {qmlWindowConstraints} from '../../lib/qml/window-constraints.js';
 import {attachQmlClipboard} from '../../lib/qml/wayland-clipboard.js';
 // qml handle end
 
-export async function launch({url='about:blank',width=800,height=600,socket,chrome}={}) {
+export async function launch({url='about:blank',width=800,height=600,socket,chrome,profileArgs=[]}={}) {
   // qml handle begin: local application windows default to no browser chrome
   chrome ??= !/\.qml(?:[?#]|$)/i.test(url);
   // qml handle end
@@ -28,7 +28,19 @@ export async function launch({url='about:blank',width=800,height=600,socket,chro
   let pageDirty=true,pageBytes,pageSize='',navigation=0,navigating=0;
   let startup;
   let resolveDone;const done=new Promise(resolve=>resolveDone=resolve);
-  const close=()=>{if(closed)return;closed=true;clearInterval(titleTimer);off?.();stopInput?.();toolbar?.dispose();try{window?.close();}finally{client?.close();browser?.close();resolveDone();}};
+  const close=()=>{
+    if(closed)return;
+    closed=true;
+    clearInterval(titleTimer);
+    off?.();stopInput?.();toolbar?.dispose();
+    try{window?.close();}finally{
+      client?.close();
+      Promise.resolve(browser?.close()).catch(e=>{
+        console.error(e.message);
+        process.exitCode=1;
+      }).finally(resolveDone);
+    }
+  };
   const fail=e=>{console.error(`Wayland frontend: ${e.message}`);close();};
   try{
     client=new WaylandClient(socket);await client.initialize();
@@ -51,8 +63,8 @@ export async function launch({url='about:blank',width=800,height=600,socket,chro
       },
       write:text=>client.clipboard?client.clipboard.write(text):writeClipboard(text),
     };
-    browser=await createBrowser({spareRenderer:false,clipboard});
-    if(closed){browser.close();return {browser,client,window,close,done};}
+    browser=await createBrowser({...profileOptions(profileArgs),restoreTabId:'wayland',spareRenderer:false,clipboard});
+    if(closed){await browser.close();return {browser,client,window,close,done};}
 
     // qml handle begin: operation-triggered local QML clipboard bridge
     await attachQmlClipboard(client,browser,done);
@@ -163,10 +175,10 @@ if(import.meta.main){
   // qml handle end
 
   const args=rawArgs.filter(a=>a!=='--cache'&&!a.startsWith('--cache='));
-  if(args.some(a=>['-h','--help'].includes(a))){console.log('Usage: buninu-browser --wayland [URL or file] [--window-size=800,600] [--cache=js|bytecode]\nUses WAYLAND_DISPLAY; socket directory: XDG_RUNTIME_DIR, TMPDIR, system temp. Experimental wl_shm frontend.');process.exit(0);}
+  if(args.some(a=>['-h','--help'].includes(a))){console.log('Usage: buninu-browser --wayland [URL or file] [--window-size=800,600] [--cache=js|bytecode] [--user-data-dir=PATH] [--incognito]\nUses WAYLAND_DISPLAY; socket directory: XDG_RUNTIME_DIR, TMPDIR, system temp. Experimental wl_shm frontend.');process.exit(0);}
   let width=800,height=600,url='about:blank';
-  for(const arg of args){if(arg.startsWith('--window-size=')){[width,height]=arg.slice(14).split(',').map(Number);}else if(arg.startsWith('-'))throw Error(`Unknown Wayland option: ${arg}`);else url=arg;}
+  for(const arg of args){if(arg.startsWith('--window-size=')){[width,height]=arg.slice(14).split(',').map(Number);}else if(arg==='--incognito'||arg.startsWith('--user-data-dir='))continue;else if(arg.startsWith('-'))throw Error(`Unknown Wayland option: ${arg}`);else url=arg;}
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>8192||height>8192)throw Error('Invalid window size');
   if(!/^[a-z][a-z\d+.-]*:/i.test(url))url=url.startsWith('/')||url.startsWith('.')?pathToFileURL(resolve(url)).href:`https://${url}`;
-  const app=await launch({url,width,height});for(const signal of ['SIGINT','SIGTERM','SIGHUP'])process.on(signal,app.close);await app.done;
+  const app=await launch({url,width,height,profileArgs:args});for(const signal of ['SIGINT','SIGTERM','SIGHUP'])process.on(signal,app.close);await app.done;
 }

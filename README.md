@@ -872,17 +872,44 @@ To clear it, remove the `buninu-browser/scripts` directory under
 `$XDG_CACHE_HOME` (default `~/.cache`), `~/Library/Caches` on macOS, or
 `%LOCALAPPDATA%` on Windows. The cache retains up to 256 MiB.
 
-IndexedDB is kept in memory by default. Set `BUNINU_INDEXEDDB_DIR` to a directory
-to retain its SQLite databases across browser runs. This applies to page and
-dedicated-worker IndexedDB, including when launched through Casty. Embedders can
-pass `indexedDBDirectory` to `createBrowser` or `RendererHost`; explicit `null`
-keeps storage in memory even when the environment variable is set. Different
-directories are separate profiles. Files are created lazily on first database
-use, with origin/partition/name-derived hashed filenames. Database files contain
-origin, partition and database-name metadata for enumeration; hashing filenames
-does not anonymize their contents. To clear persisted IndexedDB,
-close the browser and remove the configured directory. This setting does not
-persist cookies or localStorage.
+### Optional website data profiles
+
+Cookies and Web Storage use memory by default. To retain persistent cookies,
+localStorage, IndexedDB and Cache Storage between runs, set
+`BUNINU_PERSISTENT=1`. For example, to use a separate test profile, run
+
+```sh
+BUNINU_PERSISTENT=1 bun index.js --headless --user-data-dir=/tmp/test-browser
+```
+
+The shell stores its files under `/tmp/test-browser/buninu-browser/` in
+this example. Casty supplies its own root, typically `~/.casty/profile`.
+The flag alone leaves persistence disabled. Without a root, Buninu uses
+`$XDG_CONFIG_HOME/buninu-browser` (default `~/.config/buninu-browser`)
+on Linux and Termux, `%LOCALAPPDATA%\buninu-browser` on Windows, or
+`~/Library/Application Support/buninu-browser` on macOS. One browser
+controller may write a profile at a time. Profile contents include unencrypted
+login data. Keep this directory private.
+
+Set **both** `BUNINU_PERSISTENT=1` and `BUNINU_RESTORE_SESSION=1` on
+each run to also retain session cookies and the primary tab's sessionStorage
+after clean shutdown. This restores storage only. It does not reopen URLs.
+Closing a target explicitly clears its sessionStorage. An ordinary persistent
+launch without restore ends the previous session. Forced termination can
+lose pending changes. Embedders should await `browser.close()` and pass a
+stable `restoreTabId` to `createBrowser` when restoring the same tab.
+
+`BUNINU_INDEXEDDB_DIR` independently selects the directory for IndexedDB
+and Cache Storage. It takes precedence over the profile's `indexeddb/`
+subdirectory. Embedders can pass `indexedDBDirectory` to `createBrowser`
+or `RendererHost`. An explicit `null` keeps these two stores in memory.
+The directory can contain hashed database filenames, origin and database
+metadata, and `cache-storage.sqlite`. Close the browser before deleting any files.
+
+`--incognito` keeps all of the above website data in memory, even when a
+directory was specified. The separate script cache described above is unchanged.
+See [profile design and tests](test/PERSISTENCE.md) for fallback paths,
+write scheduling and limitations.
 
 Renderer and video-worker startup have no deadline. Document navigation also
 waits until completion, failure, or explicit close. The browser does not enable
