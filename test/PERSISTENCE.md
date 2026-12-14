@@ -1,20 +1,43 @@
 # Buninu Browser 持久化設計與驗證計畫
 
-第一版採用 **opt-in**。本文件記錄待實作規格與效能基準。現有程式只有 IndexedDB 支援指定持久化目錄，另有獨立的腳本快取。
+本文件記錄設計與驗收計畫。**Profile 持久化**保存一般網站資料，**Session Restore** 選擇性延續上次瀏覽階段。兩者預設都關閉。
+
+現有程式已支援 IndexedDB 與 Cache Storage 共用指定目錄，另有獨立的腳本快取。下列新開關及分頁還原行為仍待實作。
 
 ## 啟用與隔離
 
 | 設定 | 預期行為 |
 | --- | --- |
-| 未設定 `BUNINU_PERSISTENT` 或值為 `0` | 維持現有記憶體模式及既有 IndexedDB 選項 |
-| `BUNINU_PERSISTENT=1` | 啟用持久 Cookie、localStorage 與 IndexedDB 落盤 |
-| `--user-data-dir=PATH` | 選擇資料根目錄，本身不啟用持久化 |
-| `BUNINU_INDEXEDDB_DIR=PATH` | 單獨指定 IndexedDB 的實際目錄，優先於 Profile 的 indexeddb 目錄，也可獨立啟用 |
-| `--incognito` | 最高優先，三種網站資料均不讀寫既有 Profile，也不使用指定的 IndexedDB 目錄 |
+| 未設定 `BUNINU_PERSISTENT` 或值為 `0` | 維持現有 volatile 模式。單獨設定 `BUNINU_RESTORE_SESSION=1` 也不啟用新 Profile |
+| `BUNINU_PERSISTENT=1` | 保存持久 Cookie、localStorage、IndexedDB 與 Cache Storage。預設開始新的瀏覽階段 |
+| 同時設定 `BUNINU_PERSISTENT=1`、`BUNINU_RESTORE_SESSION=1` | 額外保存並還原 Session Cookie 與原分頁的 sessionStorage |
+| `--user-data-dir=PATH` | 選擇資料根目錄，本身不啟用任一功能 |
+| `BUNINU_INDEXEDDB_DIR=PATH` | 沿用現有覆寫規則，IndexedDB 和 Cache Storage 共用此目錄。可獨立使用，不啟用其他持久化功能 |
+| `--incognito` | 最高優先，所有下列網站資料僅在記憶體中使用，不讀寫或清除任何 Profile、覆寫目錄或還原快照 |
 
-僅字串 `1` 啟用新功能。保留嵌入端明確傳入的 `indexedDBDirectory`，包括以 `null` 禁用 IndexedDB 落盤。無痕模式仍優先。第一版的無痕範圍限上述三種資料，既有腳本快取策略不變，不能據此承諾完全不留痕跡。
+兩個新環境變數都只接受字串 `1` 作為啟用值。保留嵌入端明確傳入的 `indexedDBDirectory`，包括以 `null` 禁用 IndexedDB 和 Cache Storage 落盤。無痕模式仍優先。既有腳本快取策略不變，不能據此承諾完全不留痕跡。
 
-**預設維持 volatile 是相容性要求。** 即使 Casty 傳入 `--user-data-dir`，或該目錄已有上次啟用時留下的資料，沒有 `BUNINU_PERSISTENT=1` 就不得讀取、建立、更新或清除新 Profile。啟動時在主程序一次決定模式。關閉時沿用現有路徑，不掛新異動監聽器，不新增持久化 IPC、背景工作、計時或效能取樣。原有的 IndexedDB 明確指定目錄和腳本快取保持原行為。
+**預設維持 volatile 是相容性要求。** 即使 Casty 傳入 `--user-data-dir`，或該目錄已有上次啟用時留下的資料，沒有 `BUNINU_PERSISTENT=1` 就不得讀取、建立、更新或清除新 Profile。啟動時在主程序一次決定模式。關閉時沿用現有路徑，不掛新異動監聽器，不新增持久化 IPC、背景工作、計時或效能取樣。既有明確指定的儲存目錄和腳本快取保持原行為。
+
+## 重啟與還原語意
+
+以下假設使用同一 Profile，沒有另行指定儲存目錄。表格描述跨程序重啟後的結果。
+
+| 資料 | 預設 volatile | 僅持久化 | 持久化並還原上次瀏覽階段 |
+| --- | --- | --- | --- |
+| 持久 Cookie | 不保留 | 未過期者 | 未過期者 |
+| Session Cookie | 不保留 | 不保留 | 恢復上次瀏覽階段仍有效的項目 |
+| localStorage | 不保留 | 保留 | 保留 |
+| sessionStorage | 不保留 | 不保留 | 只恢復原分頁對應的儲存範圍 |
+| IndexedDB | 不保留 | 保留 | 保留 |
+| Cache Storage | 不保留 | 保留 | 保留 |
+
+- Session Cookie 仍由同一瀏覽階段的 CookieJar 管理，依 Cookie 規則跨分頁共用。兩次啟動都開啟還原且有有效快照時才延續。僅啟用持久化的一般啟動會使舊還原資料失效，之後再開啟還原也不能復活已結束的登入階段。
+- sessionStorage 依頂層分頁、分區及 origin 隔離。即使未啟用持久化，同一分頁重新整理、同來源導覽、歷史返回與 renderer 更換也應保留對應資料。新開獨立分頁不得因網址相同就套用舊快照。透過 opener 建立分頁時，依標準處理初始複本，後續異動彼此獨立。
+- 主程序用穩定的分頁還原 ID 關聯快照。明確關閉分頁時清除其資料，退出瀏覽器時只保存仍開啟的分頁。若前端未提供原分頁還原身分，視為新分頁。Session Restore 不恢復 JavaScript 堆積、執行中的任務或連線。
+- Cache Storage 是網頁透過 `caches` 管理的 Request／Response 資料，與 HTTP Cache 和腳本快取分開。持久化不依賴 Service Worker 正在執行，資料仍可因明確清除或儲存空間回收而移除。
+
+語意依據見 [RFC 6265 §5.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.3)、[WHATWG Storage](https://storage.spec.whatwg.org/) 與 [HTML Web Storage](https://html.spec.whatwg.org/multipage/webstorage.html)。明確開關與快照失效規則是 Buninu 的設計選擇。
 
 ## 目錄與檔案
 
@@ -24,11 +47,13 @@ Linux 和 Termux 的預設根目錄為 `$XDG_CONFIG_HOME/buninu-browser`，未�
 ~/.config/buninu-browser/
 ├── cookies.sqlite
 ├── local-storage.sqlite
+├── session-storage.sqlite    僅啟用還原時建立
 └── indexeddb/
-    └── <sha256>.sqlite
+    ├── <sha256>.sqlite
+    └── cache-storage.sqlite
 ```
 
-指定 `--user-data-dir=/tmp/my-browser` 時，以上三項改放在 `/tmp/my-browser/buninu-browser/`。不加 `Default/`。檔案按需建立，SQLite 運作中可能另有 `-wal` 與 `-shm`。不同根目錄預設互相隔離，顯式共用 IndexedDB 覆寫目錄時例外。
+指定 `--user-data-dir=/tmp/my-browser` 時，以上項目改放在 `/tmp/my-browser/buninu-browser/`。不加 `Default/`。檔案按需建立，SQLite 運作中可能另有 `-wal` 與 `-shm`。不同根目錄預設互相隔離，顯式共用覆寫目錄時，IndexedDB 和 Cache Storage 會一起共用。
 
 Casty 的 `startBrowser()` 傳入 `~/.casty/profile`。它的 `cleanProfile()` 會清理 `Default/` 下白名單以外的項目。兩種引擎的資料放在各自的子目錄，避免清理或誤讀對方資料庫。
 
@@ -38,13 +63,17 @@ Casty 的 `startBrowser()` 傳入 `~/.casty/profile`。它的 `cleanProfile()` �
 └── buninu-browser/           Buninu
     ├── cookies.sqlite
     ├── local-storage.sqlite
+    ├── session-storage.sqlite
     └── indexeddb/
+        ├── <sha256>.sqlite
+        └── cache-storage.sqlite
 ```
 
 實作後可在專案目錄執行以下命令驗證。Casty 的測試應使用隔離的測試 HOME，避免清理日常 Profile。
 
 ```sh
 BUNINU_PERSISTENT=1 bun buninu-browser.js --headless --user-data-dir=/tmp/my-browser
+BUNINU_PERSISTENT=1 BUNINU_RESTORE_SESSION=1 bun buninu-browser.js --headless --user-data-dir=/tmp/my-browser
 CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 ```
 
@@ -54,28 +83,31 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 
 | 檔案 | 資料模型 |
 | --- | --- |
-| `cookies.sqlite` | `cookies(name, value, domain, path, host_only, secure, http_only, same_site, expires, creation_time)`。沿用 CookieJar 的唯一鍵 `(name, domain, path)`，時間使用 Unix 毫秒，保留建立順序與同時間的穩定排序 |
+| `cookies.sqlite` | `cookies(name, value, domain, path, host_only, secure, http_only, same_site, expires, creation_time, session_id)`。沿用 CookieJar 的唯一鍵 `(name, domain, path)`，時間使用 Unix 毫秒，保留建立順序與同時間的穩定排序 |
 | `local-storage.sqlite` | `local_storage(partition, origin, key, value, position)`。唯一鍵為 `(partition, origin, key)`。key、value 用 UTF-16LE BLOB，保留空字串、NUL 和未配對代理碼元。依 position 還原列舉順序 |
 | `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名，保留 schema、鍵值編碼、bun:jsc 序列化及交易語意 |
+| `indexeddb/cache-storage.sqlite` | 沿用 `lib/indexeddb/browser-storage.js` 和 `lib/cache-storage/store.js`，按需建立並依 origin 隔離。指定覆寫目錄時直接放在該目錄下 |
+| `session-storage.sqlite` | 建議以瀏覽階段 ID、分頁還原 ID、分區、origin 和 key 識別資料，沿用 localStorage 的值編碼與順序規則。另記錄可還原的分頁身分 |
 
-Session Cookie 和 sessionStorage 僅留在記憶體。第一版不新增 History、Preferences、HTTP Cache 或 Cache Storage 落盤，也不匯入 Chromium 格式。
+持久 Cookie 的 `session_id` 為 NULL。僅在啟用還原時才保存 Session Cookie，標記所屬瀏覽階段，`expires` 為 NULL。還原時維持 Session Cookie 的生命週期，不補上永久有效期限。第一版不新增 History、Preferences 或 HTTP Cache 落盤，也不匯入 Chromium 格式。
 
 ## 讀寫與效能策略
 
 ### 讀取
 
 - 由主程序管理資料目錄與授權。renderer 不接收檔案路徑或任意 SQL。關閉持久化時，不建立新儲存 worker、資料庫或定時器。
-- CookieJar 在第一次網路請求前完成非過期持久 Cookie 的載入，包含 HttpOnly。後續建立 HTTP 標頭和讀取 document.cookie 走既有記憶體路徑。保留現有 Secure、HttpOnly、SameSite、Domain、Path 和有效期判斷，renderer 只取得允許腳本讀取的資料。
+- CookieJar 在第一次網路請求前完成非過期持久 Cookie 的載入，包含 HttpOnly。若還原有效，須在同一時點恢復符合瀏覽階段的 Session Cookie。後續建立 HTTP 標頭和讀取 document.cookie 走既有記憶體路徑。保留現有 Secure、HttpOnly、SameSite、Domain、Path 和有效期判斷，renderer 只取得允許腳本讀取的資料。
 - localStorage 以主程序確認的分區及 origin 為單位載入。第一版保持現有 origin 隔離，尚無額外分區時用固定預設分區。首段頁面腳本執行前備妥該範圍的快照，不載入無關網站。相同範圍有未提交修改時先合併，避免重新導覽讀回舊值。
+- 還原分頁時，在首段腳本執行前備妥對應的 sessionStorage。不得只用 origin 查找，或讓 renderer 自行選擇其他分頁的 ID。
 - renderer 保留同步 Map，讓 getItem、length、key、具名屬性存取都不必同步跨程序查詢。IndexedDB 繼續按需開啟，沿用現有交易排程。
 
 ### 異動與提交
 
-1. Cookie 在主程序通過 CookieJar 驗證後才記錄異動。只保存有效期限有限且尚未過期者。持久 Cookie 被 Session Cookie 覆寫、被刪除或已到期，均須移除磁碟舊列。拒絕的寫入不能改動舊列。
+1. Cookie 在主程序通過 CookieJar 驗證後才記錄異動。持久 Cookie 與 Session Cookie 互相覆寫時，依唯一鍵替換並同步更新期限與瀏覽階段。未開啟還原時，Session Cookie 覆寫持久 Cookie 必須刪除磁碟舊列。刪除或過期時清除對應資料。拒絕的寫入不能改動舊列。
 2. localStorage 同步更新 Map。涵蓋 setItem、removeItem、clear、具名屬性寫入及刪除。值未變時略過。依序將差異送到主程序，校驗來源與文件世代。短時間連續寫入可批次傳送，不能等到落盤才讓其他同來源文件看見變更。
 3. 主程序依唯一鍵合併待寫異動。覆寫保留原位置，刪除再新增排到末尾。clear 只清除該範圍，丟棄此前待提交的舊值，保留其後新增項目。只合併磁碟寫入，不吞掉可觀察的 Storage 事件。
-4. 使用下節的自適應排程。只調整 Cookie 和 localStorage 的磁碟提交。記憶體生效時間、文件同步、IndexedDB 的交易提交與中止語意不變。
-5. 每個新資料庫每批一筆交易，重用預備敘述，採 WAL 和 synchronous=FULL。兩個資料庫各自提交。建議由主程序管理一個按需啟動的 Bun Worker，將同步 SQLite 寫入及 checkpoint 移出網路和 CDP 事件迴圈。先量測啟動、額外記憶體與資料複製成本。
+4. 使用下節的自適應排程。適用於 Cookie、localStorage 及選配的 sessionStorage 快照。記憶體生效時間、文件同步、IndexedDB 和 Cache Storage 的既有交易語意不變。
+5. 每個新資料庫每批一筆交易，重用預備敘述，採 WAL 和 synchronous=FULL。各資料庫分別提交。建議由主程序管理一個按需啟動的 Bun Worker，將同步 SQLite 寫入及 checkpoint 移出網路和 CDP 事件迴圈。先量測啟動、額外記憶體與資料複製成本。
 6. 同一資料庫依序提交。寫入期間收到的新異動保留在下一批，成功後只確認該批世代。遇鎖定採有界重試，保留未成功的異動並限制排隊記憶體。持續失敗要回報，不能假裝已保存或刪除舊資料。第一版建議同一 Profile 單一瀏覽器寫入，遇第二個寫入者明確回報衝突，避免兩份記憶體狀態互相覆蓋。
 
 ### 自適應提交頻率
@@ -87,7 +119,7 @@ TCG 和 unkernel 中，Worker 仍可能和 renderer 共用有限的 CPU 與磁�
 | 一般等待時間 | 250 ms 至 4 s，初始 250 ms | 把短時間的修改合併，降低同步寫入頻率 |
 | 最舊待寫異動 | 5 s | 正常運作時優先排程，避免連續寫入或負載長期偏高造成飢餓 |
 | 一批上限 | 256 鍵或 256 KiB，先到者為準 | 限制一次序列化、IPC 和交易工作量。使用合併後的鍵數與估計編碼大小 |
-| 同時在途批次 | 整個 Profile 最多 1 批 | 兩個資料庫共用一條寫入佇列，依最舊異動時間公平選擇 |
+| 同時在途批次 | 整個 Profile 最多 1 批 | 受自適應排程管理的資料庫共用一條寫入佇列，依最舊異動時間公平選擇 |
 
 **排程方式**
 
@@ -104,6 +136,8 @@ TCG 和 unkernel 中，Worker 仍可能和 renderer 共用有限的 CPU 與磁�
 ### 關閉與異常
 
 正常關閉、SIGINT、SIGTERM 時，先接收 renderer 尚未送完的異動，再提交剩餘批次、等待確認並關閉連線。需核對 `lib/headless-shell.js` 的同步 close 與退出順序。測試立即導覽、renderer 更換和 Casty 結束子程序的情形。
+
+啟用還原時，正常退出應在所有相關提交成功後才標記該瀏覽階段可還原。不同資料庫的提交不具跨檔原子性。快照缺漏、世代不符或未完成時，略過不完整的還原資料，不回退到已失效的登入狀態。第一版不保證異常退出後能恢復分頁。
 
 強制終止或斷電可能遺失尚未提交的變更，包含 Cookie 刪除。WAL 無法復原仍在記憶體或 IPC 途中的資料。建議刪除持久 Cookie 和清除網站資料時提前提交，明確清除操作待提交成功後才回報完成。恢復時檢查已提交交易完整性及有效期。
 
@@ -162,7 +196,10 @@ try {
 
 - [ ] 用本機 HTTP 測試頁與兩次獨立的瀏覽器程序，檢查首個請求的 Cookie 和首段腳本的 localStorage、IndexedDB。不要用同一程序重新整理代替重啟。
 - [ ] 分別驗證預設關閉、顯式啟用、僅指定資料根目錄、IndexedDB 覆寫、無痕模式與兩個不同 Profile。無痕不得讀到已存在的值，也不得改寫該 Profile。
-- [ ] 驗證 Session Cookie、sessionStorage 不跨程序留存。覆蓋 HttpOnly、Secure、過期、刪除、同名不同路徑、持久轉 Session 及建立順序。
+- [ ] 驗證僅啟用持久化時 Session Cookie 和 sessionStorage 不跨程序恢復。覆蓋 HttpOnly、Secure、過期、刪除、同名不同路徑、持久轉 Session 及建立順序。
+- [ ] 驗證單獨開啟還原不啟用持久化。兩個開關同時啟用並重啟後，首個請求帶有適用的 Session Cookie，HttpOnly 仍不可由腳本讀取。驗證登出、關閉還原後再次開啟、快照中斷和世代不符時不復活舊值。
+- [ ] 同來源兩個分頁寫入不同 sessionStorage 值。驗證重新整理、跨來源後返回、renderer 更換、關閉其中一頁及重啟還原。確認原分頁首段腳本讀到正確值，新開獨立分頁不繼承。
+- [ ] 以兩個獨立程序寫入及讀回 Cache Storage 的 Request／Response、標頭和二進位內容。分別測試預設、Profile、覆寫目錄與無痕模式，驗證跨來源隔離與刪除後重啟。
 - [ ] 驗證跨來源隔離、同來源同步、具名屬性操作、刪除再新增、clear 後再寫、特殊 UTF-16 值、立即換頁與 renderer 重建。
 - [ ] 驗證頁面及 Worker 的 IndexedDB 既有版本、升級、交易提交及中止，確認舊目錄仍可讀。
 - [ ] 用獨立 HOME 啟動 Casty 兩次，確認 Buninu 資料保留。核對 Chromium 目錄的變化符合 Casty 自身清理規則，Buninu 不讀寫 Chromium 資料庫。
