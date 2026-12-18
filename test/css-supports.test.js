@@ -41,7 +41,7 @@ test('selector() requires one supported complex selector including all nested br
     'a:is(.x, .y):not([hidden])', ':where(.a, .b)', 'div::before', '[title="a,b"]'])
     expect(supportsCSS(`selector(${s})`)).toBe(true);
   for (const s of ['', '.a,.b', ':unknown', ':is(div,:bogus)', ':where(:not(:bogus))',
-    '::unknown', '> .a', ':has(:has(.x))', ':has(::before)', ':nth-child(bogus)', 'div >'])
+    '::unknown', '> .a', ':has(:has(.x))', ':has(::before)', ':nth-child(bogus)', ':nth-foo(2)', ':host(a,b)', 'div >'])
     expect(supportsCSS(`selector(${s})`)).toBe(false);
   expect(supportsCSS('not selector(:unknown)')).toBe(true);
   expect(supportsCSS('not selector(:has(')).toBe(false);
