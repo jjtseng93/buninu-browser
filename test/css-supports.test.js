@@ -35,3 +35,27 @@ test('page CSS.supports agrees with conditional rendering without mutating inlin
   expect(await host.call('evaluate',`[CSS.supports('color','red'),CSS.supports('width','nope'),CSS.supports('(color:red) and (display:block)'),CSS.supports('--theme','blue'),getComputedStyle(document.getElementById('box')).color,document.body.getAttribute('style')]`)).toEqual([true,false,true,true,'rgb(0, 128, 0)',null]);
  }finally{await host.close();}
 });
+
+test('selector() requires one supported complex selector including all nested branches', () => {
+  for (const s of [':hover', ':nth-child(2)', ':nth-child(2n + 1 of .a)', ':has(>.badge)',
+    'a:is(.x, .y):not([hidden])', ':where(.a, .b)', 'div::before', '[title="a,b"]'])
+    expect(supportsCSS(`selector(${s})`)).toBe(true);
+  for (const s of ['', '.a,.b', ':unknown', ':is(div,:bogus)', ':where(:not(:bogus))',
+    '::unknown', '> .a', ':has(:has(.x))', ':has(::before)', ':nth-child(bogus)', 'div >'])
+    expect(supportsCSS(`selector(${s})`)).toBe(false);
+  expect(supportsCSS('not selector(:unknown)')).toBe(true);
+  expect(supportsCSS('not selector(:has(')).toBe(false);
+});
+
+test('page CSS.supports and @supports enable the same selector branch', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://test.local/', contentType:'text/html', source:`
+      <style>@supports selector(:has(> .badge)) and (display:block) { div:has(> .badge){color:red} }
+      @supports selector(:is(div,:bogus)) {div{color:blue}}</style><div><i class=badge></i></div>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`[!!document.querySelector(':is(div,:bogus)'),
+      CSS.supports('selector(:is(div,:bogus))'),CSS.supports('selector(:has(> .badge))'),
+      getComputedStyle(document.querySelector('div')).color]`)).toEqual([true,false,true,'rgb(255, 0, 0)']);
+  } finally { await host.close(); }
+});
