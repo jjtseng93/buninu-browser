@@ -23,3 +23,16 @@ test('public operations have mutable document-local Function prototypes and stab
   expect(await host.call('evaluate','[typeof parseInt.marker,typeof Number.prototype.toString.marker]')).toEqual(['undefined','undefined']);
  }finally{host.close();}
 },20000);
+
+test('localized Array operations retain native source without masking page functions',async()=>{
+ const host=new RendererHost();
+ try {
+  await host.call('loadDocument',{url:'https://operations.test/',contentType:'text/html',source:'<!doctype html>'});
+  expect(await host.call('evaluate',`(()=>{
+   function authored(){ return 42 }
+   return [String([].filter),Function.prototype.toString.call([].map),String([][Symbol.iterator]),
+    [].filter.constructor===Function,[].filter.constructor('return 418')(),String(authored).includes('return 42')];
+  })()`)).toEqual(['function filter() { [native code] }','function map() { [native code] }',
+   'function values() { [native code] }',true,418,true]);
+ } finally {host.close();}
+},20000);
