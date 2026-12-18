@@ -241,6 +241,20 @@ write occurs; Symbols reject instead of being copied as text.
 PowerShell clipboard quoting and newline handling are reused from jsmdcui
 under its [MIT license](LICENSES/jsmdcui.txt).
 
+### Viewing source
+
+Open `view-source:https://example.org/` to read the original response as
+escaped text. This also works with HTTP, `data:` and `about:blank`. Scripts
+in the source do not run. The preview shows up to 256 KiB and casty's
+`download` keeps the complete response.
+
+For the current HTTP(S) GET document, the shell reuses the bytes already
+held for downloads when the URL matches apart from its fragment. This
+preserves the response even if page scripts changed the DOM. Reloading
+the source, switching URLs, or viewing a response with `Cache-Control:
+no-store` or `Vary: *` triggers a fresh GET. The shell never resubmits a
+form POST to view its source.
+
 ### Downloads
 
 Clicked `a download` links (including `data:` and `blob:` URLs up to 64 MB) and responses with `Content-Disposition: attachment`
