@@ -32,3 +32,20 @@ test('font hints use legacy colors, sizes and face below author rules and update
   `)).toEqual([['rgb(255, 0, 0)','24px','monospace'],['rgb(192, 0, 0)','10px','sans-serif'],
     ['rgb(0, 255, 0)','48px','sans-serif'],['rgb(0, 128, 0)','20px','serif']]);
 });
+
+test('document color IDL follows the current body and Window status strings are independent', async () => {
+  expect(await page('<body bgcolor=red><a href="/">link</a>', `
+    const b=document.body, a=document.querySelector('a');
+    const result=[document.bgColor, b.bgColor, document.fgColor, window.status, window.defaultStatus];
+    document.fgColor="green"; b.link="blue"; document.alinkColor="orange"; b.vLink="purple";
+    window.status=42; window.defaultStatus="ready";
+    result.push(b.text,document.linkColor,b.aLink,document.vlinkColor,window.status,window.defaultStatus,
+      getComputedStyle(b).backgroundColor,getComputedStyle(b).color,getComputedStyle(a).color);
+    document.linkColor="red"; result.push(getComputedStyle(a).color);
+    b.bgColor=null; document.fgColor=null; result.push(document.bgColor,b.getAttribute("text"));
+    document.body=document.createElement("body");result.push(document.linkColor);
+    document.body.remove();document.bgColor="black";result.push(document.bgColor);
+    return result;
+  `)).toEqual(['red','red','','','','green','blue','orange','purple','42','ready',
+    'rgb(255, 0, 0)','rgb(0, 128, 0)','rgb(0, 0, 255)','rgb(255, 0, 0)','','','','']);
+});
