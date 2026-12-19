@@ -116,6 +116,22 @@ try {
   down(10,5);up(10,5);
   assert.equal(await run("document.getElementById('details').open"),true,'explicit summary phases toggle once');
 
+  // Read the painted frame before any geometry query can trigger a layout.
+  const contentPixel = async () => {
+    const {pixels,width} = await renderer.screenshot({format:'rgba'});
+    const offset = (width * 48 + 50) * 4;
+    return Array.from(pixels.slice(offset, offset + 3));
+  };
+  for (const label of ['', '<summary style="height:32px">Expand</summary>']) {
+    await load('<details>' + label + '<div style="height:64px;background:#00ff00"></div></details>');
+    const closed = await contentPixel();
+    assert.notDeepEqual(closed,[0,255,0]);
+    down(8,8);up(8,8);
+    assert.deepEqual(await contentPixel(),[0,255,0],'opening paints the newly visible content');
+    down(8,8);up(8,8);
+    assert.deepEqual(await contentPixel(),closed,'closing clears the content');
+  }
+
   await load('<button id="button">One shot</button>', `
     const button=document.getElementById('button');
     for(const type of ['pointerdown','mousedown','pointerup','mouseup','click','dblclick'])

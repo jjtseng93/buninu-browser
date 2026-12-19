@@ -204,6 +204,23 @@ test("DOMParser returns separate inert documents with page interfaces and XML na
     "application/xml","urn:test","root",'<root xmlns="urn:test"><child data-key="value"/></root>',true,"TypeError"]));
 });
 
+test("details activates only its main summary after click cancellation is settled", async () => {
+  await load('<details><summary><span>More</span><button>Control</button></summary><summary>Other</summary><div style="height:42px"></div></details>');
+  expect(await evaluate(`JSON.stringify((()=>{
+    const d=document.querySelector('details'), s=d.firstElementChild, span=s.firstElementChild;
+    const states=[];
+    const check=()=>states.push([d.open,d.lastElementChild.getBoundingClientRect().height]);
+    document.addEventListener('click',e=>e.preventDefault(),{once:true});
+    s.click(); check();
+    span.addEventListener('click',e=>e.stopPropagation(),{once:true});
+    span.click(); check();
+    s.lastElementChild.click(); check();
+    s.nextElementSibling.click(); check();
+    s.dispatchEvent(new MouseEvent('click')); check();
+    return states;
+  })())`)).toBe(JSON.stringify([[false,0],[true,42],[true,42],[true,42],[false,0]]));
+});
+
 test("details disclosure is clickable and keyboard accessible, including the generated label", async () => {
   await load('<details id="explicit"><summary id="summary">More options</summary><button id="inside">Inside</button></details><details id="implicit">Hidden content</details><div style="height:1200px"></div>');
   const click = async (id) => {
@@ -213,8 +230,10 @@ test("details disclosure is clickable and keyboard accessible, including the gen
   expect(await evaluate("document.getElementById('inside').getBoundingClientRect().height")).toBe(0);
   await click('summary');
   expect(await evaluate("document.getElementById('explicit').open && document.activeElement.id === 'summary'")).toBe(true);
+  expect(await evaluate("document.getElementById('inside').getBoundingClientRect().height")).toBeGreaterThan(0);
   await renderer.call('press','Enter');
   expect(await evaluate("document.getElementById('explicit').open")).toBe(false);
+  expect(await evaluate("document.getElementById('inside').getBoundingClientRect().height")).toBe(0);
   await renderer.call('press',' ');
   expect(await evaluate("document.getElementById('explicit').open")).toBe(true);
   expect(await evaluate('window.scrollY')).toBe(0);
