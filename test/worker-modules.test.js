@@ -64,6 +64,38 @@ test('module workers can independently restrict their own constructor prototypes
 }, 20000);
 
 
+test('worker sandbox cleanup can remove native Date methods without affecting other realms', async () => {
+  const host = new RendererHost({timeout:15000});
+  try {
+    await host.call('loadDocument', {url:'https://module-worker.test/', contentType:'text/html', source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(async () => {
+      const source = \`onmessage = ({data}) => {
+        const date = new Date(42), copy = structuredClone(date);
+        const local = [data,date,copy].every(d => d instanceof Date && d.constructor === Date && d.getTime() === 42);
+        const optional = typeof Date.prototype.toTemporalInstant;
+        const removed = Reflect.deleteProperty(Date.prototype,'toTemporalInstant')
+          && Reflect.deleteProperty(Date.prototype,'toISOString');
+        postMessage([local,optional,removed,typeof date.toTemporalInstant,typeof copy.toISOString]);
+      };\`;
+      const optional = typeof Date.prototype.toTemporalInstant, answers = [];
+      for (const type of ['module','classic','module']) {
+        const worker = new Worker('data:text/javascript,' + encodeURIComponent(source), {type});
+        try {
+          const answer = await new Promise((resolve,reject)=>{
+            worker.onmessage = e => resolve(e.data);
+            worker.onerror = e => reject(Error(e.message));
+            worker.postMessage(new Date(42));
+          });
+          answers.push([answer[0],answer[1] === optional,...answer.slice(2)]);
+        } finally { worker.terminate(); }
+      }
+      return [answers,typeof Date.prototype.toTemporalInstant === optional,new Date(42).toISOString()];
+    })()`);
+    const expected = [true,true,true,'undefined','undefined'];
+    expect(result).toEqual([[expected,expected,expected],true,'1970-01-01T00:00:00.042Z']);
+  } finally { await host.close(); }
+}, 20000);
+
 test('worker compiler bindings survive global cleanup without becoming sandbox globals', async () => {
   const host = new RendererHost({timeout:15000});
   try {
