@@ -150,6 +150,14 @@ For engine diagnostics, `BUNINU_LOG=1` writes `./buninu-browser.log`;
 `BUNINU_LOG=/path/to/file.log` chooses a file. See [diagnostics](#diagnostics)
 and [render scheduling](#render-scheduling) for further controls.
 
+The network service reads `HTTP_PROXY` and `HTTPS_PROXY` for the corresponding
+URL scheme, with an HTTP(S) proxy in `ALL_PROXY` as fallback. Lowercase names
+take precedence. Proxied requests keep the hostname for the proxy to resolve.
+With no applicable proxy, or for `localhost`, `*.localhost` and domains matching
+`NO_PROXY`, the browser keeps its separate IPv4 and IPv6 lookups and can connect
+as soon as IPv4 is ready. Localhost names use loopback without DNS.
+These settings cover HTTP(S) fetches. WebSockets use a separate transport.
+
 The engine defaults to a WebKit/Safari compatibility identity in casty,
 headless, and screenshot modes. `--webkit` explicitly selects this default;
 `--chromium` selects the previous desktop Chromium identity. Pass these flags

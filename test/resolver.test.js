@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { fetchResolved, HostResolver, isLocalhostName } from "../lib/network/resolver.js";
+import { fetchResolved as resolveRequest, HostResolver, isLocalhostName } from "../lib/network/resolver.js";
+
+// Resolver-only tests must not depend on the developer's proxy environment.
+const fetchResolved = (send, resolver, url, init) => resolveRequest(send, resolver, url, init, {});
 
 const lookupFrom = (table, calls = []) => async (name, { family }) => {
   calls.push(`${name}/${family}`);
@@ -108,3 +111,51 @@ test("IPv4 starts while the IPv6 lookup is pending, using the same cached lookup
   await resolver.addresses("a.test");
   expect(calls).toBe(2);
 });
+
+test("only the applicable proxy keeps a hostname and bypasses both DNS lookups", async () => {
+  const calls = [];
+  const resolver = new HostResolver({lookup: lookupFrom({"a.test/4":["192.0.2.1"]}, calls)});
+  const send = (url, init) => [url, init.proxy];
+  const origin = "https://a.test:8443/request";
+  const proxy = "http://proxy.test:8000";
+  for (const env of [{}, {HTTP_PROXY:proxy}, {https_proxy:""}, {ALL_PROXY:"socks5://proxy.test:8000"}]) {
+    expect(await resolveRequest(send, resolver, origin, {}, env)).toEqual(["https://192.0.2.1:8443/request", undefined]);
+  }
+  expect(calls).toEqual(["a.test/4", "a.test/6"]);
+  const noDNS = {addresses() { throw Error("unexpected local lookup"); }};
+  for (const env of [
+    {HTTPS_PROXY:proxy}, {https_proxy:proxy, HTTPS_PROXY:"http://other.test"}, {https_proxy:"", HTTPS_PROXY:proxy},
+    {all_proxy:proxy}, {ALL_PROXY:"proxy.test:8000"}, {HTTPS_PROXY:proxy, NO_PROXY:"a.test:443"},
+    {HTTPS_PROXY:proxy, NO_PROXY:"not-a.test, test.invalid"}, {HTTPS_PROXY:proxy, no_proxy:"elsewhere", NO_PROXY:"*"},
+  ]) {
+    expect(await resolveRequest(send, noDNS, origin, {}, env)).toEqual([origin, {url:proxy, respectNoProxy:false}]);
+  }
+});
+
+test("bypassed HTTPS uses the original Host and SNI without waiting for a stalled AAAA lookup", async () => {
+  const calls = [];
+  const resolver = new HostResolver({lookup: async (name,{family}) => {
+    calls.push([name,family]);
+    return family === 4 ? [{address:"192.0.2.1",family}] : new Promise(()=>{});
+  }});
+  for (const list of ["*", "a.test", "TEST", ".test", "*.test", "a.test.", "other.test a.test:0443", "a.test:443"]) {
+    const env = {HTTPS_PROXY:"http://proxy.test", no_proxy:"", NO_PROXY:list};
+    const send = (url, init) => [url,init.headers.get("host"),init.tls.serverName,init.proxy];
+    expect(await resolveRequest(send,resolver,"https://a.test./path",{},env))
+      .toEqual(["https://192.0.2.1/path","a.test.","a.test.",false]);
+  }
+  expect(calls).toEqual([["a.test.",4],["a.test.",6]]);
+}, 1500);
+
+test("native proxy routing survives redirects, localhost and a refused HTTPS tunnel", async () => {
+  // Run the real fetch with proxy environment variables confined to this child.
+  const child = Bun.spawn([process.execPath, new URL("fixtures/resolver-proxy.js", import.meta.url).pathname],
+    {stdout:"pipe", stderr:"pipe"});
+  const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  expect({code, err}).toEqual({code:0, err:""});
+  expect(JSON.parse(out)).toEqual({
+    proxy:["GET http://outside.invalid/start HTTP/1.1","CONNECT secure.invalid:443 HTTP/1.1"],
+    direct:["app.internal.invalid","app.localhost"],
+    dns:[["app.internal.invalid",4],["app.internal.invalid",6]],
+  });
+}, 10000);
