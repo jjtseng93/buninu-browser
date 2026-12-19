@@ -3541,6 +3541,55 @@ test('live file and link collections, table mutations and nonmodal dialog dismis
   })()`)).toEqual([true,'noopener',0,true,1,'title',0,true,false,'ok']);
 });
 
+test('popover on a span escapes ancestor clipping and responds to repeated button clicks',async()=>{
+  await load(`<style>
+    #trigger {width:100px;height:35px}
+    #tip {inset:50px auto auto 10px;margin:0;width:100px;height:40px}
+    #tip:popover-open {background:lime}
+  </style>
+  <button id="trigger">Open</button>
+  <section style="overflow:hidden;height:1px"><span id="tip" popover>Menu</span></section>
+  <div style="position:fixed;top:40px;width:200px;height:100px;z-index:999;background:red"></div>
+  <script>
+    const button=document.querySelector('button'), menu=document.querySelector('span');
+    button.onclick=()=>menu.matches(':popover-open') ? menu.hidePopover() : menu.showPopover({source:button});
+    window.inspectMenu=()=>[document.querySelector(':popover-open')===menu,document.elementFromPoint(50,70)===menu,
+      getComputedStyle(menu).display];
+  </script>`);
+  const closed = [false,false,'none'], open = [true,true,'block'];
+  expect(await evaluate('inspectMenu()')).toEqual(closed);
+  // Chromium light-dismisses an auto popover after mouseup, before the
+  // button click handler runs. Clicking the same external button reopens it.
+  for (const state of [open,open]) {
+    await renderer.call('click',20,15);
+    expect(await evaluate('inspectMenu()')).toEqual(state);
+  }
+  expect(await evaluate('getComputedStyle(menu).backgroundColor')).toBe('rgb(0, 255, 0)');
+  await renderer.call('press','Escape');
+  expect(await evaluate('inspectMenu()')).toEqual(closed);
+  await renderer.call('click',20,15);
+  await renderer.call('click',150,80);
+  expect(await evaluate('inspectMenu()')).toEqual(closed);
+});
+
+test('popover transitions honor cancellation, source, force, manual mode and invalid states',async()=>{
+  await load('<span id="panel" popover="manual"></span><button id="sender">go</button>');
+  expect(await evaluate(`(()=>{
+    const p=document.querySelector('span'), b=document.querySelector('button'), result=[];
+    p.addEventListener('beforetoggle',e=>{
+      result.push([e instanceof ToggleEvent,e.oldState,e.newState,e.source===b,e.cancelable]);
+      e.preventDefault();
+    },{once:true});
+    p.showPopover({source:b});
+    result.push(p.matches(':popover-open'),p.togglePopover(true),p.togglePopover({force:true}));
+    try { b.showPopover() } catch(e) { result.push(e.name) }
+    try { p.cloneNode().showPopover() } catch(e) { result.push(e.name) }
+    return result;
+  })()`)).toEqual([[true,'closed','open',true,true],false,true,true,'NotSupportedError','InvalidStateError']);
+  await renderer.call('press','Escape');
+  expect(await evaluate('document.querySelector("span").togglePopover()')).toBe(false);
+});
+
 test('modal dialog paints above z-indexed siblings, blocks outside focus and closes on Escape',async()=>{
   await load('<button id="outside">open</button><div style="position:fixed;inset:0;z-index:999;background:red"></div><section style="position:relative;z-index:-1"><dialog style="left:10px;top:10px;width:100px;height:60px;background:blue"><button id="inside">ok</button></dialog></section>');
   await evaluate("outside.focus();window.d=document.querySelector('dialog');d.showModal();outside.focus()");
