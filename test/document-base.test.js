@@ -85,3 +85,22 @@ test("inline modules with a common base execute independently and expose the act
     <script type="module">const local=2;window.modules.push(local,import.meta.url)</script>`);
   expect(await evaluate("modules")).toEqual([1,"https://base.test/assets/","https://base.test/assets/module.js",2,"https://base.test/assets/"]);
 });
+
+test('blank and srcdoc frames inherit the creator base separately from the document URL',async()=>{
+  await load('<base href="/first/"><body>');
+  expect(await evaluate(`new Promise(resolve=>{
+    const blank=document.createElement('iframe'),src=document.createElement('iframe');
+    document.body.append(blank);
+    const blankBase=blank.contentDocument.baseURI;
+    src.onload=()=>{
+      const doc=src.contentDocument;
+      document.querySelector('base').href='/later/';
+      const base=doc.querySelector('base');
+      const result=[blankBase,doc.URL,doc.baseURI,base.href,doc.querySelector('a').href];
+      base.remove();result.push(doc.baseURI);resolve(result);
+    };
+    src.srcdoc='<base href="inner/"><a href="link">click</a>';
+    document.body.append(src);
+  })`)).toEqual(['https://base.test/first/','about:srcdoc','https://base.test/first/inner/',
+    'https://base.test/first/inner/','https://base.test/first/inner/link','https://base.test/first/']);
+},20000);
