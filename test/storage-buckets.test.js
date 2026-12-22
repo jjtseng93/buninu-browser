@@ -150,3 +150,31 @@ test('storage estimates isolate origin and bucket usage, and survive reopening a
   expect(await run(origin,check)).toEqual(result.at(-1));
  }finally{rmSync(dir,{recursive:true,force:true})}
 },45000);
+
+for(const remove of [true,false])test('blocked database deletion when a bucket is '+(remove?'removed':'closed'),async()=>{
+ const store=new StorageBucketStore(),owner=['https://b.test','default'];
+ try{
+  const manager=store.bind(...owner,'buckets');
+  const open={action:'open',name:'data',durability:'strict'};
+  const token=manager.handle(open);
+  const blocked=Promise.withResolvers();
+  let commit;
+  const client=store.bind(...owner,'idb',token,event=>{
+   if(event.type==='upgradeneeded')commit=client.handle({action:'commit',transaction:event.transaction});
+   if(event.type==='blocked')blocked.resolve();
+  });
+  await client.handle({action:'open',name:'a',version:7,request:1});
+  await commit;
+  const pending=client.handle({action:'delete',name:'a',request:2});
+  await blocked.promise;
+  if(remove){
+   manager.handle({action:'delete',name:'data'});
+   expect(await pending).toEqual({oldVersion:7});
+   expect(()=>client.handle({action:'delete',name:'a',request:3})).toThrow(expect.objectContaining({name:'UnknownError'}));
+   expect(manager.handle(open)).not.toBe(token);
+  }else{
+   store.close();
+   await expect(pending).rejects.toMatchObject({name:'AbortError'});
+  }
+ }finally{if(remove)store.close()}
+});
