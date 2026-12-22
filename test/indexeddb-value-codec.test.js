@@ -80,3 +80,12 @@ test('Web Crypto keys retain their native brand across isolated prototypes and s
    expect(restored.extractable).toBeFalse();
  }else expect(caught).toBe(sentinel);
 });
+
+test('Wasm memories cannot turn into plain records in storage',()=>{
+ for(const shared of [false,true]){
+  const memory=new WebAssembly.Memory({initial:1,maximum:1,shared});
+  Object.setPrototypeOf(memory,null);
+  Object.defineProperty(memory,'buffer',{enumerable:true,get(){throw Error('expando')}});
+  expect(()=>prepareIDBValue({memory})).toThrow(expect.objectContaining({name:'DataCloneError'}));
+ }
+});

@@ -71,3 +71,28 @@ test('a cross-origin recipient gets messageerror and no file handle',async()=>{
  `);
  expect(result).toBe('blocked');
 },20000);
+
+test('opening OPFS preserves shared Wasm memory in structured clones and CPU workers',async()=>{
+ const result=await run(`
+   const m=new WebAssembly.Memory({initial:1,maximum:1,shared:true});
+   const words=new Int32Array(m.buffer);
+   Atomics.store(words,37,42);
+   Object.setPrototypeOf(m,null);
+   Object.defineProperty(m,'buffer',{enumerable:true,get(){throw Error('expando')}});
+   const copy=structuredClone({m,again:m,f});
+   let rejected;
+   try{structuredClone(new WebAssembly.Memory({initial:1}))}catch(e){rejected=e.name}
+   const url=URL.createObjectURL(new Blob(['onmessage=({data})=>{const a=new Int32Array(data.buffer);postMessage([a.length,Atomics.add(a,37,1)])}'],{type:'text/javascript'}));
+   const worker=new Worker(url);
+   try{
+     const reply=await new Promise((resolve,reject)=>{
+       worker.onmessage=e=>resolve(e.data);
+       worker.onerror=e=>reject(Error(e.message));
+       worker.postMessage(m);
+     });
+     return [copy.m===copy.again,copy.m instanceof WebAssembly.Memory,await f.isSameEntry(copy.f),
+       rejected,reply,Atomics.load(words,37),new Int32Array(copy.m.buffer)[37]];
+   }finally{worker.terminate();URL.revokeObjectURL(url)}
+ `);
+ expect(result).toEqual([true,true,true,'DataCloneError',[16384,42],43,43]);
+},20000);
