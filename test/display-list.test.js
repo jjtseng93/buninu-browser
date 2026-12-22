@@ -438,3 +438,15 @@ test('retained paint compares the entire device tile and its visible resources',
   expect(sameVisiblePaint({items:[masked],images:[pixels,{}]}, {items:[masked],images:[pixels,{}]},
     tile,viewport,false)).toBe(false);
 });
+
+test("radio dot stays centered and native decorations follow appearance and disabled state",()=>{
+  const {window,displayList}=displayListFor('<input type=radio checked><input type=radio checked class=custom><input type=search value=abc disabled>', '.custom{appearance:none}');
+  try{
+    const dots=displayList.items.filter(i=>i.op==='fillRect'&&i.radii?.x===3.25);
+    expect(dots).toHaveLength(1);
+    const dot=dots[0],edge=displayList.items.find(i=>i.op==='border'&&i.nodeId===dot.nodeId);
+    expect(dot.rect.x+dot.rect.width/2).toBeCloseTo(edge.rect.x+edge.rect.width/2);
+    expect(dot.rect.y+dot.rect.height/2).toBeCloseTo(edge.rect.y+edge.rect.height/2);
+    expect(displayList.items.some(i=>i.op==='fillRect'&&i.rect.width===2&&i.rect.height===2)).toBeFalse();
+  }finally{window.happyDOM.abort()}
+});
