@@ -36,6 +36,34 @@ try{
   await renderer.evaluate('osc.stop()');outputs[2].listener({event:'request',bytes:512});
   await Bun.sleep(30);assert.equal(await renderer.evaluate('ends'),1);
   assert.ok(outputs[2].pcm[0].every(x=>x===0));
+  if(mode==='ses'){
+    const code=`class Processor extends AudioWorkletProcessor {
+      static get parameterDescriptors(){return [{name:'level',defaultValue:.125,minValue:-1,maxValue:1}]}
+      constructor(options){super();this.scale=options.processorOptions.scale;}
+      process(inputs,outputs,params){
+        if(typeof document!=='undefined'||typeof Bun!=='undefined'||sampleRate!==8000)throw Error('unexpected worklet environment');
+        outputs[0][0].fill(params.level[0]*this.scale);
+        outputs[0][1].fill(-params.level[0]*this.scale);
+        return false;
+      }
+    }
+    registerProcessor('tone',Processor);`;
+    const url='data:text/javascript,'+encodeURIComponent(code);
+    const info=await renderer.evaluate(`(async()=>{
+      await Promise.all([other.audioWorklet.addModule(${JSON.stringify(url)}),other.audioWorklet.addModule(${JSON.stringify(url)})]);
+      const tone=new AudioWorkletNode(other,'tone',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{scale:2}});
+      tone.parameters.get('level').value=.25;
+      tone.connect(other.destination);
+      let unknown=false;
+      try{new AudioWorkletNode(c,'tone')}catch(e){unknown=e.name==='InvalidStateError'}
+      return [tone.numberOfInputs,tone.numberOfOutputs,tone.parameters.size,tone.port instanceof MessagePort,unknown];
+    })()`);
+    assert.deepEqual(info,[0,1,1,true,true]);
+    outputs[1].listener({event:'request',bytes:1024});
+    const pcm=outputs[1].pcm[0];
+    assert.ok(Math.abs(pcm[0]-16384)<=1&&Math.abs(pcm[1]+16384)<=1,'worklet outputs stereo PCM');
+    assert.ok(pcm.slice(256).every(x=>x===0),'returning false stops a worklet source without inputs');
+  }
   await renderer.loadDocument({url:'https://web-audio.test/next',contentType:'text/html',source:'<p>next</p>'});
   assert.deepEqual(closed.sort(),[1,2,3],'navigation closes every document-owned context');
   const count=outputs[2].pcm.length;outputs[2].listener({event:'request',bytes:512});
