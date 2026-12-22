@@ -32,6 +32,11 @@ try {
       else{
         if(!Number.isFinite(command.x)||!Number.isFinite(command.y))throw new Error('Invalid click coordinates');
         await browser.context.clickDocument(command.href,command.x,command.y);
+        // A sandboxed auxiliary document sends Origin: null. Its input
+        // request crosses origins even when the URL is on the helper host.
+        // Acknowledge only after the controller dispatched the real click.
+        if(new Headers(init.headers).get('origin')==='null')
+          return Response.json({},{headers:{'access-control-allow-origin':'null'}});
       }
     }else if(command?.command==='files'){
       if(!Number.isSafeInteger(command.index)||command.index<0)throw new Error('Invalid file input');
