@@ -99,3 +99,54 @@ test('bucket quota checks the full write transaction and rolls back both writes'
   })()`)).toEqual([0,true,true,22,'QuotaExceededError',null,null]);
  }finally{host.close();await Promise.resolve();closeMemoryScope(memoryScope)}
 },25000);
+
+test('storage estimates isolate origin and bucket usage, and survive reopening an untouched profile',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'buninu-estimate-'));
+ const origin='https://estimate.test/';
+ async function run(url,code){
+  const host=new RendererHost({indexedDBDirectory:dir,timeout:15000});
+  try{
+   await host.call('loadDocument',{url,source:'<body>'});
+   return await host.call('evaluate',code);
+  }finally{
+   host.close();
+   await Promise.resolve();
+   closeMemoryScope(dir);
+  }
+ }
+ try{
+  const check='navigator.storage.estimate().then(x=>[x.usage,x.usageDetails.indexedDB||0,x.usageDetails.caches||0])';
+  const result=await run(origin,`(async()=>{
+   const estimate=()=>navigator.storage.estimate();
+   const empty=await estimate();
+   const r=indexedDB.open('books');
+   r.onupgradeneeded=()=>r.result.createObjectStore('store').createIndex('id','id');
+   const db=await new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+   const schema=await estimate();
+   const tx=db.transaction('store','readwrite');
+   tx.objectStore('store').put({id:1,bytes:new Uint8Array(8192)},1);
+   await new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)});
+   db.close();
+   const idb=await estimate();
+   const cache=await caches.open('test');
+   await cache.put('/url',new Response('a'.repeat(1024)));
+   const c=await estimate();
+   const b=await navigator.storageBuckets.open('temp');
+   const br=b.indexedDB.open('db');
+   br.onupgradeneeded=()=>br.result.createObjectStore('s').add('data',1);
+   await new Promise(resolve=>br.onsuccess=()=>{br.result.close();resolve()});
+   const sub=await b.estimate(),total=await estimate();
+   return [empty.usage,Object.keys(empty.usageDetails).length,
+    Object.getPrototypeOf(c)===Object.prototype,Object.getPrototypeOf(c.usageDetails)===Object.prototype,
+    schema.usage>0,schema.usage===schema.usageDetails.indexedDB,
+    idb.usage-schema.usage>=8192,c.usageDetails.indexedDB===idb.usage,
+    c.usageDetails.caches>=1024,c.usage===idb.usage+c.usageDetails.caches,
+    sub.usage>0,sub.usage===sub.usageDetails.indexedDB,!('caches' in sub.usageDetails),
+    total.usage===c.usage+sub.usage,total.usageDetails.indexedDB===sub.usage+idb.usage,
+    [total.usage,total.usageDetails.indexedDB,total.usageDetails.caches]];
+  })()`);
+  expect(result.slice(0,-1)).toEqual([0,0,...Array(13).fill(true)]);
+  expect(await run('https://other.test/',check)).toEqual([0,0,0]);
+  expect(await run(origin,check)).toEqual(result.at(-1));
+ }finally{rmSync(dir,{recursive:true,force:true})}
+},45000);
