@@ -117,3 +117,36 @@ test('OPFS clone preparation preserves native rejections and skips platform expa
  `);
  expect(result).toEqual([Array(22).fill('DataCloneError'),0,true,false]);
 },20000);
+
+test('isolated dedicated worker flushes OPFS synchronously and holds its lease through flush',async()=>{
+ const result=await run(`
+   const url=URL.createObjectURL(new Blob([\`
+     onmessage=async({data:f})=>{
+       try{
+         const h=await f.createSyncAccessHandle(),out=[];
+         out.push(h instanceof FileSystemSyncAccessHandle,h.mode,h.getSize());
+         h.truncate(2);
+         h.write(new Uint8Array([1,65,66]).subarray(1),{at:3});
+         h.write(new Uint8Array([67]));
+         const bytes=new Uint8Array(new SharedArrayBuffer(8));
+         out.push(h.read(bytes.subarray(1),{at:0}),...bytes);
+         h.flush();
+         try{await f.createWritable()}catch(e){out.push(e.name)}
+         out.push((await f.getFile()).size);
+         h.truncate(1);
+         h.close();h.close();
+         try{h.read(bytes)}catch(e){out.push(e.name)}
+         postMessage(out);
+       }catch(e){postMessage([e.name,e.message])}
+     }
+   \`],{type:'text/javascript'}));
+   const worker=new Worker(url);
+   const reply=new Promise(resolve=>worker.onmessage=e=>resolve(e.data));
+   worker.postMessage(f);
+   const out=await reply;
+   worker.terminate();URL.revokeObjectURL(url);
+   return [typeof f.createSyncAccessHandle,typeof FileSystemSyncAccessHandle,...out,await (await f.getFile()).text()];
+ `,{isolated:true,embedder:'require-corp'});
+ expect(result).toEqual(['undefined','undefined',true,'readwrite',7,6,0,99,111,0,65,66,67,0,
+   'NoModificationAllowedError',6,'InvalidStateError','c']);
+});
