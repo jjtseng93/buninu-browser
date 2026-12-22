@@ -109,3 +109,14 @@ test("large files show their start with a bar pointing to download; large previe
   expect(preview).not.toContain("pretty-print\" checked");
   expect(preview).toContain(`<pre>${json}</pre>`);
 });
+
+test('HTTP XML uses the XML renderer for XHTML roots while data XML and XML files keep their previews',()=>{
+  const html='<html xmlns="http://www.w3.org/1999/xhtml"><body><script><![CDATA[window.ran=true]]></script></body></html>';
+  const prefixed='<?xml version="1.0"?><h:html xmlns:h="http://www.w3.org/1999/xhtml"><h:body/></h:html>';
+  for(const type of ['text/xml','application/xml']){
+    for(const source of [html,prefixed])expect(show('https://x.test/data.xml',type,source)).toMatchObject({source,contentType:type});
+    for(const source of ['<data>'+html+'</data>','<!--'+html+'--><root/>','<html xmlns="urn:other"><script/></html>'])
+      expect(show('https://x.test/data.xml',type,source).contentType).toStartWith('text/html');
+    expect(show('file:///tmp/example.xml',type,html).source).toContain('Bun.XML.parse');
+  }
+});
