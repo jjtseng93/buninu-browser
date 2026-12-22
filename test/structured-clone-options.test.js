@@ -12,8 +12,7 @@ for(const worker of [false,true])test(`structuredClone forwards transfer options
   const {errorRealms,...actual}=await host.call('evaluate',code);
   expect(actual).toEqual(expected);
   expect(errorRealms.map(({label,name})=>({label,name}))).toEqual([{label:'duplicate',name:'DataCloneError'},{label:'invalid-object',name:'DataCloneError'},{label:'non-object',name:'TypeError'}]);
-  // Exact native exception prototypes are reported for the separate realm
-  // boundary audit; successful clones must retain the existing local realms.
-  console.log(JSON.stringify({realm:worker?'Worker':'Window',errorRealms}));
+  expect(errorRealms.map(({domPrototype,typePrototype})=>[domPrototype,typePrototype]))
+    .toEqual([[true,false],[true,false],[false,true]]);
  }finally{await host.close();}
 },20000);

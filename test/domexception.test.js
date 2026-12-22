@@ -10,9 +10,7 @@ test('DOMException construction, native branding and document ownership match Ch
   for(let i=0;i<100;i++){
    const result=await host.call('evaluate','window.probeResult || null');
    if(result){
-    // Native structuredClone failures still come from the backend. Preserve
-    // the complete oracle and track that ownership defect explicitly below.
-    expect(result.filter(x=>x.name!=='clone-error')).toEqual(expected.filter(x=>x.name!=='clone-error'));return;
+    expect(result).toEqual(expected);return;
    }
    await Bun.sleep(20);
   }
@@ -20,7 +18,32 @@ test('DOMException construction, native branding and document ownership match Ch
  }finally{host.close();}
 },15000);
 
-test.todo('Native structuredClone-generated DataCloneErrors need the calling document constructor without changing author-thrown errors');
+test('clone failures use the invoking document but getter failures keep the exact thrown value',async()=>{
+ const host=new RendererHost();
+ try{
+  await host.call('loadDocument',{url:'https://exception.test/',source:'<!doctype html><body>'});
+  const result=await host.call('evaluate',`(()=>{
+    const frame=document.createElement('iframe');document.body.appendChild(frame);
+    const w=frame.contentWindow,C=w.DOMException;
+    const check=error=>error.constructor===C&&error.name==='DataCloneError'&&Object.getPrototypeOf(error)===C.prototype;
+    const out=[];
+    let traps=0;
+    const foreign=new DOMException('foreign','DataCloneError');
+    const local=new C('local','DataCloneError');
+    const proxy=new Proxy({}, {getPrototypeOf(){traps++;throw 'touched'},get(){traps++;throw 'read'}});
+    for(const clone of [x=>w.structuredClone(x),x=>w.history.pushState(x,'')]){
+      for(const value of [()=>0,{a:Symbol()},new WeakMap(),proxy]){
+        try{clone(value)}catch(e){out.push(check(e))}
+      }
+      for(const marker of [null,undefined,false,foreign,local,proxy]){
+        try{clone({get x(){throw marker}})}catch(e){out.push(e===marker)}
+      }
+    }
+    return [out,traps];
+  })()`);
+  expect(result).toEqual([Array(20).fill(true),0]);
+ }finally{host.close()}
+},15000);
 
 test('DOMException captures intrinsics and preserves author conversion and clone exceptions',async()=>{
  const host=new RendererHost();try{
