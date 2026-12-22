@@ -25,3 +25,20 @@ test('native range, color, number, search, disabled and hidden inputs',async()=>
     expect(await c.evaluate('document.querySelector(":disabled").value')).toBe('50');
   }finally{b.close()}
 },30000);
+
+test('email and number have private editable selections and number accepts partial keyboard input',async()=>{
+  const b=await createBrowser({spareRenderer:false}),c=b.context;
+  try{
+    await c.navigate('data:text/html,'+encodeURIComponent('<input type=number><input type=email>'));
+    await c.evaluate('document.querySelector("input").focus()');
+    await c.press('-');
+    expect(await c.evaluate('[document.activeElement.value,document.activeElement.validity.badInput]')).toEqual(['',true]);
+    for(const key of '1.25')await c.press(key);
+    expect(await c.evaluate('[document.activeElement.value,document.activeElement.selectionStart]')).toEqual(['-1.25',null]);
+    await c.press('a',{modifiers:2});await c.type('23');
+    expect(await c.evaluate('document.activeElement.value')).toBe('23');
+    await c.evaluate('document.querySelector("[type=email]").focus()');
+    await c.type('a@b');await c.press('Home');await c.press('x');
+    expect(await c.evaluate('[document.activeElement.value,document.activeElement.selectionStart]')).toEqual(['xa@b',null]);
+  }finally{b.close()}
+},30000);
