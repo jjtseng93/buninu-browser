@@ -163,10 +163,14 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
 function installInputDriver(path) {
   const internal=globalThis.test_driver_internal;
   if(!internal)return;
-  const {action_sequence,click,send_keys,set_permission}=internal;
+  const {action_sequence,click,send_keys,set_permission,delete_all_cookies}=internal;
   const send=actions=>fetch(path,{method:'POST',body:JSON.stringify(actions)})
     .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
   const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
+  internal.delete_all_cookies=function(context=null){
+    if(context!==null&&context!==globalThis)return delete_all_cookies.apply(this,arguments);
+    return send({command:'delete-cookies',href:location.href});
+  };
   internal.set_permission=function({descriptor,state},context=null){
     if((context!==null && context!==globalThis) || !['storage-access','persistent-storage'].includes(descriptor?.name))
       return set_permission.apply(this,arguments);

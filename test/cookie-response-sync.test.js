@@ -133,3 +133,19 @@ test('shared network cookie notifications retain each host origin and tolerate i
     expect(await other.call('evaluate', 'document.cookie')).toBe('');
   } finally { first.close(); other.close(); }
 });
+
+test('controller cookie deletion mirrors matching paths including HttpOnly without clearing other sites',async()=>{
+  const {network,renderer,evaluate}=await fixture(()=>new Response('ok'));
+  try{
+    network.cookies.store(origin+'/page',['local=yes; Path=/','hidden=yes; Secure; HttpOnly; Path=/',
+      'other=yes; Path=/else']);
+    network.cookies.store('https://else.test/',['local=other; Path=/']);
+    expect(await evaluate("fetch('/check').then(()=>document.cookie)")).toBe('local=yes');
+    expect(network.deleteCookiesFor(origin+'/page')).toBe(2);
+    expect(network.deleteCookiesFor(origin+'/page')).toBe(0);
+    expect(network.cookies.header(origin+'/page')).toBe('');
+    expect(network.cookies.header(origin+'/else')).toBe('other=yes');
+    expect(network.cookies.header('https://else.test/')).toBe('local=other');
+    expect(await evaluate("document.cookie")).toBe('');
+  }finally{renderer.close()}
+},20000);

@@ -24,10 +24,11 @@ try {
   if(original.pathname===keyboardActionPath){
    try{
     const command=JSON.parse(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));
-    if(command?.command==='permission'||command?.command==='document-click'){
+    if(['permission','document-click','delete-cookies'].includes(command?.command)){
       if(typeof command.href!=='string'||new URL(command.href).origin!==original.origin)
         throw new Error('Wrong automation origin');
-      if(command.command==='permission')browser.context.setPermission({name:command.name,state:command.state},command.href);
+      if(command.command==='delete-cookies')network.deleteCookiesFor(command.href);
+      else if(command.command==='permission')browser.context.setPermission({name:command.name,state:command.state},command.href);
       else{
         if(!Number.isFinite(command.x)||!Number.isFinite(command.y))throw new Error('Invalid click coordinates');
         await browser.context.clickDocument(command.href,command.x,command.y);
