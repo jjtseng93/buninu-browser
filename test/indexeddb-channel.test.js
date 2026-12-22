@@ -34,3 +34,15 @@ test('scope disposal cancels an unacknowledged upgrade and allows the next clien
   expect((await next.rpc({action:'open',name:'db',request:2})).version).toBe(1);
  }finally{pair.close();service.close();}
 });
+
+test('an opaque controller denies all storage endpoints without relying on a renderer flag',async()=>{
+ const service=new IDBStorageService(),replies=[];
+ const host=new IDBHostChannel({origin:'null',service,send:reply=>replies.push(reply)});
+ try{
+   for(const storage of ['idb','cache','files','buckets','certificate','locks']){
+     await host.handle({type:'idb',kind:'request',origin:'null',opaque:false,storage,
+       id:replies.length+1,scope:storage,request:{action:'databases'}});
+     expect(replies.at(-1).error.name).toBe('SecurityError');
+   }
+ }finally{host.close();service.close()}
+});
