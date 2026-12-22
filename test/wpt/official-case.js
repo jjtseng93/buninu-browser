@@ -24,7 +24,15 @@ try {
   if(original.pathname===keyboardActionPath){
    try{
     const command=JSON.parse(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));
-    if(command?.command==='files'){
+    if(command?.command==='permission'||command?.command==='document-click'){
+      if(typeof command.href!=='string'||new URL(command.href).origin!==original.origin)
+        throw new Error('Wrong automation origin');
+      if(command.command==='permission')browser.context.setPermission({name:command.name,state:command.state},command.href);
+      else{
+        if(!Number.isFinite(command.x)||!Number.isFinite(command.y))throw new Error('Invalid click coordinates');
+        await browser.context.clickDocument(command.href,command.x,command.y);
+      }
+    }else if(command?.command==='files'){
       if(!Number.isSafeInteger(command.index)||command.index<0)throw new Error('Invalid file input');
       await browser.context.setInputFiles(command.index,await publicFixtureFiles(root,command.paths),true);
     }else await keyboardActions(command);

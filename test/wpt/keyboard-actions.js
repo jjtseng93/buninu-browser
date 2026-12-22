@@ -163,10 +163,15 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
 function installInputDriver(path) {
   const internal=globalThis.test_driver_internal;
   if(!internal)return;
-  const {action_sequence,click,send_keys}=internal;
+  const {action_sequence,click,send_keys,set_permission}=internal;
   const send=actions=>fetch(path,{method:'POST',body:JSON.stringify(actions)})
     .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
   const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
+  internal.set_permission=function({descriptor,state},context=null){
+    if((context!==null && context!==globalThis) || !['storage-access','persistent-storage'].includes(descriptor?.name))
+      return set_permission.apply(this,arguments);
+    return send({command:'permission',href:location.href,name:descriptor.name,state});
+  };
   internal.action_sequence=function(actions,context=null){
     if(globalThis!==globalThis.top || (context!==null && context!==globalThis))
       return action_sequence.apply(this,arguments);
@@ -188,6 +193,8 @@ function installInputDriver(path) {
     return send(sources);
   };
   internal.click=function(element,point) {
+    if(element?.ownerDocument===document && (globalThis!==globalThis.top || globalThis.opener))
+      return send({command:'document-click',href:location.href,x:point.x,y:point.y});
     if(!local(element))return click.apply(this,arguments);
     return send([{type:'pointer',id:'webdriver-click',actions:[
       {type:'pointerMove',x:point.x,y:point.y},{type:'pointerDown',button:0},{type:'pointerUp',button:0},
