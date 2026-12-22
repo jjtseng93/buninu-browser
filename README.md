@@ -595,8 +595,7 @@ bun test test/svg.test.js test/svg-image.test.js test/svg-integration.test.js
 
 ### Rendering and loading
 
-Each renderer has two threads, following Chromium's main and compositor
-threads:
+Each renderer starts with a main thread and a compositor thread.
 
 - The **main thread** runs page scripts, style, layout, and raster.
 - The **compositor thread** is a Worker that keeps the latest raster tile. It
@@ -705,6 +704,19 @@ Secure documents and workers expose WebGPU adapter discovery through
 `wgslLanguageFeatures` is an empty read-only set. `getPreferredCanvasFormat()`
 returns `rgba8unorm`. This supports capability checks and fallback selection;
 it does not provide WebGPU rendering, compute, or device/resource interfaces.
+
+### Dedicated workers
+
+In the SES renderer, cross-origin isolated documents run dedicated workers
+on independent Bun threads. Each thread loads the browser's worker engine
+and evaluates page scripts inside a locked-down compartment. Nested workers
+can share WebAssembly memory and wake a parent blocked in `Atomics.wait`.
+The renderer owns the thread tree and terminates descendants with their owner.
+
+The limit is 16 dedicated threads per renderer and eight levels of nesting.
+Isolated pages report the runtime's hardware concurrency capped at 16.
+Other pages and host mode retain cooperative scheduling and report one
+concurrent script thread.
 
 ### Shared workers
 
