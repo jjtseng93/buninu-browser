@@ -212,3 +212,64 @@ test('a deleted OPFS source cannot be rebound by name and a failed stream releas
    return [...out,await (await destination.getFile()).text()];
  `)).toEqual(['NotFoundError','TypeError','last']);
 });
+
+test('OPFS observation follows writes across dedicated workers, with path filtering and disconnect',async()=>{
+ const result=await run(`
+   const dir=await root.getDirectoryHandle('nested',{create:true});
+   const file=await dir.getFileHandle('target',{create:true});
+   const url=URL.createObjectURL(new Blob([\`
+     let h;
+     onmessage=async({data})=>{
+       if(data==='write')h.write(new Uint8Array([120]));
+       else if(data==='close')h.close();
+       else h=await data.createSyncAccessHandle();
+       postMessage('ok');
+     }
+   \`],{type:'text/javascript'}));
+   const worker=new Worker(url);
+   const command=value=>new Promise(resolve=>{
+     worker.onmessage=resolve;worker.postMessage(value);
+   });
+   try{
+     await command(file);
+     const received=[];
+     const done=Promise.withResolvers();
+     const observer=new FileSystemObserver((records,self)=>{
+       for(const record of records)received.push([self===observer,record.root===root,
+         record.relativePathComponents.join('/'),record.type,record.changedHandle?.name]);
+       self.disconnect();
+       done.resolve();
+     });
+     await observer.observe(root,{recursive:true});
+     await command('write');
+     await done.promise;
+     await command('close');
+     await file.remove();
+     await new Promise(r=>setTimeout(r,10));
+     return received;
+   }finally{worker.terminate();URL.revokeObjectURL(url)}
+ `,{isolated:true,embedder:'require-corp'});
+ expect(result).toEqual([[true,true,'nested/target','modified','target']]);
+},20000);
+
+test('OPFS observers distinguish moves within a subtree and across its boundary',async()=>{
+ expect(await run(`
+   const dir=await root.getDirectoryHandle('dir',{create:true});
+   const changes=[];
+   const done=Promise.withResolvers();
+   const observer=new FileSystemObserver(records=>{
+     for(const r of records)changes.push([r.type,r.relativePathComponents.join('/'),
+       r.relativePathMovedFrom?.join('/')??null,r.changedHandle?.kind??null]);
+     if(changes.length>=3)done.resolve();
+   });
+   await observer.observe(dir);
+   await f.move(dir,'in');
+   await f.move('renamed');
+   await f.move(root,'out');
+   await done.promise;
+   observer.unobserve(dir);
+   await f.move(dir,'again');
+   await new Promise(r=>setTimeout(r,10));
+   return changes;
+ `)).toEqual([['appeared','in',null,'file'],['moved','renamed','in','file'],['disappeared','renamed',null,null]]);
+},20000);
