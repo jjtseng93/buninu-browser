@@ -52,3 +52,20 @@ test('keyboard modality restores focus indication after a pointer click',async()
    expect(await evaluate('events.map(e=>[e[0],e[3]])')).toEqual([['pointerdown',true],['pointerup',false],['click',false]]);
  });
 },30000);
+
+test('links track href without exposing visited history and nonprimary button presses are active',async()=>{
+ await pointer(async(call,evaluate)=>{
+   expect(await evaluate(`(()=>{
+    const a=document.createElement('a');
+    const initially=a.matches(':any-link');a.setAttribute('href','');
+    return [initially,a.matches(':link'),a.matches(':any-link'),a.matches(':visited')];
+   })()`)).toEqual([false,true,true,false]);
+   await call('move',15,20);
+   for (const button of [1,2]) {
+     await call('click',15,20,{phase:'down',button});
+     expect(await evaluate('child.matches(":active")')).toBe(true);
+     await call('click',15,20,{phase:'up',button});
+     expect(await evaluate('child.matches(":active")')).toBe(false);
+   }
+ });
+},30000);
