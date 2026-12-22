@@ -3,8 +3,8 @@
 `SQLiteIDBStore` uses SQLite `PRAGMA user_version` for the browser's storage
 format. This is independent of the version passed to `indexedDB.open()`.
 
-Storage format 4 reads format-1, format-2 and format-3 value envelopes without
-rewriting records. Ordinary values remain compact format 1; geometry-only
+Storage format 5 reads format-1 through format-4 value envelopes without
+rewriting records. Ordinary values remain compact format 1. Geometry-only
 records use format 2 and ImageData records format 3. FileList adds format 4,
 with a private file table and neutral placeholders. Only a graph containing
 FileList needs a second traversal to replace placeholders with the receiving
@@ -15,21 +15,29 @@ sub-serialization. No file path is captured or opened during restoration.
 
 ImageData stores independent 8-bit pixel bytes, dimensions and color space.
 Float pixel formats and general structuredClone/postMessage support remain
-separate work. The database carries marker 4 because any later write may
-store a FileList. Serializing an ordinary object does not create empty
-platform tables or traverse the graph an additional time.
+separate work. Format 5 adds RTCCertificate records. The controller generates
+self-signed certificates and wraps the private key with an AES-GCM profile key,
+binding the origin, partition, expiry, algorithm and certificate. Only the
+controller can unwrap it. Volatile storage keeps its wrapping key in memory.
+The certificate API supports ECDSA P-256 and RSA 2048 with SHA-256. Peer
+transport is still unavailable. Ordinary values incur no extra table or traversal.
 
-Opening a format-1, format-2 or format-3 database acquires an immediate SQLite transaction,
+Request results, cursor values and IDBRecord values deserialize on first access.
+A successful read can throw DataCloneError from its value getter if the
+receiving realm does not expose the stored interface. A Worker can still read
+the keys or other records, and a Window can read the certificate later.
+
+Opening a format-1 through format-4 database acquires an immediate SQLite transaction,
 checks the required tables/columns and metadata row, verifies the storage
-identity, then updates the compatibility marker to 4. Schema creation, identity
+identity, then updates the compatibility marker to 5. Schema creation, identity
 initialization and the marker update commit together; an error rolls them back
 together. The page's database version, keys, values and indexes remain unchanged.
 Unsupported versions are rejected; each new backing-store transaction also
-checks that its connection still sees format 4. The migration performs structural
+checks that its connection still sees format 5. The migration performs structural
 checks, not a full SQLite integrity scan or deserialization of every old record.
 
-Older builds reject newly opened format-4 databases and format-4 envelopes. A
-format-2/3 connection's transaction guard also rejects the newer marker before
+Older builds reject newly opened format-5 databases and format-5 envelopes. A
+format-2/3/4 connection's transaction guard also rejects the newer marker before
 subsequent work. **Close older browser processes before upgrading a profile.**
 The oldest format-1 implementation does not have that guard; SQLite locking
 cannot retroactively add it. The in-process coordinator still does not coordinate

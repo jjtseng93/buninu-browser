@@ -62,6 +62,7 @@
 └── indexeddb/
     ├── <sha256>.sqlite
     ├── cache-storage.sqlite
+    ├── rtc-wrapping-key     僅產生憑證時建立
     └── buckets/
         ├── buckets.sqlite
         └── <uuid>/
@@ -83,6 +84,7 @@ Casty 的 `startBrowser()` 傳入 `~/.casty/profile`。它的 `cleanProfile()` �
     └── indexeddb/
         ├── <sha256>.sqlite
         ├── cache-storage.sqlite
+        ├── rtc-wrapping-key
         └── buckets/
 ```
 
@@ -102,7 +104,8 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 | --- | --- |
 | `cookies.sqlite` | `cookies(name, value, domain, path, host_only, secure, http_only, same_site, expires, creation_time, session_id)`。沿用 CookieJar 的唯一鍵 `(name, domain, path)`，時間使用 Unix 毫秒，保留建立順序與同時間的穩定排序 |
 | `local-storage.sqlite` | `local_storage(partition, origin, key, value, position)`。唯一鍵為 `(partition, origin, key)`。key、value 用 UTF-16LE BLOB，保留空字串、NUL 和未配對代理碼元。依 position 還原列舉順序 |
-| `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名，保留 schema、鍵值編碼、bun:jsc 序列化及交易語意 |
+| `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名。內部格式 5 支援 RTCCertificate，開啟舊資料庫會更新格式標記，保留網站版本、記錄和索引。升級前應關閉舊版瀏覽器並備份設定檔，舊版無法讀取更新後的資料庫。 |
+| `indexeddb/rtc-wrapping-key` | 產生 RTCCertificate 時按需建立的 32 位元組金鑰，供主程序封裝憑證私鑰。POSIX 權限為 0600。備份時需連同資料庫妥善保護，遺失後無法復原對應私鑰。這無法防止取得整個設定檔的人讀取金鑰。未開啟持久化時只用記憶體。 |
 | `indexeddb/cache-storage.sqlite` | 沿用 `lib/indexeddb/browser-storage.js` 和 `lib/cache-storage/store.js`，按需建立並依 origin 隔離。指定覆寫目錄時直接放在該目錄下 |
 | `indexeddb/buckets/buckets.sqlite` | Storage Buckets 的名稱、期限與配額按 origin 和分區隔離，僅在使用時建立。資料放在主程序分配的 UUID 子目錄，刪除後重建會使用全新識別碼。未啟用持久化時只使用記憶體 |
 | `indexeddb/buckets/<uuid>/` | 每個 bucket 使用獨立的 IndexedDB 與 Cache Storage。容量依序列化內容與索引計算，預設 1 GiB，超額時回滾整筆寫入。一般持久化不授予免於回收的權限 |
