@@ -101,7 +101,7 @@ test('Wasm brand, conversion and validation errors use the invoking document and
       try{new WebAssembly.Memory({get initial(){throw reason}})}catch(e){result.push(e===reason)}
       const code=new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,7,5,1,1,102,0,0,10,4,1,2,0,11]);
       const {instance}=await WebAssembly.instantiate(code);
-      result.push(Object.getPrototypeOf(instance.exports.f)===Function.prototype);
+      result.push(Object.getPrototypeOf(instance.exports.f)===WebAssembly.Function.prototype);
       return result;
     };
     const expected=Array(10).fill(true);
@@ -164,5 +164,32 @@ test('streaming failures expose page TypeErrors while response consumption stays
       }
       return results;
     })()`)).toEqual(Array(6).fill(true));
+  }finally{await host.close()}
+},20000);
+
+test('typed Wasm functions retain native funcref identity and reflect fresh signatures',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const signature={parameters:['i32'],results:['i32']};
+      const f=new WebAssembly.Function(signature,x=>x+1);
+      const table=new WebAssembly.Table({element:'anyfunc',initial:1,maximum:3});
+      table.set(0,f);
+      signature.results[0]='f32';
+      f.type().parameters.pop();
+      table.grow(1);
+      const reads=[];
+      const memory=new WebAssembly.Memory({
+        get initial(){reads.push('initial');return 1},
+        get maximum(){reads.push('maximum');return {valueOf(){reads.push('coerced');return 3}}}
+      });
+      memory.grow(1);
+      return [table.get(0)===f,f(41),f.type(),table.type(),reads,memory.type(),
+        new WebAssembly.Global({value:'i64',mutable:true}).type(),
+        new WebAssembly.Tag({parameters:['externref']}).type()];
+    })()`)).toEqual([true,42,{parameters:['i32'],results:['i32']},
+      {minimum:2,maximum:3,element:'funcref'},['initial','maximum','coerced'],
+      {minimum:2,maximum:3,shared:false},{mutable:true,value:'i64'},{parameters:['externref']}]);
   }finally{await host.close()}
 },20000);
