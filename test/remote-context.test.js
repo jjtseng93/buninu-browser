@@ -162,3 +162,47 @@ test('two cross-site iframe sessions share a partition without seeing the same-o
     expect(out).toEqual([[other,'ready'],[page,[[],other]],[page,[['nested'],other]],['top']]);
   }finally{host.close()}
 },25000);
+
+test('popup load and location follow the final same-origin URL and stay private after a redirect',async()=>{
+  const host=hostWith(async url=>{
+    if(url===page+'/start')return Response.redirect(page+'/final?loaded');
+    if(url===page+'/away')return Response.redirect(other+'/private');
+    return html(url===other+'/private'?'<script>opener.postMessage("foreign","*")</script>':'<script>history.replaceState(null,"","/final#ready")</script>');
+  });
+  try{
+    await host.call('loadDocument',{url:page+'/root',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const w=open('/start'),events=[];
+      w.addEventListener('load',e=>events.push([e.type,e.target===w,e.isTrusted]));
+      w.onload=function(e){events.push([this===w,w.location.href]);w.close();resolve(events)};
+    })`)).toEqual([['load',true,true],[true,page+'/final#ready']]);
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const w=open('/away'),location=w.location;
+      let loaded=false;
+      w.onload=()=>loaded=true;
+      addEventListener('message',e=>{
+        if(e.source!==w)return;
+        let error;
+        try{error=location.href}catch(e){error=e.name}
+        w.close();resolve([e.data,loaded,error]);
+      });
+    })`)).toEqual(['foreign',false,'SecurityError']);
+  }finally{host.close()}
+},25000);
+
+test('document.domain validates registrable suffixes without changing message or storage origins',async()=>{
+  const host=hostWith(async()=>html(''));
+  try{
+    await host.call('loadDocument',{url:'https://sub.example.co.uk/path',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const out=[document.domain];
+      document.domain='EXAMPLE.co.uk';
+      out.push(document.domain,location.origin);
+      for(const domain of ['sub.example.co.uk','co.uk','other.example.co.uk','','example.co.uk/','example.co.uk:123']){
+        try{document.domain=domain;out.push(false)}catch(e){out.push(e instanceof DOMException&&e.name==='SecurityError')}
+      }
+      try{document.implementation.createHTMLDocument().domain='example.co.uk'}catch(e){out.push(e.name)}
+      return out;
+    })()`)).toEqual(['sub.example.co.uk','example.co.uk','https://sub.example.co.uk',...Array(6).fill(true),'SecurityError']);
+  }finally{host.close()}
+},20000);

@@ -87,3 +87,39 @@ test('BroadcastChannel sends local Wasm modules to dedicated workers and message
     for(const host of [a,other,third])expect(await host.call('evaluate','inbox')).toEqual([]);
   }finally{for(const host of hosts)host.close()}
 },30000);
+
+test('same-site renderer messages retain the compiled slice and aliases across clones and streaming',async()=>{
+  const host=new RendererHost({fetch:async url=>new Response(`<!doctype html><script>
+    onmessage=e=>{
+      const [m,alias,entries]=e.data;
+      e.source.postMessage([m instanceof WebAssembly.Module,m===alias,entries.get(m)===m,
+        new WebAssembly.Instance(m).exports.answer()],e.origin);
+    };
+    onmessageerror=e=>parent.postMessage(e.type,'*');
+  </script>`,{headers:{'content-type':'text/html',...(String(url).endsWith('/keyed')?{'Origin-Agent-Cluster':'?1'}:{})}})});
+  try{
+    await host.call('loadDocument',{url:'https://a.clone.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const data=new Uint8Array([9,0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,10,1,6,97,110,115,119,101,114,0,0,10,6,1,4,0,65,42,11,9]);
+      const bytes=data.subarray(1,-1);
+      const response=()=>new Response(bytes,{headers:{'Content-Type':'application/wasm'}});
+      const m=new WebAssembly.Module(bytes),copy=structuredClone([m,m]);
+      const modules=[copy[0],await WebAssembly.compile(bytes),await WebAssembly.compileStreaming(response()),
+        (await WebAssembly.instantiateStreaming(response())).module];
+      bytes.fill(0);
+      const results=[copy[0]===copy[1],copy[0]!==m];
+      for(const src of ['https://b.clone.test/frame','https://b.clone.test/keyed','https://else.test/frame']){
+        const f=document.createElement('iframe');
+        await new Promise(resolve=>{f.onload=resolve;f.src=src;document.body.append(f)});
+        for(const module of (src.endsWith('/frame')&&src.includes('b.clone.test')?modules:[m])){
+          results.push(await new Promise(resolve=>{
+            onmessage=e=>resolve(e.data);
+            f.contentWindow.postMessage([module,module,new Map([[module,module]])],'*');
+          }));
+        }
+        f.remove();
+      }
+      return results;
+    })()`)).toEqual([true,true,...Array(4).fill([true,true,true,42]),'messageerror','messageerror']);
+  }finally{host.close()}
+},30000);
