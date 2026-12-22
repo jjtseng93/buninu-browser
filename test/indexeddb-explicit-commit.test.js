@@ -48,3 +48,17 @@ test('commit inside an error handler can retain handled requests and later queue
   expect(seen).toEqual(['ConstraintError','second']);expect(s.events).toEqual(['complete']);expect(s.calls).toEqual(['first','second','commit']);expect(s.tx.error).toBeNull();
  }
 });
+
+test('a commit failure retains the original exception when the host already discarded the transaction',async()=>{
+ const cause=new DOMException('full','QuotaExceededError');
+ let tx;
+ const error=await new Promise(resolve=>{
+  tx=new IDBTransactionLifecycle({
+   transport:{commit:async()=>{throw cause},abort:async()=>{throw new DOMException('closed','InvalidStateError')}},
+   queueTask:queueMicrotask,event:(_type,error)=>resolve(error),
+  });
+  tx.commit();
+ });
+ expect(error).toBe(cause);
+ expect(tx.error).toBe(cause);
+});
