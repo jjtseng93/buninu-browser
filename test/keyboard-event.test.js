@@ -167,3 +167,23 @@ test('renderer keyboard initialization works before and after dispatch with nati
     })()`)).toEqual(['InvalidStateError','keypress',3,true,'',false,true,true,false,0,'keypress',3,true,true,true,true,true,true,true,'after',0,null,null,false]);
   } finally {await host.close();}
 },30000);
+
+test('trusted printable keypress precedes input and honors keydown and keypress cancellation',async()=>{
+  const host=new RendererHost({timeout:15000});
+  try {
+    await host.call('loadDocument',{url:'https://key.test/',source:`<input id="field"><script>
+      globalThis.log=[];
+      field.focus();
+      for(const type of ['keydown','keypress','input','keyup'])field.addEventListener(type,e=>{
+        log.push([type,e.key??'',e.charCode??0,e.isTrusted]);
+        if(type==='keydown'&&e.key==='b'||type==='keypress'&&e.key==='c')e.preventDefault();
+      });
+    </script>`});
+    for(const key of ['a','b','c','ArrowRight','Enter'])await host.call('press',key);
+    expect(await host.call('evaluate','field.value')).toBe('a');
+    expect(await host.call('evaluate','log.filter(e=>e[0]==="keypress")')).toEqual([
+      ['keypress','a',97,true],['keypress','c',99,true],['keypress','Enter',13,true],
+    ]);
+    expect(await host.call('evaluate','log.slice(0,4).map(e=>e[0])')).toEqual(['keydown','keypress','input','keyup']);
+  }finally{await host.close()}
+},20000);
