@@ -140,3 +140,29 @@ test('Wasm tags, exceptions and traps keep their native slots in each document',
     })()`)).toEqual([true,true,true,9,false,true,true,true,true,true]);
   }finally{await host.close()}
 },20000);
+
+test('streaming failures expose page TypeErrors while response consumption stays native',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const mime={'Content-Type':'application/wasm'};
+      const response=new Response(new Uint8Array([0,97,115,109,1,0,0,0]),{headers:mime});
+      await WebAssembly.compileStreaming(response);
+      const results=[];
+      for(const operation of [
+        ()=>WebAssembly.compileStreaming(Promise.resolve({})),
+        ()=>WebAssembly.instantiateStreaming(new Response('invalid')),
+        ()=>WebAssembly.compileStreaming(new Response(null,{headers:mime,status:404})),
+        ()=>WebAssembly.compileStreaming(new Response(new ReadableStream({
+          start(c){c.enqueue(new Uint8Array([0,97,115,109,1,0,0,0]).buffer);c.close()}
+        }),{headers:mime})),
+        ()=>WebAssembly.compileStreaming(response),()=>response.blob()
+      ]){
+        try{await operation();results.push(false)}
+        catch(e){results.push(Object.getPrototypeOf(e)===TypeError.prototype)}
+      }
+      return results;
+    })()`)).toEqual(Array(6).fill(true));
+  }finally{await host.close()}
+},20000);
