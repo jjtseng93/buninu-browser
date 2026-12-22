@@ -4,13 +4,13 @@ import {BindingRealm,eventConstructors,eventTargetConstructor} from '../lib/rend
 import {IDBStorageService} from '../lib/indexeddb/storage-service.js';
 import {IDBHostEndpoint} from '../lib/indexeddb/host-endpoint.js';
 import {createIDBPageAPI} from '../lib/indexeddb/page-api.js';
-function setup(observe=()=>{}){
+function setup(observe=()=>{},reply=(_,response)=>response){
  const {window}=parseHTMLDocument('<!doctype html><body>'),service=new IDBStorageService();let targets,api;
  const global={TypeError,DOMException};
  const realm=new BindingRealm(window,{pageGlobal:()=>global,targetOf:real=>targets.targetOf(real),call:(fn,self,args)=>{try{return Reflect.apply(fn,self,args);}catch{}}});
  realm.inputValueIntrinsics=global;targets=eventTargetConstructor(realm);const {Event}=eventConstructors(realm);
  const endpoint=new IDBHostEndpoint(service.bind({origin:'https://idb.test'}),event=>api.receive(structuredClone(event)));
- api=createIDBPageAPI({targets,Event,rpc:message=>{observe(message);return endpoint.handle(structuredClone(message));},queueTask:fn=>setTimeout(fn,0),taskCleanup:fn=>queueMicrotask(fn),global:()=>global});
+ api=createIDBPageAPI({targets,Event,rpc:message=>{observe(message);return reply(message,endpoint.handle(structuredClone(message)));},queueTask:fn=>setTimeout(fn,0),taskCleanup:fn=>queueMicrotask(fn),global:()=>global});
  return {...api,close(){api.dispose();endpoint.close();service.close();window.happyDOM.close();}};
 }
 const result=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
@@ -462,3 +462,38 @@ test('aborting in a success handler rolls back prefetched writes and delivers Ab
   db.close();
  }finally{f.close()}
 },15000);
+
+test('transactions started by upgrade completion cannot deliver requests ahead of the open result',async()=>{
+ const release=Promise.withResolvers(),read=Promise.withResolvers(),events=[];
+ const f=setup(undefined,async(message,response)=>{
+  const result=await response;
+  if(message.action==='open')await release.promise;
+  if(message.operation==='count')read.resolve();
+  return result;
+ });
+ try{
+  const open=f.indexedDB.open('delivery');
+  let db,request,done;
+  open.onupgradeneeded=()=>{
+   db=open.result;
+   db.createObjectStore('s').add('value',1);
+   open.transaction.oncomplete=()=>{
+    events.push('upgrade');
+    const tx=db.transaction('s');
+    request=tx.objectStore('s').count();
+    request.onsuccess=()=>events.push('count '+request.result);
+    done=finished(tx);
+   };
+  };
+  open.onsuccess=()=>events.push('open');
+  await read.promise;
+  // The host already answered count(), but the open response is still held.
+  await Bun.sleep(15);
+  expect(request.readyState).toBe('pending');
+  expect(events).toEqual(['upgrade']);
+  release.resolve();
+  await done;
+  expect(events).toEqual(['upgrade','open','count 1']);
+  db.close();
+ }finally{release.resolve();f.close()}
+},10000);
