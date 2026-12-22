@@ -151,6 +151,28 @@ bun test/wpt/official.js --manifest=../wpt-run/MANIFEST.json \
   --output=../wpt-run/indexeddb-retest.json
 ```
 
+The 2026-12-22 IndexedDB testharness run used browser `fbbd8ae8` and WPT
+`f6789b0b5c0034ab9a7c87c9f651bf135719015d` on native Termux arm64,
+Bun 1.5.0-canary.1 (`086e1593d`). Each URL ran in a fresh process via
+`official-case.js` against wptserve, with two concurrent cases and the
+20 s and 75 s limits above. The manifest contains 230 source files.
+The audit compared all URLs and query variants with the manifest and
+checked the browser revision, completion, harness status and every subtest
+in each raw result. There were no infrastructure failures or missing cases.
+
+| Environment | URLs passed | Subtests passed |
+| --- | ---: | ---: |
+| Window | 235/235 | 1,628/1,628 |
+| DedicatedWorker | 215/215 | 1,541/1,541 |
+| SharedWorker | 185/185 | 1,342/1,342 |
+| ServiceWorker | 185/185 | 1,342/1,342 |
+| Total | 820/820 | 5,853/5,853 |
+
+These counts cover only the IndexedDB testharness directory at the stated
+revisions. Cross-API tests in other directories, long-lived profiles and
+platform restrictions such as native key serialization need separate
+coverage. See [backing-store compatibility](../../lib/indexeddb/README.md).
+
 The target can also be a nested path such as `IndexedDB/crashtests`. Use
 `--cases=LIST.json` instead to provide explicit manifest URLs. The default
 sample is separate and still excludes testdriver sources. `official-case.js`
