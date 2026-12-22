@@ -58,3 +58,22 @@ test('transaction, request and backend errors have the document DOMException con
       ['InvalidStateError',true],['InvalidStateError',true]]);
   }finally{host.close()}
 },30000);
+
+test('storage clone errors use the submitting realm and leave author getter exceptions untouched',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://db.test/',source:'<body>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const open=indexedDB.open('clone-errors');
+      open.onupgradeneeded=()=>{
+        const store=open.result.createObjectStore('s');
+        const marker=new DOMException('author','DataCloneError'),values=[];
+        let read=false;
+        for(const obj of [{a:self},{a:()=>{},get b(){read=true}},{a:Symbol()},{get a(){throw marker}}])
+          try{store.put(obj,1)}catch(e){values.push(e===marker?'same':e.name+':'+(e.constructor===DOMException))}
+        resolve([...values,read]);
+      };
+      open.onsuccess=()=>open.result.close();
+    })`)).toEqual(['DataCloneError:true','DataCloneError:true','DataCloneError:true','same',false]);
+  }finally{host.close()}
+},30000);
