@@ -58,3 +58,32 @@ test('headless notifications serialize data synchronously and report unavailable
       notification.data.items[0],await failed,await Notification.requestPermission()];
   `)).toEqual([['before','DataCloneError'],'title','https://clone.test/icon',true,1,['error',true],'default']);
 },20000);
+
+test('BroadcastChannel sends local Wasm modules to dedicated workers and messageerror across agent clusters',async()=>{
+  const partition={},hosts=[];
+  const open=async(origin='https://clone.test',storagePartition='default')=>{
+    const host=new RendererHost({sharedWorkerPartition:partition,storagePartition});
+    hosts.push(host);
+    await host.call('loadDocument',{url:origin+'/',source:'<!doctype html>'});
+    await host.call('evaluate',`globalThis.inbox=[];globalThis.channel=new BroadcastChannel('multi');
+      channel.onmessage=e=>inbox.push(e.data);channel.onmessageerror=e=>inbox.push([e.type,e.data]);true`);
+    return host;
+  };
+  try{
+    const a=await open(),b=await open(),other=await open('https://other.test'),third=await open('https://clone.test','third-party:https://outer.test');
+    await a.call('evaluate',`(()=>{
+      const url=URL.createObjectURL(new Blob(["const c=new BroadcastChannel('multi');c.onmessage=e=>{if(e.data instanceof WebAssembly.Module)postMessage('module')};postMessage('ready')"]));
+      const worker=new Worker(url);
+      return new Promise(resolve=>worker.onmessage=e=>{
+        if(e.data==='ready'){
+          channel.postMessage('start');
+          channel.postMessage(new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0])));
+          channel.postMessage('finish');
+        }else{worker.terminate();resolve(e.data)}
+      });
+    })()`).then(value=>expect(value).toBe('module'));
+    for(let i=0;i<80&&await b.call('evaluate','inbox.length')<3;i++)await Bun.sleep(15);
+    expect(await b.call('evaluate','inbox')).toEqual(['start',['messageerror',null],'finish']);
+    for(const host of [a,other,third])expect(await host.call('evaluate','inbox')).toEqual([]);
+  }finally{for(const host of hosts)host.close()}
+},30000);
