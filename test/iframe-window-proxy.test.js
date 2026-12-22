@@ -92,3 +92,28 @@ test('inherited frame origins survive fragment history changes without granting 
     ]);
   }finally{host.close()}
 },25000);
+
+test('iframe message sources retain the initial WindowProxy through remote and opaque navigations',async()=>{
+  const host=fixture();
+  try{
+    await host.call('loadDocument',{url:'https://origin.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const f=document.createElement('iframe'),out=[];
+      document.body.append(f);
+      const w=f.contentWindow;
+      for(const url of ['https://remote.test/cross','data:text/html,<script>parent.postMessage(1,"*")</script>','/back']){
+        const pending=new Promise(r=>addEventListener('message',r,{once:true}));
+        f.src=url;
+        const e=await pending;
+        let readable;
+        try{readable=w.document.URL}catch(error){readable=error.name}
+        out.push([e.origin,e.source===w,w===f.contentWindow,w===frames[0],readable]);
+      }
+      return out;
+    })()`)).toEqual([
+      ['https://remote.test',true,true,true,'SecurityError'],
+      ['null',true,true,true,'SecurityError'],
+      ['https://origin.test',true,true,true,'https://origin.test/back'],
+    ]);
+  }finally{host.close()}
+},25000);
