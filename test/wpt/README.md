@@ -137,8 +137,24 @@ Actual infrastructure gaps are recorded separately:
   test262 needs its JavaScript language-test execution adapter. Their manifest
   counts remain in the whole-suite denominator, never silently disappear.
 
-`official.js` is a targeted runner (`--cases` accepts a JSON list of manifest
-URLs), not the full-run entry point. `official-case.js` runs a single case:
+## Targeted retests
+
+Use `official.js --directory=PATH` to select every testharness URL beneath
+one source directory in the manifest. This keeps all generated worker and
+query variants and includes cases which require testdriver. Unavailable
+capabilities still count against the total. Add `--list-only` to print the
+URL list without starting a browser. For example, with wptserve running,
+
+```sh
+bun test/wpt/official.js --manifest=../wpt-run/MANIFEST.json \
+  --directory=IndexedDB --timeout=20000 --long-timeout=75000 --jobs=2 \
+  --output=../wpt-run/indexeddb-retest.json
+```
+
+The target can also be a nested path such as `IndexedDB/crashtests`. Use
+`--cases=LIST.json` instead to provide explicit manifest URLs. The default
+sample is separate and still excludes testdriver sources. `official-case.js`
+runs a single case as follows.
 
 ```sh
 bun test/wpt/official-case.js http://web-platform.test:18000/dom/nodes/ChildNode-before.html ../wpt-run/child-before-retest.json 20000
