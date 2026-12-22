@@ -136,3 +136,16 @@ finish before suspension. It gives up caching after one second of pending
 work. An upgrade or deletion that would block on a cached open database
 evicts the suspended renderer and releases its connections. Returning to
 an evicted entry reloads the page.
+
+## Embedded documents and storage access
+
+A cross-site ancestor keeps the normal IndexedDB factory partitioned, even
+when the innermost document has the top document's origin. In a secure
+document, `requestStorageAccess({indexedDB:true})` returns a separate
+factory on the handle. In a partitioned context this requires an explicit
+controller grant for the requesting origin and top-level origin. A sandbox
+or Permissions Policy restriction can still deny access. The controller
+checks the committed document and grant on every first-party request.
+Revoking the grant retires that channel and its handles. A new grant does
+not reactivate the old objects. An opaque or credentialless document cannot
+obtain a first-party handle.

@@ -56,3 +56,93 @@ test('an opaque sandbox cannot report unpartitioned access under a secure parent
     })`)).toEqual(['null',false]);
   } finally { await host.close(); }
 },20000);
+
+test('storage access requests validate their dictionary, active document and handle realm',async()=>{
+ const host=new RendererHost({memoryScope:Symbol('storage access')});
+ try{
+   await host.call('loadDocument',{url:'https://storage.test/',source:'<!doctype html><body>'});
+   expect(await host.call('evaluate',`(async()=>{
+     const out=[document.requestStorageAccess.length,await document.requestStorageAccess()===undefined];
+     for(const option of [{},{all:false},1]){
+       try{await document.requestStorageAccess(option)}catch(e){out.push(e.name)}
+     }
+     const child=document.createElement('iframe');document.body.append(child);
+     const win=child.contentWindow;
+     const p=document.requestStorageAccess.call(child.contentDocument,{indexedDB:true});
+     const h=await p;
+     out.push(p instanceof win.Promise,h instanceof win.StorageAccessHandle,h.indexedDB instanceof win.IDBFactory,
+       h.indexedDB===h.indexedDB,h.indexedDB!==win.indexedDB);
+     try{(await document.requestStorageAccess({cookies:true})).indexedDB}catch(e){out.push(e.name)}
+     try{await document.requestStorageAccess.call({})}catch(e){out.push(e instanceof TypeError)}
+     const doc=child.contentDocument;child.remove();
+     try{await doc.requestStorageAccess()}catch(e){out.push(e.name)}
+     return out;
+   })()`)).toEqual([0,true,'InvalidStateError','InvalidStateError','TypeError',true,true,true,true,true,
+      'InvalidStateError',true,'InvalidStateError']);
+ }finally{host.close()}
+},25000);
+
+const topSite='https://first.test',otherSite='https://third.test';
+const storageHost=()=>new RendererHost({timeout:20000,memoryScope:Symbol('grant'),indexedDBDirectory:null,
+ fetch:async url=>new Response('<!doctype html><body><script>parent.postMessage("ready","*")</script>',
+  {headers:{'content-type':'text/html',...(new URL(url).pathname==='/blocked'?{'permissions-policy':'storage-access=()'}:{})}})});
+async function loadFrame(parent,url,attributes={}){
+ await parent.call('evaluate',`new Promise(resolve=>{
+   const frame=document.createElement('iframe');
+   for(const [key,value] of Object.entries(${JSON.stringify(attributes)}))frame.setAttribute(key,value);
+   addEventListener('message',e=>{if(e.data==='ready')resolve(true)},{once:true});
+   frame.src=${JSON.stringify(url)};document.body.append(frame);
+ })`);
+ return parent.targetForDocument(url);
+}
+const accessError=`document.requestStorageAccess({indexedDB:true}).then(()=>null,e=>e.name)`;
+test('an explicitly granted nested frame sees first-party databases only through its revocable handle',async()=>{
+ const host=storageHost();
+ try{
+   await host.call('loadDocument',{url:topSite+'/',source:'<!doctype html><body>'});
+   await host.call('evaluate',`new Promise(resolve=>{
+     const req=indexedDB.open('first');req.onsuccess=()=>{req.result.close();resolve(true)};
+   })`);
+   const foreign=await loadFrame(host,otherSite+'/embed');
+   const inner=await loadFrame(foreign,topSite+'/nested');
+   expect(await inner.call('evaluate',accessError)).toBe('NotAllowedError');
+   const grant={name:'storage-access',state:'granted'};
+   foreign.setPermission(grant);
+   expect(await inner.call('evaluate',accessError)).toBe('NotAllowedError');
+   inner.setPermission(grant);
+   expect(await inner.call('evaluate',`(async()=>{
+    globalThis.handle=await document.requestStorageAccess({indexedDB:true});
+    globalThis.db=handle.indexedDB;
+    await new Promise(resolve=>{
+      const req=db.open('through-handle');
+      req.onupgradeneeded=()=>req.result.createObjectStore('items');
+      req.onsuccess=()=>{req.result.close();resolve()};
+    });
+    return [(await db.databases()).map(x=>x.name).sort(),await indexedDB.databases()];
+   })()`)).toEqual([['first','through-handle'],[]]);
+   expect(await host.call('evaluate',`indexedDB.databases().then(v=>v.map(x=>x.name).sort())`))
+     .toEqual(['first','through-handle']);
+   inner.setPermission({...grant,state:'denied'});
+   expect(await inner.call('evaluate',`db.databases().then(()=>null,e=>e.name)`)).toBe('SecurityError');
+   inner.setPermission(grant);
+   expect(await inner.call('evaluate',`db.databases().then(()=>null,e=>e.name)`)).toBe('SecurityError');
+ }finally{host.close()}
+},30000);
+
+test('sandbox, credentialless and Permissions Policy constrain storage access despite a grant',async()=>{
+ const host=storageHost();
+ try{
+   await host.call('loadDocument',{url:topSite+'/',source:'<!doctype html><body>'});
+   host.setPermission({name:'storage-access',state:'granted',origin:otherSite});
+   for(const [path,attrs,expected] of [
+      ['/allowed',{},null],['/blocked',{},'NotAllowedError'],['/restricted',{allow:"storage-access 'none'"},'NotAllowedError'],
+      ['/no-grant',{sandbox:'allow-scripts allow-same-origin'},'NotAllowedError'],
+      ['/sandbox',{sandbox:'allow-scripts allow-same-origin allow-storage-access-by-user-activation'},null],
+      ['/credentialless',{credentialless:''},'NotAllowedError'],
+   ]){
+     const frame=await loadFrame(host,otherSite+path,attrs);
+     expect([path,await frame.call('evaluate',accessError)]).toEqual([path,expected]);
+     await host.call('evaluate',"document.querySelector('iframe').remove()");
+   }
+ }finally{host.close()}
+},45000);
