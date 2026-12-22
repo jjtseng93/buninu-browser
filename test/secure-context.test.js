@@ -14,6 +14,8 @@ test('secure contexts distinguish trustworthy schemes and loopback hosts', () =>
 });
 test('about:blank inherits its parent but every ancestor must be secure', () => {
   const secure=frame('https://page.test/'),insecure=frame('http://page.test/');
+  expect(secureContextForDocument('data:text/html,hello',secure)).toBe(true);
+  expect(secureContextForDocument('data:text/html,hello',insecure)).toBe(false);
   expect(secureContextForDocument('about:blank',secure)).toBe(true);
   expect(secureContextForDocument('about:srcdoc',secure)).toBe(true);
   expect(secureContextForDocument('about:blank',insecure)).toBe(false);
