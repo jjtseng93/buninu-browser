@@ -834,6 +834,13 @@ bun test/manual-numbered-music.js buninu /tmp/numbered-music
 bun test/manual-numbered-music.js chromium /tmp/numbered-music-chromium
 ```
 
+### WebAssembly address sizes
+
+Web page renderers enable JavaScriptCore's Memory64 and Table64 support.
+Bun currently disables these features by default. To use 32-bit Wasm
+addresses only, start the browser with `BUNINU_WASM_MEMORY64=0`. The
+controller and QML host retain their own runtime settings.
+
 ### Render scheduling
 
 Set `BUNINU_RENDER_MIN_INTERVAL` to adjust the minimum delay before coalesced

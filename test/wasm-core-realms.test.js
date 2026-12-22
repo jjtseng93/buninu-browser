@@ -52,3 +52,28 @@ test('cloned modules lose author prototypes and remain usable when received from
     })()`)).toEqual(Array(7).fill(true));
   } finally {host.close();}
 },20000);
+
+test('renderer uses actual 64-bit WebAssembly addresses with a 32-bit compatibility option',async()=>{
+  const saved=process.env.BUNINU_WASM_MEMORY64;
+  try{
+    for(const enabled of [true,false]){
+      if(enabled)delete process.env.BUNINU_WASM_MEMORY64;
+      else process.env.BUNINU_WASM_MEMORY64='0';
+      const host=new RendererHost();
+      try{
+        await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+        expect(await host.call('evaluate',`(()=>{
+          const bytes=new Uint8Array([0,97,115,109,1,0,0,0,5,3,1,4,1]);
+          if(!WebAssembly.validate(bytes))return [false,new WebAssembly.Memory({initial:1}).grow(0)];
+          const memory=new WebAssembly.Memory({address:'i64',initial:1n,maximum:2n});
+          const table=new WebAssembly.Table({address:'i64',element:'externref',initial:1n,maximum:2n});
+          table.set(0n,42);
+          return [true,memory.grow(1n)===1n,memory.buffer.byteLength,table.get(0n),table.grow(1n)===1n,table.length===2n];
+        })()`)).toEqual(enabled?[true,true,131072,42,true,true]:[false,1]);
+      }finally{host.close()}
+    }
+  }finally{
+    if(saved===undefined)delete process.env.BUNINU_WASM_MEMORY64;
+    else process.env.BUNINU_WASM_MEMORY64=saved;
+  }
+},30000);
