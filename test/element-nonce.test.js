@@ -54,3 +54,60 @@ test('response policy hides connected nonces while keeping script access and det
     }
   } finally {browser.close();server.stop(true);}
 },15000);
+
+test('a nonce-authorized module can activate a form through mapped, static and delayed imports', async () => {
+  const paths = [];
+  const modules = new Map([
+    ['/entry.js', "export {start} from './child.js'"],
+    ['/child.js', "export const start = () => import('./lazy.js')"],
+    ['/lazy.js', `
+      const input = document.querySelector('textarea'), button = document.querySelector('button');
+      input.addEventListener('input', () => { button.disabled = !input.value.trim(); });
+      window.submits = 0;
+      button.form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (event.submitter === button) submits++;
+      });`],
+  ]);
+  const host = new RendererHost({fetch: async url => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    return new Response(modules.get(path), {headers:{'content-type':'text/javascript'}});
+  }});
+  const evaluate = source => host.call('evaluate', source);
+  try {
+    await host.call('loadDocument', {url:'https://modules.test/', hideNonces:true,
+      contentPolicies:["script-src 'nonce-allowed'"],
+      source:`<!doctype html>
+        <script type="importmap" nonce="allowed">{"imports":{"app:entry":"/entry.js"}}</script>
+        <script nonce="allowed">
+          window.blocked = [];
+          document.addEventListener('securitypolicyviolation', e => blocked.push(e.blockedURI));
+        </script>
+        <script type="module" nonce="allowed" id="main">
+          window.startApp = async () => { const {start} = await import('app:entry'); await start(); };
+        </script>
+        <script type="module" nonce="wrong" src="/wrong.js"></script>
+        <script type="module" src="/missing.js"></script>
+        <form><textarea></textarea><button disabled><svg width="24" height="24"></svg></button></form>`});
+    await host.call('whenLoaded');
+    expect(await evaluate(`(async () => {
+      const script = document.querySelector('#main');
+      const hidden = script.getAttribute('nonce') === '';
+      script.nonce = 'changed';
+      script.remove();
+      await startApp();
+      document.querySelector('textarea').focus();
+      return [hidden, document.querySelector('button').disabled, blocked.sort()];
+    })()`)).toEqual([true, true, ['https://modules.test/missing.js','https://modules.test/wrong.js']]);
+    expect(paths).toEqual(['/entry.js','/child.js','/lazy.js']);
+    await host.call('type','hello');
+    expect(await evaluate("document.querySelector('button').disabled")).toBeFalse();
+    const [x,y] = await evaluate(`(() => {
+      const r = document.querySelector('svg').getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    })()`);
+    await host.call('click', x, y);
+    expect(await evaluate('submits')).toBe(1);
+  } finally { await host.close(); }
+},20000);

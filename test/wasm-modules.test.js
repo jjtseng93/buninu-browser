@@ -133,6 +133,65 @@ test('CSP rejects disallowed module requests before prefetch and reports script-
   }finally{await host.close()}
 },20000);
 
+test('classic scripts retain their own import base and nonce across removal and async calls',async()=>{
+  const paths=[];
+  const host=new RendererHost({fetch:async url=>{
+    const path=new URL(url).pathname;
+    paths.push(path);
+    if(path==='/assets/start.js')return js(`
+      window.fromExternal=async()=>{await Promise.resolve();return import('./late.js')};
+      document.currentScript.remove();`);
+    if(path==='/assets/late.js')return js("export default 7");
+    if(path==='/shared.js')return js("export const answer=42");
+    if(path==='/binary')return new Response(wasm,{headers:{'content-type':'application/wasm'}});
+    throw new Error('Unexpected request for '+path);
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://modules.test/',hideNonces:true,
+      contentPolicies:["script-src 'nonce-allowed' 'wasm-unsafe-eval'"],
+      source:`<!doctype html>
+        <script nonce="allowed">
+          const loadModule=path=>import(path);
+          window.first=loadModule('./shared.js').then(m=>m.answer,()=>-1);
+          window.getBinary=()=>import.source('./binary');
+          document.currentScript.remove();
+        </script>
+        <script nonce="allowed" src="/assets/start.js"></script>
+        <script type="module" nonce="allowed">
+          import {answer} from './shared.js';
+          window.second=answer;
+        </script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      return [await first,window.second,(await fromExternal()).default,
+        new WebAssembly.Instance(await getBinary()).exports.f(),
+        await import('./unrelated.js').then(()=>false,e=>e instanceof TypeError)];
+    })()`)).toEqual([42,42,7,7,true]);
+    expect(paths.sort()).toEqual(['/assets/late.js','/assets/start.js','/binary','/shared.js']);
+  }finally{await host.close()}
+},20000);
+
+test('external modules keep their nonce for static and dynamic Wasm source imports',async()=>{
+  const paths=[];
+  const host=new RendererHost({fetch:async url=>{
+    const path=new URL(url).pathname;
+    paths.push(path);
+    if(path==='/app.js')return js(`
+      import source a from './a.wasm';
+      const b=await import.source('./b.wasm');
+      window.results=[a,b].map(m=>new WebAssembly.Instance(m).exports.f());`);
+    return new Response(wasm,{headers:{'content-type':'application/wasm'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://modules.test/',hideNonces:true,
+      contentPolicies:["script-src 'nonce-allowed' 'wasm-unsafe-eval'"],
+      source:'<!doctype html><script type="module" nonce="allowed" src="/app.js"></script>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','window.results ?? []')).toEqual([7,7]);
+    expect(paths).toEqual(['/app.js','/a.wasm','/b.wasm']);
+  }finally{await host.close()}
+},20000);
+
 test('speculative module requests do not report blocked descendants before earlier classic scripts run',async()=>{
   const requests=[];
   const host=new RendererHost({fetch:async url=>{
