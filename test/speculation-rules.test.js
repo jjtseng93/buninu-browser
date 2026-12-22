@@ -13,7 +13,7 @@ test('only valid same-origin list rules produce actionable navigation candidates
   const base=origin+'/dir/';
   expect(listSpeculations(text(['relative','/absolute','https://else.test/','file:///tmp/','//user@speculation.test/']),base,source))
     .toEqual([{...rule('/dir/relative'),referrerPolicy:''},{...rule('/absolute'),referrerPolicy:''}]);
-  for(const options of [{unknown:1},{source:'document'},{where:{}},{target_hint:'_blank'},{eagerness:'conservative'},
+  for(const options of [{unknown:1},{source:'document'},{where:{}},{target_hint:'_parent'},{eagerness:'conservative'},
       {requires:['unknown']},{referrer_policy:'invalid'}]){
     expect(listSpeculations(JSON.stringify({prerender:[{urls:['/url'],...options}]}),base,source)).toEqual([]);
   }
@@ -94,3 +94,63 @@ test('dynamic prefetch reuses a response once, executes only on commit and disca
    expect(seen.filter(([path])=>path==='/next')).toEqual([['/next','prefetch'],['/next','prefetch'],['/next',null]]);
  }finally{await browser.close()}
 },25000);
+
+test('activation reaches child contexts and releases only the current deferred cross-origin navigation',async()=>{
+ const seen=[],ready=Promise.withResolvers(),loaded=Promise.withResolvers();
+ const network=new NetworkService({fetch:async(url)=>{
+   const path=new URL(url).pathname;
+   seen.push(path);
+   if(path==='/source')return html(`<script type="speculationrules">${text()}</script>`);
+   if(path==='/next')return html(`<iframe id="same"></iframe>
+     <iframe id="cross" src="https://else.test/stale"></iframe><script>
+       const child=document.getElementById('same').contentDocument;
+       globalThis.before=[child.prerendering,child.hidden];
+       document.getElementById('cross').src='https://else.test/final';
+       fetch('/ready');
+     </script>`);
+   if(path==='/ready')ready.resolve();
+   if(path==='/final')loaded.resolve();
+   return html('<p>ok</p>');
+ }});
+ const browser=await createBrowser({network,spareRenderer:false,incognito:true,rendererTimeout:12000});
+ try{
+   await browser.context.navigate(source);
+   await Promise.race([ready.promise,Bun.sleep(6000).then(()=>{throw Error('no background page')})]);
+   expect(seen).not.toContain('/stale');
+   expect(seen).not.toContain('/final');
+   await browser.context.navigate(origin+'/next');
+   await Promise.race([loaded.promise,Bun.sleep(6000).then(()=>{throw Error('iframe never activated')})]);
+   expect(seen).not.toContain('/stale');
+   expect(await browser.context.evaluate(`(()=>{
+     const doc=document.getElementById('same').contentDocument;
+     return [before,doc.prerendering,doc.hidden,doc.defaultView.performance.getEntriesByType('navigation')[0].activationStart>0]
+   })()`)).toEqual([[true,true],false,false,true]);
+ }finally{await browser.close()}
+},22000);
+
+test('prefetch is single-use within the requesting document and expires on cookie changes',async()=>{
+ const network=new NetworkService({fetch:async()=>new Response('next',{headers:{'cache-control':'no-store'}})});
+ const manager=new SpeculativeNavigation(network,()=>{throw Error('unexpected renderer')});
+ const url=origin+'/next';
+ try{
+   for(const change of [false,true]){
+     manager.update(source,[rule('/next','prefetch')]);
+     await Bun.sleep(15);
+     if(change)network.cookies.store(origin,['session=new; Path=/']);
+     const result=await manager.take(url);
+     expect(!!result).toBe(!change);
+     expect(await manager.take(url)).toBeNull();
+   }
+ }finally{manager.clear()}
+});
+
+test('a blank-target prerender cannot be consumed by a current-tab navigation',async()=>{
+ const network=new NetworkService({fetch:async()=>html('page')});
+ const manager=new SpeculativeNavigation(network,async(_response,_signal,blank)=>({blank}));
+ const rules=listSpeculations(JSON.stringify({prerender:[{urls:['/next'],target_hint:'_blank'}]}),source,source);
+ try{
+   manager.update(source,rules);
+   expect(await manager.take(origin+'/next')).toBeNull();
+   expect((await manager.take(origin+'/next',true)).page.blank).toBeTrue();
+ }finally{manager.clear()}
+});
