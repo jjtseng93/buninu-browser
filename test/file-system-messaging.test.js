@@ -194,3 +194,21 @@ for(const isolated of [false,true])test(`OPFS shared access keeps independent cu
  const denied='NoModificationAllowedError';
  expect(result).toEqual([3,2,66,110,0,0,denied,3,65,66,67,0,denied,denied,denied,'QuotaExceededError',4,'ABC']);
 });
+
+test('a deleted OPFS source cannot be rebound by name and a failed stream releases its lock',async()=>{
+ expect(await run(`
+   const snapshot=await f.getFile();
+   const destination=await root.getFileHandle('copy',{create:true});
+   const stream=await destination.createWritable({mode:'exclusive'});
+   await f.remove();
+   await root.getFileHandle(f.name,{create:true});
+   const out=[];
+   try{await stream.write(snapshot)}catch(e){out.push(e.name)}
+   try{await stream.close()}catch(e){out.push(e.name)}
+   const other=await root.getFileHandle('copy');
+   const a=await destination.createWritable(),b=await other.createWritable();
+   await a.write('first');await b.write('last');
+   await a.close();await b.close();
+   return [...out,await (await destination.getFile()).text()];
+ `)).toEqual(['NotFoundError','TypeError','last']);
+});
