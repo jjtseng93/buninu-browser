@@ -106,3 +106,29 @@ test('dynamic modulepreload reports completion and reuses the binary for source 
     expect(requests).toEqual(['/binary1','/binary2']);
   }finally{await host.close()}
 },20000);
+
+test('CSP rejects disallowed module requests before prefetch and reports script-src-elem for each phase',async()=>{
+  const requests=[];
+  const host=new RendererHost({fetch:async url=>{
+    requests.push(String(url));
+    return new Response(wasm,{headers:{'content-type':'application/wasm'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://binary.test/',contentPolicies:["default-src 'self' https://cdn.test"],
+      source:`<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; script-src-elem 'self' 'unsafe-inline' https://cdn.test/ok/">
+        <script>window.reports=[];
+          document.addEventListener('securitypolicyviolation',event=>reports.push([
+            event instanceof SecurityPolicyViolationEvent,event.isTrusted,event.effectiveDirective,
+            event.violatedDirective,event.blockedURI,event.disposition]));</script>
+        <script type="module" src="https://cdn.test/rejected"></script>`});
+    const result=await host.call('evaluate',`(async()=>{
+      const api=await import('./binary'), cdn=await import.source('https://cdn.test/ok/binary');
+      let rejected=false;
+      try{await import.source('https://cdn.test/bad#fragment')}catch(e){rejected=e instanceof TypeError}
+      return [api.f(),cdn instanceof WebAssembly.Module,rejected,reports];
+    })()`);
+    expect(result).toEqual([7,true,true,['rejected','bad'].map(name=>
+      [true,true,'script-src-elem','script-src-elem','https://cdn.test/'+name,'enforce'])]);
+    expect(requests).toEqual(['https://binary.test/binary','https://cdn.test/ok/binary']);
+  }finally{await host.close()}
+},20000);
