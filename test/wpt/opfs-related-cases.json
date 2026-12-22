@@ -1,0 +1,13 @@
+[
+  "/file-system-access/getDirectory.https.any.html",
+  "/file-system-access/getDirectory.https.any.serviceworker.html",
+  "/file-system-access/getDirectory.https.any.sharedworker.html",
+  "/file-system-access/getDirectory.https.any.worker.html",
+  "/file-system-access/idlharness.https.any.html",
+  "/file-system-access/idlharness.https.any.worker.html",
+  "/file-system-access/opaque-origin.https.window.html",
+  "/file-system-access/sandboxed_FileSystemDirectoryHandle-move.https.any.html",
+  "/file-system-access/sandboxed_FileSystemDirectoryHandle-move.https.any.worker.html",
+  "/file-system-access/showPicker-errors.https.window.html",
+  "/storage-access-api/storage-access-beyond-cookies.getDirectory.sub.https.window.html"
+]

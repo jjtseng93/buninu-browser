@@ -152,6 +152,9 @@ Actual infrastructure gaps are recorded separately:
 
 ## Targeted retests
 
+See [OPFS coverage](OPFS.md) for the origin private file system results,
+related cases and the differences between the two WPT revisions.
+
 Use `official.js --directory=PATH` to select every testharness URL beneath
 one source directory in the manifest. This keeps all generated worker and
 query variants and includes cases which require testdriver. Unavailable
