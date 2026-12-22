@@ -77,3 +77,41 @@ test('renderer uses actual 64-bit WebAssembly addresses with a 32-bit compatibil
     else process.env.BUNINU_WASM_MEMORY64=saved;
   }
 },30000);
+
+test('Wasm brand, conversion and validation errors use the invoking document and worker',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    const checks=async()=>{
+      const memory=new WebAssembly.Memory({initial:0,maximum:0});
+      const reason=new TypeError('author');
+      const result=[];
+      for(const [call,kind] of [
+        [()=>new WebAssembly.Module(null),TypeError],
+        [()=>WebAssembly.Memory.prototype.grow.call({},1),TypeError],
+        [()=>memory.grow(1),RangeError],
+        [()=>WebAssembly.validate({}),TypeError],
+        [()=>WebAssembly.Module.exports(1),TypeError],
+        [()=>WebAssembly.compile(null),TypeError],
+        [()=>WebAssembly.instantiate(null),TypeError],
+        [()=>Reflect.get(WebAssembly.Instance.prototype,'exports',{}),TypeError],
+      ]){
+        try{await call();result.push(false)}catch(e){result.push(e.constructor===kind)}
+      }
+      try{new WebAssembly.Memory({get initial(){throw reason}})}catch(e){result.push(e===reason)}
+      const code=new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,7,5,1,1,102,0,0,10,4,1,2,0,11]);
+      const {instance}=await WebAssembly.instantiate(code);
+      result.push(Object.getPrototypeOf(instance.exports.f)===Function.prototype);
+      return result;
+    };
+    const expected=Array(10).fill(true);
+    expect(await host.call('evaluate',`(${checks})()`)).toEqual(expected);
+    const script=`(${checks})().then(value=>postMessage(value))`;
+    expect(await host.call('evaluate',`new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(new Blob([${JSON.stringify(script)}],{type:'text/javascript'}));
+      const w=new Worker(url);
+      w.onmessage=e=>{resolve(e.data);w.terminate();URL.revokeObjectURL(url)};
+      w.onerror=reject;
+    })`)).toEqual(expected);
+  }finally{await host.close()}
+},20000);
