@@ -132,3 +132,26 @@ test('CSP rejects disallowed module requests before prefetch and reports script-
     expect(requests).toEqual(['https://binary.test/binary','https://cdn.test/ok/binary']);
   }finally{await host.close()}
 },20000);
+
+test('speculative module requests do not report blocked descendants before earlier classic scripts run',async()=>{
+  const requests=[];
+  const host=new RendererHost({fetch:async url=>{
+    requests.push(String(url));
+    let source='';
+    if(url.endsWith('/slow.js')){
+      await Bun.sleep(220);
+      source=`window.reports=[];
+        document.addEventListener('securitypolicyviolation',e=>reports.push(e.blockedURI));`;
+    }else if(url.endsWith('/static.js'))source='import source mod from "https://blocked.test/static.wasm"';
+    else if(url.endsWith('/dynamic.js'))source='await import.source("https://blocked.test/dynamic.wasm")';
+    return new Response(source,{headers:{'content-type':'text/javascript'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://modules.test/',contentPolicies:["script-src 'self'"],
+      source:`<!doctype html><script src=/slow.js></script>
+        <script type=module src=/static.js></script><script type=module src=/dynamic.js></script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','reports.sort()')).toEqual(['https://blocked.test/dynamic.wasm','https://blocked.test/static.wasm']);
+    expect(requests.sort()).toEqual(['https://modules.test/dynamic.js','https://modules.test/slow.js','https://modules.test/static.js']);
+  }finally{host.close()}
+},20000);
