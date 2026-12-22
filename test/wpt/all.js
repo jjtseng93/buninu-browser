@@ -1,3 +1,4 @@
+import {launchCase} from './case-process.js';
 import {officialURL} from "./official-url.js";
 // Exhaustive official testharness manifest traversal; no directory/sample filter.
 import {unlinkSync} from 'node:fs';
@@ -25,7 +26,7 @@ for(const [type,node] of Object.entries(manifest.items))if(!['support','spec'].i
 all.sort((a,b)=>a.file.localeCompare(b.file));
 const rev=async(path)=>(await new Response(Bun.spawn(['git','-C',path,'rev-parse','HEAD'],{stdout:'pipe'}).stdout).text()).trim();
 const hash=async(path)=>new Bun.CryptoHasher('sha256').update(await Bun.file(path).arrayBuffer()).digest('hex');
-const signature={revision:await rev(root),browserRevision:await rev('.'),caseRunner:await hash(resolve('test/wpt/official-case.js')),runner:await hash(resolve('test/wpt/all.js')),manifestHash:await hash(manifestPath),domainsHash:await hash(new URL('./domains.json',import.meta.url)),shard:option('--shard','0/1'),runtime:{platform:process.platform,arch:process.arch,bun:Bun.version,revision:Bun.revision},timeout,longTimeout};
+const signature={revision:await rev(root),browserRevision:await rev('.'),caseRunner:await hash(resolve('test/wpt/official-case.js')),shellRunner:await hash(resolve('test/wpt/shell-case.js')),caseProcess:await hash(resolve('test/wpt/case-process.js')),runner:await hash(resolve('test/wpt/all.js')),manifestHash:await hash(manifestPath),domainsHash:await hash(new URL('./domains.json',import.meta.url)),shard:option('--shard','0/1'),runtime:{platform:process.platform,arch:process.arch,bun:Bun.version,revision:Bun.revision},timeout,longTimeout};
 const seedHash=seedPath?await hash(resolve(seedPath)):null;
 if(seedHash)signature.seedHash=seedHash;
 const metaPath=resolve(directory,'manifest.json'), resultsPath=resolve(directory,'results.jsonl');
@@ -86,7 +87,7 @@ async function worker(workerId){
   const budget=item.meta?.timeout==='long'?longTimeout:timeout;
   const resultPath=resolve(directory,`worker-${workerId}.json`);
   const logPath=resolve(directory,`worker-${workerId}.log`);
-  const child=Bun.spawn([process.execPath,resolve('test/wpt/official-case.js'),url,resultPath,String(budget),root],{stdout:'ignore',stderr:Bun.file(logPath),detached:true});
+  const child=launchCase(item,resultPath,budget,root,Bun.file(logPath));
   children.add(child);let expired=false;
   const timer=setTimeout(()=>{expired=true;stopChild(child);},budget+12000);
   const code=await child.exited;clearTimeout(timer);children.delete(child);

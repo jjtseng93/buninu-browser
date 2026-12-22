@@ -1,3 +1,4 @@
+import {launchCase} from './case-process.js';
 import {officialURL} from "./official-url.js";
 import {resolve} from 'node:path';
 const option=(key,value)=>process.argv.find(a=>a.startsWith(key+'='))?.slice(key.length+1)??value;
@@ -57,7 +58,7 @@ if(process.argv.includes('--list-only')){
 }
 const rev=async(path)=>(await new Response(Bun.spawn(['git','-C',path,'rev-parse','HEAD'],{stdout:'pipe'}).stdout).text()).trim();
 const report={revision:await rev(root),browserRevision:await rev('.'),officialManifest:manifestPath,
- scope:'Official wptserve with createBrowser, test-only loopback routing, testharness collector and partial testdriver support',
+ scope:'Official wptserve with createBrowser, test-only loopback routing, testharness collector, partial testdriver support, and a separate SES shell for jsshell entries',
  started:new Date().toISOString(),deadline:timeout,longDeadline:longTimeout,manifest:selected,excluded,results:[]};
 const resumePath=option('--resume',null);
 const resume=resumePath?await Bun.file(resumePath).json():null;
@@ -78,7 +79,7 @@ while(next<selected.length){
  let result;
  if(previous){result={...previous,reused:true};}else{
  const budget=item.meta?.timeout==='long'?longTimeout:timeout;
- const child=Bun.spawn([process.execPath,resolve('test/wpt/official-case.js'),url,resultPath,String(budget),root],{stdout:'ignore',stderr:'ignore',detached:true});
+ const child=launchCase(item,resultPath,budget,root);
  children.add(child);
  let timedOut=false;
  const timer=setTimeout(()=>{timedOut=true;stopChild(child);},budget+12000);

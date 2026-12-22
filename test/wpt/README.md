@@ -19,6 +19,16 @@ not a full rerun of the latest revision. The historical patch-only estimate abov
 is retained separately. See BASELINE.md for exact scope and remaining failures.
 The earlier static sample is no longer retained here.
 
+## JavaScript shell entries
+
+Manifest entries with `jsshell: true` run in a fresh SES compartment with the
+browser's Wasm bindings and script compiler. The adapter loads the checkout's
+`testharness.js` and the declared META scripts in order. WPT selects its own
+ShellTestEnvironment. Reports identify these rows by `environment: "jsshell"`.
+They are separate from the Window and worker variants of the same source.
+When comparing with older runs, note that loading a raw `.any.js` file as a
+document did not run its tests.
+
 ## Complete testharness run with the official server
 
 The current runner traverses **every official testharness manifest case**, with
