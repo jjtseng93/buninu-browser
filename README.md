@@ -741,10 +741,24 @@ cannot be constructed or structured-cloned.
 from the nearest parent to the top-level document. Repeated and opaque origins
 are retained. A removed frame's Location returns a stable empty list; lists
 obtained before removal retain their contents. Worker locations do not expose
-this attribute. The cross-origin Window facade still lacks a restricted
-Location object, and WorkerLocation's interface brand remains incomplete.
+this attribute. A cross-origin Window has a restricted Location object that
+denies reads, including borrowed ancestorOrigins getters. WorkerLocation's
+interface brand remains incomplete.
 Readonly indexed writes to `DOMStringList` return `false` as specified by Web
 IDL; the Chromium reference build returns `true` while ignoring those writes.
+
+### Remote frames and auxiliary windows
+
+In SES mode, ordinary cross-origin HTTP(S) iframes use separate sandboxed
+renderers. The embedding page receives the painted viewport and communicates
+through postMessage and transferred ports. The controller checks embedded
+response policies and binds IndexedDB storage to the frame origin and
+schemeful top-level site, including any cross-site ancestor. Auxiliary HTTP(S)
+windows use their own browsing contexts, support opener messages and can
+be closed by their creator. They do not open native UI. The parent renderer
+owns their lifetime. Remote handles do not provide synchronous same-origin
+DOM access across processes. Sandboxed cross-origin frame navigations,
+remote form submissions from a parent and named window reuse are limited.
 
 ### Mobile presentation
 

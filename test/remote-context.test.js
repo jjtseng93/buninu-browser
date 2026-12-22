@@ -1,0 +1,156 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+import {canEmbed} from '../lib/renderer/context-tree.js';
+const page='https://page.test',other='https://other.test';
+const html=(source,headers={})=>new Response('<!doctype html>'+source,{headers:{'content-type':'text/html',...headers}});
+function hostWith(fetch){
+  return new RendererHost({fetch,timeout:15000,indexedDBDirectory:null,memoryScope:Symbol('test')});
+}
+test('all ancestors are checked against enforced CSP or X-Frame-Options',()=>{
+  const check=(headers,ancestors=[page])=>canEmbed({url:other,headers},ancestors);
+  expect(check({'x-frame-options':'SAMEORIGIN'})).toBeFalse();
+  expect(check({'x-frame-options':'SAMEORIGIN'},[other])).toBeTrue();
+  expect(check({'x-frame-options':'DENY'},[other])).toBeFalse();
+  expect(check({'content-security-policy':"frame-ancestors 'none'"})).toBeFalse();
+  expect(check({'content-security-policy':"frame-ancestors 'self' https://page.test"},[other,page])).toBeTrue();
+  expect(check({'content-security-policy':'frame-ancestors https://page.test'},[page,other])).toBeFalse();
+  expect(check({'content-security-policy':'frame-ancestors *, frame-ancestors https://other.test'})).toBeFalse();
+  expect(check({'content-security-policy':'frame-ancestors https://*.page.test'},['https://evilpage.test'])).toBeFalse();
+});
+
+test('a foreign frame paints pixels and retains source identity through messages and port transfer',async()=>{
+  const host=hostWith(async url=>html(`<style>html,body{background:#14b470}</style>
+    <script>
+    addEventListener('click',()=>parent.postMessage('clicked','*'));
+    addEventListener('message',event=>{
+      if(event.data.port){
+        event.ports[0].postMessage([event.origin,event.source===parent,event.data.port===event.ports[0],
+          location.ancestorOrigins[0],parent===top,typeof Bun,typeof process]);
+        return;
+      }
+      event.source.postMessage(event.data,event.origin);
+    });
+    </script>`));
+  try{
+    await host.call('resize',240,160,1);
+    await host.call('loadDocument',{url:page+'/',source:`<!doctype html><style>*{border:0;margin:0}</style>
+      <iframe id=f width=120 height=80 src="${other}/frame"></iframe>`});
+    await host.call('whenLoaded');
+    const image=await host.call('screenshot',{format:'rgba',clip:{x:40,y:30,width:1,height:1,scale:1}});
+    expect([...image.pixels.slice(0,4)]).toEqual([20,180,112,255]);
+    await host.call('evaluate',`globalThis.clicked=new Promise(resolve=>addEventListener('message',e=>resolve(e.data),{once:true}));void 0`);
+    await host.call('click',40,30);
+    expect(await host.call('evaluate','clicked')).toBe('clicked');
+    expect(await host.call('evaluate',`(async()=>{
+      const f=document.getElementById('f'),w=f.contentWindow,out=[];
+      for(const read of [()=>w.document,()=>w.origin,()=>w.location.href,()=>w.location.ancestorOrigins,()=>w.crossOriginIsolated]){
+        try{read();out.push(false)}catch(e){out.push(e instanceof DOMException&&e.name==='SecurityError')}
+      }
+      out.push(w===frames[0],f.contentDocument===null,w===w.self,w===w.window);
+      const reply=new Promise(resolve=>addEventListener('message',e=>resolve([e.origin,e.data,e.source===w]),{once:true}));
+      w.postMessage('drop','https://wrong.test');
+      w.postMessage('receive','https://other.test');
+      out.push(await reply);
+      const channel=new MessageChannel(),packet=new Promise(resolve=>channel.port1.onmessage=e=>resolve(e.data));
+      w.postMessage({port:channel.port2},'*',[channel.port2]);
+      out.push(await packet);channel.port1.close();
+      f.remove();out.push(w.closed);
+      return out;
+    })()`)).toEqual([true,true,true,true,true,true,true,true,true,[other,'receive',true],[page,true,true,page,true,'undefined','undefined'],true]);
+  }finally{host.close()}
+},25000);
+
+test('opener replies survive window.close and noopener plus isolated policies sever the relationship',async()=>{
+  const seen=[];
+  const host=hostWith(async(url,init)=>{
+    seen.push([String(url),new Headers(init.headers).get('referer')]);
+    if(url===other+'/isolated')return html('<script>if(opener)opener.postMessage("leak","*")</script>',{'cross-origin-opener-policy':'same-origin'});
+    return html(`<script>
+      if(opener){opener.postMessage([name,opener===parent,top===self],'*');close()}
+      else fetch('/without-opener')
+    </script>`);
+  });
+  try{
+    await host.call('loadDocument',{url:page+'/root',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      let popup;
+      const reply=new Promise(resolve=>addEventListener('message',e=>resolve([e.source===popup,e.origin,e.data]),{once:true}));
+      popup=open('https://other.test/popup','helper','noopener=no');
+      return await reply;
+    })()`)).toEqual([true,other,['helper',false,true]]);
+    expect(await host.call('evaluate',`open('https://other.test/solo','_blank','noreferrer')===null`)).toBeTrue();
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const w=open('https://other.test/isolated');const timer=setInterval(()=>{if(w.closed){clearInterval(timer);resolve(w.closed)}},10)
+    })`)).toBeTrue();
+    const end=Date.now()+6000;
+    while(!seen.some(([url])=>url===other+'/without-opener')&&Date.now()<end)await Bun.sleep(10);
+    expect(seen).toContainEqual([other+'/popup',page+'/']);
+    expect(seen).toContainEqual([other+'/solo',null]);
+    expect(seen.some(([url])=>url===other+'/without-opener')).toBeTrue();
+  }finally{host.close()}
+},30000);
+
+test('a denied or removed frame cannot expose a document, deliver messages or execute its body',async()=>{
+  const sent=[];
+  const host=hostWith(async(url,{signal})=>{
+    sent.push(String(url));
+    if(url===other+'/wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)));
+    return html('<script>parent.postMessage("bad","*");fetch("/leak")</script>',{'x-frame-options':'sameorigin'});
+  });
+  try{
+    await host.call('loadDocument',{url:page+'/',source:`<!doctype html><script>globalThis.msg=[];onmessage=e=>msg.push(e.data)</script>
+      <iframe id=f src="${other}/denied"></iframe>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const f=document.getElementById('f'),w=f.contentWindow;
+      const result=[f.contentDocument===null,w.closed,msg];
+      f.src='https://other.test/wait';f.getBoundingClientRect();
+      f.remove();return result;
+    })()`)).toEqual([true,true,[]]);
+    expect(sent).not.toContain(other+'/leak');
+  }finally{host.close()}
+},20000);
+
+test('two cross-site iframe sessions share a partition without seeing the same-origin top-level database',async()=>{
+  const host=hostWith(async url=>{
+    if(new URL(url).origin===other)return html(`<script>
+      onmessage=async e=>{
+        const frame=document.createElement('iframe');
+        const loaded=new Promise(resolve=>frame.onload=resolve);
+        frame.src='${page}/nested';
+        document.body.appendChild(frame);
+        await loaded;
+        frame.contentWindow.postMessage(e.data,'${page}');
+      };
+      opener.postMessage("ready",'*')
+    </script>`);
+    return html(`<script>
+      onmessage=async e=>{
+        const before=(await indexedDB.databases()).map(x=>x.name);
+        if(e.data==='write')await new Promise(resolve=>{
+          const r=indexedDB.open('nested');
+          r.onsuccess=()=>{r.result.close();resolve()};
+        });
+        parent.opener.postMessage([before,location.ancestorOrigins[0]],parent.opener.origin);
+      };
+    </script>`);
+  });
+  try{
+    await host.call('loadDocument',{url:page+'/',source:'<!doctype html>'});
+    const out=await host.call('evaluate',`(async()=>{
+      const reply=()=>new Promise(resolve=>addEventListener('message',e=>resolve([e.origin,e.data]),{once:true}));
+      await new Promise(resolve=>{
+        const r=indexedDB.open('top');r.onsuccess=()=>{r.result.close();resolve()};
+      });
+      const popup=window.open('${other}/opener','_blank','noopener=false'),rows=[await reply()];
+      for(const action of ['write','read']){
+        popup.postMessage(action,'${other}');
+        rows.push(await reply());
+      }
+      popup.close();
+      rows.push((await indexedDB.databases()).map(x=>x.name));
+      return rows;
+    })()`);
+    expect(out).toEqual([[other,'ready'],[page,[[],other]],[page,[['nested'],other]],['top']]);
+  }finally{host.close()}
+},25000);

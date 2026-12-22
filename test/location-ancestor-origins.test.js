@@ -12,9 +12,8 @@ test('Location ancestor origins preserve snapshots, frame order, interface realm
       const result = await host.call('evaluate', 'window.probeResult || null');
       if (!result) { await Bun.sleep(20); continue; }
       // Keep the raw Chromium oracle, including existing platform differences.
-      // The cross-origin Window facade has no Location yet; WorkerLocation's
-      // interface brand is also separate work. Neither grants document access.
-      const separate = new Set(['index-writes', 'cross-origin-get', 'cross-origin-borrow', 'worker-exposure']);
+      // WorkerLocation's interface brand is separate work.
+      const separate = new Set(['index-writes', 'worker-exposure']);
       expect(result.filter(row => !separate.has(row.name))).toEqual(oracle.filter(row => !separate.has(row.name)));
       const value = name => result.find(row => row.name === name).value;
       // Preserve Web IDL readonly indexed-property rejection. This Chromium
@@ -60,5 +59,4 @@ test('host mode creates unforgeable ancestor origins on each navigation', async 
   } finally { host.close(); }
 }, 15000);
 
-test.todo('cross-origin Window exposes a restricted Location with SecurityError access checks');
 test.todo('WorkerLocation exposes its own interface prototype and brand');
