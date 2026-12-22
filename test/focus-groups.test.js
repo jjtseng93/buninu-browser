@@ -55,3 +55,27 @@ test('Tab uses a remembered entry or focusgroupstart and preserves independent s
    expect(await key('Tab')).toBe('after');
  });
 },20000);
+
+test('grid focus follows table spans and live row placement with independent flow and wrap',async()=>{
+ await exercise(`<table id="grid" focusgroup="grid rowflow colwrap">
+  <tbody>
+   <tr><td id="a" tabindex="0" rowspan="2">a</td><td id="b" tabindex="0" colspan="2">b</td></tr>
+   <tr id="middle"><td id="c" tabindex="0">c</td><td id="d" tabindex="0">d</td></tr>
+   <tr><td id="e" tabindex="0">e</td><td>skip</td><td id="f" tabindex="0">f</td></tr>
+  </tbody></table>`,async({key,focus,evaluate})=>{
+   await focus('a');
+   expect(await key('ArrowDown')).toBe('e');
+   expect(await key('ArrowRight')).toBe('f');
+   expect(await key('ArrowDown')).toBe('b');
+   expect(await key('ArrowDown')).toBe('c');
+   expect(await key('ArrowLeft')).toBe('a');
+   await focus('f');
+   expect(await key('ArrowRight')).toBe('a');
+   await focus('e');
+   await evaluate("e.addEventListener('keydown',()=>middle.remove(),{once:true})");
+   expect(await key('ArrowUp')).toBe('b');
+   await evaluate("grid.focusGroup='grid wrap rowflow'");
+   await focus('b');
+   expect(await key('ArrowRight')).toBe('b');
+ });
+},20000);
