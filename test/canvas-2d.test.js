@@ -16,9 +16,7 @@ function canvas(width = 1, height = 1) {
 
 /**
  * The probe web-animations-next-lite uses to accept a CSS colour.
- * CanvasKit turns a string it cannot parse into black, so the two reads match
- * and the sample is opaque black. A string it can parse reads back the same
- * way both times.
+ * An invalid assignment leaves the two distinct seed colors unchanged.
  */
 function sample(context, color) {
   context.fillStyle = "#000";
@@ -33,10 +31,10 @@ function sample(context, color) {
   return data;
 }
 
-test("a colour reads back stably, and one CanvasKit cannot parse is black", () => {
+test("a colour reads back stably and invalid assignments preserve the previous paint", () => {
   const context = canvasContext(canvas(), "2d");
   expect(context.fillStyle).toBe("#000000");
-  expect(sample(context, "not-a-color")).toEqual([0, 0, 0, 255]);
+  expect(sample(context, "not-a-color")).toBeNull();
   expect(sample(context, "red")).toEqual([255, 0, 0, 255]);
   // Like Chromium, an 8-bit premultiplied backing store rounds RGB at low alpha.
   expect(sample(context, "rgba(1, 2, 3, 0.5)")).toEqual([2, 2, 4, 128]);
