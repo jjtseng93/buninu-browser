@@ -310,3 +310,28 @@ for(const when of ['before','after'])test('a delete requested '+when+' aborting 
   expect(order).toEqual(['abort','AbortError','deleted']);
  }finally{f.close()}
 });
+
+test('queued deletes wait for the corresponding open success before sending versionchange',async()=>{
+ const f=setup();
+ try{
+  const first=await result(f.indexedDB.open('fifo')),events=[];
+  let db;
+  const last=new Promise((resolve,reject)=>{
+   for(const version of [2,3]){
+    const open=f.indexedDB.open('fifo',version),del=f.indexedDB.deleteDatabase('fifo');
+    open.onupgradeneeded=()=>events.push('upgrade'+version);
+    open.onsuccess=()=>{
+     events.push('open'+version);
+     db=open.result;
+     db.onversionchange=()=>events.push('change'+version);
+    };
+    del.onblocked=()=>{events.push('blocked'+version);db?.close()};
+    del.onsuccess=()=>{events.push('delete'+version);if(version===3)resolve()};
+    open.onerror=del.onerror=e=>reject(e.target.error);
+   }
+   first.close();
+  });
+  await last;
+  expect(events).toEqual([2,3].flatMap(v=>['upgrade','open','change','blocked','delete'].map(s=>s+v)));
+ }finally{f.close()}
+});
