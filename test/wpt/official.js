@@ -1,3 +1,4 @@
+import {officialURL} from "./official-url.js";
 import {resolve} from 'node:path';
 const option=(key,value)=>process.argv.find(a=>a.startsWith(key+'='))?.slice(key.length+1)??value;
 const root=resolve(option('--root','../wpt'));
@@ -44,8 +45,7 @@ async function worker(){
 while(next<selected.length){
  const index=next++,item=selected[index];
 
- const scheme=/\.https\./.test(item.file)||item.meta?.https?'https':'http';
- const url=`${scheme}://web-platform.test:${scheme==='https'?18443:18000}${item.file}`;
+ const url=officialURL(item);
  const resultPath=output+'.case-'+index+'.json';
  const previous=resume?.results.find(row=>row.file===item.file&&row.url===url);
  let result;

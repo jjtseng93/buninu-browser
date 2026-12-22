@@ -1,3 +1,4 @@
+import {officialURL} from "./official-url.js";
 // Exhaustive official testharness manifest traversal; no directory/sample filter.
 import {unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -81,8 +82,7 @@ async function progress(){
 async function worker(workerId){
  while(!stopping&&next<selected.length){
   const item=selected[next++];
-  const scheme=/\.https\.|\.serviceworker\./.test(item.file)||item.meta?.https?'https':'http';
-  const url=`${scheme}://web-platform.test:${scheme==='https'?18443:18000}${item.file}`;
+  const url=officialURL(item);
   const budget=item.meta?.timeout==='long'?longTimeout:timeout;
   const resultPath=resolve(directory,`worker-${workerId}.json`);
   const logPath=resolve(directory,`worker-${workerId}.log`);
