@@ -95,7 +95,7 @@ test('the sandbox attribute applies when the frame next navigates', async () => 
 }, 20000);
 
 test('a srcdoc fragment scrolls without replacing the document or firing load again', async () => {
-  const content = `<a id="jump" href="#target">jump</a><div style="height:1200px"></div><h2 id="target">Target</h2><div style="height:400px"></div><script>
+  const content = `<a id="jump" href="about:srcdoc#target">jump</a><div style="height:1200px"></div><h2 id="target">Target</h2><div style="height:400px"></div><script>
     function jumpWhenReady() {
       if (!parent.startFragmentTest) { setTimeout(jumpWhenReady, 20); return; }
       document.getElementById('jump').click();
@@ -119,7 +119,7 @@ test('a srcdoc fragment scrolls without replacing the document or firing load ag
 }, 20000);
 
 test('physical fragment clicks scroll with scripts disabled and keep the srcdoc document', async () => {
-  const host = await page('<iframe id="f" sandbox onload="globalThis.loads=(globalThis.loads||0)+1" srcdoc="<a href=&#34;#目錄&#34;>jump</a><div style=&#34;height:1200px&#34;></div><div id=目錄 style=&#34;height:400px;background:rgb(255,0,0)&#34;>Target</div>"></iframe>');
+  const host = await page('<iframe id="f" sandbox onload="globalThis.loads=(globalThis.loads||0)+1" srcdoc="<a href=&#34;about:srcdoc#目錄&#34;>jump</a><div style=&#34;height:1200px&#34;></div><div id=目錄 style=&#34;height:400px;background:rgb(255,0,0)&#34;>Target</div>"></iframe>');
   try {
     expect(await until(host, 'globalThis.loads')).toBe(1);
     await host.call('click', 28, 28);
@@ -150,7 +150,7 @@ test('physical iframe links honor the embedder navigation interception', async (
 
 test('allowing sandboxed fragment scrolling never enables scripts, event handlers or javascript URLs', async () => {
   const attack = "document.getElementById('target').style.background='rgb(0,255,0)'";
-  const content = `<body onhashchange="${attack}"><a style="display:block;height:24px" href="#target" onclick="${attack}">jump</a><a style="display:block;height:24px" href="javascript:${attack}">script</a><div style="height:1200px"></div><div id="target" style="height:400px;background:rgb(255,0,0)">Target</div><script>${attack}</script></body>`;
+  const content = `<body onhashchange="${attack}"><a style="display:block;height:24px" href="about:srcdoc#target" onclick="${attack}">jump</a><a style="display:block;height:24px" href="javascript:${attack}">script</a><div style="height:1200px"></div><div id="target" style="height:400px;background:rgb(255,0,0)">Target</div><script>${attack}</script></body>`;
   const host = await page('<iframe id="f" sandbox onload="globalThis.loads=(globalThis.loads||0)+1" srcdoc="'+content.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>');
   try {
     expect(await until(host, 'globalThis.loads')).toBe(1);
@@ -205,3 +205,22 @@ test('revealing an iframe paints its newest hidden document even at the same siz
     }
   } finally { await host.close(); }
 }, 20000);
+
+test('a bare fragment in srcdoc follows the inherited base, unlike about:srcdoc#target',async()=>{
+  const requests=[];
+  const host=new RendererHost({fetch:async url=>{
+    requests.push(url);
+    return new Response('<p id=after>new</p>',{headers:{'content-type':'text/html'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://example.test/parent',source:`<!doctype html>
+      <iframe id="f" srcdoc="<a id=jump href='#target'>link</a><p id=target>old</p>"></iframe>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const a=document.getElementById('f').contentDocument.getElementById('jump');
+      const href=a.href;a.click();return href;
+    })()`)).toBe('https://example.test/parent#target');
+    expect(await until(host,"document.getElementById('f').contentDocument?.getElementById('after')?.textContent")).toBe('new');
+    expect(requests.map(url=>new URL(url).pathname)).toEqual(['/parent']);
+  }finally{host.close()}
+},15000);
