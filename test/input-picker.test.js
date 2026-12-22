@@ -45,7 +45,7 @@ test('isolated input pickers update only on confirmation, preserve constraints a
       await waitFor(()=>c.evaluate('log.length>=2'));
       expect(await c.evaluate('log')).toEqual([['input',result],['change',result]]);
     }
-    await c.evaluate('log.length=0;document.querySelector("input").focus()');
+    await c.evaluate('log.length=0;document.querySelector("input").focus();document.addEventListener("keydown",e=>{e.preventDefault();document.activeElement.showPicker()},{once:true})');
     await c.press('Enter');
     await waitFor(()=>c.dialogState);
     await click(c,'[data-value="2024-02-27"]');
