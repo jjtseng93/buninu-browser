@@ -110,7 +110,7 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 | `indexeddb/rtc-wrapping-key` | 產生 RTCCertificate 時按需建立的 32 位元組金鑰，供主程序封裝憑證私鑰。POSIX 權限為 0600。備份時需連同資料庫妥善保護，遺失後無法復原對應私鑰。這無法防止取得整個設定檔的人讀取金鑰。未開啟持久化時只用記憶體。 |
 | `indexeddb/cache-storage.sqlite` | 沿用 `lib/indexeddb/browser-storage.js` 和 `lib/cache-storage/store.js`，按需建立並依 origin 隔離。指定覆寫目錄時直接放在該目錄下 |
 | `indexeddb/buckets/buckets.sqlite` | Storage Buckets 的名稱、期限與配額按 origin 和分區隔離，僅在使用時建立。`navigator.storage.persist()` 需要主程序授予 `persistent-storage`，才會在這裡記錄預設儲存區免於回收的狀態。授權本身只在此次瀏覽器工作階段有效，無法開啟磁碟儲存。資料放在主程序分配的 UUID 子目錄，刪除後重建會使用全新識別碼。未啟用持久化時只使用記憶體 |
-| `indexeddb/buckets/file-system.sqlite` | 預設 OPFS 依分區和 origin 隔離。路徑只供資料庫定位，網頁不能指定主機路徑。每個檔案上限 64 MiB。`createWritable()` 在串流成功關閉時提交。跨來源隔離頁面的獨立執行緒 Dedicated Worker 另支援 `createSyncAccessHandle()` 的獨占 `readwrite` 模式。讀寫在 Worker 記憶體中進行，`flush()` 和 `close()` 會等候變更提交，強制終止 Worker 會遺失尚未提交的內容。IndexedDB 存入控制代碼後可讀到後續提交的內容，存入 File 則保留當時的快照。未開啟持久化且無獨立目錄設定時，資料只留在記憶體 |
+| `indexeddb/buckets/file-system.sqlite` | 預設 OPFS 依分區和 origin 隔離。路徑只供資料庫定位，網頁不能指定主機路徑。每個檔案上限 64 MiB。`createWritable()` 在串流成功關閉時提交。安全環境中的 Dedicated Worker 支援 `createSyncAccessHandle()` 的獨占 `readwrite` 模式。讀寫在 Worker 記憶體中進行，`flush()` 和 `close()` 會等候變更提交，強制終止 Worker 會遺失尚未提交的內容。IndexedDB 存入控制代碼後可讀到後續提交的內容，存入 File 則保留當時的快照。未開啟持久化且無獨立目錄設定時，資料只留在記憶體 |
 | `indexeddb/buckets/<uuid>/` | 每個 bucket 使用獨立的 IndexedDB、Cache Storage 與 OPFS（`file-system.sqlite`）。容量依序列化內容、索引與檔案計算，預設 1 GiB，超額時回滾整筆寫入。一般持久化不授予免於回收的權限 |
 | `session-storage.sqlite` | 建議以瀏覽階段 ID、分頁還原 ID、分區、origin 和 key 識別資料，沿用 localStorage 的值編碼與順序規則。另記錄可還原的分頁身分 |
 

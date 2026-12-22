@@ -118,17 +118,17 @@ test('OPFS clone preparation preserves native rejections and skips platform expa
  expect(result).toEqual([Array(22).fill('DataCloneError'),0,true,false]);
 },20000);
 
-test('isolated dedicated worker flushes OPFS synchronously and holds its lease through flush',async()=>{
+for(const isolated of [false,true])test(`${isolated?'isolated':'ordinary'} dedicated worker flushes OPFS synchronously and holds its lease through flush`,async()=>{
  const result=await run(`
    const url=URL.createObjectURL(new Blob([\`
      onmessage=async({data:f})=>{
        try{
          const h=await f.createSyncAccessHandle(),out=[];
-         out.push(h instanceof FileSystemSyncAccessHandle,h.mode,h.getSize());
+         out.push(crossOriginIsolated,h instanceof FileSystemSyncAccessHandle,h.mode,h.getSize());
          h.truncate(2);
          h.write(new Uint8Array([1,65,66]).subarray(1),{at:3});
          h.write(new Uint8Array([67]));
-         const bytes=new Uint8Array(new SharedArrayBuffer(8));
+         const bytes=crossOriginIsolated?new Uint8Array(new SharedArrayBuffer(8)):new Uint8Array(8);
          out.push(h.read(bytes.subarray(1),{at:0}),...bytes);
          h.flush();
          try{await f.createWritable()}catch(e){out.push(e.name)}
@@ -146,7 +146,7 @@ test('isolated dedicated worker flushes OPFS synchronously and holds its lease t
    const out=await reply;
    worker.terminate();URL.revokeObjectURL(url);
    return [typeof f.createSyncAccessHandle,typeof FileSystemSyncAccessHandle,...out,await (await f.getFile()).text()];
- `,{isolated:true,embedder:'require-corp'});
- expect(result).toEqual(['undefined','undefined',true,'readwrite',7,6,0,99,111,0,65,66,67,0,
+ `,isolated?{isolated:true,embedder:'require-corp'}:null);
+ expect(result).toEqual(['undefined','undefined',isolated,true,'readwrite',7,6,0,99,111,0,65,66,67,0,
    'NoModificationAllowedError',6,'InvalidStateError','c']);
 });
