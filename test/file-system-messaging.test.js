@@ -150,3 +150,47 @@ for(const isolated of [false,true])test(`${isolated?'isolated':'ordinary'} dedic
  expect(result).toEqual(['undefined','undefined',isolated,true,'readwrite',7,6,0,99,111,0,65,66,67,0,
    'NoModificationAllowedError',6,'InvalidStateError','c']);
 });
+
+for(const isolated of [false,true])test(`OPFS shared access keeps independent cursors and coherent bytes (isolated=${isolated})`,async()=>{
+ const result=await run(`
+   const url=URL.createObjectURL(new Blob([\`
+     onmessage=async({data:f})=>{
+       try{
+         const out=[],open=mode=>f.createSyncAccessHandle({mode});
+         const a=await open('readwrite-unsafe'),b=await open('readwrite-unsafe');
+         const buf=new Uint8Array(4);
+         b.write(new Uint8Array([66]),{at:1});
+         a.write(new Uint8Array([65]));
+         b.truncate(3);
+         out.push(a.getSize(),a.read(buf),...buf);
+         a.close();
+         try{await open('read-only')}catch(e){out.push(e.name)}
+         b.write(new Uint8Array([67]));
+         b.close();
+         const x=await open('read-only'),y=await open('read-only');
+         out.push(y.read(buf),...buf);
+         for(const op of [()=>x.truncate(1),()=>x.write(buf),()=>x.flush()]){
+           try{op()}catch(e){out.push(e.name)}
+         }
+         x.close();y.close();
+         const bucket=await navigator.storageBuckets.open('tiny',{quota:1024});
+         const small=await (await bucket.getDirectory()).getFileHandle('test',{create:true});
+         const h=await small.createSyncAccessHandle();
+         h.write(buf);
+         try{h.truncate(4096)}catch(e){out.push(e.name)}
+         out.push(h.getSize());
+         h.close();
+         postMessage(out);
+       }catch(e){postMessage([e.name,e.message])}
+     }
+   \`],{type:'text/javascript'}));
+   const worker=new Worker(url);
+   const reply=new Promise(resolve=>worker.onmessage=e=>resolve(e.data));
+   worker.postMessage(f);
+   const out=await reply;
+   worker.terminate();URL.revokeObjectURL(url);
+   return [...out,await (await f.getFile()).text()];
+ `,isolated?{isolated:true,embedder:'require-corp'}:null);
+ const denied='NoModificationAllowedError';
+ expect(result).toEqual([3,2,66,110,0,0,denied,3,65,66,67,0,denied,denied,denied,'QuotaExceededError',4,'ABC']);
+});
