@@ -1,9 +1,9 @@
 // Test-runner transport only: never imported by the shipping browser.
-// Keyboard actions enter the same trusted input path as CDP/terminal frontends.
+// Keyboard, mouse and wheel actions enter the same trusted input path as CDP/terminal frontends.
 export const keyboardActionPath = '/__buninu_wpt__/key-actions';
 const specials = new Map([
   ['\uE003',['Backspace','Backspace']], ['\uE004',['Tab','Tab']],
-  ['\uE007',['Enter','NumpadEnter']], ['\uE008',['Shift','ShiftLeft',8]],
+  ['\uE006',['Enter','Enter']], ['\uE007',['Enter','NumpadEnter']], ['\uE008',['Shift','ShiftLeft',8]],
   ['\uE009',['Control','ControlLeft',2]], ['\uE00A',['Alt','AltLeft',1]],
   ['\uE00C',['Escape','Escape']], ['\uE00D',[' ','Space']],
   ['\uE00E',['PageUp','PageUp']], ['\uE00F',['PageDown','PageDown']],
@@ -32,16 +32,66 @@ function keyDescriptor(value) {
     : /^[0-9]$/.test(value) ? 'Digit'+value : asciiCodes.get(value) ?? '', 0];
 }
 
-export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms)) {
+const pointerProperties = ['width','height','pressure','tangentialPressure','tiltX','tiltY','twist','altitudeAngle','azimuthAngle'];
+function pointerAction(source,action) {
+  const type = action?.type;
+  if (pointerProperties.some(key=>action?.[key]!==undefined))
+    throw new Error('action_sequence: unsupported pointer properties');
+  if (source.type==='pointer' && (type==='pointerDown'||type==='pointerUp')) {
+    if (![0,1,2].includes(action.button)) throw new Error('action_sequence: unsupported mouse button');
+    return {type,button:action.button};
+  }
+  const wheel=source.type==='wheel';
+  if (type!==(wheel?'scroll':'pointerMove')) throw new Error('action_sequence: unsupported pointer action');
+  const {origin='viewport',duration=0,x,y,deltaX,deltaY}=action;
+  if (!Number.isFinite(x)||!Number.isFinite(y)||!Number.isSafeInteger(duration)||duration<0 ||
+      (origin!=='viewport' && (wheel || origin!=='pointer')) ||
+      (wheel && (!Number.isFinite(deltaX)||!Number.isFinite(deltaY))))
+    throw new Error('action_sequence: invalid pointer coordinates or duration');
+  return {type,origin,duration,x,y,deltaX,deltaY};
+}
+
+// Run the same input methods as the front end. A duration moves through
+// intermediate hit tests so a drag can cross several independent targets.
+async function motion(input,state,action,modifiers,sleep) {
+  const {x,y,duration,origin}=action;
+  const wheel=action.type==='scroll';
+  const startX=wheel?0:state.x, startY=wheel?0:state.y;
+  const endX=wheel?action.deltaX:origin==='pointer'?startX+x:x;
+  const endY=wheel?action.deltaY:origin==='pointer'?startY+y:y;
+  const began=performance.now();
+  let dx=0,dy=0;
+  const steps=Math.max(1,Math.min(120,Math.ceil(duration/16)));
+  for(let i=1;i<=steps;i++) {
+    const wait=duration*i/steps-(performance.now()-began);
+    if(wait>0)await sleep(wait);
+    const nextX=startX+(endX-startX)*i/steps, nextY=startY+(endY-startY)*i/steps;
+    if(wheel) {
+      await input.scroll(nextX-dx,nextY-dy,{x,y},{modifiers});
+      dx=nextX;dy=nextY;
+    } else {
+      await input.move(nextX,nextY,{modifiers});
+      state.x=nextX;state.y=nextY;
+    }
+  }
+}
+
+export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input=null) {
   const sources=new Map();
   let tail=Promise.resolve();
   function validate(actions) {
     if (!Array.isArray(actions)) throw new Error('action_sequence: expected an array');
     const ids=new Set();
+    let mouse=false;
     return actions.map(source=>{
-      if (!source || !['key','none'].includes(source.type) || typeof source.id !== 'string'
+      if (!source || !['key','none'].includes(source.type) && !(input && ['pointer','wheel'].includes(source.type)) || typeof source.id !== 'string'
         || ids.has(source.id) || !Array.isArray(source.actions))
-        throw new Error('action_sequence: only uniquely named key/none sources are supported');
+        throw new Error('action_sequence: unsupported or duplicate input source');
+      if(source.type==='pointer') {
+        if(mouse || (source.parameters?.pointerType ?? 'mouse')!=='mouse')
+          throw new Error('action_sequence: only one mouse is supported');
+        mouse=true;
+      }
       ids.add(source.id);
       if (sources.has(source.id) && sources.get(source.id).type !== source.type)
         throw new Error('action_sequence: input source type changed');
@@ -52,6 +102,7 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms)) {
             throw new Error('action_sequence: invalid pause duration');
           return {type:'pause',duration};
         }
+        if (source.type==='pointer' || source.type==='wheel') return pointerAction(source,action);
         if (source.type !== 'key' || !['keyDown','keyUp'].includes(action?.type))
           throw new Error('action_sequence: unsupported action');
         return {type:action.type,key:keyDescriptor(action.value)};
@@ -62,7 +113,7 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms)) {
     // Validate the entire payload before sending any input or mutating state.
     const plan=validate(actions);
     for (const source of plan) if (!sources.has(source.id))
-      sources.set(source.id,{type:source.type,pressed:new Map()});
+      sources.set(source.id,{type:source.type,pressed:new Map(),x:0,y:0});
     const modifiers=()=>{
       let mask=0;
       for (const source of sources.values()) for (const bit of source.pressed.values()) mask|=bit;
@@ -76,7 +127,18 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms)) {
         const action=source.actions[index];
         if (!action) continue;
         if (action.type === 'pause') {duration=Math.max(duration,action.duration);continue;}
-        const pressed=sources.get(source.id).pressed;
+        const state=sources.get(source.id), pressed=state.pressed;
+        if (action.type==='pointerMove'||action.type==='scroll') {
+          await motion(input,state,action,modifiers(),sleep);
+          continue;
+        }
+        if (action.type==='pointerDown'||action.type==='pointerUp') {
+          const down=action.type==='pointerDown';
+          if (pressed.has(action.button)===down) continue;
+          if(down)pressed.set(action.button,0);else pressed.delete(action.button);
+          await input.click(state.x,state.y,{phase:down?'down':'up',button:action.button,modifiers:modifiers()});
+          continue;
+        }
         const [key,code,bit=0]=action.key, down=action.type==='keyDown',repeat=pressed.has(key);
         if (!down && !repeat) continue;
         if (down) pressed.set(key,bit); else pressed.delete(key);
@@ -93,14 +155,67 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms)) {
   };
 }
 
-export const keyboardDriverScript = `;(()=>{
+// Executed in the test document, where the WebDriver element references
+// exist. Only normalised input data is sent to the test controller.
+function installInputDriver(path) {
   const internal=globalThis.test_driver_internal;
   if(!internal)return;
-  const unsupported=internal.action_sequence;
+  const {action_sequence,click,send_keys}=internal;
+  const send=actions=>fetch(path,{method:'POST',body:JSON.stringify(actions)})
+    .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
+  const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
   internal.action_sequence=function(actions,context=null){
     if(globalThis!==globalThis.top || (context!==null && context!==globalThis))
-      return unsupported.apply(this,arguments);
-    return fetch(${JSON.stringify(keyboardActionPath)},{method:'POST',body:JSON.stringify(actions)})
-      .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
+      return action_sequence.apply(this,arguments);
+    const sources=[];
+    for(const source of actions) {
+      const entries=[];
+      for(const item of source.actions) {
+        const element=item.origin;
+        if(!element || typeof element==='string') {entries.push(item);continue;}
+        if(!local(element))return action_sequence.apply(this,arguments);
+        const rect=element.getClientRects()[0];
+        if(!rect||!element.isConnected)return Promise.reject(new Error('element not interactable'));
+        const x=Math.floor((Math.max(0,rect.left)+Math.min(innerWidth,rect.right))/2);
+        const y=Math.floor((Math.max(0,rect.top)+Math.min(innerHeight,rect.bottom))/2);
+        entries.push({...item,origin:'viewport',x:x+item.x,y:y+item.y});
+      }
+      sources.push({...source,actions:entries});
+    }
+    return send(sources);
   };
-})();`;
+  internal.click=function(element,point) {
+    if(!local(element))return click.apply(this,arguments);
+    return send([{type:'pointer',id:'webdriver-click',actions:[
+      {type:'pointerMove',x:point.x,y:point.y},{type:'pointerDown',button:0},{type:'pointerUp',button:0},
+    ]}]);
+  };
+  internal.send_keys=function(element,keys) {
+    if(!local(element)||element.localName==='input'&&element.type==='file')
+      return send_keys.apply(this,arguments);
+    if(document.activeElement!==element) {
+      element.focus({preventScroll:true});
+      if(document.activeElement!==element && !element.isContentEditable && element!==document.body)
+        return Promise.reject(new Error('element not keyboard-interactable'));
+      if(typeof element.selectionStart==='number' && element.selectionStart===element.selectionEnd)
+        element.setSelectionRange(element.value.length,element.value.length);
+    }
+    const actions=[], held=new Set();
+    function release() {
+      for (const value of [...held].reverse())actions.push({type:'keyUp',value});
+      held.clear();
+    }
+    for(const value of keys) {
+      if(value==='\uE000'){release();continue;}
+      if(['\uE008','\uE009','\uE00A','\uE03D'].includes(value)) {
+        if(held.delete(value))actions.push({type:'keyUp',value});
+        else {held.add(value);actions.push({type:'keyDown',value});}
+      } else {
+        actions.push({type:'keyDown',value},{type:'keyUp',value});
+      }
+    }
+    release();
+    return send([{type:'key',id:'webdriver-send-keys',actions}]);
+  };
+}
+export const keyboardDriverScript = ';('+installInputDriver.toString()+')('+JSON.stringify(keyboardActionPath)+');';

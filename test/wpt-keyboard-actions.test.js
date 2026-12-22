@@ -90,3 +90,66 @@ test('WPT bridge sends trusted input to the renderer, honors cancellation and ke
     expect(requests).toHaveLength(1);
   } finally {browser?.close();}
 },20000);
+
+test('WPT pointer and wheel actions reject unsupported input before moving, and retain the pointer across calls',async()=>{
+  const calls=[],driver=createKeyboardActionDriver(async()=>{},async()=>{},{
+    click:async(...args)=>calls.push(['click',...args]),move:async(...args)=>calls.push(['move',...args]),
+    scroll:async(...args)=>calls.push(['wheel',...args]),
+  });
+  const mouse=(...actions)=>({id:'mouse',type:'pointer',actions});
+  const move={type:'pointerMove',x:10,y:8};
+  const scroll={id:'wheel',type:'wheel',actions:[{type:'scroll',x:15,y:8,deltaX:3,deltaY:27}]};
+  for(const invalid of [
+    [mouse(move,{type:'pointerDown',button:5})],
+    [{...mouse(move),parameters:{pointerType:'touch'}}],
+    [mouse(move),{...mouse(move),id:'second'}],
+    [mouse(move,{...move,pressure:.5})],
+    [mouse(move,{...move,origin:'unknown'})],
+  ]) await expect(driver(invalid)).rejects.toThrow('action_sequence');
+  expect(calls).toHaveLength(0);
+  await driver([key(down('\uE008')),mouse(move,{type:'pointerDown',button:2})]);
+  await driver([mouse({...move,x:5,y:0,origin:'pointer'},{type:'pointerUp',button:2})]);
+  await driver([key(up('\uE008')),scroll]);
+  expect(calls).toEqual([
+    ['move',10,8,{modifiers:8}],['click',10,8,{phase:'down',button:2,modifiers:8}],
+    ['move',15,8,{modifiers:8}],['click',15,8,{phase:'up',button:2,modifiers:8}],
+    ['wheel',3,27,{x:15,y:8},{modifiers:0}],
+  ]);
+});
+
+test('WPT click and send_keys use trusted events, default actions and element coordinates',async()=>{
+  let browser;
+  const driver=createKeyboardActionDriver((...args)=>browser.context.press(...args),undefined,{
+    move:(...args)=>browser.context.move(...args),click:(...args)=>browser.context.click(...args),
+  });
+  const source=`<!doctype html><input type="checkbox" id="check"><input id="field" value="hi">
+    <script>globalThis.test_driver_internal={};${keyboardDriverScript}
+    const api=test_driver_internal;
+    const box=document.getElementById('check'),field=document.getElementById('field');
+    window.events=[];
+    for(const type of ['pointerdown','pointerup','click','input'])box.addEventListener(type,e=>events.push([type,e.isTrusted]));
+    window.start=async()=>{
+      const r=box.getBoundingClientRect();
+      await api.click(box,{x:r.left+r.width/2,y:r.top+r.height/2});
+      await api.action_sequence([{id:'other',type:'pointer',actions:[{type:'pointerMove',x:0,y:0,origin:field}]}]);
+      await api.send_keys(field,'ab\\uE003c');
+      window.done=[box.checked,field.value,events];
+    };
+    </script>`;
+  const network=new NetworkService({fetch:async(url,init)=>{
+    if(new URL(url).pathname!==keyboardActionPath)return new Response(source,{headers:{'content-type':'text/html'}});
+    const body=typeof init.body==='string'?init.body:new TextDecoder().decode(init.body);
+    await driver(JSON.parse(body));
+    return Response.json({});
+  }});
+  try {
+    browser=await createBrowser({network,spareRenderer:false,rendererTimeout:15000});
+    await browser.context.navigate('http://mouse.test/');
+    await browser.context.evaluate("void start().catch(e=>window.done=String(e))");
+    const deadline=Date.now()+8000;
+    while(!await browser.context.evaluate('!!window.done') && Date.now()<deadline)await Bun.sleep(15);
+    expect(JSON.parse(await browser.context.evaluate('JSON.stringify(window.done??null)'))).toEqual([
+      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],
+    ]);
+  }finally{await browser?.close()}
+},20000);

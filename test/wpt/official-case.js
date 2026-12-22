@@ -11,7 +11,10 @@ const domains=new Set(domainConfig.domains),missingDomains=new Set(domainConfig.
 const driverProbe=`;(()=>{const visit=(object,prefix)=>{for(const key of Object.keys(object)){const value=object[key],name=prefix+key;if(typeof value==='function')object[key]=function(){(globalThis.__buninuWptUnsupported??=[]).push('testdriver: '+name);fetch('/__buninu_wpt__/unsupported',{method:'POST',body:'testdriver: '+name}).catch(()=>{});throw new Error('WPT adapter has no automation command: '+name);};else if(value&&typeof value==='object')visit(value,name+'.');}};if(globalThis.test_driver_internal){visit(globalThis.test_driver_internal,'');globalThis.test_driver_internal.in_automation=true;}})();`;
 
 let browser;
-const keyboardActions=createKeyboardActionDriver((...args)=>browser.context.press(...args));
+const keyboardActions=createKeyboardActionDriver((...args)=>browser.context.press(...args),undefined,{
+  move:(...args)=>browser.context.move(...args), click:(...args)=>browser.context.click(...args),
+  scroll:(...args)=>browser.context.scroll(...args),
+});
 const result={url,results:[],done:false};
 const started=performance.now();
 try {
