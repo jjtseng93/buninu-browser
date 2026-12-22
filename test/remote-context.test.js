@@ -206,3 +206,37 @@ test('document.domain validates registrable suffixes without changing message or
     })()`)).toEqual(['sub.example.co.uk','example.co.uk','https://sub.example.co.uk',...Array(6).fill(true),'SecurityError']);
   }finally{host.close()}
 },20000);
+
+test('borrowed popup and postMessage operations keep distinct entry, incumbent and receiver windows',async()=>{
+  const host=hostWith(async url=>html(url===page+'/helper/frame'?`<script>
+    window.send=(target,id)=>window.postMessage.call(target,id,'*');
+    window.launch=target=>window.open.call(target,'popup');
+    window.later=(target,code)=>WebAssembly.instantiate(code,{m:{f:window.postMessage.bind(target,2,'*')}});
+  </script>`:''));
+  try{
+    await host.call('loadDocument',{url:page+'/top/index',source:`<!doctype html>
+      <iframe src="/helper/frame"></iframe><iframe src="/other/frame"></iframe>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      const helper=frames[0],receiver=frames[1];
+      const bytes=Uint8Array.of(0,97,115,109,1,0,0,0,1,4,1,96,0,0,2,7,1,1,109,1,102,0,0,8,1,0);
+      const out=[];
+      const read=()=>new Promise(resolve=>receiver.onmessage=e=>resolve([e.data,e.source===helper]));
+      let message=read();
+      helper.send(receiver,1);out.push(await message);
+      message=read();
+      await helper.later(receiver,bytes);out.push(await message);
+      const loaded=w=>new Promise(resolve=>w.onload=()=>{
+        out.push([w.location.href,w.opener===receiver]);w.close();resolve();
+      });
+      await loaded(helper.launch(receiver));
+      receiver.args=[helper,loaded];
+      const fn=receiver.Function('const [helper,loaded]=window.args;window.done=loaded(helper.launch(window))');
+      const log=[];
+      const imports={get m(){log.push('m');return {get f(){log.push('f');return fn}}}};
+      await WebAssembly.instantiate(new WebAssembly.Module(bytes),imports);await receiver.done;
+      await WebAssembly.instantiateStreaming(new Response(bytes,{headers:{'Content-Type':'application/wasm'}}),imports);await receiver.done;
+      return [...out,log];
+    })()`)).toEqual([[1,true],[2,true],[page+'/top/popup',true],[page+'/other/popup',true],[page+'/other/popup',true],['m','f','m','f']]);
+  }finally{host.close()}
+},30000);
