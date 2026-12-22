@@ -54,3 +54,18 @@ test('terminating the parent releases its children and cancels their queued task
     expect(log.map(r=>r[0])).toEqual(['/scripts/parent.js','/scripts/child.js']);
   });
 },20000);
+
+test('the page and nested workers report one concurrently runnable script thread',async()=>{
+  await page({
+    '/scripts/parent.js':`
+      const child=new Worker('child.js');
+      child.onmessage=e=>postMessage([navigator.hardwareConcurrency,e.data]);
+    `,
+    '/scripts/child.js':'postMessage(navigator.hardwareConcurrency)',
+  },async evaluate=>{
+    expect(await evaluate(`new Promise(resolve=>{
+      const w=new Worker('/scripts/parent.js');
+      w.onmessage=e=>{w.terminate();resolve([navigator.hardwareConcurrency,...e.data])};
+    })`)).toEqual([1,1,1]);
+  });
+},20000);
