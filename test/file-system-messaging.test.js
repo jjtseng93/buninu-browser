@@ -1,13 +1,13 @@
 import {expect,test} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
-async function run(code){
+async function run(code,isolation=null){
  const host=new RendererHost({timeout:15000,fetch:url=>new Response(new URL(url).pathname==='/worker.js'
    ?'onmessage=async ({data:f})=>postMessage([f instanceof FileSystemFileHandle,await (await f.getFile()).text(),f]);'
    :'<script>window.onmessage=e=>parent.postMessage("leaked","*");window.onmessageerror=e=>parent.postMessage("blocked","*");<\/script>',
    {headers:{'content-type':new URL(url).pathname==='/worker.js'?'text/javascript':'text/html'}})});
  try{
-   await host.call('loadDocument',{url:'https://files.test/',source:'<!doctype html><body>'});
+   await host.call('loadDocument',{url:'https://files.test/',isolation,source:'<!doctype html><body>'});
    return await host.call('evaluate',`(async()=>{
      const root=await navigator.storage.getDirectory(),f=await root.getFileHandle('test',{create:true});
      const writer=await f.createWritable();
@@ -93,7 +93,7 @@ test('opening OPFS preserves shared Wasm memory in structured clones and CPU wor
      return [copy.m===copy.again,copy.m instanceof WebAssembly.Memory,await f.isSameEntry(copy.f),
        rejected,reply,Atomics.load(words,37),new Int32Array(copy.m.buffer)[37]];
    }finally{worker.terminate();URL.revokeObjectURL(url)}
- `);
+ `,{isolated:true,embedder:'require-corp'});
  expect(result).toEqual([true,true,true,'DataCloneError',[16384,42],43,43]);
 },20000);
 
