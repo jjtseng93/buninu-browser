@@ -33,6 +33,12 @@ the latest committed contents while a stored File retains its snapshot.
 The current implementation stages writes in memory and limits each file to
 64 MiB. No page-supplied name is used as a host filesystem path.
 
+Web Crypto keys use Bun's native structured clone and serializer with the
+original key usages and extractability. Bun 1.5.0-canary.1 (086e1593d)
+can clone a non-extractable AES-GCM key in memory but rejects its persistent
+serialization with DataCloneError. That error uses the calling page's realm.
+The browser never changes extractability or stores a plain object in its place.
+
 Request results, cursor values and IDBRecord values deserialize on first access.
 A successful read can throw DataCloneError from its value getter if the
 receiving realm does not expose the stored interface. A Worker can still read

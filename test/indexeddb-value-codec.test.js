@@ -56,3 +56,27 @@ test('stored DOMException slots survive replaced prototypes without reading expa
  expect(out.a.name).toBe('AbortError');expect(out.a.message).toBe('keep message');expect(out.a.code).toBe(20);
  expect(Object.keys(out.a)).toEqual([]);
 });
+
+test('Web Crypto keys retain their native brand across isolated prototypes and serializer failures use the caller realm',async()=>{
+ const generate=extractable=>crypto.subtle.generateKey({name:'AES-GCM',length:128},extractable,['encrypt']);
+ const key=await generate(true);
+ Object.setPrototypeOf(key,null);
+ Object.defineProperty(key,'extra',{enumerable:true,get(){throw Error('Unexpected expando')}});
+ const copy=readIDBValue(prepareIDBValue({key,alias:key}).bytes);
+ expect(copy.key).toBeInstanceOf(CryptoKey);
+ expect(copy.key).toBe(copy.alias);
+ expect(copy.key.extractable).toBeTrue();
+ expect(copy.key.usages).toEqual(['encrypt']);
+ const privateKey=await generate(false);
+ const sentinel=new DOMException('From caller','DataCloneError');
+ let caught,stored;
+ try{stored=prepareIDBValue(privateKey,null,null,null,null,()=>sentinel)}
+ catch(error){caught=error}
+ // Some Bun versions restrict the persistent serializer to extractable keys.
+ // If supported, restored non-extractability is required.
+ if(stored){
+   const restored=readIDBValue(stored.bytes);
+   expect(restored).toBeInstanceOf(CryptoKey);
+   expect(restored.extractable).toBeFalse();
+ }else expect(caught).toBe(sentinel);
+});
