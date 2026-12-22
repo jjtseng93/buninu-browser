@@ -79,3 +79,30 @@ test('a worker imports a Wasm source and its namespace through its own module ma
     expect(result).toEqual([true,7,true]);
   }finally{await host.close()}
 },20000);
+
+test('dynamic modulepreload reports completion and reuses the binary for source imports',async()=>{
+  const requests=[];
+  const host=new RendererHost({fetch:async url=>{
+    requests.push(new URL(url).pathname);
+    return new Response(wasm,{headers:{'content-type':'application/wasm'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://binary.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const result=[];
+      for(const i of [1,2]){
+        const link=document.createElement('link');
+        const ready=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});
+        link.rel='modulepreload';
+        if(i===2)document.head.append(link);
+        link.href='./binary'+i;
+        if(i===1)document.head.append(link);
+        await ready;
+        const source=await import.source(link.href);
+        result.push([new WebAssembly.Instance(source).exports.f(),performance.getEntriesByName(link.href).length]);
+      }
+      return result;
+    })()`)).toEqual([[7,1],[7,1]]);
+    expect(requests).toEqual(['/binary1','/binary2']);
+  }finally{await host.close()}
+},20000);

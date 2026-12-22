@@ -224,3 +224,17 @@ test('a bare fragment in srcdoc follows the inherited base, unlike about:srcdoc#
     expect(requests.map(url=>new URL(url).pathname)).toEqual(['/parent']);
   }finally{host.close()}
 },15000);
+
+test('sandboxed documents without scripts finish loading and stay inert for their same-origin parent',async()=>{
+  const host=await page('');
+  try{
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const frame=document.createElement('iframe');
+      frame.sandbox='allow-same-origin';
+      frame.srcdoc='<script>parent.frameExecuted=true</script><p>loaded</p>';
+      frame.onload=()=>resolve([frame.contentDocument.readyState,frame.contentDocument.querySelector('p').textContent,
+        globalThis.frameExecuted===undefined]);
+      document.body.append(frame);
+    })`)).toEqual(['complete','loaded',true]);
+  }finally{await host.close()}
+},20000);
