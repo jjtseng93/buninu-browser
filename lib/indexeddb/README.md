@@ -99,3 +99,10 @@ commit never restarts an active reader. SQLite versions without the required
 WAL fixes, or stores where WAL is unavailable, retain the single-connection FIFO
 fallback. Identity and I/O errors remain errors rather than selecting that fallback.
 Cross-browser-process connection/versionchange coordination also remains pending.
+
+When an auxiliary page enters the back/forward cache, the renderer waits for
+any active transactions, including work started by pagehide listeners, to
+finish before suspension. It gives up caching after one second of pending
+work. An upgrade or deletion that would block on a cached open database
+evicts the suspended renderer and releases its connections. Returning to
+an evicted entry reloads the page.

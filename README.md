@@ -760,6 +760,13 @@ owns their lifetime. Remote handles do not provide synchronous same-origin
 DOM access across processes. Sandboxed cross-origin frame navigations,
 remote form submissions from a parent and named window reuse are limited.
 
+An auxiliary window opened without an opener can keep one previous document
+alive for back/forward traversal. Eligible pages pause timers, finish outstanding
+IndexedDB transactions and resume on return. An upgrade or deletion that needs
+a suspended connection evicts that page. Navigations with active workers,
+subframes, pending network activity or a no-store response can require a
+new load. The main shell continues to reload documents on traversal.
+
 ### Mobile presentation
 
 Pages see a desktop browser unless `--mobile` is given. With it, requests
