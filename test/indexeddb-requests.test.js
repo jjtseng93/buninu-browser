@@ -109,3 +109,19 @@ test('throwing a falsy value still marks the request event as failed',()=>{
  c.request.onsuccess=()=>{throw undefined;};
  expect(c.succeed(1).threw).toBe(true);expect(api.reported).toEqual([undefined]);
 });
+
+test('storage success defers deserialization to result and never fires error for an unreadable value',()=>{
+ const api=interfaces(),c=api.create(),r=c.request;
+ let reads=0,events=[];
+ r.onsuccess=()=>events.push('success');
+ r.onerror=()=>events.push('error');
+ c.succeed(undefined,()=>{reads++;throw new DOMException('Not exposed','DataCloneError');});
+ expect([r.readyState,r.error,reads,events]).toEqual(['done',null,0,['success']]);
+ for(let i=0;i<2;i++)expect(()=>r.result).toThrow(expect.objectContaining({name:'DataCloneError'}));
+ expect(r.error).toBeNull();
+ c.pending();
+ const value={};
+ c.succeed(undefined,()=>{reads++;return value});
+ expect(r.result).toBe(value);expect(r.result).toBe(value);
+ expect(reads).toBe(3);expect(events).toEqual(['success','success']);
+});
