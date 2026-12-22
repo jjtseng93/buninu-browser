@@ -363,3 +363,25 @@ test('borrowed store and index methods use the live receiver after their own rea
   db.close();
  }finally{f.close()}
 });
+
+test('self-referential Web IDL sequences reject recursive joins but preserve custom conversion',async()=>{
+ const f=setup();
+ try{
+  const open=f.indexedDB.open('cycles');
+  const errors=[];
+  open.onupgradeneeded=()=>{
+   const db=open.result,cycle=[];
+   cycle.push(cycle);
+   try{db.createObjectStore('invalid',{keyPath:cycle})}catch(e){errors.push(e)}
+   let reads=0;
+   Object.defineProperty(cycle,'toString',{get(){reads++;return ()=>"id"}});
+   const store=db.createObjectStore('custom',{keyPath:cycle});
+   errors.push(reads,store.keyPath[0]);
+  };
+  const db=await result(open);
+  expect(errors[0]).toBeInstanceOf(RangeError);
+  expect(errors.slice(1)).toEqual([1,'id']);
+  expect([...db.objectStoreNames]).toEqual(['custom']);
+  db.close();
+ }finally{f.close()}
+});
