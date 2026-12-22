@@ -216,3 +216,20 @@ test('native multi-value return arrays reflect the local prototype while named o
     })()`)).toEqual([4,7,true,true,true,1,true]);
   }finally{await host.close()}
 },20000);
+
+test('native Wasm traps rejected by promise reactions have the receiving document prototype',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const bytes=new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,
+        7,5,1,1,102,0,0,10,5,1,3,0,0,11]);
+      const {instance}=await WebAssembly.instantiate(bytes);
+      const error=await Promise.resolve().then(instance.exports.f).then(undefined,e=>e);
+      const reason=new Proxy({},{getPrototypeOf(){throw Error('do not inspect')}});
+      return [error instanceof WebAssembly.RuntimeError,error.constructor===WebAssembly.RuntimeError,
+        Object.getPrototypeOf(error)===WebAssembly.RuntimeError.prototype,
+        await Promise.reject(reason).catch(e=>e===reason)];
+    })()`)).toEqual([true,true,true,true]);
+  }finally{await host.close()}
+},20000);
