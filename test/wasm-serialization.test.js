@@ -43,3 +43,18 @@ test('storage rejects Wasm modules in traversal order while ordinary clones rema
     return [log,location.pathname,history.state,structuredClone(module) instanceof WebAssembly.Module];
   `)).toEqual([['a','DataCloneError','a','DataCloneError'],'/',null,true]);
 },20000);
+
+test('headless notifications serialize data synchronously and report unavailable display asynchronously',async()=>{
+  expect(await run(`
+    const module=new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]));
+    const log=[];
+    try{new Notification('test',{data:[{get x(){log.push('before')}},module,{get y(){log.push('after')}}]})}
+    catch(e){log.push(e.name)}
+    const info={items:[1]};
+    const notification=new Notification('title',{data:info,icon:'/icon'});
+    info.items[0]=2;
+    const failed=new Promise(resolve=>notification.onerror=e=>resolve([e.type,e.target===notification]));
+    return [log,notification.title,notification.icon,notification.data===notification.data,
+      notification.data.items[0],await failed,await Notification.requestPermission()];
+  `)).toEqual([['before','DataCloneError'],'title','https://clone.test/icon',true,1,['error',true],'default']);
+},20000);
