@@ -325,3 +325,9 @@ The Keyboard bindings follow independent Chromium behavior probes and the
 Keyboard Map/Lock specifications. The headless shell supplies an empty layout
 when no native layout source exists and registers locks for its delivered input;
 it does not install an OS keyboard grab or claim to override frontend shortcuts.
+
+## Public Suffix List
+
+- [Upstream data](https://publicsuffix.org/list/public_suffix_list.dat) at revision `d05b01ec35110f1268d564f005a2b9d9eb48b9b0` from 2026-12-21
+- The ASCII rules in `vendor/publicsuffix/rules.txt` include ICANN and private domains. `bun tools/update-public-suffix-list.js` regenerates the data from the public list.
+- Mozilla Public License 2.0 applies to this data file. See `LICENSES/MPL-2.0.txt`.
