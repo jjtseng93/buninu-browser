@@ -193,3 +193,22 @@ test('typed Wasm functions retain native funcref identity and reflect fresh sign
       {minimum:2,maximum:3,shared:false},{mutable:true,value:'i64'},{parameters:['externref']}]);
   }finally{await host.close()}
 },20000);
+
+test('native multi-value return arrays reflect the local prototype while named overrides remain intact',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const code=new Uint8Array([0,97,115,109,1,0,0,0,1,6,1,96,0,2,127,127,3,2,1,0,
+        7,5,1,1,102,0,0,10,8,1,6,0,65,4,65,7,11]);
+      const value=new WebAssembly.Instance(new WebAssembly.Module(code)).exports.f();
+      const first=Object.getPrototypeOf(value),second=Reflect.getPrototypeOf(value);
+      const proto={};
+      let traps=0;
+      const wrapped=new Proxy(value,{getPrototypeOf(){traps++;return proto}});
+      const match=Object.getPrototypeOf(wrapped)===proto;
+      Object.setPrototypeOf(value,proto);
+      return [value[0],value[1],first===Array.prototype,second===first,match,traps,Object.getPrototypeOf(value)===proto];
+    })()`)).toEqual([4,7,true,true,true,1,true]);
+  }finally{await host.close()}
+},20000);
