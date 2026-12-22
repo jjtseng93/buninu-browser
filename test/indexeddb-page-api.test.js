@@ -335,3 +335,31 @@ test('queued deletes wait for the corresponding open success before sending vers
   expect(events).toEqual([2,3].flatMap(v=>['upgrade','open','change','blocked','delete'].map(s=>s+v)));
  }finally{f.close()}
 });
+
+test('borrowed store and index methods use the live receiver after their own realm is disposed',async()=>{
+ const f=setup(),other=setup();
+ try{
+  const {get,openCursor}=other.interfaces.IDBIndex.prototype;
+  const {put,getAll}=other.interfaces.IDBObjectStore.prototype;
+  const {get:name}=Object.getOwnPropertyDescriptor(other.interfaces.IDBObjectStore.prototype,'name');
+  const range=other.interfaces.IDBKeyRange.only(1);
+  other.close();
+  const open=f.indexedDB.open('borrow');
+  open.onupgradeneeded=()=>open.result.createObjectStore('s').createIndex('i','n');
+  const db=await result(open),tx=db.transaction('s','readwrite'),done=finished(tx);
+  const store=tx.objectStore('s'),index=store.index('i');
+  expect(name.call(store)).toBe('s');
+  store.put=()=>{throw Error('overridden')};
+  expect(()=>get.call(store,1)).toThrow(TypeError);
+  const write=put.call(store,{n:1},1);
+  const read=get.call(index,1);
+  expect(read).toBeInstanceOf(f.interfaces.IDBRequest);
+  const values=getAll.call(store,range);
+  const cursor=openCursor.call(index);
+  const results=await Promise.all([write,read,values,cursor].map(result));
+  expect(results.slice(0,3)).toEqual([1,{n:1},[{n:1}]]);
+  expect(results[3]).toBeInstanceOf(f.interfaces.IDBCursorWithValue);
+  await done;
+  db.close();
+ }finally{f.close()}
+});
