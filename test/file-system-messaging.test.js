@@ -300,3 +300,31 @@ test('OPFS directory moves preserve subtree contents, parent indexes, locks and 
  expect(result).toEqual(['NoModificationAllowedError','InvalidModificationError','InvalidModificationError',
    'InvalidModificationError','disappeared',['dest','新📁','nested','payload'],true,'payload',['unrelated'],['payload'],'NotFoundError']);
 });
+
+test('picker validation and data transfer snapshots never grant host file access',async()=>{
+ const result=await run(`
+   const out=[],cause={};
+   for(const [method,options] of [
+       ['showDirectoryPicker',{startIn:root}],
+       ['showOpenFilePicker',{types:[{accept:{'image/png':['.png']}}]}],
+       ['showSaveFilePicker',{id:'a'.repeat(33)}],
+       ['showOpenFilePicker',{types:[{accept:{'text/plain':['bad']}}]}],
+       ['showDirectoryPicker',{get mode(){throw cause}}]]){
+     try{await window[method](options);out.push('opened')}
+     catch(e){out.push(e===cause?'author':e instanceof DOMException||e instanceof TypeError?e.name:'foreign')}
+   }
+   const dt=new DataTransfer();
+   const item=dt.items.add(await f.getFile());
+   out.push(await item.getAsFileSystemHandle(),await item.getAsFile().text());
+   const frame=document.createElement('iframe');
+   frame.src='data:text/html,'+encodeURIComponent(\`<script>
+     navigator.storage.getDirectory().catch(e=>parent.postMessage(
+       [origin,isSecureContext,typeof showDirectoryPicker,typeof FileSystemDirectoryHandle,e.name],'*'));
+     </script>\`);
+   const reply=new Promise(resolve=>addEventListener('message',e=>resolve(e.data),{once:true}));
+   document.body.append(frame);
+   return [...out,await reply];
+ `);
+ expect(result).toEqual(['SecurityError','SecurityError','TypeError','TypeError','author',null,'content',
+   ['null',true,'function','function','SecurityError']]);
+});
