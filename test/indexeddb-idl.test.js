@@ -51,6 +51,9 @@ function inspectIDB(global){
    const parent=global[parents[name]];
    check('inheritance',name+' constructor parent',Object.getPrototypeOf(C)===parent);
    check('inheritance',name+' prototype parent',Object.getPrototypeOf(C.prototype)===parent.prototype);
+  }else{
+   check('inheritance',name+' base constructor',Object.getPrototypeOf(C)===Function.prototype);
+   check('inheritance',name+' base prototype',Object.getPrototypeOf(C.prototype)===Object.prototype);
   }
   for(const [key,d] of Object.entries(Object.getOwnPropertyDescriptors(C.prototype))){
    if(!d.get&&!d.set)continue;
