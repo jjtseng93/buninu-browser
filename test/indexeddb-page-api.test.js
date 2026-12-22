@@ -288,3 +288,25 @@ test('transaction arguments convert once in IDL order and distinguish enum from 
   expect(()=>db.transaction('s','invalid')).toThrow(TypeError);
  }finally{f.close();}
 },15000);
+
+for(const when of ['before','after'])test('a delete requested '+when+' aborting an upgrade cannot overtake open.error',async()=>{
+ const f=setup();
+ try {
+  const order=[];
+  await new Promise((resolve,reject)=>{
+   const open=f.indexedDB.open('a');
+   open.onupgradeneeded=()=>{
+    const tx=open.transaction;
+    tx.onabort=()=>order.push('abort');
+    if(when==='after')tx.abort();
+    const deletion=f.indexedDB.deleteDatabase('a');
+    if(when==='before')tx.abort();
+    deletion.onsuccess=()=>{order.push('deleted');resolve()};
+    deletion.onerror=()=>reject(deletion.error);
+   };
+   open.onsuccess=()=>reject(Error('aborted open succeeded'));
+   open.onerror=e=>{e.preventDefault();order.push(open.error.name)};
+  });
+  expect(order).toEqual(['abort','AbortError','deleted']);
+ }finally{f.close()}
+});
