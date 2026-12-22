@@ -7,6 +7,8 @@ const other = 'https://b.test/', downgrade = 'http://b.test/';
 test('policy keywords, legacy meta and ordered response header lists', () => {
   expect(parseReferrerPolicy(' , origin, SAME-ORIGIN, unknown')).toBe('same-origin');
   expect(responseReferrerPolicy([['Referrer-Policy','same-origin'],['referrer-policy',' unknown, never']])).toBe('same-origin');
+  expect(responseReferrerPolicy([['Referrer-Policy','origin'],['referrer-policy','origin no-referrer']])).toBe('');
+  expect(parseReferrerPolicy('bad token, origin')).toBe('');
   expect(parseReferrerPolicy('origin, never', true)).toBe('no-referrer');
   expect(referrerPolicy('always', true)).toBe('unsafe-url');
   expect(referrerPolicy('same-origin, origin')).toBe('');
