@@ -77,3 +77,20 @@ test('storage clone errors use the submitting realm and leave author getter exce
     })`)).toEqual(['DataCloneError:true','DataCloneError:true','DataCloneError:true','same',false]);
   }finally{host.close()}
 },30000);
+
+test('a cyclic sequence throws a page RangeError after native methods are localized',async()=>{
+  const host=new RendererHost({timeout:15000});
+  try{
+    await host.call('loadDocument',{url:'https://db.test/',source:'<body>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const r=indexedDB.open('key-path');
+      r.onupgradeneeded=()=>{
+        const value=[];
+        value.push(value);
+        try{r.result.createObjectStore('recursive',{keyPath:value});resolve(false)}
+        catch(e){resolve(e.constructor===RangeError)}
+      };
+      r.onsuccess=()=>r.result.close();
+    })`)).toBe(true);
+  }finally{host.close()}
+},25000);
