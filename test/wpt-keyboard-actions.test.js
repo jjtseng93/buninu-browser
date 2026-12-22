@@ -108,7 +108,7 @@ test('WPT pointer and wheel actions reject unsupported input before moving, and 
   ]) await expect(driver(invalid)).rejects.toThrow('action_sequence');
   expect(calls).toHaveLength(0);
   await driver([key(down('\uE008')),mouse(move,{type:'pointerDown',button:2})]);
-  await driver([mouse({...move,x:5,y:0,origin:'pointer'},{type:'pointerUp',button:2})]);
+  await driver([{...mouse({...move,x:5,y:0,origin:'pointer'},{type:'pointerUp',button:2}),id:'next-mouse'}]);
   await driver([key(up('\uE008')),scroll]);
   expect(calls).toEqual([
     ['move',10,8,{modifiers:8}],['click',10,8,{phase:'down',button:2,modifiers:8}],

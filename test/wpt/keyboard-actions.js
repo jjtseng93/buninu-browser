@@ -78,6 +78,9 @@ async function motion(input,state,action,modifiers,sleep) {
 
 export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input=null) {
   const sources=new Map();
+  // The browser has a single physical mouse. A new Actions builder may
+  // assign it another source id between a press and the matching release.
+  const mouseState={type:'pointer',pressed:new Map(),x:0,y:0};
   let tail=Promise.resolve();
   function validate(actions) {
     if (!Array.isArray(actions)) throw new Error('action_sequence: expected an array');
@@ -113,7 +116,7 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
     // Validate the entire payload before sending any input or mutating state.
     const plan=validate(actions);
     for (const source of plan) if (!sources.has(source.id))
-      sources.set(source.id,{type:source.type,pressed:new Map(),x:0,y:0});
+      sources.set(source.id,source.type==='pointer'?mouseState:{type:source.type,pressed:new Map()});
     const modifiers=()=>{
       let mask=0;
       for (const source of sources.values()) for (const bit of source.pressed.values()) mask|=bit;
