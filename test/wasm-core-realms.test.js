@@ -7,7 +7,11 @@ test('WebAssembly core constructors and outputs match Chromium document ownershi
   const host=new RendererHost();
   try {
     await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
-    expect(await host.call('evaluate',`(${wasmCases})()`)).toEqual(expected);
+    // The Chromium reference predates source-phase imports. Module now
+    // inherits from AbstractModuleSource, verified in wasm-modules.test.js.
+    const constructors=expected.constructors.map(row=>row[0]==='Module'
+      ? [...row.slice(0,6),false,false,false,false] : row);
+    expect(await host.call('evaluate',`(${wasmCases})()`)).toEqual({...expected,constructors});
   } finally {host.close();}
 },20000);
 
