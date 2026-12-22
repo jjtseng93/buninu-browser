@@ -50,3 +50,95 @@ test('two renderers in the same third-party partition share databases, buckets, 
     }
   }finally{for(const host of hosts)host.close();await Promise.resolve();closeMemoryScope(memoryScope)}
 },30000);
+
+test('credentialless same-origin frames share a temporary IDB, Cookie and Web Storage context only until top-level navigation',async()=>{
+ const memoryScope=Symbol('parent'),requests=[];
+ const host=new RendererHost({memoryScope,indexedDBDirectory:null,timeout:15000,
+  fetch:async(url,options)=>{
+   requests.push([new URL(url).pathname,new Headers(options.headers).get('cookie')]);
+   return new Response('<!doctype html><body>',{headers:{'content-type':'text/html'}});
+  }});
+ try{
+  const load=()=>host.call('loadDocument',{url:'https://frame.test/',source:'<!doctype html><body>'});
+  await load();
+  const setup=`(async()=>{
+    const embed=async path=>{
+      const iframe=document.createElement('iframe');
+      iframe.credentialless=true;
+      const loaded=new Promise(resolve=>iframe.onload=resolve);
+      iframe.src=path;
+      document.body.append(iframe);
+      await loaded;
+      return iframe.contentWindow;
+    };
+    const names=async w=>(await w.indexedDB.databases()).map(db=>db.name);
+    const save=(w,name)=>new Promise((resolve,reject)=>{
+      const r=w.indexedDB.open(name);
+      r.onupgradeneeded=()=>r.result.createObjectStore('storage').add(name,1);
+      r.onsuccess=()=>{r.result.close();resolve()};
+      r.onerror=()=>reject(r.error);
+    });
+  `;
+  const saved=await host.call('evaluate',setup+`
+    await save(window,'ordinary');
+    document.cookie='token=outer; Path=/';
+    localStorage.setItem('token','outer');
+    const a=await embed('/a');
+    await save(a,'private');
+    a.document.cookie='token=inner; Path=/';
+    a.localStorage.setItem('token','inner');
+    await a.fetch('/private');
+    const b=await embed('/b');
+    const iframe=document.createElement('iframe');
+    b.document.body.append(iframe);
+    const child=iframe.contentWindow;
+    return [a.credentialless,await a.document.hasStorageAccess(),await names(b),b.document.cookie,b.localStorage.getItem('token'),
+      child.credentialless,await names(child),await names(window),document.cookie,localStorage.getItem('token')];
+  })()`);
+  expect(saved).toEqual([true,false,['private'],'token=inner','inner',true,['private'],['ordinary'],'token=outer','outer']);
+  expect(requests).toContainEqual(['/a',null]);
+  expect(requests).toContainEqual(['/private','token=inner']);
+  expect(requests).toContainEqual(['/b','token=inner']);
+  await load();
+  expect(await host.call('evaluate',setup+`
+    const a=await embed('/new');
+    return [await names(a),a.document.cookie,a.localStorage.getItem('token'),await names(window)];
+  })()`)).toEqual([[],'',null,['ordinary']]);
+  expect(requests).toContainEqual(['/new',null]);
+ }finally{host.close();await Promise.resolve();closeMemoryScope(memoryScope)}
+},35000);
+
+test('remote siblings see storage deltas in the right document partition without echoing them',async()=>{
+ const {frameStorageProfile}=await import('../lib/renderer/frame-storage.js');
+ const {storageMirror}=await import('../lib/renderer/storage-mirror.js');
+ const top={},origin='https://child.test',partition='third-party:https://parent.test';
+ const open=(document,ephemeral,site=origin)=>{
+  const profile=frameStorageProfile({top:document,partition,ephemeral});
+  const notify=changes=>mirror.apply(changes),sent=[];
+  const mirror=storageMirror(profile.snapshot(site),({changes})=>{
+   sent.push(changes);
+   profile.update(site,changes,notify);
+  });
+  const close=profile.subscribe(site,notify);
+  return {...mirror,sent,close};
+ };
+ const a=open(top,true),b=open(top,true);
+ const others=[open(top,false),open({},true),open(top,true,'https://other.test')];
+ a.maps.local.set('item','first');
+ a.maps.session.set('tab','1');
+ a.flush();
+ expect([...b.maps.local]).toEqual([['item','first']]);
+ expect([...b.maps.session]).toEqual([['tab','1']]);
+ b.flush();
+ expect(b.sent).toEqual([]);
+ expect(open(top,true).maps.session.get('tab')).toBe('1');
+ for(const c of others)expect([c.maps.local.size,c.maps.session.size]).toEqual([0,0]);
+ b.maps.local.delete('item');
+ b.maps.session.clear();
+ b.flush();
+ expect([a.maps.local.size,a.maps.session.size]).toEqual([0,0]);
+ b.close();
+ a.maps.local.set('item','again');
+ a.flush();
+ expect(b.maps.local.size).toBe(0);
+});
