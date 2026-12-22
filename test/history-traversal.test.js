@@ -1,4 +1,5 @@
 import {expect,test} from 'bun:test';
+import {historyBinding} from '../lib/renderer/history.js';
 import {createBrowser} from '../lib/headless-shell.js';
 import {NetworkService} from '../lib/network/network-service.js';
 
@@ -59,3 +60,23 @@ test('history state rejects non-clonable data and disallowed URLs before alterin
    })()`)).toEqual(['DataCloneError','SecurityError','SecurityError','TypeError',true,true,1]);
  }finally{await browser.close()}
 },20000);
+
+test('push and replace share a per-document burst limit after URL and state validation',()=>{
+  let time=0;
+  const location={href:'https://history.test/'};
+  const {history}=historyBinding(location,()=>location.href,url=>{location.href=url},undefined,1,{now:()=>time});
+  for(let i=0;i<100;i++){
+    history.pushState(i,'','#push');
+    history.replaceState(i,'','#replace');
+  }
+  expect(history.length).toBe(101);
+  history.pushState(null,'','#ignored');
+  history.replaceState(null,'','#ignored');
+  expect(location.href).toBe('https://history.test/#replace');
+  expect(history.state).toBe(99);
+  expect(()=>history.pushState(()=>{},'')).toThrow();
+  expect(()=>history.replaceState(null,'','https://other.test/')).toThrow();
+  time=10000;
+  history.replaceState(123,'','#accepted');
+  expect(location.href).toBe('https://history.test/#accepted');
+});
