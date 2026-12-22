@@ -22,6 +22,10 @@ async function withPage(body){
         ()=>document.cookie,()=>localStorage.length,()=>sessionStorage.length]){
         try{await access();result.push('access')}catch(e){result.push(e.name)}
       }
+      for(const method of ['estimate','persist','persisted']){
+        try{await navigator.storage[method]();result.push('access')}
+        catch(e){result.push(e instanceof TypeError?e.name:'invalid error')}
+      }
       (opener||parent).postMessage([origin,...result],'*')
     })();
     </script>`,{headers:{'content-type':'text/html',[csp]:'sandbox allow-scripts'}})});
@@ -32,7 +36,7 @@ async function withPage(body){
 }
 test('a response sandbox makes popups and same-site frames opaque before storage APIs are installed',async()=>{
  await withPage(async host=>{
-  const denied=['null','null',...Array(6).fill('SecurityError')];
+  const denied=['null','null',...Array(6).fill('SecurityError'),...Array(3).fill('TypeError')];
   for(const create of [
    "window.open('/popup')",
    "const f=document.createElement('iframe');f.src='/frame';f.sandbox='allow-scripts allow-same-origin';document.body.append(f)",
