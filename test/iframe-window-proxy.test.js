@@ -58,3 +58,37 @@ test('a saved same-origin window loses document access when the iframe becomes f
     })()`)).toEqual(['TypeError','SecurityError',true,'TypeError','SecurityError',true]);
   }finally{host.close()}
 },30000);
+
+test('inherited frame origins survive fragment history changes without granting sandbox access',async()=>{
+  const host=fixture();
+  try{
+    await host.call('loadDocument',{url:'https://origin.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const value='<p>content</p><script>window.ran=1<\/script>';
+      const blob=URL.createObjectURL(new Blob([value],{type:'text/html'}));
+      const text=URL.createObjectURL(new Blob([value],{type:'text/plain'}));
+      const out=[];
+      for(const name of ['blank','srcdoc','html','text','sandbox','revoked']){
+        const f=document.createElement('iframe');
+        const ready=new Promise(resolve=>f.onload=resolve);
+        if(name==='sandbox')f.sandbox='allow-scripts';
+        if(name==='revoked')URL.revokeObjectURL(blob);
+        if(name==='srcdoc')f.srcdoc=value;
+        else if(name!=='blank')f.src=(name==='text'?text:blob)+'#original';
+        document.body.appendChild(f);
+        await ready;
+        const w=f.contentWindow;
+        if(!f.contentDocument){out.push(null);continue}
+        const url=w.location.href.split('#')[0];
+        w.history.pushState(0,'',url+'#new');
+        out.push([w.origin,w.location.href===url+'#new',w.ran||0,w.location.protocol]);
+      }
+      URL.revokeObjectURL(text);
+      return out;
+    })()`)).toEqual([
+      ['https://origin.test',true,0,'about:'],['https://origin.test',true,1,'about:'],
+      ['https://origin.test',true,1,'blob:'],['https://origin.test',true,0,'blob:'],null,
+      ['https://origin.test',true,0,'about:']
+    ]);
+  }finally{host.close()}
+},25000);
