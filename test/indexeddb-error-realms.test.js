@@ -35,3 +35,26 @@ for(const kind of ['window','worker','sharedworker'])test('IndexedDB generates l
     expect(result).toEqual(['DataError:true','DataError:true','DataError:true','DataError:true',true]);
   }finally{host.close()}
 },30000);
+
+test('transaction, request and backend errors have the document DOMException constructor',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://db.test/',source:'<body>'});
+    const result=await host.call('evaluate',`new Promise(resolve=>{
+      const open=indexedDB.open('errors');
+      open.onupgradeneeded=()=>open.result.createObjectStore('store').add(1,1);
+      open.onsuccess=()=>{
+        const db=open.result,tx=db.transaction('store','readwrite'),store=tx.objectStore('store');
+        const duplicate=store.add(2,1),pending=store.add(3,2),Expected=DOMException;
+        tx.onabort=()=>{
+          const errors=[tx.error,duplicate.error,pending.error];
+          for(const fn of [()=>tx.commit(),()=>tx.abort()])try{fn()}catch(e){errors.push(e)}
+          db.close();
+          resolve(errors.map(e=>[e.name,e.constructor===Expected]));
+        };
+      };
+    })`);
+    expect(result).toEqual([['ConstraintError',true],['ConstraintError',true],['AbortError',true],
+      ['InvalidStateError',true],['InvalidStateError',true]]);
+  }finally{host.close()}
+},30000);
