@@ -706,6 +706,25 @@ Secure documents and workers expose WebGPU adapter discovery through
 returns `rgba8unorm`. This supports capability checks and fallback selection;
 it does not provide WebGPU rendering, compute, or device/resource interfaces.
 
+### Shared workers
+
+In the default SES mode, a Window can open a classic or module
+`SharedWorker`. Its global runs in a separate sandboxed renderer with a
+private, inert document for the engine bindings. Each connection has a
+distinct `MessagePort`. The controller matches workers by browser partition,
+creator origin, script URL and name. The last owning document leaving, or
+`close()` in the worker, ends that instance. Embedders can share a
+`sharedWorkerPartition` object between browser views that use the same
+network and storage context. Incognito browsers always have a private partition.
+
+The controller accepts same-origin HTTP(S) scripts, creator-owned Blob
+snapshots and opaque data scripts from HTTP(S) pages. It caps active shared
+workers at 16 per partition. Messages copy serialized bytes between processes.
+MessagePort and ArrayBuffer transfers are supported, with no shared memory.
+Cross-process canvas transfer, extended lifetime and a complete cross-process
+BroadcastChannel service remain unsupported. Classic `importScripts()` has
+the same literal-URL prefetch limitation as dedicated workers.
+
 ### Historical Window bars
 
 Window exposes the six historical `BarProp` objects (`locationbar`, `menubar`,
