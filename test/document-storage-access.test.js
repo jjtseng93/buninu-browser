@@ -146,3 +146,36 @@ test('sandbox, credentialless and Permissions Policy constrain storage access de
    }
  }finally{host.close()}
 },45000);
+
+test('granted OPFS access keeps the frame partition intact and revokes derived file handles',async()=>{
+ const host=storageHost();
+ try{
+   await host.call('loadDocument',{url:topSite+'/',source:'<!doctype html><body>'});
+   await host.call('evaluate',`navigator.storage.getDirectory().then(r=>r.getFileHandle('private',{create:true})).then(()=>true)`);
+   const foreign=await loadFrame(host,otherSite+'/embed');
+   const inner=await loadFrame(foreign,topSite+'/nested');
+   const grant={name:'storage-access',state:'granted'};
+   inner.setPermission(grant);
+   expect(await inner.call('evaluate',`(async()=>{
+     const result=[];
+     try{await (await document.requestStorageAccess({indexedDB:true})).getDirectory()}catch(e){result.push(e.name)}
+     globalThis.access=await document.requestStorageAccess({getDirectory:true});
+     const p=access.getDirectory();
+     globalThis.dir=await p;
+     globalThis.saved=await dir.getFileHandle('private');
+     try{await (await navigator.storage.getDirectory()).getFileHandle('private')}catch(e){result.push(e.name)}
+     try{structuredClone(saved)}catch(e){result.push(e.name)}
+     return [...result,p instanceof Promise,dir instanceof FileSystemDirectoryHandle,saved.name];
+   })()`)).toEqual(['InvalidStateError','NotFoundError','DataCloneError',true,true,'private']);
+   const stale=`Promise.all([access.getDirectory(),dir.getFileHandle('private'),saved.getFile()]
+     .map(p=>p.then(()=>null,e=>e.name)))`;
+   inner.setPermission({...grant,state:'denied'});
+   expect(await inner.call('evaluate',stale)).toEqual(Array(3).fill('SecurityError'));
+   inner.setPermission(grant);
+   expect(await inner.call('evaluate',stale)).toEqual(Array(3).fill('SecurityError'));
+   expect(await inner.call('evaluate',`(async()=>{
+     const r=await (await document.requestStorageAccess({all:true})).getDirectory();
+     return (await r.getFileHandle('private')).name;
+   })()`)).toBe('private');
+ }finally{host.close()}
+},30000);
