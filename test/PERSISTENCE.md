@@ -61,7 +61,12 @@
 ├── session-storage.sqlite    僅啟用還原時建立
 └── indexeddb/
     ├── <sha256>.sqlite
-    └── cache-storage.sqlite
+    ├── cache-storage.sqlite
+    └── buckets/
+        ├── buckets.sqlite
+        └── <uuid>/
+            ├── <sha256>.sqlite
+            └── cache-storage.sqlite
 ```
 
 指定 `--user-data-dir=/tmp/my-browser` 時，以上項目改放在 `/tmp/my-browser/buninu-browser/`。不加 `Default/`。檔案按需建立，SQLite 運作中可能另有 `-wal` 與 `-shm`。不同根目錄預設互相隔離，顯式共用覆寫目錄時，IndexedDB 和 Cache Storage 會一起共用。
@@ -77,7 +82,8 @@ Casty 的 `startBrowser()` 傳入 `~/.casty/profile`。它的 `cleanProfile()` �
     ├── session-storage.sqlite
     └── indexeddb/
         ├── <sha256>.sqlite
-        └── cache-storage.sqlite
+        ├── cache-storage.sqlite
+        └── buckets/
 ```
 
 可在專案目錄執行以下命令驗證。Casty 的測試應使用隔離的測試 HOME，避免清理日常 Profile。
@@ -98,6 +104,8 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 | `local-storage.sqlite` | `local_storage(partition, origin, key, value, position)`。唯一鍵為 `(partition, origin, key)`。key、value 用 UTF-16LE BLOB，保留空字串、NUL 和未配對代理碼元。依 position 還原列舉順序 |
 | `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名，保留 schema、鍵值編碼、bun:jsc 序列化及交易語意 |
 | `indexeddb/cache-storage.sqlite` | 沿用 `lib/indexeddb/browser-storage.js` 和 `lib/cache-storage/store.js`，按需建立並依 origin 隔離。指定覆寫目錄時直接放在該目錄下 |
+| `indexeddb/buckets/buckets.sqlite` | Storage Buckets 的名稱、期限與配額按 origin 和分區隔離，僅在使用時建立。資料放在主程序分配的 UUID 子目錄，刪除後重建會使用全新識別碼。未啟用持久化時只使用記憶體 |
+| `indexeddb/buckets/<uuid>/` | 每個 bucket 使用獨立的 IndexedDB 與 Cache Storage。容量依序列化內容與索引計算，預設 1 GiB，超額時回滾整筆寫入。一般持久化不授予免於回收的權限 |
 | `session-storage.sqlite` | 建議以瀏覽階段 ID、分頁還原 ID、分區、origin 和 key 識別資料，沿用 localStorage 的值編碼與順序規則。另記錄可還原的分頁身分 |
 
 持久 Cookie 的 `session_id` 為 NULL。僅在啟用還原時才保存 Session Cookie，標記所屬瀏覽階段，`expires` 為 NULL。還原時維持 Session Cookie 的生命週期，不補上永久有效期限。第一版不新增 History、Preferences 或 HTTP Cache 落盤，也不匯入 Chromium 格式。
