@@ -96,3 +96,24 @@ test('opening OPFS preserves shared Wasm memory in structured clones and CPU wor
  `);
  expect(result).toEqual([true,true,true,'DataCloneError',[16384,42],43,43]);
 },20000);
+
+test('OPFS clone preparation preserves native rejections and skips platform expandos',async()=>{
+ const result=await run(`
+   const bad=[new WeakRef({}),new FinalizationRegistry(()=>{}),[].values(),new Map().keys(),
+     (function*(){})(),new URL(location),new URLSearchParams(),new FormData(),
+     new Request(location.href),new Response(),new Headers(),new AbortController(),
+     new AbortController().signal,new Event('test'),new EventTarget(),new ReadableStream(),
+     new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]))),
+     new WebAssembly.Global({value:'i32'}),new WebAssembly.Table({element:'anyfunc',initial:1}),
+     new WebAssembly.Tag({parameters:[]}),new TextEncoder(),new TextDecoder()];
+   let reads=0;
+   for(const item of bad.slice(-2).concat(bad.slice(13,15)))
+     Object.defineProperty(item,'expando',{enumerable:true,get(){reads++}});
+   const errors=bad.map(value=>{
+     try{structuredClone({f,value})}catch(e){return e.name}
+   });
+   const empty={},cloned=structuredClone({f,empty,get later(){empty.added=1},again:empty});
+   return [errors,reads,cloned.empty===cloned.again,'added' in cloned.empty];
+ `);
+ expect(result).toEqual([Array(22).fill('DataCloneError'),0,true,false]);
+},20000);
