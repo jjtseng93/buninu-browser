@@ -53,6 +53,16 @@ test('keyboard modality restores focus indication after a pointer click',async()
  });
 },30000);
 
+test('a click on non-focusable text preserves the focus indication for script focus',async()=>{
+ await pointer(async(call,evaluate)=>{
+   await evaluate("next.addEventListener('click',()=>box.focus())");
+   await call('move',14,95);
+   await call('click',14,95,{phase:'down'});
+   await call('click',14,95,{phase:'up'});
+   expect(await evaluate('[box.matches(":focus-visible"),getComputedStyle(box).color]')).toEqual([true,'rgb(0, 128, 0)']);
+ });
+},30000);
+
 test('links track href without exposing visited history and nonprimary button presses are active',async()=>{
  await pointer(async(call,evaluate)=>{
    expect(await evaluate(`(()=>{
