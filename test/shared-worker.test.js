@@ -156,7 +156,7 @@ test('a same-origin iframe and the top document join the same worker with indepe
   });
 },30000);
 
-test('isolated shared workers require their entry policy and preserve agent cluster boundaries',async()=>{
+test('shared workers with or without COEP keep agent cluster boundaries for isolated clients',async()=>{
   const network=new NetworkService({fetch:async url=>new Response(`
     onconnect=e=>{
       const port=e.ports[0];
@@ -176,11 +176,35 @@ test('isolated shared workers require their entry policy and preserve agent clus
         if(received.length===1)worker.port.postMessage(new WebAssembly.Memory({initial:1,maximum:1,shared:true}));
         else resolve(received);
       };
-    })`)).toEqual([[true,'function'],'blocked']);
+    })`)).toEqual([[false,'undefined'],'blocked']);
     expect(await host.call('evaluate',`new Promise(resolve=>{
       const worker=new SharedWorker('/missing.js');
       worker.onerror=e=>{e.preventDefault();resolve('blocked')};
       worker.port.onmessage=e=>resolve(e.data);
-    })`)).toBe('blocked');
+    })`)).toEqual([false,'undefined']);
   }finally{host.close()}
 },26000);
+
+test('a shared worker has OPFS and its own agent cluster even with an isolated first client',async()=>{
+  const script=`let n=0;
+    onconnect=async e=>{
+      const id=++n,root=await navigator.storage.getDirectory();
+      e.ports[0].postMessage([id,crossOriginIsolated,typeof SharedArrayBuffer,root instanceof FileSystemDirectoryHandle]);
+    };`;
+  await fixture({'/opfs.js':script},async open=>{
+    const isolated=await open();
+    await isolated.call('loadDocument',{url:base+'isolated',source:'<!doctype html>',
+      isolation:{isolated:true,embedder:'require-corp'}});
+    expect(await isolated.call('evaluate','crossOriginIsolated')).toBeTrue();
+    const run=url=>`new Promise(resolve=>{
+      const w=globalThis.shared=new SharedWorker(${url});
+      w.onerror=()=>resolve('error');
+      w.port.onmessage=e=>resolve(e.data);
+    })`;
+    expect(await isolated.call('evaluate',run("'/opfs.js'"))).toEqual([1,false,'undefined',true]);
+    const ordinary=await open();
+    expect(await ordinary.call('evaluate',run("'/opfs.js'"))).toEqual([2,false,'undefined',true]);
+    const blob=`URL.createObjectURL(new Blob([${JSON.stringify(script)}],{type:'text/javascript'}))`;
+    expect(await isolated.call('evaluate',run(blob))).toEqual([1,false,'undefined',true]);
+  });
+},30000);
