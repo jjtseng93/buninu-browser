@@ -58,6 +58,22 @@ top-level declarations onto the page's global object. The bundle is used
 unmodified; its SHA-256 is
 `953573b8fdab71599749ea5f2b33d3e760c2116178f9423ee7458dbe39d59453`.
 
+## wasmparser
+
+The compressed module in `vendor/wasmparser/validator.wasm.zst` contains the
+following components distributed under their MIT terms.
+
+- [wasmparser 0.264.0](https://github.com/bytecodealliance/wasm-tools/tree/9929c14cfcaf56a0024eb43f7e41495bcda14cbc/crates/wasmparser)
+  by the Mozilla Foundation and wasm-tools contributors.
+  See [LICENSES/wasmparser.txt](LICENSES/wasmparser.txt).
+- [bitflags 2.13.2](https://crates.io/crates/bitflags/2.13.2) by The Rust
+  Project Developers. See [LICENSES/bitflags.txt](LICENSES/bitflags.txt).
+- The Rust 1.96.0 standard library for `wasm32-unknown-unknown` by
+  The Rust Project Contributors. See [LICENSES/rust-std.txt](LICENSES/rust-std.txt).
+
+[The build notes](vendor/wasmparser/VENDORING.md) include the adapter,
+source archives, checksums and build commands.
+
 ## wasmpeg / FFmpeg
 
 - Project: wasmpeg CPU build, incorporating FFmpeg

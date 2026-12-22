@@ -233,3 +233,43 @@ test('native Wasm traps rejected by promise reactions have the receiving documen
     })()`)).toEqual([true,true,true,true]);
   }finally{await host.close()}
 },20000);
+
+test('unreachable code still checks concrete types before start effects in documents and workers',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    const checks=async()=>{
+      const {Module,CompileError,compile,compileStreaming,instantiate,instantiateStreaming,validate}=WebAssembly;
+      // Import m.f as the start function. A separate body has a concrete
+      // i32 above the polymorphic stack bottom followed by i64.eqz.
+      const code=Uint8Array.of(0,97,115,109,1,0,0,0,1,4,1,96,0,0,2,7,1,1,109,1,102,0,0,3,2,1,0,8,1,0,
+        10,9,1,7,0,0,65,0,80,26,11);
+      const response=()=>new Response(code,{headers:{'Content-Type':'application/wasm'}});
+      let effects=0;
+      const imports={get m(){effects++;return {f(){effects++}}}};
+      const results=[validate(code)];
+      for(const operation of [
+        ()=>new Module(code),()=>compile(code),()=>instantiate(code,imports),
+        ()=>compileStreaming(response()),()=>instantiateStreaming(response(),imports),
+      ]){
+        try{await operation();results.push('accepted')}
+        catch(e){results.push(e instanceof CompileError&&e.constructor===CompileError)}
+      }
+      results.push(effects);
+      code[code.length-3]=69; // i32.eqz
+      results.push(validate(code));
+      await instantiate(code,imports);
+      results.push(effects);
+      return results;
+    };
+    const expected=[false,true,true,true,true,true,0,true,2];
+    expect(await host.call('evaluate',`(${checks})()`)).toEqual(expected);
+    const source=`(${checks})().then(value=>postMessage(value))`;
+    expect(await host.call('evaluate',`new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(new Blob([${JSON.stringify(source)}],{type:'text/javascript'}));
+      const worker=new Worker(url);
+      worker.onmessage=e=>{resolve(e.data);worker.terminate();URL.revokeObjectURL(url)};
+      worker.onerror=reject;
+    })`)).toEqual(expected);
+  }finally{host.close()}
+},20000);

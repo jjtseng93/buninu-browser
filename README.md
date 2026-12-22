@@ -893,6 +893,13 @@ Bun currently disables these features by default. To use 32-bit Wasm
 addresses only, start the browser with `BUNINU_WASM_MEMORY64=0`. The
 controller and QML host retain their own runtime settings.
 
+Some versions of JavaScriptCore accept ill-typed instructions in unreachable
+code. On these versions the renderer scans the instruction stream and
+runs a second check with [wasmparser](vendor/wasmparser/VENDORING.md)
+when an unconditional branch may leave unchecked instructions. This
+also applies to workers, streaming compilation and WebAssembly modules
+loaded through the ES module map.
+
 ### Render scheduling
 
 Set `BUNINU_RENDER_MIN_INTERVAL` to adjust the minimum delay before coalesced
@@ -1030,6 +1037,7 @@ The integration form is intentionally different for each upstream:
 | **CanvasKit** | Skia-based WASM rasterization and text shaping (SkParagraph with its bundled HarfBuzz) | Pin the official `canvaskit-wasm` release artifacts and integrity; do not vendor the full Skia repository or a separate HarfBuzz |
 | **SES (Hardened JavaScript)** | First sandbox layer for page scripts: `lockdown()` and one compartment per document | Vendored at an exact npm release in [`vendor/ses/`](vendor/ses/), with local changes recorded in [`patches/ses/`](patches/ses/); page globals are project-owned bindings, never Happy DOM objects |
 | **Acorn** | JavaScript parser used to give classic scripts browser-style shared globals under SES | Vendored unmodified at an exact npm release in [`vendor/acorn/`](vendor/acorn/) |
+| **wasmparser** | Supplemental WebAssembly validation | An import-free Wasm build of wasmparser 0.264.0 with [reproduction instructions](vendor/wasmparser/VENDORING.md) |
 | **wasmpeg / FFmpeg** | CPU WebAssembly video decoding | Vendored `@wasmpeg/cpu` 1.0.1 under [`vendor/wasmpeg/`](vendor/wasmpeg/), licensed LGPL-2.1-or-later; the WASM remains a separate, replaceable file. See its [`VENDORING.md`](vendor/wasmpeg/VENDORING.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | **Web Platform Tests** | Conformance testing | Use a pinned external checkout or sparse test snapshot; do not place the complete WPT repository in the runtime vendor tree |
 
