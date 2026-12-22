@@ -120,3 +120,21 @@ test('a rejected install lifetime retires the worker and does not leave a regist
     })()`)).toEqual(['redundant',true]);
   });
 },25000);
+
+test('storage estimates include registered service worker sources only for the owning origin and partition',async()=>{
+ const script='// test registration '+ '測試'.repeat(300);
+ await fixture({'/usage.js':script},async open=>{
+   const owner=await open(),peer=await open(),foreign=await open('https://other.test/page'),isolated=await open(base+'isolated',{});
+   const estimate=host=>host.call('evaluate','navigator.storage.estimate().then(e=>e.usageDetails.serviceWorkerRegistrations??0)');
+   const before=await estimate(owner);
+   expect(before).toBe(0);
+   await owner.call('evaluate',`navigator.serviceWorker.register('/usage.js').then(r=>{globalThis.reg=r;return true})`);
+   const bytes=Buffer.byteLength(base)+Buffer.byteLength(base+'usage.js')+Buffer.byteLength(script);
+   expect(await estimate(owner)).toBe(bytes);
+   expect(await estimate(peer)).toBe(bytes);
+   expect(await estimate(foreign)).toBe(0);
+   expect(await estimate(isolated)).toBe(0);
+   expect(await owner.call('evaluate','reg.unregister()')).toBeTrue();
+   expect(await estimate(peer)).toBe(0);
+ });
+},45000);
