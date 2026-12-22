@@ -60,3 +60,25 @@ test('a pointer follows a link inside the named frame and rel=noreferrer suppres
     expect(navigations).toEqual([]);
   }finally{host.close()}
 },25000);
+
+test('a redirect into a foreign frame fetches once and never reveals a foreign document to its parent',async()=>{
+  const foreign='https://other.test';
+  const {host,requests}=fixture(url=>url===root+'/start'?
+    new Response(null,{status:302,headers:{location:foreign+'/finish'}}):
+    doc('<title>private</title><script>parent.postMessage([location.origin,document.referrer],"*")</script>'));
+  try{
+    await host.call('loadDocument',{url:root+'/parent',source:`<!doctype html><body>
+      <script>
+        window.result=new Promise(resolve=>addEventListener('message',e=>{
+          const f=document.querySelector('iframe');
+          let error='unexpected';
+          try {f.contentWindow.document}catch(e){error=e.name}
+          resolve([e.data,e.source===f.contentWindow,e.origin,f.contentDocument===null,error]);
+        },{once:true}))
+      </script>
+      <iframe referrerpolicy="origin" src="/start"></iframe>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','result')).toEqual([[foreign,root+'/'],true,foreign,true,'SecurityError']);
+    expect(requests).toEqual([[root+'/start',root+'/'],[foreign+'/finish',root+'/']]);
+  }finally{host.close()}
+},25000);

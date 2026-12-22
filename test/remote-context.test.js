@@ -94,12 +94,13 @@ test('a denied or removed frame cannot expose a document, deliver messages or ex
   const sent=[];
   const host=hostWith(async(url,{signal})=>{
     sent.push(String(url));
+    if(String(url)===page+'/bounce')return new Response(null,{status:302,headers:{location:other+'/framed'}});
     if(url===other+'/wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)));
     return html('<script>parent.postMessage("bad","*");fetch("/leak")</script>',{'x-frame-options':'sameorigin'});
   });
   try{
     await host.call('loadDocument',{url:page+'/',source:`<!doctype html><script>globalThis.msg=[];onmessage=e=>msg.push(e.data)</script>
-      <iframe id=f src="${other}/denied"></iframe>`});
+      <iframe id=f src="${other}/denied"></iframe><iframe id=g src="/bounce"></iframe>`});
     await host.call('whenLoaded');
     expect(await host.call('evaluate',`(()=>{
       const f=document.getElementById('f'),w=f.contentWindow;
@@ -107,6 +108,8 @@ test('a denied or removed frame cannot expose a document, deliver messages or ex
       f.src='https://other.test/wait';f.getBoundingClientRect();
       f.remove();return result;
     })()`)).toEqual([true,true,[]]);
+    expect(sent).toContain(other+'/framed');
+    expect(await host.call('evaluate',`document.getElementById('g').contentDocument===null`)).toBeTrue();
     expect(sent).not.toContain(other+'/leak');
   }finally{host.close()}
 },20000);
@@ -137,20 +140,25 @@ test('two cross-site iframe sessions share a partition without seeing the same-o
   });
   try{
     await host.call('loadDocument',{url:page+'/',source:'<!doctype html>'});
-    const out=await host.call('evaluate',`(async()=>{
-      const reply=()=>new Promise(resolve=>addEventListener('message',e=>resolve([e.origin,e.data]),{once:true}));
+    // Each navigation starts a new renderer. Observe each reply on its
+    // own so three startups do not share one evaluate() promise deadline.
+    const out=[await host.call('evaluate',`(async()=>{
+      globalThis.reply=()=>new Promise(resolve=>addEventListener('message',e=>resolve([e.origin,e.data]),{once:true}));
       await new Promise(resolve=>{
         const r=indexedDB.open('top');r.onsuccess=()=>{r.result.close();resolve()};
       });
-      const popup=window.open('${other}/opener','_blank','noopener=false'),rows=[await reply()];
-      for(const action of ['write','read']){
-        popup.postMessage(action,'${other}');
-        rows.push(await reply());
-      }
-      popup.close();
-      rows.push((await indexedDB.databases()).map(x=>x.name));
-      return rows;
-    })()`);
+      const ready=reply();
+      globalThis.popup=window.open('${other}/opener','_blank','noopener=false');
+      return ready;
+    })()`)];
+    for(const action of ['write','read']){
+      out.push(await host.call('evaluate',`(()=>{
+        const result=reply();
+        popup.postMessage('${action}','${other}');
+        return result;
+      })()`));
+    }
+    out.push(await host.call('evaluate',`popup.close();indexedDB.databases().then(dbs=>dbs.map(x=>x.name))`));
     expect(out).toEqual([[other,'ready'],[page,[[],other]],[page,[['nested'],other]],['top']]);
   }finally{host.close()}
 },25000);
