@@ -94,3 +94,34 @@ test('a cyclic sequence throws a page RangeError after native methods are locali
     })`)).toBe(true);
   }finally{host.close()}
 },25000);
+
+for(const kind of ['window','worker'])test('for-storage failures stop the clone before later getters in '+kind,async()=>{
+  const probe=`new Promise(resolve=>{
+    const request=indexedDB.open('storage-clone');
+    request.onupgradeneeded=()=>{
+      const store=request.result.createObjectStore('items');
+      const module=new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]));
+      Object.setPrototypeOf(module,null);
+      const buffer=new ArrayBuffer(4),bytes=new Uint8Array(buffer),view=new DataView(buffer);
+      structuredClone(buffer,{transfer:[buffer]});
+      const errors=[];
+      let count=0;
+      for(const v of [module,buffer,bytes,view,Object(Symbol())]){
+        try{store.add({get first(){count++},v,get last(){count+=100}},1)}
+        catch(e){errors.push(e.name==='DataCloneError'&&e.constructor===DOMException)}
+      }
+      store.add(new ArrayBuffer(0),1).onsuccess=()=>resolve([errors,count]);
+    };
+    request.onsuccess=()=>request.result.close();
+  })`;
+  const host=new RendererHost({timeout:20000,fetch:async()=>new Response(probe+'.then(postMessage)',{headers:{'content-type':'text/javascript'}})});
+  try{
+    await host.call('loadDocument',{url:'https://db.test/',source:'<body>'});
+    const result=await host.call('evaluate',kind==='window'?probe:`new Promise(resolve=>{
+      const w=new Worker('/probe.js');
+      w.onmessage=e=>resolve(e.data);
+      w.onerror=e=>resolve(e.message);
+    })`);
+    expect(result).toEqual([Array(5).fill(true),5]);
+  }finally{host.close()}
+},30000);

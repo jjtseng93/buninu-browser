@@ -42,9 +42,9 @@ test('module values with custom prototypes do not silently become empty stored o
  const module=new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]));
  Object.setPrototypeOf(module,null);
  Object.defineProperty(module,'expando',{enumerable:true,get(){throw new Error('must not serialize module expandos');}});
- // bun:jsc does not currently persist Module slots. Keep its explicit failure
- // until that storage boundary supports modules, without silently losing data.
- expect(()=>prepareIDBValue({module})).toThrow(expect.objectContaining({name:'DataCloneError'}));
+ let later=false;
+ expect(()=>prepareIDBValue({module,get later(){later=true}})).toThrow(expect.objectContaining({name:'DataCloneError'}));
+ expect(later).toBe(false);
 });
 
 test('stored DOMException slots survive replaced prototypes without reading expandos',()=>{
