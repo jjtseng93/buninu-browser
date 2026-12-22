@@ -1,0 +1,122 @@
+import {expect,test} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+import {NetworkService} from '../lib/network/network-service.js';
+
+const base='https://worker.test/';
+async function fixture(routes,run) {
+  const hosts=[],requests=[],sharedWorkerPartition={};
+  const network=new NetworkService({fetch:async(url,init)=>{
+    const path=new URL(url).pathname;
+    requests.push([path,new Headers(init.headers).get('service-worker')]);
+    const script=routes[path];
+    if(script instanceof Response)return script.clone();
+    return new Response(script??'',{status:script===undefined?404:200,headers:{'content-type':'text/javascript'}});
+  }});
+  const open=async(url=base+'page',partition=sharedWorkerPartition)=>{
+    const host=new RendererHost({network,sharedWorkerPartition:partition,timeout:12000});
+    hosts.push(host);
+    await host.call('loadDocument',{url,source:'<!doctype html><body>'});
+    return host;
+  };
+  try{await run(open,requests)}finally{for(const host of hosts)host.close()}
+}
+
+test('an installing service worker communicates with a real WindowClient and shares origin IndexedDB',async()=>{
+  await fixture({'/db.js':`
+    const open=indexedDB.open('shared-db');
+    open.onupgradeneeded=()=>open.result.createObjectStore('s').put('from-worker',1);
+    const done=new Promise(resolve=>open.onsuccess=()=>{open.result.close();resolve()});
+    oninstall=e=>e.waitUntil(done);
+    onactivate=e=>e.waitUntil(clients.claim());
+    onmessage=e=>e.waitUntil(done.then(()=>e.source.postMessage([e.data,
+      self instanceof ServiceWorkerGlobalScope,e instanceof ExtendableMessageEvent,
+      e.source instanceof WindowClient,e.origin,typeof document,typeof postMessage,
+      typeof Bun,typeof process,registration.scope,serviceWorker.scriptURL])));
+  `},async(open,requests)=>{
+    const host=await open();
+    const result=await host.call('evaluate',`(async()=>{
+      const sw=navigator.serviceWorker;
+      const reg=await sw.register('/db.js'),w=reg.installing;
+      const response=new Promise(resolve=>sw.onmessage=e=>resolve([e.source===w,e.origin,...e.data]));
+      const claim=new Promise(resolve=>sw.oncontrollerchange=()=>resolve(sw.controller===w));
+      const ready=sw.ready;
+      w.postMessage(42);
+      const message=await response;
+      const r=indexedDB.open('shared-db');
+      const value=await new Promise(resolve=>r.onsuccess=()=>{
+        const q=r.result.transaction('s').objectStore('s').get(1);
+        q.onsuccess=()=>{r.result.close();resolve(q.result)};
+      });
+      return [w instanceof ServiceWorker,reg instanceof ServiceWorkerRegistration,sw instanceof ServiceWorkerContainer,
+        await ready===reg,await claim,reg.active===w,value,...message];
+    })()`);
+    expect(result).toEqual([true,true,true,true,true,true,'from-worker',true,'https://worker.test',
+      42,true,true,true,'https://worker.test','undefined','undefined','undefined','undefined',base,base+'db.js']);
+    expect(requests).toEqual([['/db.js','script']]);
+  });
+},30000);
+
+test('registration checks transport security, origin, MIME, redirects, allowed scope and script errors',async()=>{
+  await fixture({
+    '/wrong.js':new Response(''),
+    '/redirect.js':new Response(null,{status:302,headers:{location:'/good.js'}}),
+    '/bad.js':'throw Error("no")','/good.js':'',
+    '/sub/worker.js':'',
+    '/sub/allowed.js':new Response('',{headers:{'content-type':'application/javascript','service-worker-allowed':'/'}}),
+  },async(open,requests)=>{
+    const page=await open(),insecure=await open('http://worker.test/');
+    expect(await insecure.call('evaluate',"[typeof navigator.serviceWorker,typeof ServiceWorker]")).toEqual(['undefined','undefined']);
+    const result=await page.call('evaluate',`(async()=>{
+      const sw=navigator.serviceWorker,results=[];
+      for(const url of ['https://other.test/a.js','/non%2fpath.js','/wrong.js','/redirect.js','/sub/worker.js','/missing.js','/bad.js','/sub/allowed.js']){
+        try{results.push((await sw.register(url,{scope:'/'})).scope)}catch(e){results.push(e.name)}
+      }
+      return results;
+    })()`);
+    expect(result).toEqual(['SecurityError','TypeError','TypeError','TypeError','SecurityError','TypeError','TypeError',base]);
+    expect(requests.map(r=>r[0])).toEqual(['/wrong.js','/redirect.js','/sub/worker.js','/missing.js','/bad.js','/sub/allowed.js']);
+  });
+},40000);
+
+test('service worker scopes survive document replacement, separate partitions, and transfer MessagePorts',async()=>{
+  await fixture({'/port.js':`
+    onmessage=async e=>{
+      const list=await clients.matchAll({includeUncontrolled:true});
+      e.ports[0].postMessage([e.data.port===e.ports[0],list.some(c=>c.id===e.source.id),e.source.url,e.source.type]);
+    };
+  `},async(open,requests)=>{
+    const host=await open();
+    expect(await host.call('evaluate',`(async()=>{
+      const sw=navigator.serviceWorker;
+      const r=await sw.register('/port.js');
+      const active=await sw.ready;
+      return [active===r,sw.controller===null,r===await sw.getRegistration()];
+    })()`)).toEqual([true,true,true]);
+    await host.call('loadDocument',{url:base+'next',source:'<body>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const {port1,port2}=new MessageChannel();
+      port1.onmessage=e=>resolve(e.data);
+      navigator.serviceWorker.controller.postMessage({port:port2},[port2]);
+    })`)).toEqual([true,true,base+'next','window']);
+    for(const page of [await open('https://other.test/'),await open(base,{})])
+      expect(await page.call('evaluate','navigator.serviceWorker.getRegistrations().then(x=>x.length)')).toBe(0);
+    expect(await host.call('evaluate',`(async()=>{
+      const sw=navigator.serviceWorker;
+      const [reg]=await sw.getRegistrations();
+      return [reg.active===sw.controller,await reg.unregister(),await reg.unregister(),
+        (await sw.getRegistrations()).length,!!sw.controller];
+    })()`)).toEqual([true,true,false,0,true]);
+    expect(requests.length).toBe(1);
+  });
+},45000);
+
+test('a rejected install lifetime retires the worker and does not leave a registration',async()=>{
+  await fixture({'/error.js':"oninstall=e=>e.waitUntil(Promise.reject(Error('install failed')))"},async open=>{
+    const host=await open();
+    expect(await host.call('evaluate',`(async()=>{
+      const sw=navigator.serviceWorker,reg=await sw.register('/error.js'),worker=reg.installing;
+      await new Promise(resolve=>worker.onstatechange=resolve);
+      return [worker.state,await sw.getRegistration()===undefined];
+    })()`)).toEqual(['redundant',true]);
+  });
+},25000);
