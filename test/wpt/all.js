@@ -86,7 +86,7 @@ async function worker(workerId){
   const budget=item.meta?.timeout==='long'?longTimeout:timeout;
   const resultPath=resolve(directory,`worker-${workerId}.json`);
   const logPath=resolve(directory,`worker-${workerId}.log`);
-  const child=Bun.spawn([process.execPath,resolve('test/wpt/official-case.js'),url,resultPath,String(budget)],{stdout:'ignore',stderr:Bun.file(logPath),detached:true});
+  const child=Bun.spawn([process.execPath,resolve('test/wpt/official-case.js'),url,resultPath,String(budget),root],{stdout:'ignore',stderr:Bun.file(logPath),detached:true});
   children.add(child);let expired=false;
   const timer=setTimeout(()=>{expired=true;stopChild(child);},budget+12000);
   const code=await child.exited;clearTimeout(timer);children.delete(child);

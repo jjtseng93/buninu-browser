@@ -194,8 +194,13 @@ function installInputDriver(path) {
     ]}]);
   };
   internal.send_keys=function(element,keys) {
-    if(!local(element)||element.localName==='input'&&element.type==='file')
-      return send_keys.apply(this,arguments);
+    if(!local(element))return send_keys.apply(this,arguments);
+    if(element.localName==='input' && element.type==='file'){
+      const index=Array.from(document.querySelectorAll('input')).indexOf(element);
+      const paths=String(keys).split('\n');
+      if(index<0 || !element.multiple && paths.length>1)return Promise.reject(new Error('Invalid file selection'));
+      return send({command:'files',index,paths});
+    }
     if(document.activeElement!==element) {
       element.focus({preventScroll:true});
       if(document.activeElement!==element && !element.isContentEditable && element!==document.body)

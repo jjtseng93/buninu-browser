@@ -50,7 +50,7 @@ while(next<selected.length){
  const previous=resume?.results.find(row=>row.file===item.file&&row.url===url);
  let result;
  if(previous){result={...previous,reused:true};}else{
- const child=Bun.spawn([process.execPath,resolve('test/wpt/official-case.js'),url,resultPath,String(timeout)],{stdout:'ignore',stderr:'ignore',detached:true});
+ const child=Bun.spawn([process.execPath,resolve('test/wpt/official-case.js'),url,resultPath,String(timeout),root],{stdout:'ignore',stderr:'ignore',detached:true});
  children.add(child);
  let timedOut=false;
  const timer=setTimeout(()=>{timedOut=true;stopChild(child);},timeout+12000);

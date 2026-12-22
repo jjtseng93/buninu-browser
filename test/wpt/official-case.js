@@ -2,7 +2,8 @@ import {createKeyboardActionDriver,keyboardDriverScript,keyboardActionPath} from
 import {createBrowser} from '../../lib/headless-shell.js';
 import {NetworkService} from '../../lib/network/network-service.js';
 import http2 from 'node:http2';
-const [url, output, timeout='15000']=process.argv.slice(2);
+import {publicFixtureFiles} from './file-fixtures.js';
+const [url, output, timeout='15000',root=process.env.WPT_ROOT??'../wpt']=process.argv.slice(2);
 const collector=`\n;(()=>{const results=[];globalThis.__buninuWpt={results,done:false};add_result_callback(t=>results.push({name:t.name,status:t.status,message:t.message}));add_completion_callback((tests,status)=>{globalThis.__buninuWpt.status={status:status.status,message:status.message};globalThis.__buninuWpt.done=true;});})();`;
 const infrastructure=[], networkErrors=[];
 const domainConfig=await Bun.file(new URL('./domains.json',import.meta.url)).json();
@@ -21,7 +22,14 @@ try {
  const network=new NetworkService({fetch:async(input,init={})=>{
   const original=new URL(input), target=new URL(input);
   if(original.pathname===keyboardActionPath){
-   try{const body=typeof init.body==='string'?init.body:new TextDecoder().decode(init.body);await keyboardActions(JSON.parse(body));return Response.json({});}
+   try{
+    const command=JSON.parse(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));
+    if(command?.command==='files'){
+      if(!Number.isSafeInteger(command.index)||command.index<0)throw new Error('Invalid file input');
+      await browser.context.setInputFiles(command.index,await publicFixtureFiles(root,command.paths),true);
+    }else await keyboardActions(command);
+    return Response.json({});
+   }
    catch(error){const message=String(error);infrastructure.push(message);return Response.json({error:message});}
   }
   if(original.pathname==='/__buninu_wpt__/unsupported'){infrastructure.push(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));return new Response('ok');}

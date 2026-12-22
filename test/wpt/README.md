@@ -121,7 +121,10 @@ Actual infrastructure gaps are recorded separately:
   clicks, one mouse and wheel actions through the browser's input controller.
   An element origin is resolved at dispatch of the sequence, so an element
   that moves between ticks can give a different target from WebDriver.
-  Pen, touch, files, child contexts, permissions, virtual devices and
+  File input `send_keys` accepts public test files from the configured WPT
+  root and transfers their bytes through the controller. The standalone
+  runner reads `WPT_ROOT` (default `../wpt`).
+  Pen, touch, child contexts, permissions, virtual devices and
   multi-window commands still require additional automation support.
 - PAC proxy setup is recorded when the manifest requires it. Page WebSockets to
   WPT domains go through the same loopback adapter as HTTP (NetworkService's
