@@ -65,12 +65,14 @@
     ├── rtc-wrapping-key     僅產生憑證時建立
     └── buckets/
         ├── buckets.sqlite
+        ├── file-system.sqlite
         └── <uuid>/
             ├── <sha256>.sqlite
+            ├── file-system.sqlite
             └── cache-storage.sqlite
 ```
 
-指定 `--user-data-dir=/tmp/my-browser` 時，以上項目改放在 `/tmp/my-browser/buninu-browser/`。不加 `Default/`。檔案按需建立，SQLite 運作中可能另有 `-wal` 與 `-shm`。不同根目錄預設互相隔離，顯式共用覆寫目錄時，IndexedDB 和 Cache Storage 會一起共用。
+指定 `--user-data-dir=/tmp/my-browser` 時，以上項目改放在 `/tmp/my-browser/buninu-browser/`。不加 `Default/`。檔案按需建立，SQLite 運作中可能另有 `-wal` 與 `-shm`。不同根目錄預設互相隔離，顯式共用覆寫目錄時，IndexedDB、Cache Storage 和 OPFS 會一起共用。
 
 Casty 的 `startBrowser()` 傳入 `~/.casty/profile`。它的 `cleanProfile()` 會清理 `Default/` 下白名單以外的項目。兩種引擎的資料放在各自的子目錄，避免清理或誤讀對方資料庫。
 
@@ -104,11 +106,12 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 | --- | --- |
 | `cookies.sqlite` | `cookies(name, value, domain, path, host_only, secure, http_only, same_site, expires, creation_time, session_id)`。沿用 CookieJar 的唯一鍵 `(name, domain, path)`，時間使用 Unix 毫秒，保留建立順序與同時間的穩定排序 |
 | `local-storage.sqlite` | `local_storage(partition, origin, key, value, position)`。唯一鍵為 `(partition, origin, key)`。key、value 用 UTF-16LE BLOB，保留空字串、NUL 和未配對代理碼元。依 position 還原列舉順序 |
-| `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名。內部格式 5 支援 RTCCertificate，開啟舊資料庫會更新格式標記，保留網站版本、記錄和索引。升級前應關閉舊版瀏覽器並備份設定檔，舊版無法讀取更新後的資料庫。 |
+| `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名。內部格式 6 支援 RTCCertificate 與 OPFS 檔案和目錄控制代碼，開啟格式 1 到 5 的資料庫時會更新格式標記，保留網站版本、記錄和索引。升級前應關閉舊版瀏覽器並備份設定檔，舊版無法讀取更新後的資料庫。 |
 | `indexeddb/rtc-wrapping-key` | 產生 RTCCertificate 時按需建立的 32 位元組金鑰，供主程序封裝憑證私鑰。POSIX 權限為 0600。備份時需連同資料庫妥善保護，遺失後無法復原對應私鑰。這無法防止取得整個設定檔的人讀取金鑰。未開啟持久化時只用記憶體。 |
 | `indexeddb/cache-storage.sqlite` | 沿用 `lib/indexeddb/browser-storage.js` 和 `lib/cache-storage/store.js`，按需建立並依 origin 隔離。指定覆寫目錄時直接放在該目錄下 |
 | `indexeddb/buckets/buckets.sqlite` | Storage Buckets 的名稱、期限與配額按 origin 和分區隔離，僅在使用時建立。資料放在主程序分配的 UUID 子目錄，刪除後重建會使用全新識別碼。未啟用持久化時只使用記憶體 |
-| `indexeddb/buckets/<uuid>/` | 每個 bucket 使用獨立的 IndexedDB 與 Cache Storage。容量依序列化內容與索引計算，預設 1 GiB，超額時回滾整筆寫入。一般持久化不授予免於回收的權限 |
+| `indexeddb/buckets/file-system.sqlite` | 預設 OPFS 依分區和 origin 隔離。路徑只供資料庫定位，網頁不能指定主機路徑。每個檔案上限 64 MiB。寫入暫存在記憶體，關閉串流成功才會套用。IndexedDB 存入控制代碼後可讀到後續提交的內容，存入 File 則保留當時的快照。未開啟持久化且無獨立目錄設定時，資料只留在記憶體 |
+| `indexeddb/buckets/<uuid>/` | 每個 bucket 使用獨立的 IndexedDB、Cache Storage 與 OPFS（`file-system.sqlite`）。容量依序列化內容、索引與檔案計算，預設 1 GiB，超額時回滾整筆寫入。一般持久化不授予免於回收的權限 |
 | `session-storage.sqlite` | 建議以瀏覽階段 ID、分頁還原 ID、分區、origin 和 key 識別資料，沿用 localStorage 的值編碼與順序規則。另記錄可還原的分頁身分 |
 
 持久 Cookie 的 `session_id` 為 NULL。僅在啟用還原時才保存 Session Cookie，標記所屬瀏覽階段，`expires` 為 NULL。還原時維持 Session Cookie 的生命週期，不補上永久有效期限。第一版不新增 History、Preferences 或 HTTP Cache 落盤，也不匯入 Chromium 格式。

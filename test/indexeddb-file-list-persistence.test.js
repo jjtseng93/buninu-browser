@@ -13,6 +13,6 @@ test('selected FileList bytes and readonly brands survive independent host and r
   expect(await run(dir,'write')).toEqual({written:true});
   expect(await run(dir,'read')).toEqual({brand:true,fileBrand:true,aliases:true,file:[1,'retained.txt','text/plain',9,'persistent'],readonly:true});
   const files=readdirSync(dir).filter(f=>f.endsWith('.sqlite'));expect(files.length).toBe(1);
-  const db=new Database(join(dir,files[0]),{readonly:true});try{expect(db.query('PRAGMA user_version').get().user_version).toBe(5);}finally{db.close();}
+  const db=new Database(join(dir,files[0]),{readonly:true});try{expect(db.query('PRAGMA user_version').get().user_version).toBe(6);}finally{db.close();}
  }finally{rmSync(dir,{recursive:true,force:true});}
 },60000);
