@@ -30,8 +30,18 @@ receiving context supplies its own authorized endpoint and partition. An old
 handle cannot access a newly created bucket with the same name. Closing a
 writable stream publishes its contents atomically. An existing handle reads
 the latest committed contents while a stored File retains its snapshot.
-The current implementation stages writes in memory and limits each file to
-64 MiB. No page-supplied name is used as a host filesystem path.
+Each file is limited to 64 MiB. No page-supplied name is used as a host
+filesystem path.
+
+Dedicated workers in secure contexts can open synchronous handles regardless
+of cross-origin isolation. Exclusive default-bucket writes are buffered until
+flush, close or history suspension. An active observer also triggers publication
+of matching writes. Shared writers and named buckets commit each mutation in
+the controller so concurrent readers see it and quota failures reach the caller.
+Directory moves update the subtree and parent index in one transaction.
+An incompatible lock can evict a suspended history entry. Active documents
+retain their locks. Access via a first-party storage grant is scoped to its
+permission lifetime and cannot be persisted as an ordinary locator.
 
 Web Crypto keys use Bun's native structured clone and serializer with the
 original key usages and extractability. Bun 1.5.0-canary.1 (086e1593d)

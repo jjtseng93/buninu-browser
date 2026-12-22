@@ -3,6 +3,40 @@ import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Run in the page. Write through an ordinary dedicated worker so the
+// profile test also covers the synchronous handoff to the controller.
+async function probeFiles(value) {
+  const root=await navigator.storage.getDirectory();
+  let before=null;
+  try {
+    const file=await root.getFileHandle('disk');
+    before=await (await file.getFile()).text();
+  } catch(e) { if(e.name!=='NotFoundError')throw e; }
+  if(value){
+    const run=async ({data})=>{
+      try{
+        const h=await data.file.createSyncAccessHandle();
+        h.truncate(0);
+        h.write(new TextEncoder().encode(data.value));
+        h.flush();
+        h.close();
+        postMessage(null);
+      }catch(error){postMessage(String(error))}
+    };
+    const script=URL.createObjectURL(new Blob(['onmessage='+run],{type:'text/javascript'}));
+    const worker=new Worker(script);
+    try{
+      const file=await root.getFileHandle('disk',{create:true});
+      await new Promise((resolve,reject)=>{
+        worker.onerror=e=>reject(Error(e.message));
+        worker.onmessage=e=>e.data?reject(Error(e.data)):resolve();
+        worker.postMessage({file,value});
+      });
+    }finally{worker.terminate();URL.revokeObjectURL(script)}
+  }
+  return before;
+}
+
 const script = `
 import {createBrowser} from "./lib/headless-shell.js";
 const [url, userDataDir, op, restoreTabId] = Bun.argv.slice(1);
@@ -11,6 +45,8 @@ try {
   const ctx = b.context;
   await ctx.navigate(url);
   const before = await ctx.evaluate("window.first");
+  const write = op==="write" || op==="private" ? op : process.env.BUNINU_PERSISTENT ? null : "volatile";
+  const disk = await ctx.evaluate('('+${JSON.stringify(String(probeFiles))}+')('+JSON.stringify(write)+')');
   const db = await ctx.evaluate(\`(async()=>{
     const cache = await caches.open("persist");
     const old = await (await cache.match("/test"))?.text();
@@ -46,7 +82,7 @@ try {
   }
   if(op==="remove") await ctx.evaluate('localStorage.clear();localStorage.last="ok";document.cookie="keep=no; Path=/";document.cookie="temp=x;Max-Age=0; Path=/"');
   if(op==="closeTab") await ctx.close();
-  console.log(JSON.stringify({before,db}));
+  console.log(JSON.stringify({before,db,disk}));
 } finally { await b.close(); }
 `;
 
@@ -71,7 +107,7 @@ test("opt-in profiles survive independent processes and isolate private sessions
     return JSON.parse(stdout.trim().split("\n").at(-1));
   }
   try {
-    const empty={before:["","",null,null,null],db:[null,[]]};
+    const empty={before:["","",null,null,null],db:[null,[]],disk:null};
     expect(await run("read","off")).toEqual(empty);
     expect(existsSync(join(dir,"buninu-browser"))).toBe(false);
     await run("write","restore");
@@ -82,6 +118,7 @@ test("opt-in profiles survive independent processes and isolate private sessions
     expect(saved.before[1]).toBe("keep=yes; temp=yes");
     expect(saved.before.slice(2)).toEqual(["\ud800\0","b","mine"]);
     expect(saved.db).toEqual(["saved",["test"]]);
+    expect(saved.disk).toBe("write");
     expect((await run("read","restore","other")).before[4]).toBeNull();
     await run("write","restore");
     await run("closeTab","restore");

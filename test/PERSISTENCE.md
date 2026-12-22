@@ -9,13 +9,13 @@
 | 設定 | 預期行為 |
 | --- | --- |
 | 未設定 `BUNINU_PERSISTENT` 或值為 `0` | 維持現有 volatile 模式。單獨設定 `BUNINU_RESTORE_SESSION=1` 也不啟用新 Profile |
-| `BUNINU_PERSISTENT=1` | 保存持久 Cookie、localStorage、IndexedDB 與 Cache Storage。預設開始新的瀏覽階段 |
+| `BUNINU_PERSISTENT=1` | 保存持久 Cookie、localStorage、IndexedDB、Cache Storage 及 OPFS。預設開始新的瀏覽階段 |
 | 同時設定 `BUNINU_PERSISTENT=1`、`BUNINU_RESTORE_SESSION=1` | 額外保存並還原 Session Cookie 與原分頁的 sessionStorage |
 | `--user-data-dir=PATH` | 選擇資料根目錄，本身不啟用任一功能 |
-| `BUNINU_INDEXEDDB_DIR=PATH` | 沿用現有覆寫規則，IndexedDB 和 Cache Storage 共用此目錄。可獨立使用，不啟用其他持久化功能 |
+| `BUNINU_INDEXEDDB_DIR=PATH` | 沿用現有覆寫規則，IndexedDB、Cache Storage 和 OPFS 共用此目錄。可獨立使用，不啟用其他持久化功能 |
 | `--incognito` | 最高優先，所有下列網站資料僅在記憶體中使用，不讀寫或清除任何 Profile、覆寫目錄或還原快照 |
 
-兩個新環境變數都只接受字串 `1` 作為啟用值。保留嵌入端明確傳入的 `indexedDBDirectory`，包括以 `null` 禁用 IndexedDB 和 Cache Storage 落盤。無痕模式仍優先。既有腳本快取策略不變，不能據此承諾完全不留痕跡。
+兩個新環境變數都只接受字串 `1` 作為啟用值。保留嵌入端明確傳入的 `indexedDBDirectory`，包括以 `null` 禁用 IndexedDB、Cache Storage 和 OPFS 落盤。無痕模式仍優先。既有腳本快取策略不變，不能據此承諾完全不留痕跡。
 
 **預設維持 volatile 是相容性要求。** 即使 Casty 傳入 `--user-data-dir`，或該目錄已有上次啟用時留下的資料，沒有 `BUNINU_PERSISTENT=1` 就不得讀取、建立、更新或清除新 Profile。啟動時在主程序一次決定模式。關閉時沿用現有路徑，不掛新異動監聽器，不新增持久化 IPC、背景工作、計時或效能取樣。既有明確指定的儲存目錄和腳本快取保持原行為。
 
@@ -31,6 +31,7 @@
 | sessionStorage | 不保留 | 不保留 | 只恢復原分頁對應的儲存範圍 |
 | IndexedDB | 不保留 | 保留 | 保留 |
 | Cache Storage | 不保留 | 保留 | 保留 |
+| OPFS | 不保留 | 保留已提交內容 | 保留已提交內容 |
 
 - Session Cookie 仍由同一瀏覽階段的 CookieJar 管理，依 Cookie 規則跨分頁共用。兩次啟動都開啟還原且有有效快照時才延續。僅啟用持久化的一般啟動會使舊還原資料失效，之後再開啟還原也不能復活已結束的登入階段。
 - sessionStorage 依頂層分頁、分區及 origin 隔離。即使未啟用持久化，同一分頁重新整理、同來源導覽、歷史返回與 renderer 更換也應保留對應資料。新開獨立分頁不得因網址相同就套用舊快照。透過 opener 建立分頁時，依標準處理初始複本，後續異動彼此獨立。
@@ -115,6 +116,13 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 | `session-storage.sqlite` | 建議以瀏覽階段 ID、分頁還原 ID、分區、origin 和 key 識別資料，沿用 localStorage 的值編碼與順序規則。另記錄可還原的分頁身分 |
 
 持久 Cookie 的 `session_id` 為 NULL。僅在啟用還原時才保存 Session Cookie，標記所屬瀏覽階段，`expires` 為 NULL。還原時維持 Session Cookie 的生命週期，不補上永久有效期限。第一版不新增 History、Preferences 或 HTTP Cache 落盤，也不匯入 Chromium 格式。
+
+### OPFS 的檔案鎖與頁面生命週期
+
+- 同一份檔案可以共用相同模式的 `siloed` 串流、`read-only` 控制代碼或 `readwrite-unsafe` 控制代碼。不同模式互斥。`exclusive` 串流和 `readwrite` 控制代碼均為獨占。目錄改名或搬移前，先檢查所有子項目的鎖。
+- `FileSystemObserver` 以來源、分區和 bucket 為界。有人觀察檔案時，預設儲存區的獨占同步寫入會提早發布變更。同一文件可用 `unobserve()` 或 `disconnect()` 停止觀察。
+- 可暫停的 Dedicated Worker 隨文件進入上一頁與下一頁快取前，先提交同步控制代碼暫存的變更，並保留檔案鎖。只有快取頁面持有衝突鎖時，主程序可以淘汰它們並釋放鎖。未關閉的可寫串流會捨棄未提交的內容。
+- 第三方文件必須透過獲授權的 `StorageAccessHandle.getDirectory()` 才能使用第一方 OPFS。撤銷權限會使這批控制代碼失效，原有的 `navigator.storage.getDirectory()` 仍使用該文件的分區。
 
 ## 讀寫與效能策略
 
@@ -234,6 +242,7 @@ try {
 - 原生 Termux 使用獨立 HOME，透過 Casty 的 startBrowser 和 CDP 依序啟動一般、無痕、一般三次，每次以 SIGTERM 正常退出。第一次寫入 Session Cookie、localStorage 和 sessionStorage，無痕讀不到，第三次三項均恢復。資料位於 `~/.casty/profile/buninu-browser/`。
 - `bun test test/persistence.test.js` 驗證平台路徑、模擬時鐘、鎖競爭、合併異動、未完成的還原記錄及清除整個分頁。
 - `BUNINU_IDLE_PRIORITY=1 bun test test/persistence-browser.test.js` 以本機 HTTP 頁面及獨立程序驗證初次讀取、跨來源切換、重啟、無痕及還原開關。
+- `bun test --isolate test/private-file-store.test.js test/file-system-messaging.test.js test/indexeddb-history.test.js test/document-storage-access.test.js` 驗證 OPFS 儲存、檔案鎖、通知、頁面快取及權限撤銷。
 - 平台路徑單元測試透過傳入平台名稱驗證。Windows 與 macOS 仍需實機驗證，尤其是 Windows 強制終止程序時無法依靠 SIGTERM 清空佇列。
 
 ## 實作驗收清單
