@@ -380,3 +380,16 @@ test('shadow roots retain aggregate resource lists across unrelated edits',async
   expect(cache.get('images')).toEqual([...images,added]);
  });
 });
+
+test("only image-state inputs participate in image discovery, including type changes",async()=>{
+  await fixture(({document,cache})=>{
+    const input=document.createElement('input');
+    input.src='example.png';
+    document.body.append(input);
+    expect(cache.get('images').includes(input)).toBeFalse();
+    input.type='image';
+    expect(cache.get('images').includes(input)).toBeTrue();
+    input.type='text';
+    expect(cache.get('images').includes(input)).toBeFalse();
+  });
+});
