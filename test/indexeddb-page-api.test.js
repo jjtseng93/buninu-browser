@@ -4,13 +4,13 @@ import {BindingRealm,eventConstructors,eventTargetConstructor} from '../lib/rend
 import {IDBStorageService} from '../lib/indexeddb/storage-service.js';
 import {IDBHostEndpoint} from '../lib/indexeddb/host-endpoint.js';
 import {createIDBPageAPI} from '../lib/indexeddb/page-api.js';
-function setup(){
+function setup(observe=()=>{}){
  const {window}=parseHTMLDocument('<!doctype html><body>'),service=new IDBStorageService();let targets,api;
  const global={TypeError,DOMException};
  const realm=new BindingRealm(window,{pageGlobal:()=>global,targetOf:real=>targets.targetOf(real),call:(fn,self,args)=>{try{return Reflect.apply(fn,self,args);}catch{}}});
  realm.inputValueIntrinsics=global;targets=eventTargetConstructor(realm);const {Event}=eventConstructors(realm);
  const endpoint=new IDBHostEndpoint(service.bind({origin:'https://idb.test'}),event=>api.receive(structuredClone(event)));
- api=createIDBPageAPI({targets,Event,rpc:message=>endpoint.handle(structuredClone(message)),queueTask:fn=>setTimeout(fn,0),taskCleanup:fn=>queueMicrotask(fn),global:()=>global});
+ api=createIDBPageAPI({targets,Event,rpc:message=>{observe(message);return endpoint.handle(structuredClone(message));},queueTask:fn=>setTimeout(fn,0),taskCleanup:fn=>queueMicrotask(fn),global:()=>global});
  return {...api,close(){api.dispose();endpoint.close();service.close();window.happyDOM.close();}};
 }
 const result=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
@@ -385,3 +385,80 @@ test('self-referential Web IDL sequences reject recursive joins but preserve cus
   db.close();
  }finally{f.close()}
 });
+
+test('consecutive writes share bounded RPCs without coalescing tasks, crossing reads or hiding pending states',async()=>{
+ const sent=[],events=[];
+ const f=setup(m=>{
+  if(m.action==='putValues')sent.push(m.writes.length);
+  else if(m.action==='request')sent.push(m.operation);
+ });
+ try{
+  const open=f.indexedDB.open('batches');
+  open.onupgradeneeded=()=>open.result.createObjectStore('s');
+  const db=await result(open),tx=db.transaction('s','readwrite'),s=tx.objectStore('s'),done=finished(tx);
+  sent.length=0;
+  const requests=[];
+  for(let i=1;i<=34;i++){
+   const r=s.put('item'+i,i);
+   r.onsuccess=()=>{
+    events.push([r.result,requests[i]?.readyState??null]);
+    queueMicrotask(()=>events.push('microtask'));
+   };
+   requests.push(r);
+  }
+  const count=s.count();
+  count.onsuccess=()=>events.push(count.result);
+  s.put('last',35);
+  s.put(new Uint8Array(256*1024),36);
+  s.put('end',37);
+  await done;
+  expect(sent).toEqual([32,2,'count','putValue','putValue','putValue']);
+  expect(events).toEqual([...Array.from({length:34},(_,i)=>[[i+1,i===33?null:'pending'],'microtask']).flat(),34]);
+  db.close();
+ }finally{f.close()}
+},15000);
+
+test('a canceled batched constraint failure resumes its suffix before writes appended from onerror',async()=>{
+ const calls=[],events=[];
+ const f=setup(m=>{if(m.action==='putValues')calls.push(m.writes.length)});
+ try{
+  const open=f.indexedDB.open('resume');
+  open.onupgradeneeded=()=>open.result.createObjectStore('s',{autoIncrement:true}).createIndex('u','name',{unique:true});
+  const db=await result(open),tx=db.transaction('s','readwrite'),s=tx.objectStore('s'),done=finished(tx);
+  const save=name=>{
+   const r=s.add({name});
+   r.onsuccess=()=>events.push([name,r.result]);
+   return r;
+  };
+  save('a');
+  save('a').onerror=e=>{
+   e.preventDefault();
+   events.push(e.target.error.name);
+   save('d');
+  };
+  save('b');save('c');
+  await done;
+  expect(calls).toEqual([4,3]);
+  expect(events).toEqual([['a',1],'ConstraintError',['b',2],['c',3],['d',4]]);
+  db.close();
+ }finally{f.close()}
+},15000);
+
+test('aborting in a success handler rolls back prefetched writes and delivers AbortError to their requests',async()=>{
+ const events=[],f=setup();
+ try{
+  const open=f.indexedDB.open('rollback');
+  open.onupgradeneeded=()=>open.result.createObjectStore('s');
+  const db=await result(open),tx=db.transaction('s','readwrite'),s=tx.objectStore('s');
+  const done=new Promise(resolve=>{tx.onabort=()=>resolve('abort');tx.oncomplete=()=>resolve('complete')});
+  for(const key of [1,2,3]){
+   const r=s.add('value',key);
+   r.onsuccess=()=>{events.push(r.result);if(key===1)tx.abort()};
+   r.onerror=()=>events.push([key,r.error.name]);
+  }
+  expect(await done).toBe('abort');
+  expect(events).toEqual([1,[2,'AbortError'],[3,'AbortError']]);
+  expect(await result(db.transaction('s').objectStore('s').count())).toBe(0);
+  db.close();
+ }finally{f.close()}
+},15000);

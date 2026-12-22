@@ -81,3 +81,27 @@ test('open returns independent schema snapshots with lossless names and index me
   expect(again.schema[0].indexes[0].keyPath).toEqual(['a','b']);
  }finally{e.rpc.close();service.close();}
 });
+
+test('bulk writes enforce per-connection handles, scope, mode, typed payloads and transfer limits',async()=>{
+ const service=new IDBStorageService(),a=endpoint(service),b=endpoint(service);
+ try{
+  const {connection,store}=await open(a);
+  const row=[store,encodeIDBKey(1),Uint8Array.of(3),{overwrite:true}];
+  const {transaction}=await a.rpc.handle({action:'transaction',connection,mode:'readwrite',scope:[store]});
+  const send=(writes,e=a)=>e.rpc.handle({action:'putValues',transaction,writes});
+  await expect(send([row,row],b)).rejects.toMatchObject({name:'InvalidStateError'});
+  await expect(send(Array(33).fill(row))).rejects.toBeInstanceOf(TypeError);
+  await expect(send([row,[store,null,new Uint8Array(256*1024),{overwrite:true}]])).rejects.toBeInstanceOf(TypeError);
+  await expect(send([row,[store,null,5,{overwrite:true}]])).rejects.toBeInstanceOf(TypeError);
+  const other=[store+1,...row.slice(1)];
+  expect(await send([other,row])).toMatchObject({rows:[],error:{name:'NotFoundError'}});
+  expect(await a.rpc.handle({action:'request',transaction,operation:'count',args:[store]})).toBe(0);
+  await a.rpc.handle({action:'commit',transaction});
+  const read=await a.rpc.handle({action:'transaction',connection,mode:'readonly',scope:[store]});
+  const outcome=await a.rpc.handle({action:'putValues',transaction:read.transaction,writes:[row,row]});
+  expect(outcome.rows).toEqual([]);
+  expect(outcome.error.name).toBeDefined();
+  expect(await a.rpc.handle({action:'request',transaction:read.transaction,operation:'count',args:[store]})).toBe(0);
+  await a.rpc.handle({action:'commit',transaction:read.transaction});
+ }finally{a.rpc.close();b.rpc.close();service.close()}
+});

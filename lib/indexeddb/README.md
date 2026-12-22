@@ -78,6 +78,19 @@ copying happens only on the IDB path.
 
 ## Transaction scheduling
 
+The renderer sends consecutive, already serialized `add()` and `put()`
+requests together, up to 32 writes and 256 KiB of encoded keys and values.
+Larger records travel alone. Reads and schema operations end a batch.
+The controller authorizes each write on its transaction and stops at the
+first error. Results stay pending until the corresponding request task runs.
+An error listener can cancel the error and allow the remaining requests to
+proceed. Aborting discards undelivered results and rolls back the transaction.
+
+Window and Worker both use an immediate task for each transaction event.
+Listener microtasks and transaction cleanup still run between events.
+Connection notifications use the normal task queue to preserve ordering
+with timers created by upgrade completion and abort listeners.
+
 Private `:memory:` databases allow overlapping readonly transactions and readers
 whose object-store scopes do not overlap an earlier writer. Conflicts include
 earlier waiting transactions, so a later reader cannot overtake a waiting writer
