@@ -155,3 +155,32 @@ test('a same-origin iframe and the top document join the same worker with indepe
     expect(await host.call('evaluate',connect())).toEqual(response(3,3));
   });
 },30000);
+
+test('isolated shared workers require their entry policy and preserve agent cluster boundaries',async()=>{
+  const network=new NetworkService({fetch:async url=>new Response(`
+    onconnect=e=>{
+      const port=e.ports[0];
+      port.onmessageerror=()=>port.postMessage('blocked');
+      port.onmessage=()=>port.postMessage('unexpected');
+      port.postMessage([crossOriginIsolated,typeof SharedArrayBuffer]);
+    };`,{headers:{'content-type':'text/javascript',
+      ...(String(url).endsWith('/allowed.js')?{'Cross-Origin-Embedder-Policy':'require-corp'}:{})}})});
+  const host=new RendererHost({network,timeout:15000});
+  try{
+    await host.call('loadDocument',{url:base,source:'<!doctype html>',
+      isolation:{isolated:true,embedder:'require-corp'}});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const worker=new SharedWorker('/allowed.js'),received=[];
+      worker.port.onmessage=e=>{
+        received.push(e.data);
+        if(received.length===1)worker.port.postMessage(new WebAssembly.Memory({initial:1,maximum:1,shared:true}));
+        else resolve(received);
+      };
+    })`)).toEqual([[true,'function'],'blocked']);
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const worker=new SharedWorker('/missing.js');
+      worker.onerror=e=>{e.preventDefault();resolve('blocked')};
+      worker.port.onmessage=e=>resolve(e.data);
+    })`)).toBe('blocked');
+  }finally{host.close()}
+},26000);

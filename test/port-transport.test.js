@@ -11,6 +11,7 @@ function pair() {
   return {
     a,b,x:a.adopt(left.endpoint),y:b.adopt(right.endpoint),
     drain(){while(jobs.length)jobs.shift()()},
+    unlink(){left.close();right.close()},
     close(){left.close();right.close();a.dispose(true);b.dispose(true)},
   };
 }
@@ -59,5 +60,33 @@ test('remote port queues are capability-local and tolerate close before delivery
     x.postMessage(2);y.close();drain();
     x.postMessage(3);drain();
     expect(seen).toEqual([1]);
+  }finally{close()}
+});
+
+test('a returned port drains earlier IPC packets before local messages and survives closing the relay',()=>{
+  const {a,x,y,drain,unlink,close}=pair();
+  try{
+    const {port1,port2}=new a.MessageChannel(),received=[];
+    let bounced;
+    y.onmessage=event=>{
+      y.postMessage({port:event.data},[event.data]);
+      port1.postMessage('in flight');
+    };
+    x.onmessage=event=>{
+      bounced=event.data.port;
+      expect(bounced).toBe(event.ports[0]);
+      bounced.onmessage=e=>received.push(e.data);
+      port1.postMessage('local');
+    };
+    port1.postMessage('queued');
+    x.postMessage(port2,[port2]);
+    drain();
+    expect(received).toEqual(['queued','in flight','local']);
+    unlink();
+    port1.postMessage('after detach');
+    port1.onmessage=e=>received.push(e.data);
+    bounced.postMessage('reply');
+    drain();
+    expect(received).toEqual(['queued','in flight','local','after detach','reply']);
   }finally{close()}
 });
