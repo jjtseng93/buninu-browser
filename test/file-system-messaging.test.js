@@ -273,3 +273,30 @@ test('OPFS observers distinguish moves within a subtree and across its boundary'
    return changes;
  `)).toEqual([['appeared','in',null,'file'],['moved','renamed','in','file'],['disappeared','renamed',null,null]]);
 },20000);
+
+test('OPFS directory moves preserve subtree contents, parent indexes, locks and identities',async()=>{
+ const result=await run(`
+   const name='資料夾📁_%',source=await root.getDirectoryHandle(name,{create:true});
+   const sibling=await root.getDirectoryHandle(name+'x',{create:true});
+   const nested=await source.getDirectoryHandle('nested',{create:true});
+   const dest=await root.getDirectoryHandle('dest',{create:true});
+   await sibling.getFileHandle('unrelated',{create:true});
+   const file=await nested.getFileHandle('payload',{create:true}),id=await file.getUniqueId();
+   const stream=await file.createWritable(),out=[];
+   await stream.write('payload');
+   for(const op of [()=>source.move(dest),()=>source.move(nested),()=>root.move('x'),()=>source.move('test')]){
+     try{await op();out.push('unexpected')}catch(e){out.push(e.name)}
+   }
+   await stream.close();
+   const event=Promise.withResolvers(),observer=new FileSystemObserver(records=>event.resolve(records[0].type));
+   await observer.observe(file);
+   await source.move(dest,'新📁');
+   const child=await source.getDirectoryHandle('nested'),moved=await child.getFileHandle('payload');
+   out.push(await event.promise,await root.resolve(moved),id===await moved.getUniqueId(),
+     await (await moved.getFile()).text(),await Array.fromAsync(sibling.keys()),await Array.fromAsync(child.keys()));
+   try{await file.getFile()}catch(e){out.push(e.name)}
+   return out;
+ `);
+ expect(result).toEqual(['NoModificationAllowedError','InvalidModificationError','InvalidModificationError',
+   'InvalidModificationError','disappeared',['dest','新📁','nested','payload'],true,'payload',['unrelated'],['payload'],'NotFoundError']);
+});
