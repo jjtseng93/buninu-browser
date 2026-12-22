@@ -77,3 +77,72 @@ test('an upgrade evicts a cached page with an open connection and does not call 
   `);
   expect(out.result).toEqual([2,2]);
 },25000);
+
+test('a cached writable stream is discarded on exclusive contention and cannot overwrite the new writer',async()=>{
+  const out=await scenario(`
+    addEventListener('pageshow',async e=>{
+      const dir=await navigator.storage.getDirectory();
+      const file=await dir.getFileHandle('shared',{create:true});
+      if(history.length>1){
+        report([e.persisted,await (await file.getFile()).text()]);
+        return;
+      }
+      window.writer=await file.createWritable();
+      await writer.write('uncommitted');
+      location.href='/second';
+    });
+  `,`addEventListener('pageshow',async()=>{
+    const root=await navigator.storage.getDirectory();
+    const file=await root.getFileHandle('shared');
+    const writer=await file.createWritable({mode:'exclusive'});
+    await writer.write('second');
+    await writer.close();
+    history.back();
+  })`);
+  expect(out).toEqual({result:[false,'second'],loads:['/first','/second','/first']});
+},25000);
+
+for(const conflict of [false,true])test(`worker file state across history traversal (conflict=${conflict})`,async()=>{
+  const worker=`
+    let handle,ticked=false;
+    onmessage=async event=>{
+      if(!handle){
+        const dir=await navigator.storage.getDirectory();
+        const file=await dir.getFileHandle('shared',{create:true});
+        handle=await file.createSyncAccessHandle();
+        handle.write(new Uint8Array([42]));
+        setTimeout(()=>{ticked=true},500);
+        postMessage('ready');
+      }else{
+        const bytes=new Uint8Array(1);
+        handle.read(bytes,{at:0});
+        handle.close();
+        postMessage([bytes[0],ticked]);
+      }
+    };
+  `;
+  const out=await scenario(`
+    let w;
+    addEventListener('pageshow',async e=>{
+      if(history.length>1&&!e.persisted){
+        const file=await (await navigator.storage.getDirectory()).getFileHandle('shared');
+        report(['reloaded',...(new Uint8Array(await (await file.getFile()).arrayBuffer()))]);
+        return;
+      }
+      if(!w){
+        w=new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:'text/javascript'})));
+        w.onmessage=e=>e.data==='ready'?location.href='/second':report(e.data);
+      }
+      w.postMessage(0);
+    });
+  `,`addEventListener('pageshow',async()=>{
+    const root=await navigator.storage.getDirectory();
+    const file=await root.getFileHandle('${conflict?'shared':'other'}',{create:true});
+    const writer=await file.createWritable({mode:'exclusive'});
+    await writer.abort();
+    setTimeout(()=>history.back(),600);
+  })`);
+  expect(out).toEqual(conflict?
+    {result:['reloaded',42],loads:['/first','/second','/first']}:
+    {result:[42,false],loads:['/first','/second']});
+},25000);
