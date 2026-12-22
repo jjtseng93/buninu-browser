@@ -124,8 +124,11 @@ Actual infrastructure gaps are recorded separately:
   File input `send_keys` accepts public test files from the configured WPT
   root and transfers their bytes through the controller. The standalone
   runner reads `WPT_ROOT` (default `../wpt`).
-  Pen, touch, child contexts, permissions, virtual devices and
-  multi-window commands still require additional automation support.
+  The controller can click in uniquely addressable auxiliary documents and
+  grant or revoke `storage-access` and `persistent-storage` for the requesting
+  origin and its top-level origin. Cookie deletion uses the document URL.
+  Pen, touch, arbitrary context selection, other permissions, virtual devices
+  and additional multi-window commands still require automation support.
 - PAC proxy setup is recorded when the manifest requires it. Page WebSockets to
   WPT domains go through the same loopback adapter as HTTP (NetworkService's
   `webSocket` option), keeping the original Host header; HTTP/3/WebTransport,
@@ -169,9 +172,23 @@ in each raw result. There were no infrastructure failures or missing cases.
 | Total | 820/820 | 5,853/5,853 |
 
 These counts cover only the IndexedDB testharness directory at the stated
-revisions. Cross-API tests in other directories, long-lived profiles and
-platform restrictions such as native key serialization need separate
-coverage. See [backing-store compatibility](../../lib/indexeddb/README.md).
+revisions. A separate run on browser `a0447265` and the same WPT revision
+passed all 23 URLs and 55 subtests in
+[indexeddb-interop-cases.json](indexeddb-interop-cases.json) with one
+concurrent case. This selection covers file handles, anonymous iframes,
+shared buffers, service workers, prerendering, storage access, storage
+buckets, quota estimates and WebAssembly. No cases in the selection had
+harness, network or infrastructure errors.
+
+```sh
+bun test/wpt/official.js --manifest=../wpt-run/MANIFEST.json \
+  --cases=test/wpt/indexeddb-interop-cases.json --timeout=20000 \
+  --long-timeout=75000 --jobs=1 --output=../wpt-run/idb-interop.json
+```
+
+Long-lived profiles and platform restrictions such as native key
+serialization need separate coverage. See
+[backing-store compatibility](../../lib/indexeddb/README.md).
 
 The target can also be a nested path such as `IndexedDB/crashtests`. Use
 `--cases=LIST.json` instead to provide explicit manifest URLs. The default
