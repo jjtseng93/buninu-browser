@@ -240,3 +240,51 @@ test('borrowed popup and postMessage operations keep distinct entry, incumbent a
     })()`)).toEqual([[1,true],[2,true],[page+'/top/popup',true],[page+'/other/popup',true],[page+'/other/popup',true],['m','f','m','f']]);
   }finally{host.close()}
 },30000);
+
+test('a blob popup uses its captured bytes and creator OPFS even after revocation',async()=>{
+  const host=hostWith(()=>{throw Error('A blob popup should not use HTTP')});
+  try{
+    await host.call('loadDocument',{url:page+'/root',source:'<!doctype html><body>'});
+    const code=`<script>
+      navigator.storage.getDirectory().then(root=>root.getFileHandle('from-parent'))
+        .then(file=>opener.postMessage([origin,location.protocol,file.name],'*'),
+          error=>opener.postMessage(error.name,'*'));
+    </script>`;
+    expect(await host.call('evaluate',`(async()=>{
+      await (await navigator.storage.getDirectory()).getFileHandle('from-parent',{create:true});
+      const url=URL.createObjectURL(new Blob([${JSON.stringify(code)}],{type:'text/html'}));
+      const child=open(url);
+      URL.revokeObjectURL(url);
+      return new Promise(resolve=>{
+        window.onmessage=e=>{resolve([e.source===child,e.origin,e.data]);child.close()};
+        setTimeout(()=>resolve([url,child?.closed]),5000);
+      });
+    })()`)).toEqual([true,page,[page,'blob:','from-parent']]);
+  }finally{host.close()}
+},15000);
+
+test('a popup exposes its child WindowProxy without granting OPFS to insecure descendants',async()=>{
+  const host=hostWith(async url=>new URL(url).protocol==='http:'
+    ?html(`<iframe src="${page}/child"></iframe>`)
+    :html(`<script>
+      const report=value=>top.opener.postMessage(value,'*');
+      window.onmessage=window.onmessageerror=e=>report(e.type);
+      report([isSecureContext,parent.frames[0]===window]);
+    </script>`));
+  try{
+    await host.call('loadDocument',{url:page+'/root',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const next=()=>new Promise(r=>addEventListener('message',r,{once:true}));
+      const ready=next(),host=open('http://other.test/');
+      try{
+        const e=await ready,child=host.frames[0],result=[e.data,e.source===child];
+        for(const value of [{},await navigator.storage.getDirectory()]){
+          const reply=next();
+          child.postMessage(value,origin);
+          result.push((await reply).data);
+        }
+        return result;
+      }finally{host.close()}
+    })()`)).toEqual([[false,true],true,'message','messageerror']);
+  }finally{host.close()}
+},20000);
