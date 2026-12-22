@@ -115,3 +115,28 @@ test('Wasm brand, conversion and validation errors use the invoking document and
     })`)).toEqual(expected);
   }finally{await host.close()}
 },20000);
+
+test('Wasm tags, exceptions and traps keep their native slots in each document',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wasm.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const frame=document.createElement('iframe');
+      await new Promise(resolve=>{frame.onload=resolve;document.body.appendChild(frame)});
+      const other=frame.contentWindow;
+      const tag=new WebAssembly.Tag({parameters:['i32']});
+      const exception=new WebAssembly.Exception(tag,[9]);
+      const target=new other.Function();
+      target.prototype=null;
+      const memory=Reflect.construct(WebAssembly.Memory,[{initial:0}],new Proxy(target,{}));
+      const wasmError=Reflect.construct(WebAssembly.LinkError,['missing'],target);
+      let compile;
+      try{await WebAssembly.compile(new Uint8Array())}catch(e){compile=e}
+      return [tag instanceof WebAssembly.Tag,exception instanceof WebAssembly.Exception,
+        exception.is(tag),exception.getArg(tag,0),Error.isError(exception),
+        memory instanceof other.WebAssembly.Memory,wasmError instanceof other.WebAssembly.LinkError,
+        compile.constructor===WebAssembly.CompileError,compile instanceof Error,
+        WebAssembly.JSTag instanceof WebAssembly.Tag];
+    })()`)).toEqual([true,true,true,9,false,true,true,true,true,true]);
+  }finally{await host.close()}
+},20000);
