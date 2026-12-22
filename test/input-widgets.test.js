@@ -42,3 +42,22 @@ test('email and number have private editable selections and number accepts parti
     expect(await c.evaluate('[document.activeElement.value,document.activeElement.selectionStart]')).toEqual(['xa@b',null]);
   }finally{b.close()}
 },30000);
+
+test('keyboard activation, radio navigation, text commit and implicit submission',async()=>{
+  const b=await createBrowser({spareRenderer:false}),c=b.context;
+  try{
+    await c.navigate('data:text/html,'+encodeURIComponent(`<form><input id=t><input disabled><input type=hidden>
+      <input type=checkbox id=box><input type=radio name=g id=a checked><input type=radio name=g disabled><input type=radio name=g id=z>
+      <input type=submit id=send><input type=reset id=clear></form>
+      <script>window.log=[];document.addEventListener('change',e=>log.push(e.target.id));
+      document.addEventListener('submit',e=>{e.preventDefault();log.push(e.submitter.id)});</script>`));
+    await c.press('Tab');await c.type('hello');await c.press('Tab');
+    expect(await c.evaluate('[document.activeElement.id,log]')).toEqual(['box',['t']]);
+    await c.press(' ');await c.press('Tab');await c.press('ArrowRight');
+    expect(await c.evaluate('[document.activeElement.id,box.checked,z.checked,log]')).toEqual(['z',true,true,['t','box','z']]);
+    await c.evaluate('t.focus()');await c.press('Enter');
+    expect(await c.evaluate('log')).toEqual(['t','box','z','send']);
+    await c.evaluate('clear.focus()');await c.press(' ');
+    expect(await c.evaluate('[t.value,box.checked,a.checked]')).toEqual(['',false,true]);
+  }finally{b.close()}
+},30000);
