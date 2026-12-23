@@ -97,6 +97,97 @@ test('isolated workers use the document network and storage and receive transfer
   expect(result).toEqual([['pong',true,result[2]],true,result[2]]);
 },25000);
 
+test('sibling workers exchange transferred ports while their parent is in Atomics.wait',async()=>{
+  const left=`onmessage=e=>{
+    const p=e.ports[0],v=new Int32Array(e.data),channel=new MessageChannel();
+    channel.port1.onmessage=event=>{
+      Atomics.store(v,0,event.data);Atomics.notify(v,0);
+    };
+    p.postMessage({port:channel.port2,n:61},[channel.port2]);
+  }`;
+  const right=`onmessage=e=>{
+    e.ports[0].onmessage=event=>{
+      const {port,n}=event.data;
+      if(port===event.ports[0])port.postMessage(n+1);
+    };
+  }`;
+  const parent=`onmessage=e=>{
+    const spawn=source=>new Worker(URL.createObjectURL(new Blob([source],{type:'text/javascript'})));
+    const a=spawn(${JSON.stringify(left)}),b=spawn(${JSON.stringify(right)});
+    const {port1,port2}=new MessageChannel(),view=new Int32Array(e.data);
+    a.postMessage(e.data,[port1]);b.postMessage(e.data,[port2]);
+    Atomics.wait(view,0,0,3000);
+    postMessage(Atomics.load(view,0));
+  }`;
+  const result=await isolated(`
+    const w=worker(${JSON.stringify(parent)});
+    return new Promise(resolve=>{
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.postMessage(new SharedArrayBuffer(4));
+    });
+  `);
+  expect(result).toBe(62);
+},25000);
+
+test('a returned port drains queued messages in order and outlives its forwarding worker',async()=>{
+  const source=`onmessage=e=>{
+    const p=e.ports[0];
+    p.onmessage=()=>postMessage('old owner');
+    postMessage({p,map:new Map([[p,p]])},[p]);
+    close();
+  }`;
+  const result=await isolated(`
+    const w=worker(${JSON.stringify(source)}),{port1,port2}=new MessageChannel();
+    const returned=new Promise(resolve=>{w.onmessage=resolve});
+    port1.postMessage('queued');
+    w.postMessage(null,[port2]);
+    port1.postMessage('in flight');
+    const e=await returned;
+    w.terminate();
+    const {p,map}=e.data;
+    if(!p||p!==e.ports[0]||map.get(p)!==p)return 'wrong owner';
+    return new Promise(resolve=>{
+      const values=[];
+      const finish=()=>{port1.close();p.close();resolve(values)};
+      p.onmessage=event=>{
+        values.push(event.data);
+        if(event.data==='local')p.postMessage('reply');
+      };
+      port1.onmessage=event=>{values.push(event.data);finish()};
+      port1.postMessage('local');
+      setTimeout(finish,1200);
+    });
+  `);
+  expect(result).toEqual(['queued','in flight','local','reply']);
+},25000);
+
+test('an isolated worker can use a SharedWorker port from a different renderer',async()=>{
+  const shared=`onconnect=e=>{
+    const p=e.ports[0];
+    p.onmessage=event=>p.postMessage('echo '+event.data);
+  }`;
+  const source=`onmessage=e=>{
+    const p=e.ports[0];
+    const seen=[];
+    p.onmessage=event=>{
+      seen.push(event.data);
+      if(seen.length===2){p.close();postMessage(seen)}
+    };
+    p.postMessage('worker');
+  }`;
+  const result=await isolated(`
+    const shared=new SharedWorker('/echo.js');
+    const w=worker(${JSON.stringify(source)});
+    return new Promise(resolve=>{
+      w.onerror=shared.onerror=e=>resolve(e.message);
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      shared.port.postMessage('page');
+      w.postMessage(null,[shared.port]);
+    });
+  `,new NetworkService({fetch:async()=>new Response(shared,{headers:{'Content-Type':'text/javascript'}})}));
+  expect(result).toEqual(['echo page','echo worker']);
+},25000);
+
 test('self.close drains messages through the end of the current worker task',async()=>{
   const result=await isolated(`
     const w=worker("onmessage=()=>{postMessage(1);close();postMessage(2);Promise.resolve().then(()=>postMessage(3))}");

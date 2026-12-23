@@ -720,6 +720,8 @@ worker waits. The browser still controls network access and storage scope.
 Workers share the live Blob URL registry with their origin, receive permission
 changes and forward console messages to the owning document. BroadcastChannel
 subscriptions also reach other renderers in the same browser partition.
+Transferred MessagePorts connect their current owners directly, even when
+the worker that created the channel has gone to sleep or exited.
 
 An isolated worker starts its own CanvasKit instance on first graphics use.
 Threads reuse the compiled Wasm module and keep separate heaps. Text operations
