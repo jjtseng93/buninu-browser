@@ -232,3 +232,78 @@ test('closing a connecting worker WebSocket does not open a replacement HTTP/2 s
   expect(result).toBe(1006);
   expect(retries).toBe(0);
 },25000);
+
+test('isolated workers share live Blob URLs, including new, revoked and worker-owned entries',async()=>{
+  const code=`onmessage=async({data})=>{
+    try{
+      const r=await fetch(data);
+      URL.revokeObjectURL(data);
+      const owned=URL.createObjectURL(new Blob(['worker'],{type:'text/plain'}));
+      postMessage([await r.text(),r.headers.get('content-type'),owned]);
+    }catch(e){postMessage(e.name)}
+  }`;
+  const result=await isolated(`
+    const first=worker(${JSON.stringify(code)});
+    const second=worker("onmessage=async e=>{try{postMessage(await(await fetch(e.data)).text())}catch(err){postMessage(err.name)}}");
+    const send=(w,url)=>new Promise(resolve=>{
+      w.onmessage=e=>resolve(e.data);w.onerror=e=>resolve(e.message);w.postMessage(url);
+    });
+    const read=url=>fetch(url).then(r=>r.text(),e=>e.name);
+    const url=URL.createObjectURL(new Blob(['parent'],{type:'text/x-test'}));
+    const [text,mime,owned]=await send(first,url);
+    const parts=[text,mime,await read(url),await read(owned),await send(second,owned)];
+    first.terminate();
+    parts.push(await read(owned),await send(second,owned));
+    second.terminate();
+    return parts;
+  `);
+  expect(result).toEqual(['parent','text/x-test','TypeError','worker','worker','TypeError','TypeError']);
+},25000);
+
+test('isolated Blob workers keep only the captured entry request after immediate revocation',async()=>{
+  const result=await isolated(`
+    const source="fetch(location.href).then(()=>postMessage('stale'),e=>postMessage(e.name))";
+    return Promise.all(['classic','module'].map(type=>new Promise(resolve=>{
+      const w=worker(source,type);
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.onerror=e=>resolve(e.message);
+    })));
+  `);
+  expect(result).toEqual(['TypeError','TypeError']);
+},25000);
+
+test('isolated data workers cannot consume or revoke the document Blob URLs',async()=>{
+  const source=`onmessage=async e=>{
+    const own=URL.createObjectURL(new Blob(['private']));
+    URL.revokeObjectURL(e.data);
+    const read=url=>fetch(url).then(r=>r.text(),err=>err.name);
+    postMessage([own,await read(own),await read(e.data)]);
+  }`;
+  const result=await isolated(`
+    const w=new Worker('data:text/javascript,'+encodeURIComponent(${JSON.stringify(source)}));
+    const parent=URL.createObjectURL(new Blob(['parent']));
+    const [url,own,other]=await new Promise(resolve=>{
+      w.onmessage=e=>resolve(e.data);w.onerror=e=>resolve([e.message]);w.postMessage(parent);
+    });
+    const read=url=>fetch(url).then(r=>r.text(),e=>e.name);
+    const readings=[url.startsWith('blob:null/'),own,other,await read(url),await read(parent)];
+    w.terminate();return readings;
+  `,new NetworkService());
+  expect(result).toEqual([true,'private','TypeError','TypeError','parent']);
+},25000);
+
+test('a nested Blob worker inherits its opaque creator identity and can open a sibling blob',async()=>{
+  const child=`onmessage=async e=>{try{postMessage(await(await fetch(e.data)).text())}catch(err){postMessage(err.name)}}`;
+  const source=`const u=URL.createObjectURL(new Blob([${JSON.stringify(child)}],{type:'text/javascript'}));
+    const child=new Worker(u);
+    child.onmessage=e=>postMessage(e.data);
+    child.onerror=e=>postMessage(e.message);
+    child.postMessage(URL.createObjectURL(new Blob(['private'])))`;
+  expect(await isolated(`
+    const w=new Worker('data:text/javascript,'+encodeURIComponent(${JSON.stringify(source)}));
+    return new Promise(resolve=>{
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.onerror=e=>resolve(e.message);
+    });
+  `,new NetworkService())).toBe('private');
+},25000);
