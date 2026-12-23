@@ -504,3 +504,33 @@ test('terminating a blocked worker releases network requests made by its nested 
     expect(await Promise.race([aborted.promise,Bun.sleep(2000)])).toBeTrue();
   }finally{await host.close()}
 },25000);
+
+test('isolated OffscreenCanvas uses the document text shaper and bundled fallback fonts',async()=>{
+  function draw(){
+    const context=new OffscreenCanvas(144,45).getContext('2d');
+    context.font='18px sans-serif';
+    const metrics=context.measureText('W 字');
+    context.fillText('W 字',1,18);
+    context.font='bold 16px monospace';
+    context.strokeText('Worker',1,40);
+    const bytes=context.getImageData(0,0,144,45).data;
+    let count=0,hash=0;
+    for(const byte of bytes){
+      if(byte)count++;
+      hash=(Math.imul(hash,31)+byte)>>>0;
+    }
+    return [metrics.width,metrics.actualBoundingBoxRight,context.font,count,hash];
+  }
+  const source=`postMessage((${draw})())`;
+  const [page,thread]=await isolated(`
+    const w=worker(${JSON.stringify(source)});
+    const page=(${draw})();
+    return new Promise(resolve=>{
+      w.onmessage=e=>{w.terminate();resolve([page,e.data])};
+      w.onerror=e=>resolve([page,e.message]);
+    });
+  `);
+  expect(thread).toEqual(page);
+  expect(thread[0]).toBeGreaterThan(18);
+  expect(thread[3]).toBeGreaterThan(0);
+},25000);
