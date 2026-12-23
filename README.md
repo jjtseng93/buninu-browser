@@ -673,8 +673,9 @@ readonly prototype constants and no global constructors. Document contexts
 keep these prototypes in their originating document, including borrowed calls
 from another iframe. `OES_element_index_uint` is exposed only for WebGL 1;
 unsigned integer indices are core functionality in WebGL 2. Worker extensions
-have the same brands and constants, but OffscreenCanvas still shares interfaces
-from its creating document, so Worker prototype ownership remains incomplete.
+have the same brands and constants. OffscreenCanvas still uses interfaces from
+the backing document, which is private to the thread for isolated workers.
+Worker prototype ownership remains incomplete.
 
 The renderer defers unobserved draws, caches exact geometry/shading results while
 reapplying current depth, and skips polygon clipping for meshes wholly inside
@@ -713,10 +714,26 @@ and evaluates page scripts inside a locked-down compartment. Nested workers
 can share WebAssembly memory and wake a parent blocked in `Atomics.wait`.
 The renderer owns the thread tree and terminates descendants with their owner.
 
+Each thread reaches the renderer directly for script loads, fetch, XHR,
+WebSocket and storage requests. These operations can finish while a parent
+worker waits. The browser still controls network access and storage scope.
+Workers share the live Blob URL registry with their origin, receive permission
+changes and forward console messages to the owning document. BroadcastChannel
+subscriptions also reach other renderers in the same browser partition.
+
+An isolated worker starts its own CanvasKit instance on first graphics use.
+Threads reuse the compiled Wasm module and keep separate heaps. Text operations
+load the bundled fonts on demand. An OffscreenCanvas can move between a page
+and its workers before it acquires a context. The worker sends pixels back
+to the original HTML canvas when it draws on a transferred placeholder.
+
 The limit is 16 dedicated threads per renderer and eight levels of nesting.
 Isolated pages report the runtime's hardware concurrency capped at 16.
 Other pages and host mode retain cooperative scheduling and report one
 concurrent script thread.
+
+Run `bun test test/worker-parallel.test.js test/worker-broadcast.test.js test/offscreen-canvas.test.js`
+to check the thread bridges and canvas presentation.
 
 ### Shared workers
 
