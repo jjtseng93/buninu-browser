@@ -2,11 +2,11 @@ import {expect,test} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 import {NetworkService} from '../lib/network/network-service.js';
 
-async function isolated(code,network){
+async function isolated(code,network,inspect){
   const host=new RendererHost({network,timeout:20000});
   try{
     await host.call('loadDocument',{url:'https://threads.test/',source:'<!doctype html><body>',isolation:{isolated:true,embedder:'require-corp'}});
-    return await host.call('evaluate',`(async()=>{
+    const result=await host.call('evaluate',`(async()=>{
       function worker(source,type='classic'){
         const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
         const w=new Worker(url,{type});
@@ -15,6 +15,8 @@ async function isolated(code,network){
       }
       ${code}
     })()`);
+    await inspect?.(host);
+    return result;
   }finally{await host.close()}
 }
 
@@ -106,4 +108,127 @@ test('self.close drains messages through the end of the current worker task',asy
     });
   `);
   expect(result).toEqual([1,2,3]);
+},25000);
+
+test('isolated worker WebSockets use the worker URL, events and binary types through the document network',async()=>{
+  const seen=[];
+  const server=Bun.serve({hostname:'127.0.0.1',port:0,
+    fetch(req,server){
+      seen.push([req.headers.get('origin'),req.headers.get('sec-websocket-protocol'),req.headers.get('cookie')]);
+      if(!server.upgrade(req,{headers:{'Sec-WebSocket-Protocol':'echo'}}))return new Response('failed',{status:400});
+    },
+    websocket:{message(socket,data){socket.send(data)}},
+  });
+  const source=`
+    const ws=new WebSocket('socket','echo'), log=[];
+    ws.onopen=e=>{
+      log.push([ws.url,ws.protocol,ws instanceof EventTarget,e instanceof Event,e.isTrusted]);
+      ws.send('hello');
+      const bytes=new Uint8Array([1,2,3,4]);
+      ws.send(bytes.subarray(1,3));bytes.fill(0);
+    };
+    ws.onmessage=async e=>{
+      if(typeof e.data==='string')log.push([e.data,e.origin,e instanceof MessageEvent,e.isTrusted]);
+      else if(ws.binaryType==='blob'){
+        log.push([e.data instanceof Blob,...new Uint8Array(await e.data.arrayBuffer())]);
+        ws.binaryType='arraybuffer';
+        ws.send(new Blob([new Uint8Array([5,6])]));
+      }else{
+        log.push([e.data instanceof ArrayBuffer,...new Uint8Array(e.data)]);
+        ws.close(4001,'ok');
+      }
+    };
+    ws.onerror=()=>log.push('error');
+    ws.onclose=e=>postMessage([...log,[e instanceof CloseEvent,e instanceof Event,e.code,e.reason,ws.readyState]]);
+  `;
+  const network=new NetworkService({
+    fetch:async()=>new Response(source,{headers:{'content-type':'text/javascript','cross-origin-embedder-policy':'require-corp'}}),
+    webSocket:(url,options)=>new WebSocket('ws://127.0.0.1:'+server.port+'/',options),
+  });
+  network.setDocumentCookie('https://threads.test/','sid=worker; Secure; SameSite=Strict');
+  try{
+    const result=await isolated(`
+      const w=new Worker('/dir/worker.js',{type:'module'});
+      return new Promise(resolve=>{
+        const finish=value=>{w.terminate();resolve(value)};
+        w.onmessage=e=>finish(e.data);
+        w.onerror=e=>finish(e.message);
+        setTimeout(()=>finish('timeout'),5000);
+      });
+    `,network);
+    expect(result).toEqual([
+      ['wss://threads.test/dir/socket','echo',true,true,true],
+      ['hello','wss://threads.test',true,true],[true,2,3],[true,5,6],[true,true,4001,'ok',3],
+    ]);
+    expect(seen).toEqual([['https://threads.test','echo','sid=worker']]);
+  }finally{server.stop(true)}
+},25000);
+
+test('nested WebSockets work during parent Atomics.wait and are closed with the worker tree',async()=>{
+  const closed=Promise.withResolvers();
+  const server=Bun.serve({hostname:'127.0.0.1',port:0,
+    fetch(req,server){if(!server.upgrade(req))return new Response('failed',{status:400})},
+    websocket:{open(socket){socket.send(new Uint8Array([3,0,0,0,0,128,0,0,0]))},message(){},close(socket,code){closed.resolve(code)}},
+  });
+  const child=`onmessage=e=>{
+    const v=new Int32Array(e.data);
+    const socket=new WebSocket('ws://127.0.0.1:${server.port}/');
+    socket.binaryType='arraybuffer';
+    socket.onmessage=event=>{Atomics.store(v,0,new Uint8Array(event.data)[5]);Atomics.notify(v,0)};
+    socket.onerror=()=>{Atomics.store(v,0,-1);Atomics.notify(v,0)};
+  }`;
+  const parent=`onmessage=e=>{
+    const u=URL.createObjectURL(new Blob([${JSON.stringify(child)}],{type:'text/javascript'}));
+    const w=new Worker(u),v=new Int32Array(e.data);
+    URL.revokeObjectURL(u);
+    w.postMessage(v.buffer);
+    Atomics.wait(v,0,0,4500);
+    postMessage(Atomics.load(v,0));
+  }`;
+  try{
+    const result=await isolated(`
+      const w=worker(${JSON.stringify(parent)});
+      return new Promise(resolve=>{
+        w.onmessage=e=>{w.terminate();resolve(e.data)};
+        w.postMessage(new SharedArrayBuffer(4));
+      });
+    `,new NetworkService(),async()=>{
+      // Wait for terminate() to release the socket before closing the document.
+      expect(await Promise.race([closed.promise,Bun.sleep(2000)])).toBe(1001);
+    });
+    expect(result).toBe(128);
+  }finally{server.stop(true)}
+},25000);
+
+test('opaque and blocked worker WebSockets preserve Origin and the document mixed-content policy',async()=>{
+  const seen=[];
+  const network=new NetworkService({webSocket:(url,options)=>{seen.push([url,options.headers.Origin]);throw Error('unreachable')}});
+  const code=`const ws=new WebSocket('wss://threads.test/check'),events=[];
+    ws.onerror=e=>events.push(e.type);ws.onclose=e=>postMessage([...events,e.code])`;
+  const results=await isolated(`
+    const opaque=new Worker('data:text/javascript,'+encodeURIComponent(${JSON.stringify(code)}));
+    const blocked=worker(${JSON.stringify(code.replace('wss:','ws:'))});
+    return Promise.all([opaque,blocked].map(w=>new Promise(resolve=>{
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.onerror=e=>resolve(e.message);
+    })));
+  `,network);
+  expect(results).toEqual([['error',1006],['error',1006]]);
+  expect(seen).toEqual([['wss://threads.test/check','null']]);
+},25000);
+
+test('closing a connecting worker WebSocket does not open a replacement HTTP/2 stream',async()=>{
+  let retries=0;
+  const network=new NetworkService({webSocket:()=>{
+    const socket=new EventTarget();
+    socket.close=()=>socket.dispatchEvent(new CloseEvent('close',{code:1006}));
+    return socket;
+  }});
+  network.webSocketOverH2=()=>{retries++;return null};
+  const result=await isolated(`
+    const w=worker("const ws=new WebSocket('wss://threads.test/');ws.onclose=e=>postMessage(e.code);ws.close()");
+    return new Promise(resolve=>{w.onmessage=e=>{w.terminate();resolve(e.data)}});
+  `,network);
+  expect(result).toBe(1006);
+  expect(retries).toBe(0);
 },25000);
