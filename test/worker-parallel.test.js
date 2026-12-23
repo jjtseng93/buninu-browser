@@ -380,3 +380,47 @@ test('isolated workers draw paths, decode bitmaps and render WebGL with a privat
   `);
   expect(result).toEqual([[255,0,0,255],[2,3],['image/png',2,2],[0,255,0,255],[0,255,0,255]]);
 },25000);
+
+test('isolated worker transfers canvas aliases through a MessagePort and back without exposing an extra port',async()=>{
+  const source=`onmessage=e=>{
+    const c=e.data.canvas;
+    e.ports[0].postMessage({canvas:c,map:new Map([[c,c]]),ok:c instanceof OffscreenCanvas&&e.ports.length===1&&e.data.set.has(c)},[c]);
+  }`;
+  const result=await isolated(`
+    const w=worker(${JSON.stringify(source)}),{port1,port2}=new MessageChannel();
+    const el=document.createElement('canvas');
+    const original=el.transferControlToOffscreen();
+    const packet=new Promise(resolve=>{port1.onmessage=resolve;port1.onmessageerror=()=>resolve(null)});
+    w.postMessage({canvas:original,set:new Set([original])},[port2,original]);
+    const event=await packet;
+    w.terminate();port1.close();
+    if(!event)return null;
+    const {canvas,map,ok}=event.data;
+    const c=canvas.getContext('2d');c.fillStyle='blue';c.fillRect(0,0,1,1);
+    const copy=document.createElement('canvas').getContext('2d');copy.drawImage(el,0,0);
+    return [ok,original.width,event.ports.length,map.get(canvas)===canvas,canvas instanceof OffscreenCanvas,
+      ...copy.getImageData(0,0,1,1).data];
+  `);
+  expect(result).toEqual([true,0,0,true,true,0,0,255,255]);
+},25000);
+
+test('isolated worker canvas updates preserve resize, transparency and the final frame on termination',async()=>{
+  const source=`onmessage=e=>{
+    const c=e.data,ctx=c.getContext('2d');
+    c.width=4;c.height=2;
+    ctx.fillStyle='blue';ctx.fillRect(0,0,4,2);
+    ctx.clearRect(2,0,2,2);
+    ctx.fillStyle='rgba(255,0,0,0.5)';ctx.fillRect(2,0,1,2);
+    postMessage('drawn');
+  }`;
+  const result=await isolated(`
+    const el=document.createElement('canvas'),off=el.transferControlToOffscreen();
+    const w=worker(${JSON.stringify(source)});
+    const done=new Promise(resolve=>{w.onmessage=e=>{w.terminate();resolve(e.data)}});
+    w.postMessage(off,[off]);
+    const value=await done;
+    const c=document.createElement('canvas').getContext('2d');c.drawImage(el,0,0);
+    return [value,el.width,el.height,...c.getImageData(1,1,3,1).data];
+  `);
+  expect(result).toEqual(['drawn',4,2,0,0,255,255,255,0,0,128,0,0,0,0]);
+},25000);
