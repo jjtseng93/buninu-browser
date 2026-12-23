@@ -265,7 +265,7 @@ must be symlinks to the system copies instead, as documented in `usr/README.md`.
 
 | Distributed path | Component and source | License |
 |---|---|---|
-| `usr/lib/canvaskit/canvaskit.js`, `canvaskit.wasm` | CanvasKit 0.41.1 from the official `canvaskit-wasm` npm release. The loader patches in [`patches/canvaskit/`](patches/canvaskit/README.md) cover `wasmBinary` loading and access to WASM memory for raster readback. | BSD-3-Clause; `LICENSES/BSD-3-Clause-Skia.txt` |
+| `usr/lib/canvaskit/canvaskit.js`, `canvaskit.wasm` | CanvasKit 0.41.1 from the official `canvaskit-wasm` npm release. The loader patches in [`patches/canvaskit/`](patches/canvaskit/README.md) cover `wasmBinary` loading, access to WASM memory for raster readback and reuse of compiled modules in dedicated workers. | BSD-3-Clause; `LICENSES/BSD-3-Clause-Skia.txt` |
 | `usr/share/fonts/DejaVuSansMono.ttf`, `DejaVuSansMono-Bold.ttf`, `DejaVuSerif.ttf` | DejaVu fonts 2.37 from Debian `fonts-dejavu-core` | Bitstream Vera; `LICENSES/Bitstream-Vera.txt` |
 | `usr/share/fonts/NotoSansCJK-Regular.ttc` | Noto Sans CJK 2.004 from Android system fonts | SIL Open Font License 1.1; `LICENSES/OFL-1.1.txt` |
 | `usr/share/fonts/NotoColorEmoji.ttf`, `NotoColorEmojiFlags.ttf` | Noto Color Emoji 2.047 from Android system fonts | SIL Open Font License 1.1 |

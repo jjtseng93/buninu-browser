@@ -348,3 +348,35 @@ test('isolated worker permission status follows the controller and opaque worker
     await host.call('evaluate','w.terminate()');
   }finally{await host.close()}
 },25000);
+
+test('isolated workers draw paths, decode bitmaps and render WebGL with a private CanvasKit heap',async()=>{
+  const source=`(async()=>{
+    const path=new Path2D();path.rect(0,0,2,2);
+    const canvas=new OffscreenCanvas(2,2),ctx=canvas.getContext('2d');
+    ctx.fillStyle='red';ctx.fill(path);
+    const bitmap=await createImageBitmap(canvas);
+    const copy=new OffscreenCanvas(2,2),dest=copy.getContext('2d');
+    dest.drawImage(bitmap,0,0);bitmap.close();
+    const result=[[...dest.getImageData(1,1,1,1).data]];
+    const image=await createImageBitmap(new ImageData(2,3));
+    result.push([image.width,image.height]);image.close();
+    const bytes=await copy.convertToBlob();
+    const decoded=await createImageBitmap(bytes);
+    result.push([bytes.type,decoded.width,decoded.height]);decoded.close();
+    for(const name of ['webgl','webgl2']){
+      const gl=new OffscreenCanvas(1,1).getContext(name),pixel=new Uint8Array(4);
+      gl.clearColor(0,1,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+      result.push([...pixel]);
+    }
+    postMessage(result);
+  })().catch(e=>postMessage(String(e)))`;
+  const result=await isolated(`
+    const w=worker(${JSON.stringify(source)});
+    return new Promise(resolve=>{
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.onerror=e=>resolve(e.message);
+    });
+  `);
+  expect(result).toEqual([[255,0,0,255],[2,3],['image/png',2,2],[0,255,0,255],[0,255,0,255]]);
+},25000);
