@@ -66,3 +66,42 @@ test('data Worker opaque origins do not join their creator or one another on Bro
   })()`)).toEqual([[{origin:'null',received:0},{origin:'null',received:0}],0]);
  }finally{host.close();}
 },20000);
+
+test('isolated worker-only BroadcastChannel mirrors reach other renderers once and drain the last post',async()=>{
+  const sharedWorkerPartition={};
+  const a=new RendererHost({sharedWorkerPartition,timeout:18000});
+  const b=new RendererHost({sharedWorkerPartition,timeout:18000});
+  try{
+    const info={url:'https://channels.test/',source:'<!doctype html>'};
+    await a.call('loadDocument',{...info,isolation:{isolated:true,embedder:'require-corp'}});
+    await b.call('loadDocument',info);
+    await b.call('evaluate',`
+      globalThis.inbox=[];
+      globalThis.channel=new BroadcastChannel('isolated');
+      globalThis.finished=new Promise(r=>{
+        channel.onmessage=e=>{
+          inbox.push(e.data);
+          if(e.data==='first')channel.postMessage('reply');
+          if(e.data==='last')r(inbox);
+        };
+      });true`);
+    const source=`const a=new BroadcastChannel('isolated'),b=new BroadcastChannel('isolated');
+      a.onmessage=e=>{
+        if(e.data!=='reply')return;
+        b.close();
+        a.postMessage('last');
+        a.close();
+        postMessage(e.data);
+      };
+      a.postMessage('first');`;
+    const result=await a.call('evaluate',`new Promise(resolve=>{
+      const u=URL.createObjectURL(new Blob([${JSON.stringify(source)}]));
+      const w=new Worker(u);
+      URL.revokeObjectURL(u);
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.onerror=e=>resolve(e.message);
+    })`);
+    expect(result).toBe('reply');
+    expect(await b.call('evaluate','finished')).toEqual(['first','last']);
+  }finally{await a.close();await b.close()}
+},30000);
