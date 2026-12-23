@@ -307,3 +307,44 @@ test('a nested Blob worker inherits its opaque creator identity and can open a s
     });
   `,new NetworkService())).toBe('private');
 },25000);
+
+test('an isolated worker forwards console messages to its owning document exactly once',async()=>{
+  const code=`console.warn('worker output',42);postMessage('logged')`;
+  const state=await isolated(`
+    const w=worker(${JSON.stringify(code)});
+    return new Promise(resolve=>{w.onmessage=e=>{w.terminate();resolve(e.data)}});
+  `,undefined,async host=>{
+    const entries=await host.call('consoleMessages');
+    expect(entries.filter(e=>e.text==='worker output 42')).toEqual([{level:'warn',text:'worker output 42'}]);
+  });
+  expect(state).toBe('logged');
+},25000);
+
+test('isolated worker permission status follows the controller and opaque workers receive no grants',async()=>{
+  const host=new RendererHost({timeout:18000,memoryScope:Symbol('isolated-permissions')});
+  try{
+    const name='persistent-storage';
+    await host.call('loadDocument',{url:'https://threads.test/',source:'<!doctype html>',isolation:{isolated:true,embedder:'require-corp'}});
+    host.setPermission({name,state:'granted'});
+    const source=`(async()=>{
+      const status=await navigator.permissions.query({name:'persistent-storage'});
+      status.onchange=e=>postMessage([status.state,e.isTrusted]);
+      postMessage([status.state,status instanceof PermissionStatus]);
+    })()`;
+    const initial=await host.call('evaluate',`(async()=>{
+      const code=${JSON.stringify(source)};
+      const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      const w=globalThis.w=new Worker(url);
+      URL.revokeObjectURL(url);
+      const other=new Worker('data:text/javascript,'+encodeURIComponent(code));
+      const values=await Promise.all([w,other].map(o=>new Promise(r=>o.onmessage=e=>r(e.data))));
+      other.terminate();
+      globalThis.changed=new Promise(r=>w.onmessage=e=>r(e.data));
+      return values;
+    })()`);
+    expect(initial).toEqual([['granted',true],['prompt',true]]);
+    host.setPermission({name,state:'denied'});
+    expect(await host.call('evaluate','changed')).toEqual(['denied',true]);
+    await host.call('evaluate','w.terminate()');
+  }finally{await host.close()}
+},25000);
