@@ -424,3 +424,83 @@ test('isolated worker canvas updates preserve resize, transparency and the final
   `);
   expect(result).toEqual(['drawn',4,2,0,0,255,255,255,0,0,128,0,0,0,0]);
 },25000);
+
+test('nested script, fetch and storage requests do not depend on a blocked parent worker',async()=>{
+  const seen=[];
+  const child=`onmessage=async({data:[buffer,index]})=>{
+    const view=new Int32Array(buffer);
+    try{
+      view[index]=1;
+      const text=await(await fetch('https://threads.test/nested?'+index)).text();
+      if(text!=='ok')throw Error('fetch');
+      view[index]=2;
+      await indexedDB.databases();
+      view[index]=3;
+      const root=await navigator.storage.getDirectory();
+      const file=await root.getFileHandle('child-'+index,{create:true});
+      const handle=await file.createSyncAccessHandle();
+      const written=handle.write(new Uint8Array([42]));
+      handle.close();
+      await root.removeEntry('child-'+index);
+      view[index]=written===1?4:-4;
+    }catch{view[index]*=-1}
+    Atomics.add(view,0,1);Atomics.notify(view,0);
+  }`;
+  const parent=`onmessage=e=>{
+    const view=new Int32Array(e.data);
+    const blob=URL.createObjectURL(new Blob([${JSON.stringify(child)}],{type:'text/javascript'}));
+    new Worker('child.js').postMessage([view.buffer,1]);
+    new Worker(blob).postMessage([view.buffer,2]);
+    URL.revokeObjectURL(blob);
+    const until=Date.now()+3200;
+    let done;
+    while((done=Atomics.load(view,0))<2&&Date.now()<until)Atomics.wait(view,0,done,until-Date.now());
+    postMessage([...view]);
+  }`;
+  const network=new NetworkService({fetch:async(url,init)=>{
+    const {pathname,search}=new URL(url);
+    seen.push([pathname+search,new Headers(init.headers).get('referer')]);
+    const body=pathname.endsWith('/parent.js')?parent:pathname.endsWith('/child.js')?child:'ok';
+    return new Response(body,{headers:{'content-type':'text/javascript','cross-origin-embedder-policy':'require-corp',
+      'referrer-policy':pathname.endsWith('/child.js')?'no-referrer':'unsafe-url'}});
+  }});
+  const result=await isolated(`
+    const w=new Worker('/dir/parent.js');
+    return new Promise(resolve=>{
+      w.onerror=e=>resolve(e.message);
+      w.onmessage=e=>{w.terminate();resolve(e.data)};
+      w.postMessage(new SharedArrayBuffer(12));
+    });
+  `,network);
+  expect(result).toEqual([2,4,4]);
+  expect(seen).toContainEqual(['/dir/child.js','https://threads.test/dir/parent.js']);
+  expect(seen).toContainEqual(['/nested?1',null]);
+  expect(seen).toContainEqual(['/nested?2','https://threads.test/dir/parent.js']);
+},25000);
+
+test('terminating a blocked worker releases network requests made by its nested worker',async()=>{
+  const started=Promise.withResolvers(),aborted=Promise.withResolvers();
+  const network=new NetworkService({fetch:async(url,init)=>{
+    if(!url.endsWith('/pending'))throw Error('unexpected request');
+    return new Promise((resolve,reject)=>{
+      init.signal.addEventListener('abort',()=>{aborted.resolve(true);reject(init.signal.reason)},{once:true});
+      started.resolve(true);
+    });
+  }});
+  const host=new RendererHost({network,timeout:18000});
+  const source=`
+    const u=URL.createObjectURL(new Blob(["fetch('https://threads.test/pending')"]));
+    new Worker(u);URL.revokeObjectURL(u);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,12000);
+  `;
+  try{
+    await host.call('loadDocument',{url:'https://threads.test/',source:'<!doctype html>',isolation:{isolated:true,embedder:'require-corp'}});
+    await host.call('evaluate',`(()=>{
+      const url=URL.createObjectURL(new Blob([${JSON.stringify(source)}]));
+      globalThis.w=new Worker(url);URL.revokeObjectURL(url);
+    })()`);
+    expect(await Promise.race([started.promise,Bun.sleep(6000)])).toBeTrue();
+    await host.call('evaluate','w.terminate()');
+    expect(await Promise.race([aborted.promise,Bun.sleep(2000)])).toBeTrue();
+  }finally{await host.close()}
+},25000);
