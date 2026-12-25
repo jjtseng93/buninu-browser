@@ -702,6 +702,19 @@ test("window and document expose the same branded Location with an illegal const
   })()`)).toBe(true);
 });
 
+test("document.location forwards writes to href and is unforgeable on each document",async()=>{
+  await load("<p>location</p>");
+  expect(await evaluate(`(() => {
+    const detached=new Document(), desc=Object.getOwnPropertyDescriptor(document,'location');
+    let error;
+    try { detached.location='#other'; } catch (e) { error=e instanceof TypeError; }
+    document.location='#here';
+    return [desc.enumerable,desc.configurable,Object.hasOwn(Document.prototype,'location'),
+      Object.hasOwn(detached,'location'),detached.location,error];
+  })()`)).toEqual([true,false,false,true,null,true]);
+  await eventually("location.hash","#here");
+});
+
 test("window numeric indices return the same child windows as frames and contentWindow", async () => {
   await load('<iframe srcdoc="<p>first</p>"></iframe><iframe src="data:text/html,second"></iframe>');
   expect(await evaluate(`(() => {
