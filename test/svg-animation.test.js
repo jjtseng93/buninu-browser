@@ -118,3 +118,22 @@ test('SVG syncbase cycles use interval boundaries while paused and when rewindin
     })()`)).toEqual([[50,0],[0,20],[50,0],[0,20],[50,0],[0,20],[50,0]]);
   });
 },30000);
+
+test('SVG presentation animations paint the computed value and preserve important and base declarations',async()=>{
+  await page('<rect width="40" height="40" fill="red" style="color:blue">'+
+    '<animate attributeName="fill" from="currentColor" to="lime" dur="4s"/></rect>'+
+    '<rect x="40" width="40" height="40" style="fill:purple!important"><set attributeName="fill" to="red"/></rect>'+
+    '<rect x="80" width="40" height="40" fill="black">'+
+    '<animate attributeName="fill" from="black" to="rgb(1,1,1)" additive="sum" dur="5s"/>'.repeat(3)+'</rect>',
+    async(evaluate,pixel)=>{
+      expect(await evaluate(`(()=>{
+        const s=document.querySelector('svg'),rects=document.querySelectorAll('rect');
+        s.pauseAnimations();s.setCurrentTime(2);
+        return [[...rects].map(r=>getComputedStyle(r).fill),rects[0].getAttribute('fill')];
+      })()`)).toEqual([['rgb(0, 128, 128)','rgb(128, 0, 128)','rgb(1, 1, 1)'],'red']);
+      expect(await pixel(10,10)).toEqual([0,128,128,255]);
+      expect(await pixel(50,10)).toEqual([128,0,128,255]);
+      await evaluate('document.querySelector("svg").setCurrentTime(5)');
+      expect(await pixel(10,10)).toEqual([255,0,0,255]);
+    });
+},30000);
