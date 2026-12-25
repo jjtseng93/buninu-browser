@@ -52,3 +52,15 @@ test('logical tracks use the current direction and inherited values at sampling 
    expect(parent.margin).toEqual([10,50,20,40]);
  }finally{f.close()}
 });
+
+test('mixed additive and replacing stops sample the current underlying box without compounding',()=>{
+ const f=fixture([{marginLeft:'100px',paddingLeft:'20%',composite:'add'},{marginLeft:'200px',paddingLeft:'30%',composite:'replace'}]);
+ try{
+   const s=f.sample();
+   expect(s.margin[3]).toBe(170);
+   expect(s.padding[3]).toEqual({unit:'math',kind:'calc',px:2,percent:25,nonNegative:true});
+   expect(f.sample(500,{...f.style,margin:[0,0,0,60]}).margin[3]).toBe(180);
+   expect(s.margin[3]).toBe(170);
+   expect(f.style.margin[3]).toBe(40);
+ }finally{f.close()}
+});

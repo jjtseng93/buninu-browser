@@ -97,3 +97,24 @@ test('animate and KeyframeEffect share conversion and registration-dependent key
   return {same,before,after:cs.getPropertyValue('--size'),borders:[borders.border,borders.borderTop,borders.borderRight,borders.borderBottom,borders.borderLeft]};
  `,'@property --size{syntax:"<length>";inherits:false;initial-value:0px}')).toEqual({same:true,before:'0px',after:'150px',borders:['pink','2px','solid','4px dashed red','']});
 },20000);
+
+test('effect composition updates paused samples and copies own independent timing and stops',async()=>{
+ expect(await page(`
+  const box=document.getElementById('box');
+  box.style.marginLeft='40px';
+  const a=box.animate({marginLeft:['10px','20px']},{duration:1000,iterations:3,composite:'add'});
+  a.pause();a.currentTime=1500;
+  const e=a.effect,cs=getComputedStyle(box),out=[cs.marginLeft,e.getKeyframes()[0].composite];
+  e.iterationComposite='accumulate';out.push(cs.marginLeft);
+  const copy=new KeyframeEffect(e);
+  out.push(copy.target===box,copy.composite,copy.iterationComposite,copy.getComputedTiming().localTime);
+  e.composite='replace';out.push(cs.marginLeft);
+  e.setKeyframes({marginLeft:['30px','50px']});out.push(cs.marginLeft);
+  e.updateTiming({iterations:5});
+  out.push(copy.getTiming().iterations,copy.getKeyframes()[0].marginLeft);
+  for(const [k,v] of [['iterationComposite','add'],['composite','auto']]){
+    try{e[k]=v}catch(err){out.push(err instanceof TypeError)}
+  }
+  out.push(e.composite,e.iterationComposite);a.cancel();return out;
+ `)).toEqual(['55px','auto','115px',true,'add','accumulate',null,'35px','90px',3,'10px',true,true,'replace','accumulate']);
+},20000);
