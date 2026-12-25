@@ -13,6 +13,18 @@ try {
     </script>` });
   await renderer.whenLoaded();
   assert.equal(await renderer.evaluate("ctx.font"), "10px sans-serif");
+  assert.deepEqual(await renderer.evaluate(`[document.createElement('canvas'),new OffscreenCanvas(1,1)].map(canvas=>{
+    const other=canvas.getContext('2d');other.font='2em serif';return other.font;
+  })`),["20px serif","20px serif"]);
+  await renderer.evaluate(`ctx.save();ctx.letterSpacing='1EM';ctx.wordSpacing='5px';
+    ctx.fontKerning='none';ctx.textRendering='optimizeSpeed';ctx.font='small-caps condensed 20px serif'`);
+  assert.deepEqual(await renderer.evaluate("[ctx.font,ctx.fontKerning,ctx.fontStretch,ctx.fontVariantCaps,ctx.letterSpacing,ctx.wordSpacing]"),
+    ["small-caps 20px serif","none","condensed","small-caps","1em","5px"]);
+  await renderer.evaluate(`ctx.font='10px sans-serif';ctx.letterSpacing='initial';ctx.fontKerning='Normal';
+    window.spaced=ctx.measureText('ABC DEF').width;ctx.restore()`);
+  assert.deepEqual(await renderer.evaluate("[ctx.fontKerning,ctx.fontStretch,ctx.fontVariantCaps,ctx.letterSpacing,ctx.wordSpacing,ctx.textRendering]"),
+    ["auto","normal","normal","0px","0px","auto"]);
+  assert.ok(await renderer.evaluate("Math.abs(spaced-ctx.measureText('ABC DEF').width-75)<.1"));
   await renderer.evaluate("ctx.font='32px sans-serif';window.width=ctx.measureText('Canvas text').width;ctx.fillText('Canvas text',10,50)");
   assert.ok(await renderer.evaluate("width > 150 && width < 190"));
   const left = await renderer.evaluate("ink()");
