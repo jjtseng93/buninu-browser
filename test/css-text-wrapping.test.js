@@ -68,3 +68,21 @@ test('page computed wrapping values and alias mutations remain coherent', async 
     expect(await renderer.call('evaluate', `(()=>{const e=document.querySelector('div'),s=getComputedStyle(e);e.style.wordWrap='anywhere';e.style.wordBreak='invalid';return [s.wordWrap,s.overflowWrap,s.wordBreak,e.style.length,CSS.supports('word-wrap','anywhere')];})()`)).toEqual(['anywhere','anywhere','keep-all',2,true]);
   } finally {renderer.close();}
 },30000);
+
+test('text-indent distinguishes a forced break from wrapping and invalidates retained lines',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://indent.test/',source:`<!doctype html>
+      <style>body{margin:0}div{width:110px}b{display:inline-block;width:66px;height:15px}</style>
+      <div><b></b> <b></b><br><b></b> <b></b></div>`});
+    expect(await host.call('evaluate',`(()=>{
+      const container=document.querySelector('div');
+      const offsets=()=>Array.from(container.querySelectorAll('b'),b=>b.getBoundingClientRect().left);
+      return ['20px','20px each-line','20px hanging','each-line hanging 20px','20px'].map(value=>{
+        container.style.textIndent=value;
+        return [getComputedStyle(container).textIndent,offsets()];
+      });
+    })()`)).toEqual([['20px',[20,0,0,0]],['20px each-line',[20,0,20,0]],
+      ['20px hanging',[0,20,20,20]],['20px hanging each-line',[0,20,0,20]],['20px',[20,0,0,0]]]);
+  }finally{host.close()}
+},30000);
