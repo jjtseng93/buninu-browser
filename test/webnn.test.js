@@ -183,3 +183,21 @@ test('WebNN rejects missing WebIDL arguments before graph state and never export
     return [errors,ctx.lost===ctx.lost];
   `)).toEqual([Array(7).fill(true),true]);
 },30000);
+
+test('WebNN bounds inner work before allocation and queues independent tensor snapshots',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(), b=new MLGraphBuilder(ctx);
+    const large=b.input('matrix',{shape:[4096,4096],dataType:'float32'});
+    let reason;
+    try { await b.build({product:b.matmul(large,large)}); } catch(e) { reason=e.name; }
+    const desc={shape:[1],dataType:'float32'},src=await ctx.createTensor({...desc,writable:true});
+    const dest=await ctx.createTensor({...desc,readable:true}),g=new MLGraphBuilder(ctx);
+    const graph=await g.build({y:g.neg(g.input('x',desc))}),jobs=[];
+    for(let i=1;i<=4;i++){
+      ctx.writeTensor(src,new Float32Array([i]));
+      ctx.dispatch(graph,{x:src},{y:dest});
+      jobs.push(ctx.readTensor(dest).then(b=>new Float32Array(b)[0]));
+    }
+    return [reason,await Promise.all(jobs)];
+  `)).toEqual(['NotSupportedError',[-1,-2,-3,-4]]);
+},30000);
