@@ -71,3 +71,19 @@ test('SVG seek events compare active intervals and preserve queue order',async()
     expect(result).toEqual([['beginEvent',true],['endEvent',true],['beginEvent',true],['endEvent',true]]);
   });
 },30000);
+
+test('SVG geometry distinguishes local geometry, ancestor coordinate spaces and independent snapshots',async()=>{
+  await page('<g transform="translate(20 5)"><a><rect x="1" y="2" width="10" height="20" transform="scale(2)"/></a></g>',
+    async evaluate=>{
+      const data=await evaluate(`(()=>{
+        const group=document.querySelector('g'),a=document.querySelector('a'),box=document.querySelector('rect');
+        const rect=box.getBBox(),matrix=box.getCTM(),screen=box.getScreenCTM();
+        const bounds=node=>{const b=node.getBBox();return [b.x,b.y,b.width,b.height]};
+        const result=[rect instanceof SVGRect,matrix instanceof SVGMatrix,a instanceof SVGAElement,
+          bounds(box),bounds(group),bounds(a),[matrix.a,matrix.d,matrix.e,matrix.f],[screen.e,screen.f]];
+        box.setAttribute('width','30');matrix.e=55;result.push(rect.width,box.getCTM().e,bounds(group));
+        return result;
+      })()`);
+      expect(data).toEqual([true,true,true,[1,2,10,20],[2,4,20,40],[2,4,20,40],[2,2,20,5],[20,5],10,20,[2,4,60,40]]);
+    });
+},30000);
