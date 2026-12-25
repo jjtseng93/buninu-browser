@@ -1,6 +1,29 @@
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('canvas paint prototypes check receivers and a blank source is snapshotted at creation',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://paint.test/',source:'<canvas></canvas><canvas></canvas>'});
+    expect(await host.call('evaluate',`(()=>{
+      const [dst,src]=document.querySelectorAll('canvas'),ctx=dst.getContext('2d');
+      const p=ctx.createPattern(src,''),g=ctx.createLinearGradient(0,0,1,1);
+      const out=[p instanceof CanvasPattern,g instanceof CanvasGradient,
+        Object.getPrototypeOf(p)===CanvasPattern.prototype,Object.keys(p).length];
+      for(const fn of [()=>new CanvasPattern(),()=>p.setTransform.call(g,{}),
+        ()=>g.addColorStop.call(p,0,'blue'),()=>p.setTransform({a:1,m11:2}),
+        ()=>ctx.createPattern(src),()=>ctx.createPattern(src,undefined)]){
+        try{fn();out.push(false)}catch(e){out.push(e instanceof TypeError || e.name)}
+      }
+      src.getContext('2d').fillRect(0,0,8,8);
+      p.setTransform({a:2});
+      ctx.fillStyle=p;ctx.fillRect(0,0,1,1);
+      out.push(ctx.getImageData(0,0,1,1).data[3],ctx.createPattern(new Image(),'repeat')===null);
+      return out;
+    })()`)).toEqual([true,true,true,0,true,true,true,true,true,'SyntaxError',0,true]);
+  }finally{host.close()}
+},30000);
+
 test('Canvas CSS colors use a snapshot of currentColor, ignore invalid inputs and serialize alpha',async()=>{
   const host=new RendererHost();
   try{

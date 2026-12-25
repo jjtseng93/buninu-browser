@@ -223,6 +223,23 @@ test('patterns snapshot actual image sources and survive source drawing and bitm
  }finally{disposeDocumentCanvases(document);}
 });
 
+test('an unclean pattern taints the receiving context on assignment, including cached snapshots',()=>{
+ const document={},make=()=>({...canvas(),ownerDocument:document});
+ const source=make(),creator=make(),target=make();
+ try{
+  canvasContext(source,'2d').fillRect(0,0,1,1);
+  const ctx=canvasContext(creator,'2d',{resolveImage:()=>({...canvasResource(source),originClean:false})});
+  const pattern=ctx.createPattern(source,'repeat');
+  expect(canvasResource(creator).originClean).toBeTrue();
+  const receiver=canvasContext(target,'2d'),prior=canvasResource(target);
+  receiver.strokeStyle=pattern;
+  expect(prior.originClean).toBeTrue();
+  expect(canvasResource(target).originClean).toBeFalse();
+  expect(()=>receiver.getImageData(0,0,1,1)).toThrow(/cross-origin/);
+  expect(ctx.getImageData(0,0,1,1).data[3]).toBe(0);
+ }finally{disposeDocumentCanvases(document);}
+});
+
 test('pattern sampling follows the drawing context and survives save/restore and reset',()=>{
   const source=canvas(2,1),src=canvasContext(source,'2d');
   src.fillStyle='red';src.fillRect(0,0,1,1);
