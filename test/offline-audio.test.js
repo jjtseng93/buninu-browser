@@ -1,0 +1,73 @@
+import {expect,test} from 'bun:test';
+import {createWebAudioScope} from '../lib/audio/web-audio.js';
+
+test('offline rendering reserves chunks and pauses before the next quantum without opening audio',async()=>{
+  let opened=0;
+  const scope=createWebAudioScope({audio:{open(){opened++;}}});
+  const context=new scope.api.OfflineAudioContext({sampleRate:8000,length:39,renderSizeHint:16});
+  const source=context.createConstantSource();
+  source.connect(context.destination);
+  source.start(2/8000);
+  const pause=context.suspend(10/8000);
+  const first=context.startRendering(2);
+  const second=context.startRendering();
+  expect(context.state).toBe('running');
+  await expect(context.startRendering()).rejects.toMatchObject({name:'InvalidStateError'});
+  const block=await first;
+  await pause;
+  expect(context.state).toBe('suspended');
+  expect(context.currentTime).toBe(16/8000);
+  expect([...block.getChannelData(0)]).toEqual([0,0,...Array(14).fill(1)]);
+  source.offset.value=-2;
+  source.stop(21/8000);
+  const complete=new Promise(resolve=>context.oncomplete=e=>{if(e.renderedBuffer.length===23)resolve(e)});
+  await context.resume();
+  const end=await second;
+  expect(context.state).toBe('closed');
+  expect(context.currentTime).toBe(48/8000);
+  expect([...end.getChannelData(0)]).toEqual([...Array(5).fill(-2),...Array(18).fill(0)]);
+  const e=await complete;
+  expect(e).toBeInstanceOf(scope.api.OfflineAudioCompletionEvent);
+  expect(e.renderedBuffer).toBe(end);
+  expect(opened).toBe(0);
+  scope.dispose();
+});
+
+test('offline close rejects pending chunks and suspension requests with distinct reasons',async()=>{
+  const {api}=createWebAudioScope();
+  const c=new api.OfflineAudioContext({sampleRate:48000});
+  const pause=c.suspend(0),next=c.suspend(1);
+  const pending=Promise.allSettled([c.startRendering(),c.startRendering(200),next]);
+  await pause;
+  await c.close();
+  expect((await pending).map(result=>result.reason.name)).toEqual(['AbortError','AbortError','InvalidStateError']);
+  await expect(c.resume()).rejects.toMatchObject({name:'InvalidStateError'});
+});
+
+test('non-power-of-two quanta preserve convolution history across offline chunks',async()=>{
+  const {api}=createWebAudioScope();
+  const c=new api.OfflineAudioContext({sampleRate:8000,length:26,renderSizeHint:13});
+  const impulse=c.createBuffer(1,3,c.sampleRate);
+  impulse.copyToChannel(new Float32Array([1,0,0.5]),0);
+  const conv=new api.ConvolverNode(c,{disableNormalization:true,buffer:impulse});
+  const source=c.createConstantSource();
+  source.connect(conv).connect(c.destination);
+  source.start(12/8000);
+  source.stop(13/8000);
+  const a=await c.startRendering(13),b=await c.startRendering();
+  expect(a.getChannelData(0)[12]).toBeCloseTo(1);
+  expect(b.getChannelData(0)[1]).toBeCloseTo(0.5);
+});
+
+test('offline chunk reservation tolerates reentrant then getters during promise resolution',async()=>{
+  const {api}=createWebAudioScope();
+  const c=new api.OfflineAudioContext(1,384,48000),jobs=[],states=[];
+  Object.defineProperty(api.AudioBuffer.prototype,'then',{get(){
+    states.push(c.state);
+    if(states.length===1)jobs.push(c.startRendering(128),c.startRendering(128));
+  }});
+  await c.startRendering(128);
+  await Promise.all(jobs);
+  expect(states).toEqual(['running','running','running']);
+  expect(c.state).toBe('closed');
+});
