@@ -147,3 +147,24 @@ test('WebNN spatial operators support grouped NHWC filters, pooling and half-pix
     return [[...new Float32Array(await ctx.readTensor(p))],[...new Float32Array(await ctx.readTensor(r))]];
   `)).toEqual([[8,15],[10,20,20,30]]);
 },30000);
+
+test('WebNN recurrent outputs share one sequence and LSTM peepholes keep their own ordering',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(),b=new MLGraphBuilder(ctx);
+    const f=(shape,values)=>b.constant({dataType:'float32',shape},Float32Array.from(values));
+    const weights=f([1,3,1],[0,0,1]);
+    const [last,seq]=b.gru(f([2,1,1],[1,2]),weights,weights,2,1,{
+      returnSequence:true,activations:['relu','relu'],bias:f([1,3],[0,1,0])
+    });
+    const zero=f([1,1],[0]),empty=f([4,1],[0,0,0,0]);
+    const [state,cell]=b.lstmCell(zero,empty,empty,zero,f([1,1],[1]),1,{
+      layout:'ifgo',bias:f([4],[1,0,2,0]),activations:['relu','relu','relu'],
+      peepholeWeight:f([3],[0,1,0])
+    });
+    const outputs={seq,cell,state,last},graph=await b.build(outputs),tensors={};
+    for(const [name,o] of Object.entries(outputs))
+      tensors[name]=await ctx.createTensor({dataType:o.dataType,shape:o.shape,readable:true});
+    ctx.dispatch(graph,{},tensors);
+    return await Promise.all(Object.values(tensors).map(async t=>[...new Float32Array(await ctx.readTensor(t))]));
+  `)).toEqual([[1,3],[2],[4],[3]]);
+},30000);
