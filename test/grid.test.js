@@ -327,3 +327,15 @@ test('a closing track function separates the next auto track without whitespace'
   const {items} = render(grid('grid-template-columns:auto minmax(0,1fr)auto', letters(3)));
   expect(items().map(item => item.width)).toEqual([1,28,1]);
 });
+
+test("RTL grids count columns from the right within the aligned tracks", () => {
+  const tracks = "direction:rtl;width:100px;grid-template-columns:10px 20px 30px;column-gap:5px;";
+  const items = '<i style="grid-column:1 / span 2">A</i><i>B</i>';
+  for (const [align, left, width, last] of [
+    ["normal",65,35,30], ["left",35,35,0], ["center",50,35,15], ["space-between",50,50,0],
+  ]) {
+    const page = render(grid(tracks + "justify-content:" + align, items), 120);
+    expect(page.item(0)).toMatchObject({left, width});
+    expect(page.item(1)).toMatchObject({left:last, width:30});
+  }
+});
