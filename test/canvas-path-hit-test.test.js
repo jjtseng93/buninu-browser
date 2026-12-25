@@ -140,3 +140,15 @@ test('hit-test snapshots, dashed paths and outlines are released on success and 
     expect(resources.length).toBeGreaterThan(8);expect(resources.every(path=>path.isDeleted())).toBe(true);
   }finally{builder.snapshot=original;for(const resource of resources)if(!resource.isDeleted())resource.delete();}
 });
+
+test('point-sized paths with non-butt caps leave the destination untouched',()=>{
+  const {ctx}=canvas();
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=8;
+  for(const path of [ctx,new Path2D()]){
+    path.moveTo(10,10);path.lineTo(10,10);path.closePath();
+    if(path===ctx)ctx.stroke();else ctx.stroke(path);
+    expect(ctx.getImageData(10,10,1,1).data[3]).toBe(0);
+  }
+  ctx.lineTo(20,10);ctx.stroke();
+  expect(ctx.getImageData(15,10,1,1).data[3]).toBe(255);
+});

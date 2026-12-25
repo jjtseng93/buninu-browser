@@ -30,3 +30,21 @@ test('worker OffscreenCanvas hit tests accept its realm Path2D without exposing 
     worker.onmessage=e=>{resolve(e.data);worker.terminate()};worker.onerror=e=>{resolve(e.message);worker.terminate()};
   })`)).toEqual([true,true,true,true,false,true]);
 },30000);
+
+test('canvas transforms accept 2D dictionaries and return independent DOMMatrix snapshots',async()=>{
+  expect(await page(`(()=>{
+    const ctx=document.querySelector('canvas').getContext('2d'),result=[];
+    ctx.setTransform({a:2,d:3,m41:5,get is2D(){throw Error('3D member')}});
+    const first=ctx.getTransform();first.a=7;
+    result.push(first instanceof DOMMatrix,first.is2D,ctx.getTransform().a,first.d,first.e);
+    try{ctx.setTransform({b:1,m12:2});}catch(e){result.push(e instanceof TypeError);}
+    ctx.transform(1,0,0,1,NaN,3);
+    result.push(ctx.getTransform().e);
+    ctx.setTransform();
+    result.push(ctx.getTransform().isIdentity);
+    ctx.scale(Number.MAX_VALUE,Number.MAX_VALUE);
+    ctx.beginPath();ctx.rect(-10,-10,20,20);
+    result.push(ctx.isPointInPath(0,0),ctx.isPointInPath(0,0,'evenodd'));
+    return result;
+  })()`)).toEqual([true,true,2,3,5,true,5,true,true,true]);
+},30000);
