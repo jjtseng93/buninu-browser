@@ -64,3 +64,33 @@ test('table alignment is inherited from rows, updates on cells, and yields to au
   `)).toEqual([['-webkit-center',50],['-webkit-right',100],['-webkit-right',100],
     ['-webkit-center',50],['start',0],['-webkit-left',0]]);
 });
+
+test('default styles for menu, mark, datalist, search, hgroup and titled abbreviations', async () => {
+  expect(await page('<datalist><option>hidden</option></datalist><mark>marked</mark><menu><li>a</li></menu><search></search><hgroup></hgroup><abbr title>ABC</abbr>', `
+    const css=tag=>getComputedStyle(document.querySelector(tag));
+    const abbr=document.querySelector('abbr'), mark=document.querySelector('mark');
+    const result=['datalist','menu','search','hgroup'].map(tag=>css(tag).display);
+    result.push(css('menu').paddingLeft,css('menu').marginTop,css('mark').backgroundColor,css('mark').color);
+    result.push(css('abbr').textDecorationLine,css('abbr').textDecorationStyle);
+    abbr.removeAttribute('title');
+    result.push(css('abbr').textDecorationLine);
+    abbr.title='expanded';
+    abbr.style.textDecoration='none';
+    mark.style.backgroundColor='red';
+    result.push(css('abbr').textDecorationLine,css('mark').backgroundColor);
+    return result;
+  `)).toEqual(['none','block','block','block','40px','16px','rgb(255, 255, 0)','rgb(0, 0, 0)',
+    'underline','dotted','none','none','rgb(255, 0, 0)']);
+});
+
+test('image loading folds known keywords but preserves the original content attribute', async () => {
+  expect(await page('<img loading="LAZY">',`
+    const img=document.querySelector('img'), result=[img.loading];
+    img.loading='EaGeR';
+    result.push(img.loading,img.getAttribute('loading'));
+    img.loading=' lazy ';
+    result.push(img.loading);
+    img.removeAttribute('loading');
+    return [...result,img.loading];
+  `)).toEqual(['lazy','eager','EaGeR','auto','auto']);
+});
