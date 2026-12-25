@@ -44,6 +44,12 @@ beforeAll(async () => {
         return new Response("body { color: red }", { headers: { "content-type": "text/css" } });
       }
       const headers = new Headers(init.headers);
+      if (target.pathname === "/events") {
+        const id = headers.get("last-event-id");
+        return new Response(id ? "data: " + id + "\n\ndata: ignored\n\n"
+          : "id: 42\rretry: 10\revent: update\rdata: first\rdata: second\r\rdata: unfinished",
+          { headers: { "content-type": "text/event-stream; charset=utf-8" } });
+      }
       if (target.pathname === "/api/echo") {
         return new Response(JSON.stringify({
           method: init.method ?? "GET",
@@ -1963,6 +1969,29 @@ test("fragment navigation updates location, fires hashchange, and lets the page 
   await renderer.call("showFragment", "https://page.test/#custom");
   expect(await evaluate("changes.join(',')")).toBe("#plain:plain,#custom:custom");
   expect(await evaluate("location.href")).toBe("https://page.test/#custom");
+});
+
+test("EventSource resumes with the last ID, discards incomplete events and stops on close", async () => {
+  await load(`<script>
+    var log = [], source = new EventSource('/events');
+    source.onopen = () => log.push(source.readyState);
+    source.addEventListener('update', e => log.push(e.isTrusted, e.origin, e.data, e.lastEventId));
+    source.onerror = () => log.push(source.readyState);
+    source.onmessage = e => { source.close(); log.push(e.data, source.readyState); };
+  </script>`);
+  for (let i=0; i<50 && await evaluate("source.readyState !== 2"); i++) await Bun.sleep(40);
+  expect(await evaluate("log.join('|')")).toBe("1|true|https://page.test|first\nsecond|42|0|1|42|2");
+});
+
+test("window.stop cancels pending EventSource requests without disabling future fetches", async () => {
+  await load(`<script>
+    var log = [], source = new EventSource('/slow-abort');
+    source.onerror = () => log.push(source.readyState);
+    window.stop();
+    fetch('/api/echo').then(r => log.push(r.status));
+  </script>`);
+  for (let i=0; i<50 && await evaluate("log.length < 2"); i++) await Bun.sleep(40);
+  expect(await evaluate("log.sort().join('|')")).toBe("2|200");
 });
 
 test("WebSocket connects through the controller: text, binary, subprotocol, Origin and close", async () => {
