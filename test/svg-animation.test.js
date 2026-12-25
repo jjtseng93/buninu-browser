@@ -87,3 +87,34 @@ test('SVG geometry distinguishes local geometry, ancestor coordinate spaces and 
       expect(data).toEqual([true,true,true,[1,2,10,20],[2,4,20,40],[2,4,20,40],[2,2,20,5],[20,5],10,20,[2,4,60,40]]);
     });
 },30000);
+
+test('SVG instance times follow event bases, offsets and SMIL sync sources', async()=>{
+  await page('<rect id="r" width="10" height="20">'+
+    '<set id="a" attributeName="x" begin="r.go" to="8" dur="2s"/>'+
+    '<set id="b" attributeName="width" begin="a.begin+0.5s" to="30"/>'+
+    '<set id="c" attributeName="height" begin="a.endEvent" to="45"/></rect>', async evaluate=>{
+    expect(await evaluate(`(async()=>{
+      const s=document.querySelector('svg'),r=document.querySelector('rect'),events=[];
+      s.pauseAnimations();s.setCurrentTime(0);
+      for(const item of document.querySelectorAll('set'))item.onbegin=()=>events.push(item.id);
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,40));
+      r.dispatchEvent(new Event('go'));await wait();
+      const widths=[r.width.animVal.value];s.setCurrentTime(.5);await wait();widths.push(r.width.animVal.value);
+      s.setCurrentTime(3);await wait();return [widths,r.height.animVal.value,events];
+    })()`)).toEqual([[10,30],45,['a','b','c']]);
+  });
+},30000);
+
+test('SVG syncbase cycles use interval boundaries while paused and when rewinding',async()=>{
+  await page('<rect width="10" height="10">'+
+    '<set id="one" attributeName="x" begin="0;two.end" to="50" dur="1s"/>'+
+    '<set id="two" attributeName="y" begin="one.end" to="20" dur="1s"/></rect>',async evaluate=>{
+    expect(await evaluate(`(()=>{
+      const s=document.querySelector('svg'),r=document.querySelector('rect');
+      s.pauseAnimations();
+      return [0,1,2.25,71,70.2,3,0].map(t=>{
+        s.setCurrentTime(t);return [r.x.animVal.value,r.y.animVal.value];
+      });
+    })()`)).toEqual([[50,0],[0,20],[50,0],[0,20],[50,0],[0,20],[50,0]]);
+  });
+},30000);
