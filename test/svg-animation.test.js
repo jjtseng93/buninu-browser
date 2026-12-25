@@ -203,3 +203,28 @@ test('SVG geometry API and painted dashes share path length and non-scaling stro
       })()`)).toEqual([80,25,10]);
     });
 },30000);
+
+test('base path segments, sampled d, measured geometry and painted pixels stay distinct',async()=>{
+  await page('<path id="route" fill="red" d="M0 0 H10 V20 H0 Z"><animate attributeName="d" '+
+    'from="M0 0 H10 V20 H0 Z" to="M0 0 h90 v20 h-90 Z" dur="4s" fill="freeze"/></path>',async(run,pixel)=>{
+    expect(await run(`(()=>{
+      const svg=document.querySelector('svg'),p=document.getElementById('route');
+      svg.pauseAnimations();svg.setCurrentTime(2);
+      const data=p.getPathData(),position=p.getPathSegmentAtLength(15);
+      data[1].values[0]=77;
+      return [getComputedStyle(p).d,p.getTotalLength(),p.getPathData()[1].values[0],
+        position.type,position.values[0],data instanceof Array,data[0].values instanceof Array,
+        Object.getPrototypeOf(position)===Object.prototype];
+    })()`)).toEqual(['path("M 0 0 h 50 v 20 h -50 Z")',140,10,'V',20,true,true,true]);
+    expect(await pixel(45,10)).toEqual([255,0,0,255]);
+    expect(await pixel(55,10)).toEqual([255,255,255,255]);
+    expect(await run(`(()=>{
+      const p=document.getElementById('route');
+      p.style.setProperty('d','path("M0 0H20V20H0Z")','important');
+      p.setPathData([{type:'M',values:[1,2]},{type:'L',values:new Float32Array([3,4])},
+        {type:'Z',values:[100]}]);
+      return [p.getAttribute('d'),getComputedStyle(p).d,p.getTotalLength()];
+    })()`)).toEqual(['M 1 2 L 3 4','path("M 0 0 H 20 V 20 H 0 Z")',80]);
+    expect(await pixel(45,10)).toEqual([255,255,255,255]);
+  });
+},30000);
