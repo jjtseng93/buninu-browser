@@ -85,3 +85,20 @@ test('joining lines moves only the first line and preserves the source white-spa
     expect(await run('ed.innerHTML')).toBe('<p>one</p><p contenteditable="false">two</p>');
   });
 },20000);
+
+test('new lines retain pending formats and preserve the structure of inline-styled paragraphs', async () => {
+  await edit('ab',async (run,press,type)=>{
+    await run("sel.collapse(ed.firstChild,2);document.execCommand('italic')");
+    await press('Enter');
+    await type('字');
+    expect(await run('ed.innerHTML')).toBe('ab<div><i>字</i></div>');
+    await run(`ed.innerHTML='<b>abc</b>';sel.collapse(ed.firstChild.firstChild,3)`);
+    await press('Enter');
+    await type('d');
+    expect(await run('ed.innerHTML')).toBe('<b>abc</b><div><b>d</b></div>');
+    await run(`document.execCommand('defaultParagraphSeparator',false,'p');
+      ed.innerHTML='<p style="display:inline">xy</p>';sel.collapse(ed.firstChild.firstChild,2)`);
+    await press('Enter');
+    expect(await run('ed.innerHTML')).toBe('<p style="display:inline">xy</p><div><p style="display:inline"><br></p></div>');
+  });
+});
