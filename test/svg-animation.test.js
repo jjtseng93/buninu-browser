@@ -57,3 +57,17 @@ test('SVG interval, accumulation, invalid values, dynamic targets and removal',a
       })()`)).toEqual([40,60,70,10,66,16,22,16]);
     });
 },30000);
+
+test('SVG seek events compare active intervals and preserve queue order',async()=>{
+  await page('<rect width="10" height="10"><animate attributeName="x" from="0" to="10" dur="1s" repeatCount="2" begin="3s;8s"/></rect>',async evaluate=>{
+    const result=await evaluate(`(async()=>{
+      const svg=document.querySelector('svg'),a=document.querySelector('animate'),events=[];
+      svg.pauseAnimations();
+      for(const type of ['beginEvent','repeatEvent','endEvent'])a.addEventListener(type,e=>events.push([e.type,e.isTrusted]));
+      const seek=t=>new Promise(resolve=>{svg.setCurrentTime(t);setTimeout(resolve,20);});
+      await seek(3.5);await seek(4.5);await seek(8.25);await seek(1);
+      return events;
+    })()`);
+    expect(result).toEqual([['beginEvent',true],['endEvent',true],['beginEvent',true],['endEvent',true]]);
+  });
+},30000);
