@@ -174,3 +174,39 @@ test('QML ephemeral DOM image sources participate in the same filter and shadow 
  expect(pixel(ctx,1,1)).toEqual([0,255,255,255]);
  expect(pixel(ctx,5,1)).toEqual([0,0,255,255]);
 });
+
+test('Porter-Duff modes composite the transparent source across the clip and retain saved state',()=>{
+  for (const mode of ['source-in','source-out','destination-in','destination-atop','copy']) {
+    const {ctx}=setup();
+    ctx.fillStyle='red';ctx.fillRect(0,0,12,8);
+    ctx.save();
+    ctx.beginPath();ctx.rect(2,0,8,8);ctx.clip();
+    ctx.globalCompositeOperation=mode;
+    ctx.translate(3,0);
+    ctx.globalAlpha=0.5;
+    ctx.fillStyle='blue';ctx.fillRect(0,0,3,8);
+    expect(pixel(ctx,1,0)).toEqual([255,0,0,255]);
+    expect(pixel(ctx,7,0)).toEqual([0,0,0,0]);
+    const alpha=pixel(ctx,4,0)[3];
+    expect(Math.abs(alpha - (mode==='source-out'?0:128))).toBeLessThanOrEqual(1);
+    ctx.restore();
+    expect(ctx.globalCompositeOperation).toBe('source-over');
+    ctx.fillRect(6,0,1,1);
+    expect(pixel(ctx,1,0)).toEqual([255,0,0,255]);
+  }
+});
+
+test('blank canvas sources respect clipping without acquiring a context or accepting empty rectangles',()=>{
+  const source = {blankCanvas:true,width:4,height:4};
+  const {node,ctx}=setup();
+  canvasContext(node,'2d',{canvas:node,resolveImage:()=>source});
+  ctx.fillStyle='red';ctx.fillRect(0,0,12,8);
+  ctx.beginPath();ctx.rect(0,0,6,8);ctx.clip();
+  ctx.globalCompositeOperation='copy';
+  ctx.drawImage(source,0,0,0,3);
+  ctx.drawImage(source,4,0,1,1,0,0,1,1);
+  expect(pixel(ctx,2,2)).toEqual([255,0,0,255]);
+  ctx.drawImage(source,0,0);
+  expect(pixel(ctx,2,2)).toEqual([0,0,0,0]);
+  expect(pixel(ctx,9,2)).toEqual([255,0,0,255]);
+});
