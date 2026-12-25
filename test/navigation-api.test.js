@@ -98,3 +98,36 @@ test('Canceled form navigations expose the submitter and a separate POST entry l
     [false,'https://navigation.test/save?x=one',null],
   ],'one','/start']);
 },20000);
+
+test('A local iframe restores document groups, realm-local state, keys and activation on traversal',async()=>{
+  const renderer=new RendererHost({timeout:20000,fetch:async()=>new Response('<!doctype html><body>',
+    {headers:{'content-type':'text/html'}})});
+  try {
+    await renderer.call('loadDocument',{url:'https://navigation.test/parent',source:'<!doctype html><body>'});
+    expect(await renderer.call('evaluate',`(async()=>{
+      const f=document.createElement('iframe');
+      const load=fn=>new Promise(resolve=>{f.onload=()=>resolve();fn()});
+      f.src='/one';
+      await load(()=>document.body.append(f));
+      const w=f.contentWindow;
+      w.history.pushState({message:'hello'},'','#two');
+      w.navigation.updateCurrentEntry({state:{values:[1,2]}});
+      const saved=w.navigation.currentEntry, id=saved.id, key=saved.key;
+      w.document.head.innerHTML='<meta name="referrer" content="no-referrer">';
+      await load(()=>w.navigation.navigate('/three',{state:{page:3}}));
+      const n=w.navigation, last=n.currentEntry;
+      const out=[n.activation.navigationType,n.activation.from===n.entries()[1],last.getState().page,
+        n.entries().map(e=>e.sameDocument),n.entries()[1].key===key,n.entries()[1].id===id,
+        n.entries()[1].getState().values instanceof w.Array,saved.index,n.entries()[1].url,n.activation.from.url];
+      await load(()=>w.navigation.back());
+      out.push(w.navigation.activation.navigationType,w.navigation.currentEntry.index,
+        w.navigation.entries().map(e=>e.sameDocument),w.history.state.message,
+        w.navigation.currentEntry.getState().values.join(),w.navigation.currentEntry.url);
+      await load(()=>w.location.reload());
+      out.push(w.navigation.activation.navigationType,w.navigation.currentEntry.id===id,
+        w.navigation.currentEntry.key===key,w.history.length);
+      return out;
+    })()`)).toEqual(['push',true,3,[false,false,true],true,true,true,-1,null,null,
+      'traverse',1,[true,true,false],'hello','1,2','https://navigation.test/one#two','reload',true,true,3]);
+  } finally { await renderer.close(); }
+},25000);
