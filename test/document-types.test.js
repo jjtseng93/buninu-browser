@@ -12,13 +12,21 @@ test("HTML stays itself, decoded with its charset", () => {
   expect(show("https://x.test/", "", "<!doctype html><p>x").source).toBe("<!doctype html><p>x");
 });
 
-test("images are shown alone: SVG inline, others as a data: URL", () => {
+test("images are shown alone: SVG fragments inline, raster images as a data: URL", () => {
   const png = show("https://x.test/a/pic.png?x=1", "image/png", new Uint8Array([137, 80, 78, 71]));
   expect(png.contentType).toBe("text/html");
   expect(png.source).toContain('<img src="data:image/png;base64,iVBORw==" alt="pic.png">');
   expect(png.source).toContain("<title>pic.png</title>");
   const svg = show("https://x.test/i.svg", "image/svg+xml", '<?xml version="1.0"?><svg width="4" height="4"></svg>');
   expect(svg.source).toContain('<div class="image"><svg width="4" height="4"></svg></div>');
+});
+
+test("standalone SVG preserves its XML source, root and encoding, including namespace prefixes",()=>{
+  for(const prefix of ['', 's:']){
+    const namespace=prefix?'xmlns:s':'xmlns';
+    const xml=`<?xml version="1.0"?><${prefix}svg ${namespace}="http://www.w3.org/2000/svg"><${prefix}title>文</${prefix}title></${prefix}svg>`;
+    expect(show('https://x.test/i.svg','image/svg+xml',xml)).toEqual({source:xml,contentType:'image/svg+xml',encoding:'utf-8'});
+  }
 });
 
 test("bunmsh serve's formats get its preview under a Pretty-print checkbox, checked", () => {
