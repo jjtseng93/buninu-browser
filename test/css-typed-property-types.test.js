@@ -75,3 +75,14 @@ test('out-of-range typed inputs defer clamping without changing CSS text or sign
     map.set('z-index',CSS.number(2.7));expect(map.get('z-index')).toBeInstanceOf(CSSMathSum);
   });
 });
+
+test('nonnegative track, outline, and basis use typed calculations and reject negative strings',async()=>{
+  await fixture(({map,CSS,CSSMathSum})=>{
+    for(const property of ['outline-width','flex-basis','grid-auto-rows']){
+      map.set(property,CSS.em(-2));
+      expect(map.get(property)).toBeInstanceOf(CSSMathSum);
+      expect(()=>map.set(property,'-2em')).toThrow(TypeError);
+    }
+    map.set('flex-basis','min-content');expect(map.get('flex-basis').value).toBe('min-content');
+  });
+});

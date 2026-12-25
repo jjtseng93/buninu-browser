@@ -232,3 +232,12 @@ test("a row stretches its player and positions controls using the constrained he
   expect(rect("#controls").top).toBe(220);
   done();
 });
+
+test("intrinsic flex bases use the text contribution instead of a separate specified width", () => {
+  const { rect, done } = flex('<div id="root"><div id="a">aa bbb</div><div id="b">aa bbb</div></div>',
+    '#root{display:flex;width:300px} #a,#b{flex-grow:0;flex-shrink:0;width:100px;min-width:0} #a{flex-basis:min-content} #b{flex-basis:max-content}');
+  try{
+    expect(rect('#a').width).toBe(30);
+    expect(rect('#b').width).toBe(60);
+  }finally{done()}
+});
