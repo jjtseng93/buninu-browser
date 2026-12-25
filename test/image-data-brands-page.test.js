@@ -42,3 +42,24 @@ test('ImageData numeric overload fallback matches the argument count',async()=>{
   return [image.width,image.height,conversions,errors];
  })()`)).toEqual([2,1,1,['IndexSizeError','IndexSizeError','IndexSizeError','TypeError']]);
 },25000);
+
+test('Canvas image overloads truncate coordinates, use the original slots and preserve caller errors',async()=>{
+ expect(await page(`(()=>{
+  const ctx=document.querySelector('canvas').getContext('2d');
+  const source=ctx.createImageData(-2.99,1.1), pixels=source.data;
+  pixels.set([25,50,75,255]);
+  for(const [o,keys] of [[source,['width','height','data']],[pixels,['buffer','byteLength','byteOffset','length']]])
+   for(const key of keys)Object.defineProperty(o,key,{get(){throw Error('author getter');}});
+  const blank=ctx.createImageData(source);
+  ctx.putImageData(source,-0.9,0);
+  const read=ctx.getImageData(2.4,1,-2.1,-1);
+  const bad=fn=>{try{fn();return false;}catch(e){return Object.getPrototypeOf(e)===TypeError.prototype;}};
+  const token={}, catches=[];
+  try{ctx.getImageData({valueOf(){throw token;}},0,1,1);}catch(e){catches.push(e===token);}
+  return [[blank.width,blank.height,blank.data[3],blank instanceof ImageData,blank.data instanceof Uint8ClampedArray],
+   [read.data instanceof Uint8ClampedArray,...read.data],catches,
+   [bad(()=>ctx.createImageData({width:1,height:1})),bad(()=>ctx.createImageData(NaN,1)),
+    bad(()=>ctx.getImageData(2147483648,0,1,1)),bad(()=>ctx.putImageData(source,0,0,0,0,1,Infinity)),
+    bad(()=>ctx.putImageData({},0,0)),bad(()=>ctx.putImageData(source,1n,0))]];
+ })()`)).toEqual([[2,1,0,true,true],[true,25,50,75,255,0,0,0,0],[true],Array(6).fill(true)]);
+},25000);

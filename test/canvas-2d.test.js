@@ -1688,3 +1688,15 @@ test('zero-area rectangle strokes skip points and keep the new subpath start', (
   expect(() => ctx.fillRect(1, 2, 3)).toThrow(TypeError);
   expect(() => ctx.clearRect(Infinity, 2, 3, 1n)).toThrow(TypeError);
 });
+
+test('canvas numerical attributes coerce once and keep valid state on ignored assignments', () => {
+  const ctx = canvasContext(canvas(), '2d');
+  for (const property of ['shadowBlur','shadowOffsetX','shadowOffsetY','globalAlpha','lineWidth','miterLimit','lineDashOffset']) {
+    let calls = 0;
+    ctx[property] = {valueOf() { calls++; return true; }};
+    ctx[property] = Infinity;
+    ctx[property] = NaN;
+    expect([calls,ctx[property]]).toEqual([1,1]);
+    expect(() => { ctx[property] = 1n; }).toThrow(TypeError);
+  }
+});
