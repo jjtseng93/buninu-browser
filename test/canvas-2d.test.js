@@ -1671,3 +1671,20 @@ test('WebGL renderer queries require the extension and return CPU renderer strin
     expect(gl.getError()).toBe(gl.INVALID_ENUM);
   }
 });
+
+test('zero-area rectangle strokes skip points and keep the new subpath start', () => {
+  const ctx = canvasContext(canvas(10, 10), '2d');
+  ctx.lineWidth = 4;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeRect(4, 4, '0', -0);
+  ctx.rect(4, 4, 0, 0);
+  ctx.stroke();
+  expect(ctx.getImageData(4, 4, 1, 1).data[3]).toBe(0);
+  ctx.lineTo(9, 4);
+  ctx.stroke();
+  expect(ctx.getImageData(6, 4, 1, 1).data[3]).toBe(255);
+  ctx.strokeRect(2, 0, 0, 8);
+  expect(ctx.getImageData(2, 1, 1, 1).data[3]).toBe(255);
+  expect(() => ctx.fillRect(1, 2, 3)).toThrow(TypeError);
+  expect(() => ctx.clearRect(Infinity, 2, 3, 1n)).toThrow(TypeError);
+});
