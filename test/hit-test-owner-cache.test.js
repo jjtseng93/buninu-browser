@@ -85,6 +85,13 @@ test('closed shadow roots and slotted text follow their composed interactive anc
     const regions = interactiveRegions(tree,layout);
     expect(regions.map(region => region.element)).toEqual([inner]);
     expect(regions[0].rects).toHaveLength(2);
+    slot.inert = true;
+    expect(hitTest(tree,layout,10,5)).toBeNull();
+    expect(hitTest(tree,layout,30,5)?.element).toBe(inner);
+    slot.inert = false;
+    host.inert = true;
+    expect(interactiveRegions(tree,layout)).toEqual([]);
+    host.inert = false;
     inner.removeAttribute('tabindex');
     expect(interactiveRegions(tree,layout).map(region => region.element)).toEqual([host]);
   } finally {f.window.happyDOM.abort();}
