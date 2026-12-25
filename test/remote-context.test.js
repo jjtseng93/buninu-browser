@@ -18,6 +18,30 @@ test('all ancestors are checked against enforced CSP or X-Frame-Options',()=>{
   expect(check({'content-security-policy':'frame-ancestors https://*.page.test'},['https://evilpage.test'])).toBeFalse();
 });
 
+test('keyboard and text input follow focus into an isolated frame without exposing its document',async()=>{
+  const host=hostWith(async()=>html(`<input id=edit><script>
+    edit.focus();const seen=[];
+    onkeydown=e=>seen.push([e.key,e.code,e.keyCode,e.shiftKey,e.isTrusted]);
+    onkeyup=e=>parent.postMessage([seen,edit.value,e.key,e.isTrusted],'*');
+  </script>`));
+  try{
+    await host.call('loadDocument',{url:page+'/',source:`<!doctype html><input id=outer>
+      <iframe id=f src="${other}/edit"></iframe>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`window.reply=new Promise(resolve=>addEventListener('message',
+      e=>resolve([e.source===f.contentWindow,e.data]),{once:true}));
+      f.focus(); [document.activeElement===f,f.contentDocument]`)).toEqual([true,null]);
+    await host.call('type','文字');
+    const key={code:'Escape',windowsVirtualKeyCode:27,modifiers:8};
+    await host.call('press','Escape',{...key,eventType:'keydown'});
+    await host.call('press','Escape',{...key,eventType:'keyup'});
+    expect(await host.call('evaluate','reply')).toEqual([true,[[['Escape','Escape',27,true,true]],'文字','Escape',true]]);
+    await host.call('evaluate','outer.focus()');
+    await host.call('type','ok');
+    expect(await host.call('evaluate','outer.value')).toBe('ok');
+  }finally{host.close()}
+},20000);
+
 test('a foreign frame paints pixels and retains source identity through messages and port transfer',async()=>{
   const host=hostWith(async url=>html(`<style>html,body{background:#14b470}</style>
     <script>
