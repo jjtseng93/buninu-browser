@@ -133,6 +133,8 @@ test('WPT click and send_keys use trusted events, default actions and element co
       await api.click(box,{x:r.left+r.width/2,y:r.top+r.height/2});
       await api.action_sequence([{id:'other',type:'pointer',actions:[{type:'pointerMove',x:0,y:0,origin:field}]}]);
       await api.send_keys(field,'ab\\uE003c');
+      await api.send_keys(document.documentElement,'d');
+      await api.send_keys(document.body,'e');
       window.done=[box.checked,field.value,events];
     };
     </script>`;
@@ -149,7 +151,7 @@ test('WPT click and send_keys use trusted events, default actions and element co
     const deadline=Date.now()+8000;
     while(!await browser.context.evaluate('!!window.done') && Date.now()<deadline)await Bun.sleep(15);
     expect(JSON.parse(await browser.context.evaluate('JSON.stringify(window.done??null)'))).toEqual([
-      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],
+      true,'hiacde',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],
     ]);
   }finally{await browser?.close()}
 },20000);

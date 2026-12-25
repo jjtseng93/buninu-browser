@@ -212,9 +212,11 @@ function installInputDriver(path) {
       if(index<0 || !element.multiple && paths.length>1)return Promise.reject(new Error('Invalid file selection'));
       return send({command:'files',index,paths});
     }
-    if(document.activeElement!==element) {
+    // WebDriver treats the root element and body as keyboard-interactable.
+    // Sending a key to either must not take focus from a modal descendant.
+    if(document.activeElement!==element && element!==document.documentElement && element!==document.body) {
       element.focus({preventScroll:true});
-      if(document.activeElement!==element && !element.isContentEditable && element!==document.body)
+      if(document.activeElement!==element && !element.isContentEditable)
         return Promise.reject(new Error('element not keyboard-interactable'));
       if(typeof element.selectionStart==='number' && element.selectionStart===element.selectionEnd)
         element.setSelectionRange(element.value.length,element.value.length);
