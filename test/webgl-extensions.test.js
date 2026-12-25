@@ -44,15 +44,9 @@ test('Worker extensions preserve brands, constants, cached identity and clone re
     for (let attempt = 0; attempt < 200; attempt++) {
       const result = await host.call('evaluate', 'window.probeResult || null');
       if (!result) { await Bun.sleep(20); continue; }
-      // OffscreenCanvas is still provided by the creating document. Retain
-      // the complete oracle and make its remaining Worker realm gap explicit.
-      const withoutRealm = rows => rows.map(row => ({...row,value:row.value.filter((_,i)=>i!==2&&i!==3)}));
-      expect(withoutRealm(result)).toEqual(withoutRealm(oracle));
-      expect(result.map(row=>row.value.slice(2,4))).toEqual([[false,false],[false,false]]);
+      expect(result).toEqual(oracle);
       return;
     }
     throw Error('Worker extension fixture did not finish');
   } finally { host.close(); }
 }, 20000);
-
-test.todo('Worker OffscreenCanvas and WebGL interfaces belong to the Worker realm');

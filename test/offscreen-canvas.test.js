@@ -141,3 +141,42 @@ test('canvas transfers preserve graph identity and validate before detaching buf
     })()`)).toEqual(['DataCloneError','DataCloneError','InvalidStateError',4,0,0,0,true,true,true,3,4,'DataCloneError']);
   }finally{await host.close();}
 });
+
+test('cooperative transfer adopts Worker canvas interfaces and returns the same graph to the Window',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://canvas.test/',source:'<!doctype html>'});
+    const source=`onmessage=e=>{
+      const {canvas,alias}=e.data;
+      const ctx=new OffscreenCanvas(2,2).getContext('2d');
+      const pixels=ctx.getImageData(0,0,1,1);
+      let seen=false,invalid=false;
+      canvas.addEventListener('test',()=>seen=true);
+      canvas.dispatchEvent(new Event('test'));
+      try{ctx.drawImage(new OffscreenCanvas(0,1),0,0)}catch(error){
+        invalid=error instanceof DOMException && error.name==='InvalidStateError'
+      }
+      const ok=[seen,invalid,alias===canvas,canvas instanceof OffscreenCanvas,canvas instanceof EventTarget,
+        canvas.outerFlag===undefined,ctx instanceof OffscreenCanvasRenderingContext2D,ctx.outerFlag===undefined,
+        pixels instanceof ImageData,pixels.outerFlag===undefined,({}).constructor===Object];
+      OffscreenCanvas.prototype.innerFlag=true;
+      postMessage({canvas,alias,ok},[canvas]);
+    }`;
+    const result=await host.call('evaluate',`(async()=>{
+      for(const C of [OffscreenCanvas,OffscreenCanvasRenderingContext2D,ImageData])C.prototype.outerFlag=true;
+      const output=[];
+      for (const type of ['classic','module']) {
+        const w=new Worker('data:text/javascript,'+encodeURIComponent(${JSON.stringify(source)}),{type});
+        const original=new OffscreenCanvas(4,3);
+        const response=new Promise((resolve,reject)=>{w.onmessage=e=>resolve(e.data);w.onerror=e=>reject(Error(e.message))});
+        w.postMessage({canvas:original,alias:original},[original]);
+        const {canvas,alias,ok}=await response;
+        w.terminate();
+        output.push([...ok,canvas===alias,canvas instanceof OffscreenCanvas,canvas.innerFlag===undefined,
+          canvas.outerFlag===true,canvas.width===4,original.width===0,canvas.getContext('2d').canvas===canvas]);
+      }
+      return output;
+    })()`);
+    expect(result).toEqual([Array(18).fill(true),Array(18).fill(true)]);
+  }finally{await host.close();}
+},25000);
