@@ -1,0 +1,99 @@
+import {beforeAll,afterAll,test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+let host;
+beforeAll(()=>{host=new RendererHost({timeout:25000})});
+afterAll(()=>host.close());
+async function page(expression,{url='https://ml.test/',permissionsPolicy=''}={}) {
+  await host.call('loadDocument',{url,permissionsPolicy,source:'<!doctype html><body>'});
+  await host.call('whenLoaded');
+  return host.call('evaluate','(async()=>{'+expression+'})()');
+}
+
+const model=`
+  const ml=navigator.ml,ctx=await ml.createContext({powerPreference:'low-power'});
+  const builder=new MLGraphBuilder(ctx);
+  const desc={dataType:'float32',shape:[2,1]};
+  const input=builder.input('__proto__',desc);
+  const rhs=new Float32Array([3,5]);
+  const row=builder.constant({dataType:'float32',shape:[1,2]},rhs);
+  const sum=builder.reduceSum(builder.add(input,row),{axes:[1]});
+  const graph=await builder.build({sum});
+  rhs.fill(0);
+  const source=await ctx.createTensor({...desc,writable:true});
+  const out=await ctx.createTensor({dataType:'float32',shape:[2],readable:true});
+  const send=()=>ctx.dispatch(graph,{['__proto__']:source},{sum:out});
+  const read=async()=>[...new Float32Array(await ctx.readTensor(out))];
+`;
+
+test('WebNN snapshots named inputs, executes broadcast and reduction and orders overlapping reads',async()=>{
+  expect(await page(model+`
+    const values=new Float32Array([1,2]);
+    ctx.writeTensor(source,values);
+    values.fill(99);
+    send();
+    const first=read();
+    ctx.writeTensor(source,new Float32Array([-5,6]));
+    send();
+    const dest=new Float32Array([7,0,0,8]);
+    await ctx.readTensor(out,dest.subarray(1,3));
+    const copy=await ctx.readTensor(out);
+    new Float32Array(copy).fill(0);
+    return [await first,[...dest],await read(),copy instanceof ArrayBuffer,
+      ctx.accelerated,graph.devices,ml===navigator.ml,sum.shape instanceof Array,Object.isFrozen(sum.shape)];
+  `)).toEqual([[10,12],[7,-2,20,8],[-2,20],true,false,['cpu'],true,true,true]);
+},30000);
+
+test('WebNN validates graph ownership, tensor aliases, size limits and destruction in the caller realm',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(),a=new MLGraphBuilder(ctx),b=new MLGraphBuilder(ctx);
+    const desc={shape:[2],dataType:'int32'};
+    const left=a.input('i',desc), right=b.input('j',desc),seen=[];
+    try{a.add(left,right,{label:'mixed'})}catch(e){seen.push(e instanceof TypeError,e.message.includes('[mixed]'))}
+    try{a.input('huge',{...desc,shape:[0xffffffff,0xffffffff]})}catch(e){seen.push(e instanceof TypeError)}
+    const graph=await a.build({o:a.identity(left)});
+    const t=await ctx.createTensor({...desc,readable:true,writable:true});
+    try{ctx.dispatch(graph,{i:t},{o:t})}catch(e){seen.push(e instanceof TypeError)}
+    try{a.identity(left)}catch(e){seen.push(e instanceof DOMException,e.name)}
+    const pending=ctx.readTensor(t);
+    t.destroy();
+    try{await pending}catch(e){seen.push(e.name)}
+    const limits=ctx.opSupportLimits();
+    limits.input.dataTypes.length=0;
+    seen.push(ctx.opSupportLimits().input.dataTypes.includes('float32'));
+    ctx.destroy();await ctx.lost;
+    try{await ctx.createTensor(desc)}catch(e){seen.push(e.name)}
+    return seen;
+  `)).toEqual([true,true,true,true,true,'InvalidStateError','InvalidStateError',true,'InvalidStateError']);
+},30000);
+
+test('WebNN respects secure contexts and the webnn policy independently of keyboard-map',async()=>{
+  expect(await page('return [typeof ML,typeof navigator.ml]',{url:'http://ml.test/'})).toEqual(['undefined','undefined']);
+  expect(await page('try {await navigator.ml.createContext()}catch(e){return e.name}',
+    {permissionsPolicy:'keyboard-map=*, webnn=()'})).toBe('SecurityError');
+  expect(await page('return (await navigator.ml.createContext()) instanceof MLContext',
+    {permissionsPolicy:'keyboard-map=(), webnn=(self)'})).toBe(true);
+  expect(await page(`
+    return new Promise(resolve=>{
+      const source='navigator.ml.createContext().then(()=>postMessage("enabled"),e=>postMessage(e.name))';
+      const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+      const worker=new Worker(url);
+      worker.onmessage=e=>{worker.terminate();URL.revokeObjectURL(url);resolve(e.data)};
+    });
+  `,{permissionsPolicy:'webnn=()'})).toBe('SecurityError');
+},30000);
+
+test('A dedicated worker can construct a CPU graph and read tensors in its own realm',async()=>{
+  const script=`(async()=>{${model}
+    ctx.writeTensor(source,new Float32Array([3,4]));send();
+    postMessage([ctx instanceof MLContext,out instanceof MLTensor,await read()]);
+  })().catch(e=>postMessage(e.name+' '+e.message));`;
+  expect(await page(`
+    return new Promise(resolve=>{
+      const url=URL.createObjectURL(new Blob([${JSON.stringify(script)}],{type:'text/javascript'}));
+      const worker=new Worker(url);
+      worker.onmessage=e=>{worker.terminate();URL.revokeObjectURL(url);resolve(e.data)};
+      worker.onerror=e=>resolve(e.message);
+    });
+  `)).toEqual([true,true,[14,16]]);
+},30000);
