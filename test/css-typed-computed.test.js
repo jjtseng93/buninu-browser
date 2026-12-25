@@ -108,3 +108,19 @@ test('every enumerated computed property can be queried, including prefixed text
   })()`)).toEqual([[],true,true,false]);
  }finally{await host.close();}
 },30000);
+
+test('typed numeric associations clamp during computation and expose live logical and grid sizes',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.call('loadDocument',{url:'https://typed-computed.test/',source:'<div id="box" style="height:80px;font-size:10px;grid-auto-columns:3em 1fr;grid-template-areas:&quot;a a&quot; &quot;b c&quot;"></div>'});
+  expect(await host.call('evaluate',`(()=>{
+    const node=document.getElementById('box'),declared=node.attributeStyleMap,computed=node.computedStyleMap();
+    declared.set('width',CSS.percent(-20));
+    declared.set('line-height',CSS.number(-2));
+    declared.set('z-index',CSS.number(2.7));
+    const r=['width','height','inline-size','block-size','line-height','z-index','grid-auto-columns','grid-template-areas'].map(name=>String(computed.get(name)));
+    node.style.writingMode='vertical-rl';node.style.gridAutoColumns='15px';
+    return r.concat(['inline-size','block-size','grid-auto-columns'].map(name=>String(computed.get(name))));
+  })()`)).toEqual(['0%','80px','0%','80px','0','3','30px 1fr','"a a" "b c"','80px','0%','15px']);
+ }finally{await host.close()}
+},20000);

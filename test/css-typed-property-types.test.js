@@ -59,3 +59,19 @@ test('variadic input coercions finish before type validation and retain reentran
     expect(element.style.animationDuration).toBe('5s, 6s');
   });
 });
+
+test('out-of-range typed inputs defer clamping without changing CSS text or signed lengths',async()=>{
+  await fixture(({map,element,CSS,CSSMathSum,CSSUnitValue})=>{
+    map.set('width',CSS.percent(-20));
+    expect(element.style.width).toBe('calc(-20%)');
+    const width=map.get('width');
+    expect(width).toBeInstanceOf(CSSMathSum);expect(width.values[0].value).toBe(-20);
+    expect(()=>map.set('width','-20%')).toThrow(TypeError);
+    expect(element.style.width).toBe('calc(-20%)');
+    map.set('margin-left',CSS.em(-2));expect(map.get('margin-left')).toBeInstanceOf(CSSUnitValue);
+    map.set('padding-top',new CSSMathSum(CSS.em(0),CSS.px(0)));
+    expect(Array.from(map.get('padding-top').values,part=>part.unit).sort()).toEqual(['em','px']);
+    map.set('flex-grow',CSS.number(-1));expect(map.get('flex-grow')).toBeInstanceOf(CSSMathSum);
+    map.set('z-index',CSS.number(2.7));expect(map.get('z-index')).toBeInstanceOf(CSSMathSum);
+  });
+});
