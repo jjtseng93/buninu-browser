@@ -294,7 +294,7 @@ test("wraps at word boundaries and breaks inside words only where overflow-wrap 
   expect(texts("")).toEqual(["hello", "world", "abcdefghij"]);
   expect(texts("overflow-wrap:anywhere")).toEqual(["hello", "world", "abcdefg", "hij"]);
   expect(texts("word-wrap:break-word")).toEqual(["hello", "world", "abcdefg", "hij"]);
-  expect(texts("word-break:break-all")).toEqual(["hello", "world", "abcdefg", "hij"]);
+  expect(texts("word-break:break-all")).toEqual(["hello w", "orld ab", "cdefghi", "j"]);
 });
 
 test("distributes remaining flex-row space between direct children", () => {
@@ -753,4 +753,25 @@ test("percentage replaced flex items resolve both the box and its pixels against
       expect(image).toMatchObject({width:42,height:84});
     } finally { window.happyDOM.abort(); }
   }
+});
+
+test("Unicode line breaks respect graphemes, punctuation, language and CSS strictness", () => {
+  function lines(text, style="", lang="en") {
+    const {document,window} = parseHTMLDocument(`<body lang="${lang}" style="margin:0;${style}">${text}</body>`);
+    try {
+      const tree = new RenderTreeBuilder().build(document,new StyleEngine().compute(document));
+      return layoutText(tree,{x:0,y:0,width:3,measureText:text=>[...text].length}).fragments.map(line=>line.text);
+    } finally {window.happyDOM.abort();}
+  }
+  expect(lines("ab\u2009cd")).toEqual(["ab\u2009","cd"]);
+  expect(lines("ab\u00a0cd")).toEqual(["ab\u00a0cd"]);
+  expect(lines("ab\u{10101}cd")).toEqual(["ab\u{10101}","cd"]);
+  expect(lines("ab\u2009cd","white-space:nowrap")).toEqual(["ab\u2009cd"]);
+  expect(lines("文字列。")).toEqual(["文字","列。"]);
+  expect(lines("文字列文","word-break:keep-all")).toEqual(["文字列文"]);
+  expect(lines("文字列々","line-break:loose")).toEqual(["文字列","々"]);
+  expect(lines("文字列々","line-break:strict")).toEqual(["文字","列々"]);
+  expect(lines("文字列〜","line-break:normal","ja")).toEqual(["文字列","〜"]);
+  expect(lines("文字列〜","line-break:normal","en")).toEqual(["文字","列〜"]);
+  expect(lines("abe\u0301x","line-break:anywhere")).toEqual(["ab","e\u0301x"]);
 });

@@ -347,3 +347,10 @@ it does not install an OS keyboard grab or claim to override frontend shortcuts.
 - [Upstream data](https://publicsuffix.org/list/public_suffix_list.dat) at revision `d05b01ec35110f1268d564f005a2b9d9eb48b9b0` from 2026-12-21
 - The ASCII rules in `vendor/publicsuffix/rules.txt` include ICANN and private domains. `bun tools/update-public-suffix-list.js` regenerates the data from the public list.
 - Mozilla Public License 2.0 applies to this data file. See `LICENSES/MPL-2.0.txt`.
+
+## Unicode line breaking data
+
+- Unicode Character Database 17.0.0 [LineBreak.txt](https://www.unicode.org/Public/17.0.0/ucd/LineBreak.txt) and [EastAsianWidth.txt](https://www.unicode.org/Public/17.0.0/ucd/EastAsianWidth.txt)
+- Generated table in `lib/layout/line-break-data.js`
+- Regenerate with `bun scripts/generate-line-breaks.js /path/to/ucd`. The script verifies both file checksums.
+- Copyright © 2025 Unicode, Inc. See the Unicode-3.0 license in `LICENSES/unicode-data.txt`.
