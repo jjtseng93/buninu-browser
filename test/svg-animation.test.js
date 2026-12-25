@@ -14,7 +14,7 @@ async function page(svg,run){
         alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB}));}
       finally{image.delete();}
     }
-    await run(code=>browser.context.evaluate(code),pixel);
+    await run(code=>browser.context.evaluate(code),pixel,(x,y)=>browser.context.click(x,y));
   }finally{await browser.close();}
 }
 
@@ -157,4 +157,49 @@ test('SVG geometry uses CSS lengths, while attributes retain their unitless leng
     })()`)).toEqual(['25%',5,'5px']);
     expect(await pixel(8,20)).toEqual([0,0,128,255]);
   });
+},30000);
+
+test('SVG hit testing targets painted shapes under transforms, clips and pointer-events',async()=>{
+  await page('<defs><clipPath id="half"><rect width="15" height="30"/></clipPath></defs>'+
+    '<rect id="base" width="120" height="60" fill="yellow"/>'+
+    '<g transform="translate(10 10)"><rect id="top" width="30" height="30" fill="blue" clip-path="url(#half)"/></g>'+
+    '<rect id="cover" width="100" height="50" fill="none" pointer-events="visiblePainted"/>',
+    async(evaluate,pixel,click)=>{
+      expect(await evaluate(`(()=>{
+        window.clicked=[];
+        const s=document.querySelector('svg');
+        s.addEventListener('click',e=>clicked.push(e.target.id));
+        return [document.elementFromPoint(15,15).id,document.elementFromPoint(35,15).id,
+          document.elementsFromPoint(15,15).slice(0,3).map(e=>e.id)];
+      })()`)).toEqual(['top','base',['top','base','scene']]);
+      await click(15,15);await click(35,15);
+      await evaluate('document.getElementById("cover").style.pointerEvents="fill"');
+      await click(15,15);
+      expect(await evaluate('clicked')).toEqual(['top','base','cover']);
+      expect(await pixel(15,15)).toEqual([0,0,255,255]);
+      expect(await pixel(35,15)).toEqual([255,255,0,255]);
+    });
+},30000);
+
+test('SVG geometry API and painted dashes share path length and non-scaling stroke',async()=>{
+  await page('<path d="M5 20h100" stroke="blue" stroke-width="6" stroke-dasharray="10" pathLength="50"/>'+
+    '<g transform="scale(4)"><rect x="10" y="9" width="10" height="5" fill="none" stroke="red" stroke-width="4" vector-effect="non-scaling-stroke"/></g>',
+    async(evaluate,pixel)=>{
+      expect(await evaluate(`(()=>{
+        const p=document.querySelector('path'),r=document.querySelector('rect'),pt=p.getPointAtLength(25);
+        return [p.getTotalLength(),pt.x,pt.y,p.isPointInStroke({x:20,y:20}),p.isPointInStroke({x:35,y:20}),
+          r.isPointInStroke({x:9.75,y:10}),r.isPointInStroke({x:9,y:10}),r.isPointInFill({x:15,y:10}),
+          document.elementFromPoint(39,42).localName,document.elementFromPoint(36,42).localName];
+      })()`)).toEqual([100,30,20,true,false,true,false,true,'rect','svg']);
+      expect(await pixel(20,20)).toEqual([0,0,255,255]);
+      expect(await pixel(35,20)).toEqual([255,255,255,255]);
+      expect(await pixel(39,42)).toEqual([255,0,0,255]);
+      expect(await pixel(36,42)).toEqual([255,255,255,255]);
+      expect(await evaluate(`(()=>{
+        const r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+        r.setAttribute('width','30');r.setAttribute('height','10');
+        const p=r.getPointAtLength(45);
+        return [r.getTotalLength(),p.x,p.y];
+      })()`)).toEqual([80,25,10]);
+    });
 },30000);

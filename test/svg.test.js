@@ -28,7 +28,7 @@ test("extracts shapes with inherited paint, currentColor and transforms", () => 
   const [, rect, circle, , polygon] = svg.shapes;
   expect(rect.d).toStartWith("M2 1");
   expect(rect).toMatchObject({ strokeWidth: 2, fillOpacity: 0.5, strokeOpacity: 0.5, matrix: [1, 0, 0, 1, 2, 3] });
-  expect(circle.d).toBe("M5 8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z");
+  expect(circle.d).toBe("M11 8a3 3 0 1 1 -6 0a3 3 0 1 1 6 0Z");
   expect(polygon).toMatchObject({ d: "M0 0L4 0L2 3Z", fillRule: "evenodd" });
   window.happyDOM.abort();
 });
