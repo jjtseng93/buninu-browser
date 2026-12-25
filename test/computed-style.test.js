@@ -106,7 +106,7 @@ test("explicit inheritance preserves serialized values, factors and fallback fie
       backgroundColor: 'rgba(20, 40, 60, 1)', fontFamily: ['Two Words', '"Comma, Face"', 'serif'],
       fontSize: 20, fontWeight: 600, fontStyle: 'italic', fontStretch: 87.5,
       lineHeight: 25, lineHeightFactor: 1.25, listStyleType: 'decimal', pointerEvents: 'none',
-      userSelect: 'all', textAlign: 'end', whiteSpace: 'pre-wrap', colorScheme: 'dark', opacity: .6,
+      userSelect: 'all', textAlign: 'right', whiteSpace: 'pre-wrap', colorScheme: 'dark', opacity: .6,
       margin: [1, 2, 3, 4],
     });
     expect(engine.get(document.querySelector('#small'))).toMatchObject({ fontSize: 10, lineHeight: 12.5, lineHeightFactor: 1.25 });

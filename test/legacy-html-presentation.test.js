@@ -62,7 +62,7 @@ test('table alignment is inherited from rows, updates on cells, and yields to au
     th.align='left'; result.push(read(th));
     return result;
   `)).toEqual([['-webkit-center',50],['-webkit-right',100],['-webkit-right',100],
-    ['-webkit-center',50],['start',0],['-webkit-left',0]]);
+    ['-webkit-center',50],['left',0],['-webkit-left',0]]);
 });
 
 test('default styles for menu, mark, datalist, search, hgroup and titled abbreviations', async () => {

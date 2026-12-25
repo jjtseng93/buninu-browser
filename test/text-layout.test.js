@@ -535,6 +535,20 @@ test("lays out inline-block atoms on the line and paints decorated inline boxes"
   window.happyDOM.abort();
 });
 
+test("inline alignment resolves logical edges at layout and keeps physical edges through inheritance", () => {
+  const {window, layout} = layoutFixture(
+    '<div>a</div><div style="text-align:end">b</div><div style="text-align:right">c</div>' +
+    '<div style="text-align:left">d</div><section><div style="direction:ltr;text-align:match-parent">e</div></section>' +
+    '<div style="text-align-last:center">f<br>g</div><div style="text-align-last:justify">a b</div>',
+    'body{direction:rtl}', 100);
+  try {
+    const lines=layout.fragments;
+    expect(lines.slice(0,7).map(f=>f.x)).toEqual([90,0,90,0,90,45,45]);
+    expect(lines.at(-1).width).toBe(100);
+    expect(lines.at(-1).runs.at(-1).x).toBe(90);
+  } finally { window.happyDOM.abort(); }
+});
+
 test("places outside list markers on the first line's baseline", () => {
   const { window, layout } = layoutFixture(
     `<ul><li>one</li><li><p>two</p></li></ul><ol start="3"><li>c</li><li value="9">d</li><li>e</li></ol><ul class="bare"><li>x</li></ul>`,
