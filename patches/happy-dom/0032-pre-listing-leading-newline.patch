@@ -1,0 +1,54 @@
+diff --git a/packages/happy-dom/src/html-parser/HTMLParser.ts b/packages/happy-dom/src/html-parser/HTMLParser.ts
+index 1f654c86..f2e87934 100755
+--- a/packages/happy-dom/src/html-parser/HTMLParser.ts
++++ b/packages/happy-dom/src/html-parser/HTMLParser.ts
+@@ -135,6 +135,7 @@ export default class HTMLParser {
+ 	private readState: MarkupReadStateEnum = MarkupReadStateEnum.any;
+ 	private plaintext = false;
+ 	private plaintextTrailingCR = false;
++	private ignoreLeadingLF = false;
+ 
+ 	/**
+ 	 * Constructor.
+@@ -194,6 +195,7 @@ export default class HTMLParser {
+ 		this.plaintext = (<Element>this.rootNode)[PropertySymbol.namespaceURI] === NamespaceURI.html
+ 			&& (<Element>this.rootNode)[PropertySymbol.localName] === 'plaintext';
+ 		this.plaintextTrailingCR = false;
++		this.ignoreLeadingLF = false;
+ 		this.documentStructure = null;
+ 		this.startTagIndex = 0;
+ 		this.markupRegExp = new RegExp(MARKUP_REGEXP);
+@@ -290,6 +292,8 @@ export default class HTMLParser {
+ 					) {
+ 						this.parsePlainText(html.substring(lastIndex, match.index));
+ 					}
++					// Any intervening token, including a comment, ends the exception.
++					this.ignoreLeadingLF = false;
+ 
+ 					if (match[1]) {
+ 						// Start tag.
+@@ -413,6 +417,15 @@ export default class HTMLParser {
+ 	 * @param text Text.
+ 	 */
+ 	private parsePlainText(text: string): void {
++		if (this.ignoreLeadingLF) {
++			this.ignoreLeadingLF = false;
++			// HTML "in body": discard just the first LF token. A character
++			// reference can produce it too. Do not decode the remainder twice.
++			const decoded = XMLEncodeUtility.decodeHTMLEntities(text.replace(/\r\n?/g, '\n'));
++			const value = decoded.startsWith('\n') ? decoded.slice(1) : decoded;
++			if (value) this.currentNode![PropertySymbol.appendChild](this.rootDocument!.createTextNode(value), true);
++			return;
++		}
+ 		if (this.documentStructure) {
+ 			const level = this.documentStructure.level;
+ 			const { documentElement, head, body } = this.documentStructure.nodes;
+@@ -757,6 +770,8 @@ export default class HTMLParser {
+ 				this.currentNode = this.nodeStack[this.nodeStack.length - 1] || this.rootNode;
+ 				this.readState = MarkupReadStateEnum.any;
+ 			} else {
++				this.ignoreLeadingLF = (lowerTagName === 'pre' || lowerTagName === 'listing') &&
++					this.nextElement![PropertySymbol.namespaceURI] === NamespaceURI.html;
+ 				// We will set the read state to "rawText" for raw text elements such as <script> and <style> elements.
+ 				this.readState =
+ 					config?.contentModel === HTMLElementConfigContentModelEnum.rawText

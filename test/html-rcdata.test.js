@@ -53,3 +53,17 @@ test('style innerHTML keeps range queries and subsequent declarations as one tex
     expect(style.children.length).toBe(0);
   } finally { window.happyDOM.close(); }
 });
+
+test('pre and listing discard one immediately following line feed only on a start tag', () => {
+  const {document,window}=parseHTMLDocument('<pre>\n\nabc</pre><listing>\r\nline</listing><pre>&#xA;&amp;lt;</pre><pre><!--a-->\nkeep</pre>');
+  try {
+    expect([...document.querySelectorAll('pre,listing')].map(e=>e.textContent)).toEqual(['\nabc','line','&lt;','\nkeep']);
+    const div=document.createElement('div');
+    div.innerHTML='<pre>\n<b>bold</b>\n</pre>';
+    expect(div.firstChild.innerHTML).toBe('<b>bold</b>\n');
+    div.firstChild.innerHTML='\nfragment';
+    expect(div.firstChild.textContent).toBe('\nfragment');
+    div.innerHTML='<pre>\n</pre>';
+    expect(div.firstChild.childNodes.length).toBe(0);
+  } finally {window.happyDOM.abort();}
+});
