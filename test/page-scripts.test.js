@@ -3679,6 +3679,27 @@ test('popover transitions honor cancellation, source, force, manual mode and inv
   expect(await evaluate('document.querySelector("span").togglePopover()')).toBe(false);
 });
 
+test('window.event nests, restores, honors shadow boundaries and can be replaced',async()=>{
+  await load('<div id=hosted></div>');
+  expect(await evaluate(`(() => {
+    const out=[], host=document.getElementById('hosted'), target=new EventTarget();
+    const shadow=host.attachShadow({mode:'closed'}).appendChild(document.createElement('span'));
+    out.push('event' in window, window.event===undefined);
+    target.addEventListener('nested',{get handleEvent(){
+      out.push(event.type);return e=>out.push(e===window.event);
+    }});
+    shadow.addEventListener('local',()=>out.push(window.event.type));
+    host.onclick=e=>{
+      out.push(e===event);target.dispatchEvent(new Event('nested'));
+      shadow.dispatchEvent(new Event('local'));out.push(window.event===e);
+    };
+    host.click();out.push(window.event===undefined);window.event=42;
+    host.addEventListener('custom',()=>out.push(window.event));
+    host.dispatchEvent(new Event('custom'));
+    return out;
+  })()`)).toEqual([true,true,true,'nested',true,'click',true,true,42]);
+});
+
 test('CloseWatcher rejects invalid signals, observes abort and resists reentrant requests',async()=>{
   await load('<body>');
   expect(await evaluate(`(() => {
