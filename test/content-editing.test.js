@@ -66,3 +66,22 @@ test('editing commands share native selection, typing styles and paragraph split
       document.execCommand('bold');[ed.innerHTML,String(sel)]`)).toEqual(['a<b>b</b>c','b']);
   });
 });
+
+test('joining lines moves only the first line and preserves the source white-space and inline markup', async () => {
+  await edit('',async (run,press)=>{
+    const initial='<p style="white-space:nowrap">abc</p>\n<p style="white-space:pre"><b>def\nghi</b>jkl</p>';
+    for (const method of ['Backspace','Delete','select']) {
+      await run(`ed.innerHTML=${JSON.stringify(initial)};
+        window.left=ed.firstChild.firstChild;window.right=ed.lastChild.firstChild.firstChild;
+        ${method === 'select' ? 'sel.setBaseAndExtent(left,3,right,0)' :
+          method === 'Backspace' ? 'sel.collapse(right,0)' : 'sel.collapse(left,3)'}`);
+      await press(method === 'Backspace' ? method : 'Delete');
+      expect(await run(`[ed.childNodes.length,ed.firstChild.textContent,ed.lastChild.innerHTML,
+        ed.firstChild.lastChild.tagName,getComputedStyle(ed.firstChild.lastChild).whiteSpace,
+        sel.isCollapsed,sel.anchorNode===left,sel.anchorOffset]`)).toEqual([2,'abcdef','<b>ghi</b>jkl','B','pre',true,true,3]);
+    }
+    await run(`ed.innerHTML='<p>one</p><p contenteditable=false>two</p>';sel.collapse(ed.firstChild.firstChild,3)`);
+    await press('Delete');
+    expect(await run('ed.innerHTML')).toBe('<p>one</p><p contenteditable="false">two</p>');
+  });
+},20000);
