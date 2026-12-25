@@ -113,6 +113,10 @@ by manifest test URL, including its query variant.
 - Normal cookies, CORS, redirects, document decoding, navigation and renderer
   isolation use the production browser paths. The upstream test bodies and
   assertions are unchanged. A result collector is appended to testharness.js.
+  As in wptrunner without pause-after-test, testharnessreport.js disables
+  the interactive report with `setup({output:false})`. Replacing the body
+  during a test can detach the report. The collector still requires the
+  completion callback, a successful harness status and all subtests passing.
 - Testdriver pages are **not excluded merely for importing testdriver**. The
   adapter records an unsupported automation command only if it is invoked,
   including its name. It does not fabricate successful clicks or permissions.

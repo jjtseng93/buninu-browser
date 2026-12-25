@@ -55,9 +55,14 @@ try {
   const headers=new Headers(init.headers);headers.set('host',original.host);
   try {
    const response=await fetch(target,{...init,headers,redirect:'manual',tls:{rejectUnauthorized:false}});
-   if(['/resources/testharness.js','/resources/testdriver.js'].includes(original.pathname)){
+   if(['/resources/testharness.js','/resources/testdriver.js','/resources/testharnessreport.js'].includes(original.pathname)){
     const h=new Headers(response.headers);h.delete('content-length');h.delete('content-encoding');
-    return new Response(await response.text()+(original.pathname.endsWith("testdriver.js")?driverProbe+keyboardDriverScript:collector),{status:response.status,headers:h});
+    // Match wptrunner's automated (pause_after_test=false) reporter. A
+    // document can legitimately replace body, detaching the interactive
+    // results UI and preventing its rerun button from being found.
+    const adapter=original.pathname.endsWith('testharnessreport.js')?'\n;setup({output:false});':
+      original.pathname.endsWith('testdriver.js')?driverProbe+keyboardDriverScript:collector;
+    return new Response(await response.text()+adapter,{status:response.status,headers:h});
    }
    return response;
   } catch(error){networkErrors.push({url:String(input),error:String(error)});throw error;}
