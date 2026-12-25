@@ -813,3 +813,16 @@ test("Unicode line breaks respect graphemes, punctuation, language and CSS stric
   expect(lines("文字列〜","line-break:normal","en")).toEqual(["文字","列〜"]);
   expect(lines("abe\u0301x","line-break:anywhere")).toEqual(["ab","e\u0301x"]);
 });
+
+test('top and bottom inline blocks use the final line edges including each margin box',()=>{
+  const {window,layout,box}=layoutFixture(
+    '<b id="t"></b><b id="b"></b><b id="tall"></b><br><b id="next"></b>',
+    'b{display:inline-block;vertical-align:top;width:10px;height:8px;margin:2px 0 3px}#tall{height:40px}#b{vertical-align:bottom}');
+  try{
+    expect(box('#t').y).toBe(2);
+    expect(box('#tall').y).toBe(2);
+    expect(box('#b').y).toBe(34);
+    expect(box('#next').y).toBe(47);
+    expect(layout.fragments[0].height).toBe(45);
+  }finally{window.happyDOM.abort()}
+});
