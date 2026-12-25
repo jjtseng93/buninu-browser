@@ -71,3 +71,35 @@ test('offline chunk reservation tolerates reentrant then getters during promise 
   expect(states).toEqual(['running','running','running']);
   expect(c.state).toBe('closed');
 });
+
+test('splitter outputs and merger inputs remain independent through fan-out and port disconnection',async()=>{
+  const {api}=createWebAudioScope();
+  const c=new api.OfflineAudioContext(3,128,48000);
+  const src=c.createBufferSource(),b=c.createBuffer(2,128,48000);
+  src.buffer=b;
+  b.getChannelData(0).fill(1);
+  b.getChannelData(1).fill(4);
+  const split=c.createChannelSplitter(2),join=c.createChannelMerger(3);
+  src.connect(split);
+  split.connect(join,0,0);
+  split.connect(join,1,1);
+  split.connect(join,0,1);
+  split.connect(join,1,2);
+  split.connect(join,1,2);
+  split.disconnect(join,1,1);
+  split.connect(c.createGain(),0).connect(join,0,1);
+  join.connect(c.destination);
+  src.start();
+  const result=await c.startRendering();
+  expect([0,1,2].map(i=>result.getChannelData(i)[127])).toEqual([1,2,4]);
+  expect(()=>split.disconnect(join,1,1)).toThrow('connection does not exist');
+});
+
+test('a source ending in this quantum feeds the final samples to all downstream branches',async()=>{
+  const {api}=createWebAudioScope();
+  const c=new api.OfflineAudioContext(1,128,48000),source=c.createConstantSource();
+  for(let i=0;i<3;i++)source.connect(c.createGain()).connect(c.destination);
+  source.start();
+  source.stop(128/48000);
+  expect([...(await c.startRendering()).getChannelData(0)]).toEqual(Array(128).fill(3));
+});
