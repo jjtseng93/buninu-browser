@@ -150,3 +150,42 @@ test('inline animation serializes all eight components and rejects an invalid re
     expect(style.animation).toBe(expected);
   } finally { window.happyDOM.close(); }
 });
+
+test('numeric transitions use live endpoints, preserve idle identity and retarget without a jump',()=>{
+ const t=timeline();
+ const style={display:'block',width:0,opacity:1,transitionDuration:'0s',transitionDelay:'0s'};
+ const sample=s=>t.animation.sample(t.element,s);
+ try{
+   expect(sample(style)).toBe(style);
+   const idle={...style,opacity:.5};
+   expect(sample(idle)).toBe(idle);
+   expect(t.tasks.size).toBe(0);
+   const target={...idle,width:100,opacity:0,transitionDuration:'1s',transitionTimingFunction:'linear',transitionProperty:'width'};
+   expect(sample(target).width).toBe(0);
+   t.setTime(250);
+   expect(sample(target).width).toBe(25);
+   const next={...target,width:225};
+   expect(sample(next).width).toBe(25);
+   expect(sample(next).opacity).toBe(0);
+   t.setTime(750);
+   expect(sample(next).width).toBe(125);
+   t.setTime(1300);
+   expect(sample(next)).toBe(next);
+   const reverse={...next,transitionProperty:'all',transitionDelay:'-500ms',width:25,opacity:1};
+   expect(sample(reverse)).toMatchObject({width:125,opacity:.5});
+   const cancel={...reverse,transitionProperty:'none'};
+   expect(sample(cancel)).toBe(cancel);
+ }finally{t.animation.dispose()}
+});
+
+test('line height keeps unitless interpolation separate from absolute distances',()=>{
+ const t=timeline(),s={display:'block',fontSize:20,lineHeight:20,lineHeightFactor:1,
+   transitionProperty:'line-height',transitionDuration:'1000ms',transitionDelay:'-500ms',transitionTimingFunction:'linear'};
+ try{
+   t.animation.sample(t.element,s);
+   const next={...s,lineHeight:60,lineHeightFactor:3};
+   expect(t.animation.sample(t.element,next)).toMatchObject({lineHeight:40,lineHeightFactor:2});
+   const absolute={...next,lineHeight:30,lineHeightFactor:null};
+   expect(t.animation.sample(t.element,absolute)).toBe(absolute);
+ }finally{t.animation.dispose()}
+});

@@ -39,3 +39,16 @@ test('padding clamps eased overshoot while margins retain signed results',()=>{
  expect(s.padding[1].nonNegative).toBe(true);expect(s.padding[1].px).toBeLessThan(0);expect(s.padding[1].percent).toBeLessThan(0);
  }finally{f.close()}
 });
+
+test('logical tracks use the current direction and inherited values at sampling time',()=>{
+ const f=fixture({marginInlineStart:['inherit','20px'],paddingBlock:['1em','2em']});
+ try{
+   const parent={margin:[10,50,20,40]};
+   f.a.currentTime=500;
+   const sample=direction=>f.engine.sample(f.target,{...f.style,direction},null,parent);
+   expect(sample('rtl').margin).toEqual([10,35,30,40]);
+   expect(sample('ltr').margin).toEqual([10,20,30,30]);
+   expect(sample('ltr').padding).toEqual([30,2,30,4]);
+   expect(parent.margin).toEqual([10,50,20,40]);
+ }finally{f.close()}
+});
