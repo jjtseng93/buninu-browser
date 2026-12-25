@@ -49,3 +49,18 @@ test('document color IDL follows the current body and Window status strings are 
   `)).toEqual(['red','red','','','','green','blue','orange','purple','42','ready',
     'rgb(255, 0, 0)','rgb(0, 128, 0)','rgb(0, 0, 255)','rgb(255, 0, 0)','','','','']);
 });
+
+test('table alignment is inherited from rows, updates on cells, and yields to author text-align', async () => {
+  expect(await page(`<style>td,th{padding:0;width:120px}span{display:inline-block;width:20px;height:10px}
+    .override{text-align:left}</style><table><tr align=right><td align=CeNtEr><span></span></td><th><span></span></th></tr></table>`, `
+    const td=document.querySelector('td'), th=document.querySelector('th');
+    const read=c=>[getComputedStyle(c).textAlign,c.firstChild.getBoundingClientRect().x-c.getBoundingClientRect().x];
+    const result=[read(td),read(th)];
+    td.removeAttribute('align'); result.push(read(td));
+    td.align='middle'; result.push(read(td));
+    td.className='override'; result.push(read(td));
+    th.align='left'; result.push(read(th));
+    return result;
+  `)).toEqual([['-webkit-center',50],['-webkit-right',100],['-webkit-right',100],
+    ['-webkit-center',50],['start',0],['-webkit-left',0]]);
+});

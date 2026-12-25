@@ -69,3 +69,15 @@ test("frozen styles with accessor or inherited font state do not cache changing 
   expect(first.items[1].font.weight).toBe(600);
   expect(next.items[1].font.weight).toBe(900);
 });
+
+test("cached runs track letter spacing even for a frozen style with a changing accessor", () => {
+  let spacing = -2;
+  const style = Object.freeze(fontStyle());
+  const dynamic = Object.freeze({ ...style, get letterSpacing() { return spacing; } });
+  const initial = textList([dynamic]).items[0].font;
+  spacing = 3;
+  const updated = textList([dynamic]).items[0].font;
+  expect(initial.letterSpacing).toBe(-2);
+  expect(updated.letterSpacing).toBe(3);
+  expect(textList([dynamic]).items[0].font).toBe(updated);
+});
