@@ -66,7 +66,6 @@ test('keyboard layout cross-origin policy decisions match the Chromium oracle',(
 // Renderer/host currently refuse all cross-origin HTTP frame navigations.
 // Policy decisions above have an independent Chromium oracle; full frame
 // integration must also run once that separate navigation gap is repaired.
-test.todo('cross-origin keyboard layout policy runs inside loaded HTTP iframes');
 
 test('Keyboard and KeyboardLayoutMap match Chromium binding and lifecycle behavior',async()=>{
  const host=new RendererHost();try{
@@ -82,8 +81,8 @@ test('Keyboard and KeyboardLayoutMap match Chromium binding and lifecycle behavi
  }finally{host.close();}
 },15000);
 
-test('keyboard layout same-origin iframe policy matches Chromium through response headers',async()=>{
- const cases=JSON.parse(readFileSync(new URL('./fixtures/keyboard-policy-results.json',import.meta.url),'utf8')).filter(x=>x.child&&!x.cross);
+for(const cross of [false,true])test('keyboard layout policy in '+(cross?'isolated':'local')+' HTTP iframes matches Chromium through response headers',async()=>{
+ const cases=JSON.parse(readFileSync(new URL('./fixtures/keyboard-policy-results.json',import.meta.url),'utf8')).filter(x=>x.child&&!!x.cross===cross);
  const host=new RendererHost({fetch:async input=>{
   const url=new URL(typeof input==='string'?input:input.url),header=url.searchParams.get('header');
   return new Response('<!doctype html><script>navigator.keyboard.getLayoutMap().then(()=>parent.postMessage({keyboardResult:"allowed"},"*"),e=>parent.postMessage({keyboardResult:e.name},"*"))</script>',
@@ -100,7 +99,7 @@ test('keyboard layout same-origin iframe policy matches Chromium through respons
    expect({name:options.name,result}).toEqual({name:options.name,result:options.result});
   }
  }finally{host.close();}
-},20000);
+},40000);
 
 test('Keyboard stays out of insecure documents and disabled layout requests reject',async()=>{
  const host=new RendererHost();try{
