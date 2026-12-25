@@ -149,3 +149,30 @@ test('a feedback delay reads a complete prior quantum before writing the next bl
   source.stop(1/8192);
   expect([...(await c.startRendering()).getChannelData(0)]).toEqual([1,0,0,0,0.5,0,0,0,0.25,0,0,0]);
 });
+
+test('normalized IIR filters retain low-level tails across blocks and report their frequency response',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext(1,512,8192);
+  const f=c.createIIRFilter([2],[2,-1.8]),impulse=c.createConstantSource();
+  impulse.connect(f).connect(c.destination);
+  impulse.start();
+  impulse.stop(1/8192);
+  const gain=new Float32Array(2),angle=new Float32Array(2);
+  f.getFrequencyResponse(new Float32Array([0,5000]),gain,angle);
+  expect(gain[0]).toBeCloseTo(10);
+  expect(Number.isNaN(angle[1])).toBeTrue();
+  expect((await c.startRendering()).getChannelData(0)[384]).toBe(Math.fround(0.9**384));
+});
+
+test('waveshapers copy their curve and interpolate with saturated endpoints',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext(1,5,8000);
+  const curve=new Float32Array([0,1,0]),f=c.createWaveShaper();
+  f.curve=curve;
+  curve.fill(0);
+  f.curve.fill(0);
+  const src=c.createBufferSource();
+  src.buffer=c.createBuffer(1,5,8000);
+  src.buffer.copyToChannel(new Float32Array([-2,-0.5,0,0.75,2]),0);
+  src.connect(f).connect(c.destination);
+  src.start();
+  expect([...(await c.startRendering()).getChannelData(0)]).toEqual([0,0.5,1,0.25,0]);
+});
