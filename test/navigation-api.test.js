@@ -131,3 +131,25 @@ test('A local iframe restores document groups, realm-local state, keys and activ
       'traverse',1,[true,true,false],'hello','1,2','https://navigation.test/one#two','reload',true,true,3]);
   } finally { await renderer.close(); }
 },25000);
+
+test('Fragment scroll reaches an empty element, restores the entry and moves :target at scroll time',async()=>{
+  expect(await page(`
+    document.body.innerHTML='<div style="height:300vh"></div><div id="空"></div><div style="height:200vh"></div>';
+    const target=document.getElementById('空');
+    const out=[];
+    window.scrollTo(0,123);
+    await navigation.navigate('#空').finished;
+    out.push(scrollY>123,document.querySelector(':target')===target);
+    navigation.onnavigate=e=>e.intercept();
+    await navigation.back().finished;
+    out.push(scrollY,document.querySelector(':target'));
+    await navigation.forward().finished;
+    navigation.onnavigate=e=>e.intercept({scroll:'manual',handler(){
+      out.push(document.querySelector(':target')===target);
+      e.scroll();
+      out.push(document.querySelector(':target'),scrollY);
+    }});
+    await navigation.navigate('#missing').finished;
+    return out;
+  `)).toEqual([true,true,123,null,true,null,0]);
+},20000);
