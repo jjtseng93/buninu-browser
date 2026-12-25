@@ -135,3 +135,51 @@ test('radio peers and disabled fieldset descendants restyle when shared validity
     expect(await colors(['one', 'two', 'three'])).toEqual([black, red, black]);
   } finally { renderer.close(); }
 }, 30_000);
+
+test('placeholder and range states track control type, bounds and live values', () => {
+  const {document,window} = parseHTMLDocument('<input placeholder><textarea placeholder=""></textarea>');
+  try {
+    const field = document.querySelector('input'), area = document.querySelector('textarea');
+    const shown = () => [...document.querySelectorAll(':placeholder-shown')].map(node=>node.localName);
+    expect(shown()).toEqual(['input','textarea']);
+    area.value='text'; field.value='1';
+    expect(shown()).toEqual([]);
+    field.type='number';
+    const states = () => [field.matches(':in-range'), field.matches(':out-of-range')];
+    expect(states()).toEqual([false,false]);
+    field.min='2'; field.max='8';
+    expect(states()).toEqual([false,true]);
+    for (const value of ['2','5','8','']) {
+      field.value=value;
+      expect(states()).toEqual([true,false]);
+    }
+    expect(shown()).toEqual(['input']);
+    field.readOnly=true;
+    expect(states()).toEqual([false,false]);
+    field.readOnly=false; field.type='time'; field.min='21:00'; field.max='03:00';
+    expect(shown()).toEqual([]);
+    field.value='23:00';
+    expect(states()).toEqual([true,false]);
+    field.value='12:30';
+    expect(states()).toEqual([false,true]);
+    field.disabled=true;
+    expect(states()).toEqual([false,false]);
+  } finally {window.happyDOM.abort();}
+});
+
+test('dynamic placeholder and range selectors invalidate sibling and ancestor styles', async () => {
+  const renderer=new RendererHost({timeout:20_000});
+  try {
+    await renderer.start();
+    await renderer.call('resize',400,300,1);
+    await renderer.call('loadDocument',{url:'https://page.test/',contentType:'text/html',status:200,
+      source:'<style>input:placeholder-shown + i{color:green}div:has(:out-of-range){color:red}</style><div><input id="field" placeholder type="number" min=2><i></i></div>'});
+    await renderer.call('whenLoaded');
+    const color=async expr=>renderer.call('evaluate',expr+';getComputedStyle(document.querySelector("i")).color');
+    expect(await color('')).toBe('rgb(0, 128, 0)');
+    expect(await color('field.value="1"')).toBe('rgb(255, 0, 0)');
+    expect(await color('field.readOnly=true')).toBe('rgb(0, 0, 0)');
+    expect(await color('field.value=""')).toBe('rgb(0, 128, 0)');
+    expect(await color('field.type="button"')).toBe('rgb(0, 0, 0)');
+  } finally {renderer.close();}
+},30_000);
