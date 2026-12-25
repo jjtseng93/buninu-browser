@@ -2198,11 +2198,41 @@ test("WebSocket is an EventTarget firing Event, MessageEvent and CloseEvent", as
   }
 });
 
+test("WebSocket bufferedAmount counts payload bytes until drained and keeps post-close sends", async () => {
+  const server = Bun.serve({
+    port: 0,
+    fetch(request, server) { if (!server.upgrade(request)) return new Response("no"); },
+    websocket: { message(socket, data) { socket.send(data); } },
+  });
+  try {
+    await load(`<script>
+      var ws = new WebSocket('ws://127.0.0.1:${server.port}/'), amounts = [], messages = 0;
+      ws.onopen = () => {
+        ws.send("中😀");
+        ws.send(new Uint8Array([1,2,3]).subarray(1));
+        ws.send(new Blob(["abcd"]));
+        amounts.push(ws.bufferedAmount);
+        queueMicrotask(() => amounts.push(ws.bufferedAmount));
+      };
+      ws.onmessage = () => {
+        if (++messages !== 3) return;
+        amounts.push(ws.bufferedAmount);
+        ws.close();
+        ws.send("å");
+        amounts.push(ws.bufferedAmount);
+      };
+      ws.onclose = () => { ws.send("x"); amounts.push(ws.bufferedAmount); };
+    </script>`);
+    for (let i = 0; i < 50 && await evaluate("amounts.length") < 5; i++) await Bun.sleep(50);
+    expect(await evaluate("amounts")).toEqual([13, 13, 0, 2, 3]);
+  } finally { server.stop(true); }
+});
+
 test("an unreachable WebSocket fires error then close 1006", async () => {
   await load(`<script>var events = []; var ws = new WebSocket('ws://127.0.0.1:1/');
-    ws.onerror = () => events.push('error'); ws.onclose = (e) => events.push('close:' + e.code + ':' + e.wasClean);</script>`);
+    ws.onerror = () => events.push('error:' + ws.readyState); ws.onclose = (e) => events.push('close:' + e.code + ':' + e.wasClean);</script>`);
   for (let i = 0; i < 50 && !String(await evaluate("events.join()")).includes("close"); i++) await Bun.sleep(50);
-  expect(await evaluate("events.join()")).toBe("error,close:1006:false");
+  expect(await evaluate("events.join()")).toBe("error:3,close:1006:false");
 });
 
 test("javascript: links run in the page unless a listener prevents them", async () => {
