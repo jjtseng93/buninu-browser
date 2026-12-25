@@ -26,6 +26,17 @@ test('srcdoc is the frame document, with the embedding page\'s origin', async ()
   } finally { host.close(); }
 }, 20000);
 
+test('frameElement uses the parent wrapper, excludes opaque frames and observes parser order', async () => {
+  const host = await page(`<script>globalThis.messages=[];onmessage=e=>messages.push(e.data)</script>
+    <iframe id="child" srcdoc="<script>parent.owner=frameElement;parent.seen=parent.parsed;frameElement.remove()</script>"></iframe>
+    <iframe sandbox="allow-scripts" srcdoc="<script>parent.postMessage(frameElement===null,'*')</script>"></iframe>
+    <script>globalThis.parsed=document.getElementById('child')</script>`);
+  try {
+    expect(await until(host, 'messages.length && globalThis.owner && [frameElement===null,owner===parsed,seen===parsed,owner.isConnected,messages[0]]'))
+      .toEqual([true,true,true,false,true]);
+  } finally { host.close(); }
+}, 20000);
+
 test('a laid-out iframe uses its content box at startup and on subsequent resize', async () => {
   const host = await page(`<iframe id="f" style="width:80px;height:40px"
     srcdoc="<script>parent.initialSize = [innerWidth, innerHeight]</script>"></iframe>`);
