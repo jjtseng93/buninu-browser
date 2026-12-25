@@ -32,13 +32,13 @@ test('sizing declarations reject invalid dimensions without replacing CSSOM valu
       style.setProperty(name,'40px');expect(style.removeProperty(name)).toBe('40px');
       expect(style.getPropertyValue(name)).toBe('');
       // Valid specified syntax remains available to CSSOM without claiming
-      // intrinsic sizing/font metrics which layout cannot implement yet.
-      for(const input of ['1cap','1ic','1rch','fit-content(20%)','min-content']) {
+      // font metrics which layout cannot implement yet.
+      for(const input of ['1cap','1ic','1rch']) {
         style.setProperty(name,input);expect(style.getPropertyValue(name)).toBe(input);
         expect(supportsDeclaration(name,input)).toBeFalse();
       }
-      // Font-relative sizes supported by layout must also be accepted here.
-      for(const input of ['1ex','1lh','1rlh']) {
+      // Sizes supported by layout must also be accepted here.
+      for(const input of ['1ex','1lh','1rlh','min-content','max-content','fit-content','fit-content(20%)','stretch','-webkit-fill-available']) {
         style.setProperty(name,input);expect(style.getPropertyValue(name)).toBe(input);
         expect(supportsDeclaration(name,input)).toBeTrue();
       }
@@ -100,5 +100,30 @@ test('percentage math clamps at used size across block, flex, grid and canvas wi
     const overflowTree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document));
     const overflowLayout=new LayoutEngine().layout(overflowTree,{x:0,y:0,width:200});
     expect(overflowLayout.boxes.find(box=>overflowTree.nodesById.get(box.nodeId)?.domNode===huge).width).toBe(3.4028234663852886e38);
+  } finally {window.happyDOM.close();}
+});
+
+test('intrinsic constraints measure the contents, and stretch fills the available margin box',()=>{
+  const {window,document}=parseHTMLDocument(`<!doctype html><style>
+    body{margin:0}main{height:150px}div{font:20px/25px monospace;padding:4px;border:1px solid}
+    i{display:inline-block;width:45px;height:20px;vertical-align:top}
+  </style><main>
+    <div id=min style="width:min-content"><i></i><wbr><i></i></div>
+    <div id=max style="width:max-content"><i></i><wbr><i></i></div>
+    <div id=fit style="width:fit-content(30%)"><i></i><wbr><i></i></div>
+    <div id=limit style="width:40px;min-width:max-content"><i></i><wbr><i></i></div>
+    <div id=cap style="width:180px;max-width:min-content"><i></i><wbr><i></i></div>
+    <div id=fill style="height:stretch;width:-webkit-fill-available;margin:5px"></div>
+    <canvas id=c style="display:block;inline-size:stretch;block-size:20px;padding:2px;border:3px solid;margin-inline:2px 3px"></canvas>
+  </main>`);
+  try {
+    const tree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document,[document.querySelector("style").textContent])),engine=new LayoutEngine();
+    for(const width of [200,400,120,200]){
+      const layout=engine.layout(tree,{x:0,y:0,width,measureText:text=>text.length*10,fontMetrics:()=>({ascent:8,height:10})});
+      const box=id=>layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id===id);
+      expect(['min','max','fit','limit','cap'].map(id=>box(id).width)).toEqual([55,100,Math.max(55,Math.min(100,width*.3+10)),100,55]);
+      expect([box('fill').width,box('fill').height]).toEqual([width-10,140]);
+      expect(box('c').width).toBe(width-5);
+    }
   } finally {window.happyDOM.close();}
 });
