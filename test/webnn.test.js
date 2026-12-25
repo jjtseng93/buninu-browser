@@ -168,3 +168,18 @@ test('WebNN recurrent outputs share one sequence and LSTM peepholes keep their o
     return await Promise.all(Object.values(tensors).map(async t=>[...new Float32Array(await ctx.readTensor(t))]));
   `)).toEqual([[1,3],[2],[4],[3]]);
 },30000);
+
+test('WebNN rejects missing WebIDL arguments before graph state and never exports a CPU tensor',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(), b=new MLGraphBuilder(ctx);
+    const desc={dataType:'float32',shape:[1]}, t=await ctx.createTensor(desc);
+    await b.build({y:b.relu(b.input('x',desc))});
+    const lost=Object.getOwnPropertyDescriptor(MLContext.prototype,'lost').get.call({});
+    const errors=[];
+    for (const fn of [()=>lost,()=>b.relu(),()=>b.constant(),()=>b.input(),()=>b.build(),
+        ()=>ctx.createExportableTensor(desc,{}),()=>ctx.exportToGPU(t)]) {
+      try { await fn(); } catch(e) { errors.push(e instanceof TypeError); }
+    }
+    return [errors,ctx.lost===ctx.lost];
+  `)).toEqual([Array(7).fill(true),true]);
+},30000);
