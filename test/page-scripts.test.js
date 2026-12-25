@@ -3631,6 +3631,36 @@ test('popover on a span escapes ancestor clipping and responds to repeated butto
   expect(await evaluate('inspectMenu()')).toEqual(closed);
 });
 
+test('declarative popover activation respects descendants, cancellation, actions and invoking controls',async()=>{
+  await load(`<button id="trigger" popovertarget="panel" style="padding:0"><span style="display:block;width:100px;height:36px">Open</span></button>
+    <div id="panel" popover style="inset:80px auto auto 20px;margin:0"><input type="button" popovertarget="other"></div>
+    <div id="other" popover>Child</div>
+    <script>
+      const events=[];
+      panel.addEventListener('beforetoggle',e=>events.push([e.newState,e.source===trigger]));
+      window.isOpen=()=>panel.matches(':popover-open');
+    </script>`);
+  for (const open of [true,false]) {
+    await renderer.call('click',20,20);
+    expect(await evaluate('isOpen()')).toBe(open);
+  }
+  expect(await evaluate(`(()=>{
+    document.addEventListener('click',e=>e.preventDefault(),{once:true});
+    trigger.firstChild.click();
+    const cancelled=!isOpen();
+    trigger.popoverTargetAction='SHOW';
+    trigger.click();
+    trigger.click();
+    const button=panel.firstChild;
+    button.click();
+    const nested=other.matches(':popover-open') && isOpen();
+    button.popoverTargetAction='HiDe';
+    button.popoverTargetElement=panel;
+    button.click();
+    return [cancelled,trigger.popoverTargetAction,button.popoverTargetAction,nested,isOpen(),other.matches(':popover-open'),events];
+  })()`)).toEqual([true,'show','hide',true,false,false,[['open',true],['closed',true],['open',true],['closed',false]]]);
+});
+
 test('popover transitions honor cancellation, source, force, manual mode and invalid states',async()=>{
   await load('<span id="panel" popover="manual"></span><button id="sender">go</button>');
   expect(await evaluate(`(()=>{
