@@ -103,3 +103,28 @@ test('a source ending in this quantum feeds the final samples to all downstream 
   source.stop(128/48000);
   expect([...(await c.startRendering()).getChannelData(0)]).toEqual(Array(128).fill(3));
 });
+
+test('automation curves snapshot their data, reject overlap and hold the interpolated value',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext(1,8,8192);
+  const source=c.createConstantSource(),curve=[1,3,5];
+  source.offset.setValueCurveAtTime(curve,0,8/8192);
+  curve.fill(0);
+  expect(()=>source.offset.setValueAtTime(1,1/8192)).toThrow('overlaps');
+  source.offset.cancelAndHoldAtTime(3/8192);
+  source.connect(c.destination);
+  source.start();
+  expect([...(await c.startRendering()).getChannelData(0)]).toEqual([1,1.5,2,2.5,2.5,2.5,2.5,2.5]);
+});
+
+test('subsample ramp boundaries and k-rate inputs remain distinct on the sample clock',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext(1,4,8000);
+  const signal=c.createConstantSource(),level=c.createConstantSource();
+  signal.offset.setValueAtTime(10,0).linearRampToValueAtTime(20,Number.MIN_VALUE);
+  level.offset.automationRate='k-rate';
+  level.offset.value=0;
+  signal.connect(level.offset);
+  level.connect(c.destination);
+  signal.start();
+  level.start();
+  expect([...(await c.startRendering()).getChannelData(0)]).toEqual([10,10,10,10]);
+});
