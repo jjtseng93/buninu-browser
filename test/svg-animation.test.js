@@ -137,3 +137,24 @@ test('SVG presentation animations paint the computed value and preserve importan
       expect(await pixel(10,10)).toEqual([255,0,0,255]);
     });
 },30000);
+
+test('SVG geometry uses CSS lengths, while attributes retain their unitless length and animVal',async()=>{
+  await page('<rect x="5" width="10" height="40" rx="-20" fill="navy" style="x:25%;width:calc(10% + 8px)"/>'+
+    '<circle cx="-2" cy="50%" r="-5"/>',async(evaluate,pixel)=>{
+    expect(await evaluate(`(()=>{
+      const rect=document.querySelector('rect'),circle=document.querySelector('circle');
+      const a=getComputedStyle(rect),b=getComputedStyle(circle),box=rect.getBBox();
+      return [a.x,a.width,a.rx,b.cx,b.cy,b.r,box.x,box.width,rect.x.baseVal.value,rect.x.animVal.value,
+        circle.r.baseVal.value,circle.getAttribute('r'),CSS.supports('x','-15%'),CSS.supports('r','-5px'),
+        CSS.supports('cx','15'),CSS.supports('cx','-15px')];
+    })()`)).toEqual(['25%','20px','auto','-2px','50%','0px',30,20,5,5,0,'-5',true,false,false,true]);
+    expect(await pixel(8,20)).toEqual([255,255,255,255]);
+    expect(await pixel(35,20)).toEqual([0,0,128,255]);
+    expect(await evaluate(`(()=>{
+      const rect=document.querySelector('rect');
+      rect.style.x='5';const x=rect.style.x;
+      rect.style.removeProperty('x');return [x,rect.getBBox().x,getComputedStyle(rect).x];
+    })()`)).toEqual(['25%',5,'5px']);
+    expect(await pixel(8,20)).toEqual([0,0,128,255]);
+  });
+},30000);
