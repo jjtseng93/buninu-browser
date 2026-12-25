@@ -1700,3 +1700,42 @@ test('canvas numerical attributes coerce once and keep valid state on ignored as
     expect(() => { ctx[property] = 1n; }).toThrow(TypeError);
   }
 });
+
+test('gradients apply the draw transform once, with stable stops and mutable shader state',()=>{
+  const node=canvas(100,50),ctx=canvasContext(node,'2d');
+  const at=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data);
+  const g=ctx.createLinearGradient(0,0,10,0);
+  ctx.fillStyle=g;
+  ctx.scale(10,1);
+  ctx.fillRect(0,0,10,50);
+  expect(at(20,20)).toEqual([0,0,0,0]);
+  g.addColorStop(0,'red');
+  ctx.fillRect(0,0,10,50);
+  expect(at(80,20)).toEqual([255,0,0,255]);
+  ctx.save();
+  g.addColorStop(.5,'red');g.addColorStop(.5,'blue');g.addColorStop(1,'blue');
+  ctx.restore();
+  ctx.fillRect(0,0,10,50);
+  expect(at(49,20)).toEqual([255,0,0,255]);
+  expect(at(50,20)).toEqual([0,0,255,255]);
+  const radial=ctx.createRadialGradient(0,0,1,0,0,1);
+  radial.addColorStop(.5,'lime');
+  ctx.fillStyle=radial;ctx.fillRect(0,0,10,50);
+  expect(at(50,20)).toEqual([0,0,255,255]);
+  expect(()=>ctx.createRadialGradient(0,0,0,0,0,-1)).toThrow(expect.objectContaining({name:'IndexSizeError'}));
+  expect(()=>ctx.createLinearGradient(0,0,NaN,0)).toThrow(TypeError);
+  expect(()=>ctx.createConicGradient(0,0)).toThrow(TypeError);
+  resetCanvas(node);
+});
+
+test('Canvas conic gradients use the supplied center and starting angle',()=>{
+  const node=canvas(40,40),ctx=canvasContext(node,'2d');
+  const g=ctx.createConicGradient(Math.PI/2,20,20);
+  g.addColorStop(0,'red');g.addColorStop(.5,'red');
+  g.addColorStop(.5,'lime');g.addColorStop(1,'lime');
+  ctx.fillStyle=g;ctx.fillRect(0,0,40,40);
+  const at=x=>Array.from(ctx.getImageData(x,20,1,1).data);
+  expect(at(5)).toEqual([255,0,0,255]);
+  expect(at(35)).toEqual([0,255,0,255]);
+  resetCanvas(node);
+});
