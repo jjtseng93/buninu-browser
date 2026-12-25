@@ -30,3 +30,36 @@ test('measurement builders reset shaping state, retain bounded resources, and re
  try{const reference=await render(true);resets=0;const cached=await render(false);expect(resets).toBeGreaterThan(0);expect(Bun.deepEquals(cached,reference)).toBe(true);}
  finally{k.ParagraphBuilder.MakeFromFontCollection=original;}
 },30000);
+
+test('normal and zero letter spacing reuse shaping while nonzero spacing changes advances', async () => {
+  const {CanvasKit} = await loadGraphics();
+  const factory = CanvasKit.ParagraphBuilder;
+  const original = factory.MakeFromFontCollection;
+  let builds = 0;
+  factory.MakeFromFontCollection = (...args) => {
+    const builder = original(...args);
+    const build = builder.build.bind(builder);
+    builder.build = () => { builds++; return build(); };
+    return builder;
+  };
+  async function render(spacing) {
+    const renderer = await createPageRenderer({});
+    try {
+      renderer.resize(400, 160, 1);
+      builds = 0;
+      await renderer.loadDocument({url:'https://measure.test/', contentType:'text/html',
+        source:`<!doctype html><div>AB文字</div><div style="letter-spacing:${spacing}">AB文字</div>`});
+      await renderer.whenLoaded();
+      const pixels = (await renderer.screenshot({format:'rgba'})).pixels;
+      return {builds, pixels};
+    } finally { renderer.dispose(); }
+  }
+  try {
+    const normal = await render('normal'), zero = await render('0px'), spaced = await render('2px');
+    expect(normal.builds).toBeGreaterThan(0);
+    expect(zero.builds).toBe(normal.builds);
+    expect(Bun.deepEquals(zero.pixels, normal.pixels)).toBeTrue();
+    expect(spaced.builds).toBeGreaterThan(normal.builds);
+    expect(Bun.deepEquals(spaced.pixels, normal.pixels)).toBeFalse();
+  } finally { factory.MakeFromFontCollection = original; }
+}, 30000);

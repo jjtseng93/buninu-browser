@@ -48,3 +48,28 @@ test('logical shorthands resolve variables before mapping to physical borders, w
     expect(await run('[s.borderLeftWidth,s.borderRightWidth]')).toEqual(['7px','0px']);
   } finally { await host.close(); }
 });
+
+test('logical border aliases keep CSSOM order and follow the snapshot writing mode in both APIs', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://borders.test/', contentType:'text/html',
+      source:'<!doctype html><div style="border:solid red;border-width:1px 2px 3px 4px"></div>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `(() => {
+      const box = document.querySelector('div'), s = getComputedStyle(box), map = box.computedStyleMap();
+      const names = [...s], aliases = names.slice(names.indexOf('border-left') + 1, names.indexOf('border'));
+      const read = () => [s.borderBlockWidth, s.borderInline, s.getPropertyValue('border-inline-start-width'),
+        String(map.get('border-inline-start-width')), s.borderInlineStyle];
+      const initial = read(), old = map.entries();
+      box.style.writingMode = 'vertical-rl';
+      box.dir = 'rtl';
+      const vertical = read(), previous = String(new Map(old).get('border-inline-start-width')[0]);
+      box.remove();
+      return [aliases, initial, vertical, previous, s.borderInlineWidth];
+    })()`);
+    const names = ['block','inline'].flatMap(axis => ['', '-width', '-style', '-color'].flatMap(part =>
+      ['-start','-end',''].map(edge => 'border-' + axis + edge + part)));
+    expect(result).toEqual([names, ['1px 3px', '', '4px', '4px', 'solid'],
+      ['2px 4px', '', '3px', '3px', 'solid'], '4px', '']);
+  } finally { await host.close(); }
+});
