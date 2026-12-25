@@ -10,6 +10,20 @@ async function page(source, code) {
   } finally { await host.close(); }
 }
 
+test('column spans, cell spacing and cell padding update without replacing the table', async () => {
+  expect(await page(`<table cellpadding=0 cellspacing=0 style="width:200px;table-layout:fixed">
+    <colgroup><col width=50 span=2><col></colgroup>
+    <tr><td width=10>A<td>B<td>C<tr><td colspan=2>D<td>E</table>`, `
+    const c=document.querySelector('col'), t=document.querySelector('table'), cells=document.querySelectorAll('td');
+    const read=()=>[...cells].map(td=>td.offsetWidth);
+    const result=[read(),c.offsetWidth,getComputedStyle(cells[0]).paddingLeft];
+    c.setAttribute('span','1'); cells[3].setAttribute('colspan','1');
+    result.push(read(),c.offsetWidth);
+    t.setAttribute('cellpadding','6'); t.setAttribute('cellspacing','5');
+    return [...result,read(), getComputedStyle(cells[0]).paddingLeft];
+  `)).toEqual([[50,50,100,100,100],100,'0px',[50,75,75,50,75],50,[50,65,65,50,65],'6px']);
+});
+
 test('center positions inline and fixed-width block children until CSS overrides alignment', async () => {
   expect(await page('<center style="width:300px"><div style="width:80px;height:10px"></div><span style="display:inline-block;width:60px;height:10px"></span></center>', `
     const c=document.querySelector("center"), s=getComputedStyle(c);

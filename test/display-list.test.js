@@ -20,6 +20,18 @@ function displayListFor(html, css, resources = new WeakMap()) {
   return { document, window, tree, displayList: buildDisplayList(layout, tree) };
 }
 
+test("table backgrounds follow track order and stop at cell edges, including spanning cells", () => {
+  const {window, tree, displayList} = displayListFor(
+    '<table><colgroup><col width=30><col span=2 width=40></colgroup><tbody><tr><td colspan=2>A<td>B</table>',
+    'table{width:130px;border-spacing:5px;table-layout:fixed}colgroup{background:yellow}col{background:red}tbody{background:blue}tr{background:lime}td{background:black}');
+  const backgrounds = displayList.items.filter(item => item.op === "fillRect")
+    .map(item => [tree.nodesById.get(item.nodeId)?.tagName, item.rect.x, item.rect.width]);
+  expect(backgrounds).toEqual(["COLGROUP","COL","TBODY","TR","TD"].flatMap(tag =>
+    [[tag,5,75],[tag,85,40]]));
+  expect(tree.nodesById.get(hitTarget(displayList, 82, 12, {x:0,y:0}))?.tagName).toBe("TABLE");
+  window.happyDOM.abort();
+});
+
 test("native video controls are opt-in and do not cover a site's own player UI", () => {
   const { window, displayList } = displayListFor('<video></video><video controls></video>', 'video { width:100px; height:60px }');
   expect(displayList.items.filter(item => item.op === 'drawVideo').map(item => item.controls)).toEqual([false, true]);
