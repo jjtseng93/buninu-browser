@@ -542,13 +542,37 @@ test("places outside list markers on the first line's baseline", () => {
   );
   const markers = layout.fragments.flatMap((fragment) => fragment.runs).filter((run) => run.type === "marker");
 
-  expect(markers.map((run) => run.text)).toEqual(["• ", "• ", "3. ", "9. ", "5. "]);
+  expect(markers.map((run) => run.text)).toEqual(["• ", "• ", "3. ", "9. ", "10. "]);
   // Marker end touches the content edge (x = 40); widths are 10px per character.
-  expect(markers.map((run) => run.x)).toEqual([20, 20, 10, 10, 10]);
+  expect(markers.map((run) => run.x)).toEqual([20, 20, 10, 10, 0]);
   const firstLine = layout.fragments.find((fragment) => fragment.text === "one");
   const firstMarker = layout.fragments.find((fragment) => fragment.runs[0]?.type === "marker");
   expect(firstMarker.baseline).toBe(firstLine.baseline);
   window.happyDOM.abort();
+});
+
+test("list markers carry reversed numbering, counter resets and their own style through retained layout", () => {
+  const {document, window} = parseHTMLDocument(`<ol reversed type=A><li>first<li>second<li value=8>reset<li>last</ol>`);
+  try {
+    const builder = new RenderTreeBuilder(), styles = new StyleEngine(), engine = new LayoutEngine();
+    const list = document.querySelector('ol'), items = list.children;
+    function markers() {
+      const tree = builder.build(document, styles.compute(document, [
+        'li::marker {color:red;font-size:21px} li:last-child::marker {color:var(--ink,blue)}',
+      ]));
+      const layout = engine.layout(tree, {x:0,y:0,width:300,lineHeight:20,measureText:t=>t.length*10});
+      return layout.fragments.flatMap(f=>f.runs).filter(r=>r.type==='marker');
+    }
+    const first = markers();
+    expect(first.map(r=>r.text)).toEqual(['D. ','C. ','H. ','G. ']);
+    expect([first[0].style.color,first[0].style.fontSize,first[3].style.color])
+      .toEqual(['rgba(255, 0, 0, 1)',21,'rgba(0, 0, 255, 1)']);
+    list.removeAttribute('reversed');list.start=4;list.type='i';
+    items[2].value=12;items[3].style.setProperty('--ink','green');
+    const next=markers();
+    expect(next.map(r=>r.text)).toEqual(['iv. ','v. ','xii. ','xiii. ']);
+    expect(next[3].style.color).toBe('rgba(0, 128, 0, 1)');
+  } finally { window.happyDOM.abort(); }
 });
 
 test("floats line up left to right, right floats at the line end; flex items do not float", () => {
