@@ -97,3 +97,19 @@ test('A dedicated worker can construct a CPU graph and read tensors in its own r
     });
   `)).toEqual([true,true,[14,16]]);
 },30000);
+
+test('WebNN reorders float16 words without rounding subnormals and indexes negative coordinates',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(),b=new MLGraphBuilder(ctx);
+    const d={dataType:'float16',shape:[2,2]};
+    const bits=new Uint16Array([1,0x8000,0x7e37,0x3c00]);
+    const a=b.constant(d,bits.buffer), [first,last]=b.split(b.transpose(a),[1,1]);
+    const rows=b.concat([last,first],0);
+    const indices=b.constant({dataType:'int32',shape:[2]},new Int32Array([-1,0]));
+    const out=b.gather(rows,indices);
+    const graph=await b.build({out});
+    const result=await ctx.createTensor({...d,readable:true});
+    ctx.dispatch(graph,{},{out:result});
+    return [...new Uint16Array(await ctx.readTensor(result))];
+  `)).toEqual([1,0x7e37,0x8000,0x3c00]);
+},30000);
