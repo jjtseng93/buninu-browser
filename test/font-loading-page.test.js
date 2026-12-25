@@ -95,3 +95,22 @@ test('FontFace collection reads do not compute style or layout before ready',asy
   const [output,error,code]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);
   expect({code,error}).toEqual({code:0,error:''});expect(output).toContain('font API collection/layout boundaries passed');
 },35000);
+
+test('inline SVG text requests its own font and uses the same cells for geometry and targeting',async()=>{
+  const {host,requests}=await open('<!doctype html><style>@font-face{font-family:LocalMono;src:url(/run.ttf)}body{margin:0}</style>'+
+    '<svg width="400" height="120"><text x="20" y="50" font-family="LocalMono" font-size="30" fill="none">'+
+    'ii<tspan id="shown" fill="black">WW</tspan>ii</text></svg>');
+  try{
+    const result=await host.call('evaluate',`(async()=>{
+      await document.fonts.ready;
+      const span=document.getElementById("shown"),box=span.getBBox(),parent=span.parentNode.getBBox();
+      const at=x=>document.elementFromPoint(x,box.y+box.height/2)?.localName;
+      return [box.x,box.width,parent.width,at(25),at(box.x+box.width/2),at(box.x+box.width+5)];
+    })()`);
+    expect(requests.filter(url=>url.endsWith('/run.ttf'))).toHaveLength(1);
+    expect(result[0]).toBeCloseTo(56.12,0);
+    expect(result[1]).toBeCloseTo(36.12,0);
+    expect(result[2]).toBeCloseTo(108.37,0);
+    expect(result.slice(3)).toEqual(['svg','tspan','svg']);
+  }finally{await host.close();}
+},30000);
