@@ -1,0 +1,84 @@
+import {test,expect} from 'bun:test';
+import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
+import {StyleEngine,parseDeclarations,supportsDeclaration} from '../lib/style/computed-style.js';
+import {containerConditions} from '../lib/style/container-queries.js';
+
+function fixture(source,css,run) {
+  const {window,document}=parseHTMLDocument(source);
+  try{
+    const engine=new StyleEngine(),sheets=[css],viewport={width:800,height:600};
+    const byId=id=>document.getElementById(id);
+    const refresh=(id)=>engine.compute(document,sheets,viewport,new Set(),new Set([byId(id)]));
+    engine.compute(document,sheets,viewport);
+    run({engine,byId,style:id=>engine.get(byId(id)),refresh});
+  }finally{window.happyDOM.close()}
+}
+
+test('container shorthand preserves custom identifier case, rejects reserved names, and resets the type',()=>{
+  const {window,document}=parseHTMLDocument('<main></main>');
+  try{
+    const s=document.querySelector('main').style;
+    s.container='first CARD/size';expect(s.container).toBe('first CARD / size');
+    expect(s.containerType).toBe('size');expect(s.containerName).toBe('first CARD');
+    for(const value of ['and','none name','Foo / normal size','foo / none','foo, bar']){
+      expect(supportsDeclaration('container',value)).toBe(false);
+      s.container=value;expect(s.container).toBe('first CARD / size');
+    }
+    s.container='inline-size';expect(s.containerType).toBe('normal');
+    expect(s.containerName).toBe('inline-size');expect(s.removeProperty('container')).toBe('inline-size');
+    expect(s.containerType).toBe('');expect(s.containerName).toBe('');
+    expect(parseDeclarations('container: first CARD / size;container-type: inline-size').get('container-name').value).toBe('first CARD');
+    expect(containerConditions('CARD ( 100px<=Width<400px), STYLE(--x:a,b)',true)).toEqual([
+      {name:'CARD',query:'(100px <= width < 400px)'},{name:'',query:'style(--x: a,b)'}]);
+  }finally{window.happyDOM.close()}
+});
+
+test('one query selects a single ancestor across axes while container units select independently',()=>{
+  fixture('<main id=outer><div id=inner><b id=leaf></b></div></main><aside id=unrelated></aside>',`
+    #outer { container: CARD / size; width:200px;height:150px;--limit:170px }
+    #inner { container: CARD / inline-size; width:50%;height:20px }
+    #leaf { padding:10cqw 10cqh 10cqmin 10cqmax }
+    @container CARD (width > var(--limit)) and (height = 150px) { #leaf { margin-left:2px } }
+    @container CARD (90px <= width < 120px) { @container (height = 150px) { #leaf { margin-right:4px } } }
+    @container (width = 100px) and (height = 150px) { #leaf { margin-top:10px } }
+    @container card (width) { #leaf { margin-top:20px } }
+    @container not (unknown) { #leaf { margin-top:30px } }
+  `,({style,refresh,byId,engine})=>{
+    const before=style('unrelated');
+    expect(style('leaf').padding).toEqual([10,15,10,15]);
+    expect(style('leaf').margin).toEqual([0,4,0,2]);
+    byId('outer').style.width='300px';refresh('outer');
+    expect(style('leaf').padding).toEqual([15,15,15,15]);
+    expect(style('leaf').margin).toEqual([0,0,0,2]);
+    expect(style('unrelated')).toBe(before);
+    expect(engine.restyled).toBe(3);
+    byId('inner').style.containerType='normal';refresh('inner');
+    expect(style('leaf').padding).toEqual([30,15,15,30]);
+  });
+});
+
+test('style queries reevaluate custom properties and query units use the ancestor of the container',()=>{
+  fixture('<article id=root><div id=box><p id=target></p></div></article>',`
+    article { width:300px;container-type:inline-size }
+    #box { width:150px;height:50px;container-type:size;--mode:on }
+    @container (width = 50cqw) { @container style(--mode: on) { p {width:10cqw} } }
+  `,({style,refresh,byId})=>{
+    expect(style('target').width).toBe(15);
+    byId('box').style.setProperty('--mode','off');refresh('box');
+    expect(style('target').width).toBe('auto');
+  });
+});
+
+test('logical container units use the subject writing mode and physical containment axes',()=>{
+  fixture('<main id=outer><div id=inner><p id=target></p></div></main>',`
+    #outer{width:500px;height:400px;container-type:size}
+    #inner{width:300px;height:200px;container-type:inline-size}
+    #target{writing-mode:vertical-rl;padding:10cqi 10cqb 10cqw 10cqh}
+    @media (width:100cqw) and (height:100cqmin){#target{margin-top:1px}}
+  `,({style,refresh,byId})=>{
+    expect(style('target').padding).toEqual([40,30,30,40]);
+    expect(style('target').margin[0]).toBe(1);
+    byId('inner').style.writingMode='vertical-lr';refresh('inner');
+    expect(style('target').padding).toEqual([20,50,50,20]);
+  });
+});
