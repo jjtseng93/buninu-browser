@@ -339,3 +339,33 @@ test("RTL grids count columns from the right within the aligned tracks", () => {
     expect(page.item(1)).toMatchObject({left:last, width:30});
   }
 });
+
+test("grid placement expands only bare names, rejects invalid spans and retains the cascade", () => {
+  const {document,window}=parseHTMLDocument('<div style="grid-area: Main / 2 / Main / span 2"></div>');
+  try {
+    const item=document.querySelector('div'), style=item.style;
+    expect(style.gridRow).toBe("Main");
+    expect(style.gridColumn).toBe("2 / span 2");
+    style.gridColumn="3 / span -1";
+    expect(style.gridColumnEnd).toBe("span 2");
+    style.gridColumn="Edge 2 / span 1 Tail";
+    expect(style.gridColumn).toBe("2 Edge / span Tail");
+    style.gridArea="var(--place)";
+    style.setProperty("--place","Head / 3");
+    style.gridRowEnd="span calc(-1)";
+    const computed=new StyleEngine().compute(document).get(item);
+    expect(computed.gridRowStart).toEqual({name:"Head"});
+    expect(computed.gridColumnStart).toEqual({line:3});
+    expect(computed.gridColumnEnd).toBe("auto");
+    expect(computed.gridRowEnd).toEqual({span:1});
+    style.removeProperty("grid-area");
+    expect(style.gridRowStart).toBe("");
+  } finally { window.happyDOM.abort(); }
+});
+
+test("large grid placements bound implicit tracks and keep spanned cells occupied", () => {
+  const {item}=render(grid("grid-auto-columns:1px;grid-auto-rows:1px",
+    '<i style="grid-area:1 / 1 / span 65 / span 65"></i><i></i><i style="grid-column:calc(1e8)"></i>'));
+  expect(item(1).left).toBe(65);
+  expect(item(2).left).toBe(9999);
+});
