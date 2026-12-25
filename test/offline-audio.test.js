@@ -128,3 +128,24 @@ test('subsample ramp boundaries and k-rate inputs remain distinct on the sample 
   level.start();
   expect([...(await c.startRendering()).getChannelData(0)]).toEqual([10,10,10,10]);
 });
+
+test('fractional delays interpolate across render boundaries and preserve silent tails',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext({sampleRate:8192,length:8,renderSizeHint:4});
+  const source=c.createConstantSource(),delay=c.createDelay();
+  delay.delayTime.value=1.5/8192;
+  source.connect(delay).connect(c.destination);
+  source.start(3/8192);
+  source.stop(4/8192);
+  expect([...(await c.startRendering()).getChannelData(0)]).toEqual([0,0,0,0,0.5,0.5,0,0]);
+});
+
+test('a feedback delay reads a complete prior quantum before writing the next block',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext({sampleRate:8192,length:12,renderSizeHint:4});
+  const source=c.createConstantSource(),sum=c.createGain(),delay=c.createDelay(),level=c.createGain();
+  level.gain.value=0.5;
+  source.connect(sum).connect(c.destination);
+  sum.connect(delay).connect(level).connect(sum);
+  source.start();
+  source.stop(1/8192);
+  expect([...(await c.startRendering()).getChannelData(0)]).toEqual([1,0,0,0,0.5,0,0,0,0.25,0,0,0]);
+});
