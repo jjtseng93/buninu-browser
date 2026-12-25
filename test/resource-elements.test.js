@@ -393,3 +393,24 @@ test("only image-state inputs participate in image discovery, including type cha
     expect(cache.get('images').includes(input)).toBeFalse();
   });
 });
+
+test("SVG animation discovery reuses tag snapshots and follows connection changes",async()=>{
+  await fixture(async ({document,cache,queries})=>{
+    const images=cache.get('images');
+    const initial=cache.get('svgAnimations');
+    const element=document.createElement('set');
+    document.body.append(element);
+    expect(cache.get('svgAnimations')).toBe(initial);
+    const host=document.createElement('div');
+    host.innerHTML='<svg><g><animate attributeName="x"/><set attributeName="height"/></g></svg>';
+    document.body.append(host);
+    const animations=cache.get('svgAnimations');
+    expect(animations.map(item=>item.localName)).toEqual(['animate','set']);
+    animations[0].setAttribute('dur','2s');
+    expect(cache.get('svgAnimations')).toBe(animations);
+    host.remove();
+    expect(cache.get('svgAnimations')).toEqual([]);
+    expect(cache.get('images')).toBe(images);
+    expect(queries).toEqual([]);
+  });
+});

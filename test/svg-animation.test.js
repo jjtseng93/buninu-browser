@@ -1,0 +1,59 @@
+import {test,expect} from 'bun:test';
+import {createBrowser} from '../lib/headless-shell.js';
+import {loadGraphics} from '../lib/renderer/page-renderer.js';
+
+async function page(svg,run){
+  const browser=await createBrowser({spareRenderer:false});
+  try{
+    const source='<!doctype html><style>body{margin:0;background:white}</style><svg id="scene" width="120" height="60">'+svg+'</svg>';
+    await browser.context.navigate('data:text/html,'+encodeURIComponent(source));
+    const {CanvasKit:kit}=await loadGraphics();
+    async function pixel(x,y){
+      const image=kit.MakeImageFromEncoded(Buffer.from(await browser.context.screenshot({format:'png'}),'base64'));
+      try{return Array.from(image.readPixels(x,y,{width:1,height:1,colorType:kit.ColorType.RGBA_8888,
+        alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB}));}
+      finally{image.delete();}
+    }
+    await run(code=>browser.context.evaluate(code),pixel);
+  }finally{await browser.close();}
+}
+
+test('SVG seeking updates painted geometry and held read-only animVal without mutating the base',async()=>{
+  await page('<rect id="box" width="10" height="40" fill="red"><animate id="anim" attributeName="width" from="10" to="110" dur="4s" fill="freeze"/></rect>',async (evaluate,pixel)=>{
+    await evaluate(`window.s=document.querySelector('svg');window.b=document.querySelector('rect');
+      window.a=document.querySelector('animate');window.w=b.width.animVal;s.pauseAnimations();s.setCurrentTime(0)`);
+    expect(await pixel(35,10)).toEqual([255,255,255,255]);
+    expect(await evaluate(`(()=>{
+      const observer=new MutationObserver(()=>{});observer.observe(b,{attributes:true});
+      s.setCurrentTime(2);
+      let error;try{w.value=9;}catch(e){error=e.name;}
+      return [s.getCurrentTime(),s.animationsPaused(),a.getStartTime(),a.getSimpleDuration(),a.getCurrentTime(),
+        w.value,b.width.baseVal.value,b.getAttribute('width'),observer.takeRecords().length,error];
+    })()`)).toEqual([2,true,0,4,2,60,10,'10',0,'NoModificationAllowedError']);
+    expect(await pixel(35,10)).toEqual([255,0,0,255]);
+    expect(await pixel(80,10)).toEqual([255,255,255,255]);
+    expect(await evaluate('s.setCurrentTime(5);w.value')).toBe(110);
+    expect(await pixel(80,10)).toEqual([255,0,0,255]);
+    expect(await evaluate('s.setCurrentTime(0);w.value')).toBe(10);
+    expect(await pixel(35,10)).toEqual([255,255,255,255]);
+  });
+},30000);
+
+test('SVG interval, accumulation, invalid values, dynamic targets and removal',async()=>{
+  await page('<rect id="box" width="10" height="20"/><rect id="other" width="16" height="10"/>'+
+    '<animate href="#box" attributeName="width" values="0;30;20" additive="sum" accumulate="sum" dur="2s" repeatCount="3" fill="freeze"/>',
+    async evaluate=>{
+      expect(await evaluate(`(()=>{
+        const svg=document.querySelector('svg'),r=document.querySelectorAll('rect'),a=document.querySelector('animate');
+        svg.pauseAnimations();
+        const first=r[0].width.animVal,second=r[1].width.animVal;
+        const result=[];
+        for(const t of [1,3,6]){svg.setCurrentTime(t);result.push(first.value);}
+        a.setAttribute('href','#other');svg.setCurrentTime(3);result.push(first.value,second.value);
+        a.setAttribute('values','10;bad;20');svg.setCurrentTime(1);result.push(second.value);
+        a.setAttribute('values','1;11');svg.setCurrentTime(1);result.push(second.value);
+        a.remove();svg.setCurrentTime(1);result.push(second.value);
+        return result;
+      })()`)).toEqual([40,60,70,10,66,16,22,16]);
+    });
+},30000);
