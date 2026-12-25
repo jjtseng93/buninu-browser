@@ -3730,6 +3730,28 @@ test('Escape processes CloseWatcher groups in reverse and consumes only history-
   expect(await evaluate('[d.open,out.at(-1)]')).toEqual([false,false]);
 });
 
+test('dialog focusing filters unusable autofocus controls, honors delegation and restores focus',async()=>{
+  await load(`<button id=o>open</button><dialog id=d>
+    <input disabled autofocus><input hidden autofocus><input tabindex=-1>
+    <div id=hosted></div><button>last</button></dialog>`);
+  expect(await evaluate(`o.focus();const root=hosted.attachShadow({mode:'open',delegatesFocus:true});
+    root.innerHTML='<input autofocus>'; d.showModal();
+    const seen=[document.activeElement===hosted,root.activeElement===root.firstElementChild];
+    d.close(); seen.concat(document.activeElement===o)`)).toEqual([true,true,true]);
+  expect(await evaluate(`d.onbeforetoggle=e=>e.preventDefault();d.show();d.open`)).toBeFalse();
+});
+
+test('popover attribute mutations close only on a mode change and restore the previous focus',async()=>{
+  await load('<button id=b>button</button><div id=p popover><input autofocus id=i></div>');
+  expect(await evaluate(`b.focus();window.changes=[];
+    p.addEventListener('beforetoggle',e=>changes.push(e.newState));
+    p.showPopover();const focused=document.activeElement===i;
+    const attr=p.getAttributeNode('popover');attr.value='AUTO';
+    const stayed=p.matches(':popover-open');attr.value='hint';
+    [changes,focused,stayed,p.matches(':popover-open'),document.activeElement===b]`))
+    .toEqual([['open','closed'],true,true,false,true]);
+});
+
 test('dialog closedby blocks Escape while explicit requestClose remains cancelable',async()=>{
   await load('<dialog id=d closedby=none></dialog>');
   await evaluate('d.showModal()');
