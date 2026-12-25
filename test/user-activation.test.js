@@ -14,6 +14,14 @@ test('mouse pointer-down and non-mouse pointer-up activate, moves and mouse up d
   const a=createUserActivation({now:()=>1});a.notify({type,pointerType});expect(a.hasBeenActive).toBe(want);
  }
 });
+test('history-action and transient activation are independently consumed across the frame tree',()=>{
+ const root=frame('https://a.test'),child=frame('https://b.test',root);
+ const [a,b]=[root,child].map(self=>createUserActivation({self,now:()=>100}));
+ b.activate();a.activate();b.consume();
+ expect([a.hasHistoryAction,b.hasHistoryAction,a.isActive,b.isActive]).toEqual([true,true,false,false]);
+ b.activate();a.consumeHistoryAction();
+ expect([a.hasHistoryAction,b.hasHistoryAction,b.isActive]).toEqual([false,false,true]);
+});
 test('activation reaches ancestors and same-origin siblings, consumption clears whole tree',()=>{
  const root=frame('https://a.test'),a=frame('https://b.test',root),same=frame('https://b.test',root),other=frame('https://c.test',root),child=frame('https://b.test',a);
  const states=[root,a,same,other,child].map(self=>createUserActivation({self,now:()=>100}));

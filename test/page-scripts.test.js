@@ -3679,6 +3679,45 @@ test('popover transitions honor cancellation, source, force, manual mode and inv
   expect(await evaluate('document.querySelector("span").togglePopover()')).toBe(false);
 });
 
+test('CloseWatcher rejects invalid signals, observes abort and resists reentrant requests',async()=>{
+  await load('<body>');
+  expect(await evaluate(`(() => {
+    const out=[], c=new AbortController(), w=new CloseWatcher({signal:c.signal});
+    try { new CloseWatcher({signal:{}}); } catch(e){out.push(e instanceof TypeError);}
+    try { CloseWatcher.prototype.close.call({}); } catch(e){out.push(e instanceof TypeError);}
+    w.oncancel=e=>{out.push(e.isTrusted,e.cancelable);w.requestClose();e.preventDefault()};
+    w.onclose=()=>out.push('closed');
+    w.requestClose(); c.abort(); w.close(); w.requestClose();
+    const a=new CloseWatcher();
+    a.oncancel=()=>{out.push('cancel');a.close()};
+    a.onclose=e=>{out.push(e.isTrusted,e.cancelable);a.requestClose()};
+    a.requestClose();a.close();return out;
+  })()`)).toEqual([true,true,true,true,'cancel',true,false]);
+});
+
+test('Escape processes CloseWatcher groups in reverse and consumes only history-action activation',async()=>{
+  await load('<body><dialog id=d></dialog>');
+  await evaluate(`window.out=[];d.showModal();d.oncancel=e=>out.push('d'+e.cancelable);
+    window.w=new CloseWatcher();w.onclose=()=>out.push('w');`);
+  await renderer.call('press','Escape');
+  expect(await evaluate('[out,d.open,d.matches(":modal")]')).toEqual([['w','dfalse'],false,false]);
+  await renderer.call('press','x');
+  await evaluate(`d.showModal();d.oncancel=e=>{out.push(e.cancelable);e.preventDefault()}`);
+  await renderer.call('press','Escape');
+  expect(await evaluate('[d.matches(":modal"),out.at(-1),navigator.userActivation.isActive]')).toEqual([true,true,true]);
+  await renderer.call('press','Escape');
+  expect(await evaluate('[d.open,out.at(-1)]')).toEqual([false,false]);
+});
+
+test('dialog closedby blocks Escape while explicit requestClose remains cancelable',async()=>{
+  await load('<dialog id=d closedby=none></dialog>');
+  await evaluate('d.showModal()');
+  await renderer.call('press','Escape');
+  expect(await evaluate('[d.open,d.closedBy]')).toEqual([true,'none']);
+  expect(await evaluate(`d.oncancel=e=>e.preventDefault(); d.requestClose('no'); const kept=d.open;
+    d.oncancel=null;d.requestClose('ok');[kept,d.open,d.returnValue]`)).toEqual([true,false,'ok']);
+});
+
 test('modal dialog paints above z-indexed siblings, blocks outside focus and closes on Escape',async()=>{
   await load('<button id="outside">open</button><div style="position:fixed;inset:0;z-index:999;background:red"></div><section style="position:relative;z-index:-1"><dialog style="left:10px;top:10px;width:100px;height:60px;background:blue"><button id="inside">ok</button></dialog></section>');
   await evaluate("outside.focus();window.d=document.querySelector('dialog');d.showModal();outside.focus()");
