@@ -113,3 +113,20 @@ test('WebNN reorders float16 words without rounding subnormals and indexes negat
     return [...new Uint16Array(await ctx.readTensor(result))];
   `)).toEqual([1,0x7e37,0x8000,0x3c00]);
 },30000);
+
+test('WebNN composes matrix products, normalization and block quantization',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(),b=new MLGraphBuilder(ctx);
+    const f=(shape,values)=>b.constant({dataType:'float32',shape},Float32Array.from(values));
+    const matrix=f([2,2],[1,2,3,4]);
+    const product=b.gemm(matrix,matrix,{bTranspose:true,c:f([2],[0,-1])});
+    const normalized=b.layerNormalization(product,{epsilon:0,scale:f([2],[2,4])});
+    const zero=b.constant({dataType:'int8',shape:[1,2]},new Int8Array([1,2]));
+    const value=b.quantizeLinear(normalized,f([1,2],[1,2]),zero);
+    const graph=await b.build({product,value});
+    const p=await ctx.createTensor({shape:[2,2],dataType:'float32',readable:true});
+    const t=await ctx.createTensor({shape:[2,2],dataType:'int8',readable:true});
+    ctx.dispatch(graph,{},{product:p,value:t});
+    return [[...new Float32Array(await ctx.readTensor(p))],[...new Int8Array(await ctx.readTensor(t))]];
+  `)).toEqual([[5,10,11,24],[-1,4,-1,4]]);
+},30000);
