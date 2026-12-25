@@ -1,0 +1,68 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+async function edit(html, fn) {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument', {url:'https://edit.test/',contentType:'text/html',
+      source:'<!doctype html><div id="e" contenteditable>'+html+'</div><input id="field">'});
+    await host.call('whenLoaded');
+    const run = code => host.call('evaluate',code);
+    await run(`window.ed=document.getElementById('e'); ed.focus(); window.sel=getSelection();
+      window.events=[];
+      for(const type of ['beforeinput','input']) ed.addEventListener(type,event=>{
+        events.push([event.type,event.inputType,event.data,event.cancelable,event.bubbles,event.composed,event.isTrusted,event.target===ed]);
+      });`);
+    await fn(run, (...args)=>host.call('press',...args), text=>host.call('type',text));
+  } finally { await host.close(); }
+}
+
+test('keyboard and committed text replace native selections and delete a grapheme at a time', async () => {
+  await edit('ac',async (run,press,type)=>{
+    await run('sel.collapse(ed.firstChild,1)');
+    await type('中👩🏽‍💻');
+    await press('Backspace');
+    expect(await run('[ed.innerHTML,sel.anchorOffset,sel.isCollapsed]')).toEqual(['a中c',2,true]);
+    expect(await run('events')).toEqual([
+      ['beforeinput','insertText','中👩🏽‍💻',true,true,true,true,true],
+      ['input','insertText','中👩🏽‍💻',false,true,true,true,true],
+      ['beforeinput','deleteContentBackward',null,true,true,true,true,true],
+      ['input','deleteContentBackward',null,false,true,true,true,true],
+    ]);
+    await run('sel.setBaseAndExtent(ed.firstChild,0,ed.firstChild,2)');
+    await press('B');
+    await press('Delete');
+    expect(await run('[ed.innerHTML,sel.anchorOffset]')).toEqual(['B',1]);
+  });
+});
+test('beforeinput can cancel, relocate the caret or end editing without stale writes', async () => {
+  await edit('<span>abc</span><i contenteditable=false>locked</i>',async (run,press,type)=>{
+    await run(`sel.collapse(ed.firstChild.firstChild,1);
+      ed.addEventListener('beforeinput',e=>e.preventDefault(),{once:true})`);
+    await type('x');
+    expect(await run('[ed.textContent,events.length]')).toEqual(['abclocked',1]);
+    await run("ed.addEventListener('beforeinput',()=>sel.collapse(ed.firstChild.firstChild,3),{once:true})");
+    await press('y');
+    await run('sel.collapse(ed.lastChild.firstChild,2)');
+    await type('blocked');
+    await run("sel.collapse(ed.firstChild.firstChild,1);ed.addEventListener('beforeinput',()=>document.getElementById('field').focus(),{once:true})");
+    await type('z');
+    expect(await run('[ed.textContent,events.length]')).toEqual(['abcylocked',4]);
+  });
+});
+test('editing commands share native selection, typing styles and paragraph splitting', async () => {
+  await edit('ab',async (run,press,type)=>{
+    expect(await run(`sel.collapse(ed.firstChild,1);
+      [document.execCommand('bold'),document.queryCommandState('Bold'),document.execCommand('insertText',false,'中'),ed.innerHTML]`))
+      .toEqual([true,true,true,'a<b>中</b>b']);
+    await run("document.execCommand('bold')");
+    await type('c');
+    expect(await run('[ed.innerHTML,events.map(e=>e[0])]')).toEqual(['a<b>中</b>cb',['input','beforeinput','input']]);
+    expect(await run(`ed.innerHTML='<p id=p><i>xy</i>z</p>';sel.collapse(ed.firstChild.firstChild.firstChild,1);
+      document.execCommand('insertParagraph');ed.innerHTML`)).toBe('<p id="p"><i>x</i></p><p><i>y</i>z</p>');
+    await press('Enter',{modifiers:8});
+    expect(await run('ed.innerHTML')).toBe('<p id="p"><i>x</i></p><p><i><br>y</i>z</p>');
+    expect(await run(`ed.innerHTML='abc';sel.setBaseAndExtent(ed.firstChild,1,ed.firstChild,2);
+      document.execCommand('bold');[ed.innerHTML,String(sel)]`)).toEqual(['a<b>b</b>c','b']);
+  });
+});
