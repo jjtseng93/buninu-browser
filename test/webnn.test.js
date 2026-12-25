@@ -130,3 +130,20 @@ test('WebNN composes matrix products, normalization and block quantization',asyn
     return [[...new Float32Array(await ctx.readTensor(p))],[...new Int8Array(await ctx.readTensor(t))]];
   `)).toEqual([[5,10,11,24],[-1,4,-1,4]]);
 },30000);
+
+test('WebNN spatial operators support grouped NHWC filters, pooling and half-pixel sampling',async()=>{
+  expect(await page(`
+    const ctx=await navigator.ml.createContext(),b=new MLGraphBuilder(ctx);
+    const f=(shape,values)=>b.constant({dataType:'float32',shape},Float32Array.from(values));
+    const image=f([1,2,2,2],[1,2,3,4,5,6,7,8]);
+    const filter=f([1,1,1,2],[2,3]);
+    const conv=b.conv2d(image,filter,{groups:2,inputLayout:'nhwc',filterLayout:'hwio'});
+    const pooled=b.averagePool2d(conv,{layout:'nhwc'});
+    const resized=b.resample2d(f([1,1,1,3],[10,20,30]),{scales:[1,1.5]});
+    const graph=await b.build({pooled,resized});
+    const read=o=>ctx.createTensor({dataType:o.dataType,shape:o.shape,readable:true});
+    const p=await read(pooled),r=await read(resized);
+    ctx.dispatch(graph,{},{pooled:p,resized:r});
+    return [[...new Float32Array(await ctx.readTensor(p))],[...new Float32Array(await ctx.readTensor(r))]];
+  `)).toEqual([[8,15],[10,20,20,30]]);
+},30000);
