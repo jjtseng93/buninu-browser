@@ -22,3 +22,19 @@ test('offset dimensions stay untransformed while client rectangles reflect the t
     })()`)).toEqual([50,30,100,90,46,26]);
   } finally { host.close(); }
 }, 10000);
+
+test('offset coordinates ignore transformed and scrolled ancestors between a box and its offsetParent',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://offset-dimensions.test/',source:`<!doctype html>
+      <style>body{margin:0}#holder{position:relative;padding:5px;border:2px solid;transform:scale(1.5)}
+        #scroller{width:100px;height:80px;overflow:auto}
+        #item{margin-left:150px;width:100px;height:90px;transform:translate(30px,20px)}</style>
+      <div id=holder><div id=scroller><div style="height:120px"></div><div id=item></div></div></div>`});
+    expect(await host.call('evaluate',`(()=>{
+      const result=[item.offsetParent===holder,item.offsetLeft,item.offsetTop];
+      scroller.scrollTo(110,90);
+      return result.concat(scroller.scrollLeft,scroller.scrollTop,item.offsetLeft,item.offsetTop);
+    })()`)).toEqual([true,155,125,110,90,155,125]);
+  } finally {host.close();}
+},20000);
