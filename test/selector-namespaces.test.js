@@ -30,3 +30,36 @@ test('attribute namespaces, wildcard matching, nested selectors and specificity'
   expect(matching(':is(root > *|item[|label]) {color:lime}')).toEqual(['second']);
   expect(matching('@namespace x "urn:example"; x|* {color:red} * {color:lime}')).toEqual(['first','second','third']);
 });
+
+test('namespace rules retain their bindings across CSSOM edits and reject invalid ordering',async()=>{
+  const {RendererHost}=await import('../lib/renderer/host.js');
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://namespace.test/',source:`<!doctype html><style>
+      @namespace "http://www.w3.org/1999/xhtml";
+      @namespace v url(http://www.w3.org/2000/svg);
+      @media all { @namespace k "urn:invalid"; v|*.new {color:green} }
+    </style><svg class="old"></svg>`});
+    expect(await host.call('evaluate',`(()=>{
+      const sheet=document.styleSheets[0],rules=sheet.cssRules,group=rules[2],ns=rules[1],rule=group.cssRules[0];
+      const result=[ns instanceof CSSNamespaceRule,ns.type,ns.prefix,ns.namespaceURI,ns.cssText,
+        group.cssRules.length,rule.selectorText];
+      const svg=document.querySelector('svg'),color=()=>getComputedStyle(svg).color;
+      rule.selectorText='*.old';
+      result.push(rule.selectorText,color());
+      rule.selectorText='*|*.old';
+      result.push(rule.selectorText,color());
+      rule.selectorText='x|*.old';
+      result.push(rule.selectorText);
+      rule.selectorText='v|*.old';
+      result.push(rule.selectorText,color());
+      for(const op of [()=>sheet.insertRule('@namespace o url(urn:other)',0),
+        ()=>sheet.deleteRule(0),()=>sheet.insertRule('p{}'),()=>sheet.insertRule('z|p{}',3)])
+        try{op();result.push('')}catch(e){result.push(e.name)}
+      result.push(rules.length,sheet.insertRule('v|rect{}',3));
+      return result;
+    })()`)).toEqual([true,10,'v','http://www.w3.org/2000/svg','@namespace v url("http://www.w3.org/2000/svg");',
+      1,'v|*.new','.old','rgb(0, 0, 0)','*|*.old','rgb(0, 128, 0)','*|*.old','v|*.old','rgb(0, 128, 0)',
+      'InvalidStateError','InvalidStateError','HierarchyRequestError','SyntaxError',3,3]);
+  }finally{host.close();}
+},20000);
