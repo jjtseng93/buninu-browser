@@ -45,3 +45,23 @@ test('trusted wheel cancellation follows the listener path and legacy delivery s
     ]);
   }finally{host.close();}
 },30000);
+
+test('wheel transactions survive layout changes and end on removal or pointer movement',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://event-options.test/',source:`<!doctype html>
+      <style>body{margin:0}div{height:60px}</style>
+      <div id="topBox"></div><div id="bottomBox"></div>
+      <script>
+        const seen=[];
+        window.addEventListener('wheel',e=>{
+          seen.push(e.target.id);
+          if(seen.length===1)e.target.style.height='10px';
+          if(seen.length===2)e.target.remove();
+        });
+      </script>`});
+    await host.call('whenLoaded');
+    for(const y of [25,25,25,80])await host.call('wheel',40,y,0,1);
+    expect(await host.call('evaluate','seen')).toEqual(['topBox','topBox','bottomBox','']);
+  }finally{host.close();}
+},30000);
