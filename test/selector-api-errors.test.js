@@ -112,3 +112,20 @@ test('stylesheet rejection leaves future DOM queries strict and implicit attribu
       0,true,true,true,0,true,true,true,0,true,true,true]);
   }finally{host.close();}
 });
+
+test('comments separate CSS tokens without changing quoted text or compound selectors',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://attrs.test/',source:'<!doctype html><style>'+
+      '[foo=bar/**//**/i]{margin-left:4px} .a/**/.b[title="a/**/b"]{padding-left:5px}'+
+      '[foo="bar" /**/ I]{margin-top:6px}</style><div class="a b" foo="BAR" title="a/**/b"></div>'});
+    expect(await host.call('evaluate',`(()=>{
+      const rules=document.styleSheets[0].cssRules,div=document.querySelector('div'),s=getComputedStyle(div);
+      const values=[s.marginLeft,s.marginTop,s.paddingLeft,div.matches('[foo=bar/**/i]'),
+        rules[0].selectorText,rules[1].selectorText,rules[2].selectorText];
+      rules[2].selectorText='[foo="bar"/**/s]';
+      return [...values,rules[2].selectorText,s.marginLeft,s.marginTop,s.paddingLeft];
+    })()`)).toEqual(['4px','6px','5px',true,'[foo="bar" i]','.a.b[title="a/**/b"]','[foo="bar" i]',
+      '[foo="bar" s]','4px','0px','5px']);
+  }finally{host.close();}
+});
