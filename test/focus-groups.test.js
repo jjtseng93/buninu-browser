@@ -79,3 +79,27 @@ test('grid focus follows table spans and live row placement with independent flo
    expect(await key('ArrowRight')).toBe('b');
  });
 },20000);
+
+test('reading flow follows logical grid tracks and keeps invoked popovers next to their trigger',async()=>{
+ await exercise(`<style>
+    #grid{display:grid;grid-template-areas:'d b' 'c a';writing-mode:vertical-lr;reading-flow:grid-rows}
+    #panel{reading-flow:source-order}
+  </style>
+  <button id="before">Before</button>
+  <div id="grid">
+    <button id="a" style="grid-area:a" tabindex="1">A</button>
+    <button id="b" style="grid-area:b" popovertarget="panel">B</button>
+    <button id="c" style="grid-area:c">C</button>
+    <button id="d" style="grid-area:d">D</button>
+  </div>
+  <div popover id="panel"><button id="x">X</button><button id="y" style="reading-order:-1">Y</button></div>`,
+ async({key,focus,evaluate})=>{
+   await evaluate("document.getElementById('b').click()");
+   await focus('before');
+   for(const id of ['d','b','y','x','c','a'])expect(await key('Tab')).toBe(id);
+   expect(await key('Tab',8)).toBe('c');
+   await evaluate("document.getElementById('panel').hidePopover();document.getElementById('grid').style.readingFlow='grid-columns'");
+   await focus('before');
+   for(const id of ['d','c','b','a'])expect(await key('Tab')).toBe(id);
+ });
+},30000);
