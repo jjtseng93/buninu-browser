@@ -1,5 +1,23 @@
 # WPT testing
 
+## Estimated testharness pass rate on 2026-12-26
+
+At `a21af86b`, the estimated pass rate was **60.75%** (about 24,223 of the
+39,877 baseline cases). The approximate 95% sampling interval was **58.95–62.54%**.
+It includes 60%, so the sample alone cannot confirm that the full suite clears
+that threshold.
+
+Targeted runs passed 14,650 of 18,495 distinct cases, keeping the latest result
+per URL. For the remaining 21,382 cases, the estimate used 476 sampled cases
+stratified by previous outcome. Each stratum's pass rate was weighted by its
+remaining population. The earlier fixed sample gave a cross-check of 60.007%.
+The interval covers sampling uncertainty only. Results span multiple commits
+and may miss later regressions. No full rerun was performed. Visual reftests
+are tracked separately.
+
+The local experiment records are outside the repository in
+`../wpt-run/high-impact-20261222/batch27/` (README.md, batches.json and
+stratified-estimate.js with arguments `stratifiedB stratifiedD`).
 
 ## Recorded results
 
