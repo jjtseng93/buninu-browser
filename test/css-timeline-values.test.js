@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine,parseDeclarations,supportsDeclaration} from '../lib/style/computed-style.js';
-import {timelineSnapshot} from '../lib/style/animation-timeline-values.js';
+import {timelineValue} from '../lib/style/animation-timeline-values.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
 test('timeline lists validate as a whole and serialize axes, offsets and names',()=>{
@@ -36,15 +36,15 @@ test('deferred timeline shorthands resolve per element and only inherit on reque
     </div>`);
   try {
     const styles=new StyleEngine().compute(document);
-    const values=id=>timelineSnapshot(styles.get(document.getElementById(id)));
-    expect(values('parent').viewTimeline).toBe('--card inline 20px');
-    expect(values('child').viewTimeline).toBe('none');
-    expect(values('child').animationTimeline).toBe('view(10px)');
-    expect(values('child').animationRange).toBe('entry 25px exit');
+    const value=(id,name)=>timelineValue(styles.get(document.getElementById(id)),name);
+    expect(value('parent','view-timeline')).toBe('--card inline 20px');
+    expect(value('child','view-timeline')).toBe('none');
+    expect(value('child','animation-timeline')).toBe('view(10px)');
+    expect(value('child','animation-range')).toBe('entry 25px exit');
   } finally {window.happyDOM.close();}
 });
 
-test('page CSSOM exposes timeline shorthands and their computed longhands',async()=>{
+test('page CSSOM keeps unrendered timelines out of feature queries and computed maps',async()=>{
   const host=new RendererHost({timeout:15000,indexedDBDirectory:null});
   try {
     await host.start();
@@ -55,7 +55,9 @@ test('page CSSOM exposes timeline shorthands and their computed longhands',async
       s.setProperty('view-timeline','--main 2em inline');
       s.animationRange='entry 0% exit 25%';
       const style=getComputedStyle(el);
-      return [s.getPropertyValue('view-timeline'),s.getPropertyValue('view-timeline-axis'),style.viewTimelineInset,style.animationRange,style.animationRangeStart];
-    })()`)).toEqual(['--main inline 2em','inline','24px','entry exit 25%','entry']);
+      const keys=[...el.computedStyleMap().keys()];
+      return [s.getPropertyValue('view-timeline'),keys.includes('view-timeline-inset'),CSS.supports('view-timeline-inset','1em'),
+        'viewTimelineInset' in s,style.animationRange,style.animationRangeStart];
+    })()`)).toEqual(['--main inline 2em',false,false,false,'entry exit 25%','entry']);
   } finally {host.close();}
 });
