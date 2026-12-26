@@ -23,10 +23,14 @@ test('computed declarations preserve their own property order and accessor descr
     const all=Array.from({length:a.length},(_,i)=>a.item(i));
     const indexes=all.map((_,index)=>String(index));
     const css=all.filter(name=>!name.startsWith('--'));
-    const idl=css.map(name=>name.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase()));
+    // CSS Fonts 4 §2.3.1 keeps font-stretch as a legacy name for font-width.
+    // Both accessors retain their order, only the canonical property is indexed.
+    if (!css.includes('font-width')||css.includes('font-stretch')) throw Error('unexpected font width index');
+    const namedCss=css.flatMap(name=>name==='font-width'?['font-stretch',name]:[name]);
+    const idl=namedCss.map(name=>name.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase()));
     const base=['length','item','getPropertyValue','getPropertyPriority','cssText','parentRule','setProperty','removeProperty'];
     const first=[...base,...idl,'webkitLineClamp','webkitBoxOrient'];
-    const canonical=[...first,...css.filter(name=>!first.includes(name))];
+    const canonical=[...first,...namedCss.filter(name=>!first.includes(name))];
     const aliases=Reflect.ownKeys(a).filter(key=>typeof key==='string').slice(indexes.length+canonical.length);
     const expected=[...indexes,...canonical,...aliases];
     if (!aliases.every(name=>name==='cssFloat'||/^(?:-webkit-|[Ww]ebkit)/.test(name))) throw Error('unexpected alias');
