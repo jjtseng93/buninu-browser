@@ -49,3 +49,14 @@ test('touch scrollend waits for release and wheel scrollend groups input deltas'
     expect(await run('seen.filter(e=>e[0]==="scrollend")')).toEqual([['scrollend','box','box',false,true]]);
   });
 },30000);
+
+test('keyboard scrolls the focused overflow box on both axes and rechecks programmatic focus after layout',async()=>{
+  await scrollPage(async(call,run)=>{
+    await call('click',40,30);
+    expect(await run('document.activeElement===box')).toBe(true);
+    await call('press','ArrowDown');
+    await call('press','ArrowRight');
+    expect(await run('[box.scrollTop>0,box.scrollLeft>0,window.scrollY]')).toEqual([true,true,0]);
+    expect(await run('box.blur();box.style.overflow="hidden";box.focus();document.activeElement===box')).toBe(false);
+  });
+},30000);

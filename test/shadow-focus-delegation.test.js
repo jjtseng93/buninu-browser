@@ -109,3 +109,39 @@ test('ShadowRoot activeElement retargets only its own connected shadow tree',asy
   return states;
  })()`)).toEqual(Array(8).fill(true));
 },30000);
+
+test('Tab flattens local tabindex scopes and routes keyboard input to the real focused area',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try {
+  const call=(...args)=>host.call(...args),js=code=>call('evaluate',code);
+  await call('loadDocument',{url:'https://focus.test/',source:`<!doctype html>
+    <button id="before">First</button><div id="outer"><input id="assigned"></div><button id="after">Last</button>
+    <script>
+      const outer=document.querySelector('#outer'),root=outer.attachShadow({mode:'closed',delegatesFocus:true});
+      root.innerHTML='<style>:host{background:#aaa}:host(:focus){background:#ccc}input:focus{color:red}</style>'+
+        '<slot></slot><input id="inner" tabindex="1"><input id="second" tabindex="2">';
+      const inner=root.getElementById('inner'), events=[];
+      for(const item of [inner,document])item.addEventListener('keydown',e=>events.push(e.target.id));
+      document.getElementById('before').focus();
+    </script>`});
+  await call('whenLoaded');
+  const tab=async(modifiers=0)=>{
+    await call('press','Tab',{modifiers});
+    return js('[document.activeElement.id,root.activeElement?.id??null]');
+  };
+  expect(await js('getComputedStyle(outer).backgroundColor')).toBe('rgb(170, 170, 170)');
+  expect(await tab()).toEqual(['outer','inner']);
+  expect(await js('getComputedStyle(outer).backgroundColor')).toBe('rgb(204, 204, 204)');
+  expect(await js('getComputedStyle(inner).color')).toBe('rgb(255, 0, 0)');
+  expect(await js(`[outer,inner].map(n=>[':focus',':focus-visible',':focus-within'].map(s=>n.matches(s)))`))
+    .toEqual([[true,false,true],[true,true,true]]);
+  await call('press','x');
+  expect(await js('[events,inner.value]')).toEqual([['before','inner','outer'],'x']);
+  expect(await tab()).toEqual(['outer','second']);
+  expect(await js('getComputedStyle(inner).color')).not.toBe('rgb(255, 0, 0)');
+  expect(await tab()).toEqual(['assigned',null]);
+  expect(await js('[outer.matches(":focus"),outer.matches(":focus-within")]')).toEqual([false,true]);
+  expect(await tab()).toEqual(['after',null]);
+  expect(await tab(8)).toEqual(['assigned',null]);
+ } finally {await host.close();}
+},30000);

@@ -16,8 +16,9 @@ test('pointer places the caret at shaped text, including selected and scrolled c
   await b.context.click(45,20);const scrolled=await pos();expect(scrolled.start).toBeGreaterThan(10);expect(scrolled.start).toBeLessThan(26);
   const top=await run('document.getElementById("t").getBoundingClientRect().top');
   await b.context.click(34,top+36);expect(await pos()).toEqual({start:8,end:8});
-  await b.context.click(400,top+36); // outside must not reposition
-  expect(await pos()).toEqual({start:8,end:8});
+  await b.context.click(400,top+36); // outside blurs without repositioning
+  expect(await run('document.activeElement===document.body')).toBe(true);
+  expect(await run('(()=>{const t=document.getElementById("t");return [t.selectionStart,t.selectionEnd]})()')).toEqual([8,8]);
   await run('document.getElementById("t").value="abcde ".repeat(20);document.getElementById("t").focus();document.getElementById("t").setSelectionRange(0,0)');
   await b.context.click(34,top+36);const wrapped=await pos();expect(wrapped.start).toBeGreaterThan(10);expect(wrapped.start).toBeLessThan(30);
   await b.context.press('End',{modifiers:2});
