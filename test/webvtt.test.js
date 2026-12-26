@@ -224,3 +224,28 @@ test('detached default tracks load after insertion and reset the live cue list o
     })()`)).toEqual([['disabled',0,true], true, ['hidden','en',2,'first'], [true,0,null], 3, true]);
   } finally { await host.close(); }
 });
+
+test('regions follow the latest definition, reject invalid compound settings and repaint on anchor edits',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try {
+    const payload=['WEBVTT','','REGION','id:box width:20%','','REGION','id:box width:50% lines:2',
+      'regionanchor:0%,0% viewportanchor:10%,10% viewportanchor:90%,invalid','',
+      '0:00:00.000 --> 00:12.000 region:box line:1.5,unknown','Top','',
+      '00:15.000 --> 00:17.000 region:box line:'+ '9'.repeat(350),'Later','',
+      '00:20.000 --> 00:21.000 region:box line:1.5,center','Outside'].join('\n');
+    await host.call('loadDocument',{url:'https://video.test/',source:
+      '<video width="320" height="180"><track default src="data:text/vtt,'+encodeURIComponent(payload)+'"></video>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const [a,b,c]=document.querySelector('track').track.cues;
+      const r=window.captionRegion=a.region;
+      return [r instanceof VTTRegion,r===b.region,r.width,r.viewportAnchorX,r.viewportAnchorY,
+        a.line,b.line,c.region,c.line,c.lineAlign];
+    })()`)).toEqual([true,true,50,10,10,'auto','auto',null,1.5,'center']);
+    const left=await host.call('screenshot');
+    await host.call('evaluate','captionRegion.viewportAnchorX=50');
+    expect(await host.call('screenshot')).not.toBe(left);
+    await host.call('evaluate','captionRegion.viewportAnchorX=10');
+    expect(await host.call('screenshot')).toBe(left);
+  } finally {await host.close();}
+},25000);
