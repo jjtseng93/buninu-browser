@@ -153,3 +153,27 @@ test('an untargeted Escape restores focus from a modeless dialog and permits ree
   await call('press','Escape');
   expect(await evaluate('[d.open,d.matches(":modal"),document.activeElement===d]')).toEqual([true,true,true]);
 });
+
+test('top-layer in-flow positions compute to absolute, with no hit on a hidden backdrop',async()=>{
+  await load('<style>dialog::backdrop{display:none}</style><div id=parentBox><dialog id=d style="position:relative">Text</dialog></div>');
+  expect(await evaluate(`(()=>{
+    const before=getComputedStyle(d).position;
+    d.showModal();
+    window.targets=[];
+    document.addEventListener('click',e=>targets.push(e.target.tagName));
+    return [before,getComputedStyle(d).position];
+  })()`)).toEqual(['relative','absolute']);
+  await click(10,10);
+  expect(await evaluate('targets')).toEqual(['HTML']);
+  await evaluate('d.close()');
+  expect(await evaluate('getComputedStyle(d).position')).toBe('relative');
+});
+
+test('a visible backdrop targets its dialog even when the dialog box cannot receive pointer events',async()=>{
+  await load(`<style>dialog{visibility:hidden;pointer-events:none}
+    dialog::backdrop{visibility:visible;pointer-events:initial}</style><dialog id=d></dialog>`);
+  await evaluate('d.showModal();window.clicked=false;d.onclick=()=>clicked=true');
+  expect(await evaluate('document.elementFromPoint(10,10)===d')).toBe(true);
+  await click(10,10);
+  expect(await evaluate('clicked')).toBe(true);
+});
