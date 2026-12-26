@@ -40,3 +40,33 @@ test('legacy POST form encodings preserve bytes, charset fields and native UTF-8
   expect(new TextDecoder().decode(navigations.shift()[3].body)).toBe('q=%E4%B8%AD%E6%96%87&_charset_=UTF-8');
  }finally{await host.close();}
 },30000);
+
+test('legacy URLs use document query bytes while fetch and Location.search remain UTF-8',async()=>{
+ const {RendererHost}=await import('../lib/renderer/host.js');
+ const seen=[];
+ const host=new RendererHost({timeout:15000,fetch:async url=>{
+   seen.push(String(url));
+   return new Response('<body>ok</body>',{headers:{'content-type':'text/html'}});
+ }});
+ try{
+  await host.call('loadDocument',{url:'https://forms.test/base/',encoding:'windows-1252',
+    source:'<!doctype html><base href="/target/"><body><iframe id="child"></iframe>'});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate',`(async()=>{
+    const f=document.getElementById("child"), path='å?å#å';
+    history.replaceState(null,'',path);
+    const stream=new EventSource('events?å');
+    stream.close();
+    const xhr=new XMLHttpRequest();
+    xhr.open('GET','xhr?å');
+    await new Promise(resolve=>{xhr.onloadend=resolve;xhr.send()});
+    await fetch('fetch?å');
+    await new Promise(resolve=>{f.onload=resolve;f.contentWindow.location.assign('child?å')});
+    const first=f.contentWindow.location.search;
+    await new Promise(resolve=>{f.onload=resolve;f.contentWindow.location.search='ÿ'});
+    return [location.href,stream.url,first,f.contentWindow.location.search];
+  })()`)).toEqual(['https://forms.test/target/%C3%A5?%E5#%C3%A5','https://forms.test/target/events?%E5','?%E5','?%C3%BF']);
+  expect(seen).toContain('https://forms.test/target/xhr?%E5');
+  expect(seen).toContain('https://forms.test/target/fetch?%C3%A5');
+ }finally{await host.close();}
+},20000);
