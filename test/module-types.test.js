@@ -60,3 +60,30 @@ test('worker dynamic imports can load text and JSON but reject style sheets',asy
     })`)).toEqual(['hi',42,true]);
   }finally{await host.close()}
 },20000);
+
+test('invalid static attributes fail before loading dependencies and use the importing realm',async()=>{
+  const seen=[];
+  const host=new RendererHost({fetch:async url=>{
+    seen.push(new URL(url).pathname);
+    return response('invalid','application/json');
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://modules.test/doc',source:`<!doctype html>
+      <script>
+        globalThis.errors=[];
+        addEventListener('error',e=>{
+          errors.push([e.error?.constructor===SyntaxError,e.error?.constructor===TypeError,e.filename]);
+          e.preventDefault();
+        });
+      </script>
+      <script type="module">import './never' with {unknown:'x'}; import 'unresolvable';</script>
+      <script type="module">import './never' with {type:'javascript'};</script>
+      <script type="module">import './bad.json' with {type:'json'};</script>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','errors')).toEqual([
+      [true,false,'https://modules.test/doc'],[false,true,'https://modules.test/doc'],
+      [true,false,'https://modules.test/bad.json']
+    ]);
+    expect(seen).toEqual(['/bad.json']);
+  }finally{await host.close()}
+},20000);
