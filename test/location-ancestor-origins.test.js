@@ -12,14 +12,12 @@ test('Location ancestor origins preserve snapshots, frame order, interface realm
       const result = await host.call('evaluate', 'window.probeResult || null');
       if (!result) { await Bun.sleep(20); continue; }
       // Keep the raw Chromium oracle, including existing platform differences.
-      // WorkerLocation's interface brand is separate work.
-      const separate = new Set(['index-writes', 'worker-exposure']);
+      const separate = new Set(['index-writes']);
       expect(result.filter(row => !separate.has(row.name))).toEqual(oracle.filter(row => !separate.has(row.name)));
       const value = name => result.find(row => row.name === name).value;
       // Preserve Web IDL readonly indexed-property rejection. This Chromium
       // build instead returns true for Reflect writes but ignores the values.
       expect(value('index-writes')).toEqual([false,false,false,false,false,true,['self']]);
-      expect(value('worker-exposure').slice(0,2)).toEqual(['undefined',false]);
       return;
     }
     throw Error('Ancestor origins fixture did not finish');
@@ -59,4 +57,24 @@ test('host mode creates unforgeable ancestor origins on each navigation', async 
   } finally { host.close(); }
 }, 15000);
 
-test.todo('WorkerLocation exposes its own interface prototype and brand');
+test('WorkerLocation exposes its own interface prototype and brand',async()=>{
+  const script=`
+    const proto=WorkerLocation.prototype, read=Object.getOwnPropertyDescriptor(proto,'href').get;
+    const rejects=fn=>{try{fn()}catch(e){return e instanceof TypeError}};
+    postMessage([location instanceof WorkerLocation,location instanceof Object,
+      Object.getPrototypeOf(location)===proto,Object.getPrototypeOf(proto)===Object.prototype,
+      Object.prototype.toString.call(location),String(location),read.call(location),
+      rejects(()=>read.call({})),rejects(()=>new WorkerLocation()),Reflect.set(location,'href','x'),
+      location===self.location,location.origin,location.search,location.hash]);
+  `;
+  const host=new RendererHost({fetch:async()=>new Response(script,{headers:{'content-type':'text/javascript'}})});
+  try{
+    const url='https://ancestor-origins.test/worker.js?q=1#test';
+    await host.call('loadDocument',{url:'https://ancestor-origins.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      const w=new Worker('${url}');w.onerror=e=>resolve(e.message);
+      w.onmessage=e=>{resolve(e.data);w.terminate()};
+    })`)).toEqual([true,true,true,true,'[object WorkerLocation]',url,url,true,true,false,true,
+      'https://ancestor-origins.test','?q=1','#test']);
+  }finally{await host.close();}
+},15000);
