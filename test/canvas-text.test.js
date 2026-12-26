@@ -39,3 +39,28 @@ test("canvas text uses real shared fonts, aligns and scales glyphs, and saves it
   const [status, stderr] = await Promise.all([process.exited, new Response(process.stderr).text()]);
   expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
 });
+
+test("font, em and glyph bounds have distinct metrics relative to the selected anchor",async()=>{
+  const fonts=await loadGraphics();
+  const {createParagraphFactory}=await import('../lib/renderer/paragraphs.js');
+  const {makeParagraph,primaryTypeface}=createParagraphFactory(fonts);
+  const render=createCanvasTextRenderer(fonts.CanvasKit,makeParagraph,primaryTypeface);
+  function measure(text,baseline="alphabetic",align="left",size=40) {
+    return render({operation:"measureText",args:[text],style:parseCanvasFont(size+"px sans-serif"),context:{},
+      settings:{textAlign:align,textBaseline:baseline,direction:"ltr"}});
+  }
+  try {
+    const regular=measure("A"),space=measure(" A"),right=measure("A","alphabetic","right");
+    expect(regular.emHeightAscent+regular.emHeightDescent).toBeCloseTo(40);
+    expect(regular.actualBoundingBoxAscent).toBeLessThan(regular.fontBoundingBoxAscent);
+    expect(space.actualBoundingBoxLeft).toBeLessThan(regular.actualBoundingBoxLeft);
+    expect(right.actualBoundingBoxLeft-regular.actualBoundingBoxLeft).toBeCloseTo(regular.width);
+    expect(measure("A","top").emHeightAscent).toBe(0);
+    expect(measure("A","hanging").hangingBaseline).toBe(0);
+    expect(measure("A","ideographic").ideographicBaseline).toBe(0);
+    expect(measure("").width).toBe(0);
+    expect(measure("a\0b").width).toBe(measure("ab").width);
+    const tiny=measure("A","alphabetic","left",1.5);
+    expect(tiny.actualBoundingBoxAscent).toBeCloseTo(regular.actualBoundingBoxAscent*1.5/40,1);
+  }finally{render.clear()}
+});
