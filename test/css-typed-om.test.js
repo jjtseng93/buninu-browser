@@ -123,3 +123,26 @@ test('CSSStyleRule styleMap is stable and updates its real stylesheet declaratio
   })()`)).toEqual([true,'20px',20,2]);
  }finally{await host.close();}
 },30000);
+
+test('inline maps retain typed math operands until a declaration is replaced',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://typed.test/',source:'<div></div>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const el=document.querySelector('div'),map=el.attributeStyleMap;
+      const n=CSS.number(2);
+      map.set('widows',new CSSMathSum(n,CSS.number(3)));
+      n.value=100;
+      map.get('widows').values[0].value=49;
+      const result=[...map.get('widows').values].map(v=>v.value);
+      result.push(el.computedStyleMap().get('widows').value);
+      el.style.widows='7';
+      result.push(map.get('widows').value);
+      map.set('column-count',CSS.number(-1));
+      result.push(el.computedStyleMap().get('column-count').value);
+      map.clear();
+      return result.concat(map.has('widows'));
+    })()`)).toEqual([2,3,5,7,1,false]);
+  }finally{host.close();}
+},30000);
