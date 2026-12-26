@@ -422,6 +422,7 @@ export const webSocket = Symbol('webSocket');
 export const moduleCache = Symbol('moduleCache');
 export const cookieStore = Symbol('cookieStore');
 export const context = Symbol('context');
+export const quirksMode = Symbol('quirksMode');
 export const querySelectorCache = Symbol('querySelectorCache');
 export const customElementUpgradeTarget = Symbol('customElementUpgradeTarget');
 export const timeline = Symbol('timeline');

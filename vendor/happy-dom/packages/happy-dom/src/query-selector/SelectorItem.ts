@@ -15,6 +15,8 @@ export function htmlTypeMatching(element: Element): boolean {
 		element[PropertySymbol.ownerDocument].contentType === 'text/html';
 }
 
+const lowerASCII = (c: string): string => c.toLowerCase();
+
 function sameType(a: Element, b: Element): boolean {
 	return a[PropertySymbol.localName] === b[PropertySymbol.localName] &&
 		a[PropertySymbol.namespaceURI] === b[PropertySymbol.namespaceURI];
@@ -109,7 +111,9 @@ export default class SelectorItem {
 
 		// ID Match
 		if (this.id) {
-			if (this.id !== element.id) {
+			const value = element.id;
+			if (this.id !== value && !(element[PropertySymbol.ownerDocument][PropertySymbol.quirksMode] &&
+				this.id.replace(/[A-Z]/g, lowerASCII) === value.replace(/[A-Z]/g, lowerASCII))) {
 				return null;
 			}
 			priorityWeight += 100;

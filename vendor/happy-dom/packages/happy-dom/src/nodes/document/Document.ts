@@ -86,6 +86,7 @@ export default class Document extends Node {
 		{ htmlCollection: HTMLCollection<Element> | null; elements: Element[] }
 	> = new Map();
 	public [PropertySymbol.contentType]: string = 'text/html';
+	public declare [PropertySymbol.quirksMode]?: boolean;
 	public [PropertySymbol.xmlProcessingInstruction]: ProcessingInstruction | null = null;
 	public [PropertySymbol.preloads]: Map<string, PreloadEntry> = new Map();
 	public [PropertySymbol.propertyEventListeners]: Map<string, ((event: Event) => void) | null> =
