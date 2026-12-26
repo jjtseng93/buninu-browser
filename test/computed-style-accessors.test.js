@@ -182,9 +182,9 @@ test('computed outline, flex shorthands and 3D transform properties reflect casc
     s.color='green';s.flexGrow='3';s.webkitTransformStyle='flat';
     return [initial,styled,read(),s.getPropertyValue('backface-visibility')];
   `)).toEqual([
-    ['rgb(0, 0, 0) none 3px','0px','0 1 auto','row nowrap','visible','flat'],
-    ['rgb(255, 0, 0) dotted 2px','-1px','1 1 0%','column wrap','hidden','preserve-3d'],
-    ['rgb(0, 128, 0) dotted 2px','-1px','3 1 0%','column wrap','hidden','flat'],'hidden',
+    ['3px none rgb(0, 0, 0)','0px','0 1 auto','row nowrap','visible','flat'],
+    ['2px dotted rgb(255, 0, 0)','-1px','1 1 0%','column wrap','hidden','preserve-3d'],
+    ['2px dotted rgb(0, 128, 0)','-1px','3 1 0%','column wrap','hidden','flat'],'hidden',
   ]);
 });
 
