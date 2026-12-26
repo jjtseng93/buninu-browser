@@ -44,3 +44,13 @@ test('viewport media answers follow resize, orientation and input changes', () =
     }
   }
 });
+
+test('media breakpoints evaluate CSS math using the query viewport and initial font', () => {
+  const matches = createViewportMediaMatcher();
+  const narrow = '(width <= calc(48rem - .02px))';
+  expect(matches(narrow, {width:720, rootFontSize:12})).toBe(true);
+  expect(matches(narrow, {width:768})).toBe(false);
+  expect(matches('(min-height: calc(50vw + 1em))', {width:800, height:416})).toBe(true);
+  expect(matches('(min-height: calc(50vw + 1em))', {width:810, height:416})).toBe(false);
+  expect(matches('(min-width: calc(10% + 2px))', {width:720})).toBe(false);
+});
