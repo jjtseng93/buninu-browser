@@ -114,3 +114,15 @@ test("unquoted HTML values preserve query parameters and recover unexpected char
     expect(document.querySelector("a").href).toBe("https://example.test/path?first=1&next=2");
   } finally { window.happyDOM.abort(); }
 });
+
+test('implicit head consumes only leading HTML whitespace in a mixed text node',()=>{
+  for(const [markup,text] of [
+    ['<title>head</title>\n\t  first word','first word'],
+    ['<script></script>\n&nbsp;second','\u00a0second'],
+    ['<title>head</title><body>\n  third','\n  third'],
+  ]){
+    const {window,document}=parseHTMLDocument(markup);
+    try {expect(document.body.textContent).toBe(text);}
+    finally {window.happyDOM.close();}
+  }
+});
