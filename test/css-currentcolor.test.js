@@ -123,3 +123,27 @@ test('light-dark validates both colors and keeps the selected scheme live in the
       ['rgb(0, 0, 255)','rgb(255, 255, 255)'],['rgb(0, 128, 0)','rgb(0, 0, 0)']]);
   } finally {host.close();}
 });
+
+test('light-dark validates substituted alternatives and resolves system colors once per element',async()=>{
+  const host=new RendererHost({timeout:25000});
+  try{
+    await host.call('loadDocument',{url:'https://color.test/',source:`<!doctype html>
+      <style>body{color:green} #x{--ink:red;color:light-dark(var(--ink),invalid)}
+      #y{color:light-dark(currentColor, CanvasText);background-color:light-dark(Canvas, Field);color-scheme:dark}
+      #y span{color-scheme:light;color:inherit;background-color:Canvas}
+      #y::selection{color:light-dark(Canvas, Field);background:light-dark(ButtonText, CanvasText)}</style>
+      <div id=x>X</div><div id=y><span>Y</span></div>`});
+    expect(await host.call('evaluate',`(()=>{
+      const x=document.querySelector('#x'),y=document.querySelector('#y'),child=y.firstElementChild;
+      const read=()=>[getComputedStyle(x).color,getComputedStyle(y).color,getComputedStyle(y).backgroundColor,
+        getComputedStyle(child).color,getComputedStyle(child).backgroundColor,getComputedStyle(y,'::selection').color];
+      const first=read();
+      y.style.colorScheme='light';
+      x.style.setProperty('--ink','blue');
+      return [CSS.supports('color','light-dark(currentColor,CanvasText)'),CSS.supports('color','FieldText'),
+        CSS.supports('background-color','marK'),first,read()];
+    })()`)).toEqual([true,true,false,
+      ['rgb(0, 128, 0)','rgb(255, 255, 255)','rgb(59, 59, 59)','rgb(255, 255, 255)','rgb(255, 255, 255)','rgb(59, 59, 59)'],
+      ['rgb(0, 128, 0)','rgb(0, 128, 0)','rgb(255, 255, 255)','rgb(0, 128, 0)','rgb(255, 255, 255)','rgb(255, 255, 255)']]);
+  }finally{host.close();}
+});
