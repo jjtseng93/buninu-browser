@@ -187,3 +187,17 @@ test('WebDriver keeps distinct touch and pen IDs, coordinates and transducer pro
     [30,10,'touch',3,undefined,undefined,'up'],[20,10,'pen',2,undefined,undefined,'up'],
   ]);
 });
+
+test('an idle action source may change device but a pressed pointer keeps its identity',async()=>{
+  const calls=[],driver=createKeyboardActionDriver(async()=>{},async()=>{},{
+    click:async(x,y,options)=>calls.push([options.pointerType??'mouse',options.phase]),move:async()=>{},
+  });
+  const device=(pointerType,action)=>[{id:'input',type:'pointer',parameters:{pointerType},
+    actions:[{type:action,button:0}]}];
+  await driver(device('mouse','pointerDown'));
+  await expect(driver(device('touch','pointerDown'))).rejects.toThrow('pointer type changed');
+  await driver(device('mouse','pointerUp'));
+  await driver(device('touch','pointerDown'));
+  await driver(device('touch','pointerUp'));
+  expect(calls).toEqual([['mouse','down'],['mouse','up'],['touch','down'],['touch','up']]);
+});

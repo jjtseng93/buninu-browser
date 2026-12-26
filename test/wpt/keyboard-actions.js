@@ -105,7 +105,10 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
         if(!['mouse','pen','touch'].includes(pointerType)||mouse&&pointerType==='mouse')
           throw new Error('action_sequence: invalid pointer type or duplicate mouse');
         if(pointerType==='mouse')mouse=true;
-        if(sources.has(source.id)&&(sources.get(source.id).options?.pointerType??'mouse')!==pointerType)
+        // An Actions builder may reuse an idle device name. Do not let
+        // a replacement steal a pressed button or an active contact.
+        const previous=sources.get(source.id);
+        if(previous?.pressed.size&&(previous.options?.pointerType??'mouse')!==pointerType)
           throw new Error('action_sequence: pointer type changed');
       }
       ids.add(source.id);
@@ -128,7 +131,8 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
   async function execute(actions) {
     // Validate the entire payload before sending any input or mutating state.
     const plan=validate(actions);
-    for (const source of plan) if (!sources.has(source.id))
+    for (const source of plan) if (!sources.has(source.id) || source.type==='pointer'&&
+        (sources.get(source.id).options?.pointerType??'mouse')!==source.pointerType)
       sources.set(source.id,source.type!=='pointer'?{type:source.type,pressed:new Map()}:
         source.pointerType==='mouse'?mouseState:{type:'pointer',pressed:new Map(),x:0,y:0,
           options:{pointerType:source.pointerType,pointerId:nextPointer++}});
