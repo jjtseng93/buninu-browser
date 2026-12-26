@@ -81,3 +81,28 @@ test('CSP checks each redirect before a new request and keeps redirect details o
     }
   }finally{await host.close()}
 },30000);
+
+test('blank and srcdoc frames inherit meta policies with the creator origin for self',async()=>{
+  const requests=[];
+  const network=new NetworkService({fetch:async url=>{
+    requests.push(String(url));return new Response('ok',{headers:{'access-control-allow-origin':'*'}});
+  }});
+  const host=new RendererHost({network,timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://test.local/dir/',
+      source:'<head><meta http-equiv="Content-Security-Policy" content="connect-src \'self\'"></head><body>'});
+    const result=await host.call('evaluate',`(async()=>{
+      const result=[];
+      for(const src of [null,'<body>child']){
+        const frame=document.createElement('iframe');
+        if(src)frame.srcdoc=src;
+        await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame)});
+        for(const url of ['https://test.local/ok','https://other.test/deny'])
+          result.push(await frame.contentWindow.fetch(url).then(r=>r.status,()=>0));
+      }
+      return result;
+    })()`);
+    expect(result).toEqual([200,0,200,0]);
+    expect(requests).toEqual(['https://test.local/ok','https://test.local/ok']);
+  }finally{await host.close()}
+},25000);
