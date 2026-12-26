@@ -39,3 +39,25 @@ test('keyword longhands follow inheritance, CSS-wide resets and live declaration
       'auto','auto','start end','start end',true,false]);
   }finally{host.close()}
 });
+
+test('logical floats align to their edge and collapsed boxes keep geometry without receiving hits',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://boxes.test/',source:`<!doctype html>
+      <style>body{margin:0}section{width:200px;height:40px}
+      i{display:block;width:30px;height:30px;float:inline-end}
+      #box{visibility:collapse;width:100px;height:50px}
+      b{display:block;width:20px;height:20px;visibility:visible}</style>
+      <section><i></i></section><section dir=rtl><i></i></section><div id=box><b></b></div>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const [a,b]=document.querySelectorAll('i'), box=document.getElementById('box');
+      const style=getComputedStyle(box);
+      const values=[a.offsetLeft,b.offsetLeft,getComputedStyle(b).float,style.visibility,
+        box.offsetHeight,document.elementFromPoint(40,94)===box,document.elementFromPoint(5,86)?.tagName];
+      box.style.visibility='visible';
+      values.push(style.visibility,document.elementFromPoint(40,94)===box);
+      return values;
+    })()`)).toEqual([170,0,'inline-end','collapse',50,false,'B','visible',true]);
+  } finally {host.close()}
+});
