@@ -195,3 +195,25 @@ test('analyser keeps disconnected-output history and shares a single FFT across 
   expect(bins[0]).toBeCloseTo(20*Math.log10(0.42*0.5),5);
   expect(()=>{analyser.fftSize=33}).toThrow();
 });
+
+test('script processors double buffer each event and isolate output retained by the callback',async()=>{
+  const {api}=createWebAudioScope();
+  const c=new api.OfflineAudioContext(1,768,8192),src=c.createConstantSource();
+  const sp=c.createScriptProcessor(256,1,1);
+  const times=[];
+  let previous;
+  sp.onaudioprocess=e=>{
+    times.push(e.playbackTime);
+    previous?.fill(-1);
+    const values=e.inputBuffer.getChannelData(0);
+    previous=e.outputBuffer.getChannelData(0);
+    for(let i=0;i<values.length;i++)previous[i]=values[i]+1;
+  };
+  src.connect(sp).connect(c.destination);
+  src.start();
+  const result=(await c.startRendering()).getChannelData(0);
+  expect(times).toEqual([512/8192,768/8192,1024/8192]);
+  expect(result[511]).toBe(0);
+  expect(result[512]).toBe(2);
+  expect(result[767]).toBe(2);
+});
