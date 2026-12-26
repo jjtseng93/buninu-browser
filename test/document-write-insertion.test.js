@@ -57,3 +57,23 @@ test('modified sibling text is never interpreted as a continuation of HTML sourc
       document.querySelector('strong')===null,document.querySelector('span').nextSibling.data.trim()]</script>`))
     .toEqual(['inside',true,'<strong>literal</strong>']);
 },25000);
+
+test('module scripts ignore destructive writes only during synchronous evaluation of their own document',async()=>{
+  const host=new RendererHost({timeout:15000,indexedDBDirectory:null,fetch:async()=>new Response(
+    "document.write('<p>dependency</p>');document.close();",
+    {headers:{'content-type':'text/javascript'}})});
+  try {
+    await host.call('loadDocument',{url:'https://write.test/',source:`<!doctype html>
+      <script type=module>
+        import './dep.js';
+        document.writeln('<p>module</p>');
+        document.close();
+        window.before=document.body.textContent;
+        globalThis.later=()=>{document.write('<p>later</p>');document.close()};
+      </script>
+      Initial body`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate','[before,document.body.textContent]')).toEqual(['Initial body','Initial body']);
+    expect(await host.call('evaluate','later();document.body.textContent')).toBe('later');
+  }finally {host.close();}
+},25000);
