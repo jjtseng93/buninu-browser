@@ -462,3 +462,13 @@ test("radio dot stays centered and native decorations follow appearance and disa
     expect(displayList.items.some(i=>i.op==='fillRect'&&i.rect.width===2&&i.rect.height===2)).toBeFalse();
   }finally{window.happyDOM.abort()}
 });
+
+test("rect and xywh basic shapes clip against each painted box's final size", () => {
+  for(const shape of ['xywh(10% 5px 60px 15px)','rect(5px 80px 20px 10%)']) {
+    const {window,displayList} = displayListFor('<div>clipped</div>', 'div{width:200px;height:60px;clip-path:'+shape+'}');
+    try {
+      const text=displayList.items.find(item=>item.op==='drawText');
+      expect(text.clipRect).toMatchObject({x:20,y:5,width:60,height:15});
+    } finally {window.happyDOM.close();}
+  }
+});
