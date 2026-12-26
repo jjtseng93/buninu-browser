@@ -176,3 +176,22 @@ test('waveshapers copy their curve and interpolate with saturated endpoints',asy
   src.start();
   expect([...(await c.startRendering()).getChannelData(0)]).toEqual([0,0.5,1,0.25,0]);
 });
+
+test('analyser keeps disconnected-output history and shares a single FFT across byte and float reads',async()=>{
+  const {api}=createWebAudioScope(),c=new api.OfflineAudioContext({length:256,sampleRate:8192,renderSizeHint:16});
+  const analyser=new api.AnalyserNode(c,{fftSize:64,smoothingTimeConstant:0});
+  const src=c.createConstantSource();
+  src.offset.value=0.5;
+  src.connect(analyser);
+  src.start();
+  await c.startRendering();
+  analyser.fftSize=128;
+  const data=new Float32Array(128),bins=new Float32Array(64),bytes=new Uint8Array(10);
+  analyser.getFloatTimeDomainData(data);
+  analyser.getFloatFrequencyData(bins);
+  analyser.getByteTimeDomainData(bytes);
+  expect([...data]).toEqual(Array(128).fill(0.5));
+  expect([...bytes]).toEqual(Array(10).fill(192));
+  expect(bins[0]).toBeCloseTo(20*Math.log10(0.42*0.5),5);
+  expect(()=>{analyser.fftSize=33}).toThrow();
+});
