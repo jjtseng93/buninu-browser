@@ -155,3 +155,45 @@ test('a blank-target prerender cannot be consumed by a current-tab navigation',a
    expect((await manager.take(origin+'/next',true)).page.blank).toBeTrue();
  }finally{manager.clear()}
 });
+
+test('document rules recheck rendered matching links and never broaden invalid predicates',async()=>{
+  const seen=[];
+  const network=new NetworkService({fetch:async(url,{headers})=>{
+    if(new Headers(headers).has('sec-purpose'))seen.push([String(url),new Headers(headers).get('referer')]);
+    return html('<div id="mount"></div>');
+  }});
+  const browser=await createBrowser({network,spareRenderer:false,incognito:true});
+  const {context}=browser;
+  try{
+    await context.navigate(source);
+    const match={and:[{href_matches:[{pathname:'/go/*'}]},{not:{selector_matches:'.skip'}}]};
+    const rules=JSON.stringify({prefetch:[
+      {source:'document',where:{not:{bad:true}},eagerness:'immediate'},
+      {source:'document',eagerness:'conservative'},
+      {source:'document'},
+      {where:match,eagerness:'immediate'},
+    ]});
+    await context.evaluate(`(()=>{
+      const s=document.createElement('script');s.type='speculationrules';s.text=${JSON.stringify(rules)};
+      document.head.appendChild(s);globalThis.rules=s;
+      const box=document.getElementById('mount');
+      box.innerHTML='<a href="/other"></a><a href="/go/drop" class="skip"></a><a href="https://else.test/go/cross"></a>'+
+        '<a href="/go/hidden" hidden></a><a href="/go/one" rel="noreferrer"></a>';
+      return true;
+    })()`);
+    await context.evaluate('document.querySelector("a").href="/go/two"');
+    await context.evaluate('rules.remove();document.querySelector("a").href="/go/three"');
+    expect(seen.map(([url])=>url)).toEqual([origin+'/go/one',origin+'/go/two']);
+    expect(seen[0][1]).toBeNull();
+  }finally{await browser.close()}
+},20000);
+
+test('a fragment link within this document does not suppress a fragmentless fetch after pushState',async()=>{
+  const seen=[],network=new NetworkService({fetch:async url=>{seen.push(String(url));return html('page')}});
+  const manager=new SpeculativeNavigation(network,()=>{throw Error('unexpected renderer')});
+  try{
+    manager.update(source,[rule('/source#','prefetch'),rule('/source#jump','prefetch'),rule('/source','prefetch')]);
+    expect(await manager.take(source)).toBeTruthy();
+    expect(seen).toEqual([source]);
+  }finally{manager.clear()}
+});
