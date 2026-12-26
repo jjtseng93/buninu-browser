@@ -87,3 +87,34 @@ test('invalid static attributes fail before loading dependencies and use the imp
     expect(seen).toEqual(['/bad.json']);
   }finally{await host.close()}
 },20000);
+
+test('linking rejects ambiguous exports before any bodies run and retries valid subgraphs',async()=>{
+  const modules={
+    '/left':"export let x='left'; log.push('left')",
+    '/right':"export let x='right'; log.push('right')",
+    '/both':"export * from './left'; export * from './right'; log.push('both')",
+    '/bad':"import {x} from './both'; log.push('bad')",
+    '/one':"export * from './left'",
+    '/two':"export {x} from './left'",
+    '/diamond':"export * from './one'; export * from './two'",
+    '/invalid-a':"export {v} from './invalid-b'",
+    '/invalid-b':"export {v} from './invalid-a'",
+    '/cycle-a':"import {b} from './cycle-b'; export const a=()=>b()",
+    '/cycle-b':"import {a} from './cycle-a'; export const b=()=>typeof a",
+  };
+  const host=new RendererHost({fetch:async url=>response(modules[new URL(url).pathname],'text/javascript')});
+  try{
+    await host.call('loadDocument',{url:'https://modules.test/',source:'<!doctype html><script>window.log=[]</script>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const errors=[];
+      for(let i=0;i<2;i++)try{await import('./bad')}catch(e){errors.push(e)}
+      try{await import('./invalid-a')}catch(e){errors.push(e)}
+      const initial=log.slice();
+      const both=await import('./both');
+      const diamond=await import('./diamond');
+      const cycle=await import('./cycle-a');
+      return [errors.length,errors.every(e=>e instanceof SyntaxError),errors[0]!==errors[1],initial,
+        'x' in both,diamond.x,cycle.a(),log];
+    })()`)).toEqual([3,true,true,[],false,'left','function',['left','right','both']]);
+  }finally{await host.close()}
+},25000);
