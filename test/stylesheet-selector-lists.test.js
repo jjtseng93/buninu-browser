@@ -121,3 +121,24 @@ test('a changed relational match invalidates both earlier anchors and following 
     })()`)).toEqual([['9px','0px','0px'],['9px','7px','11px'],['0px','0px','11px'],['9px','0px','0px']]);
   }finally{host.close();}
 });
+
+test('CSSOM distinguishes forgiving alternatives from invalid host and negation lists',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://selector.test/',source:'<!doctype html><style></style>'});
+    expect(await host.call('evaluate',`(()=>{
+      const sheet=document.styleSheets[0], result=[];
+      for(const selector of [':not(::before)',':host(:not(.one .two))']) {
+        for(const operation of [()=>document.querySelector(selector),()=>sheet.insertRule(selector+'{}')]) {
+          try{operation();result.push(false)}catch(e){result.push(e.name==='SyntaxError')}
+        }
+      }
+      for(const selector of [':host(:is(.one .two))',':is(::before:HOVER, .ok)',':has(*|*)',':not([a],[b])']){
+        sheet.insertRule(selector+'{}');
+        result.push(sheet.cssRules[0].selectorText,CSS.supports('selector('+selector+')'));
+      }
+      return result;
+    })()`)).toEqual([true,true,true,true,':host(:is(.one .two))',false,':is(::before:HOVER, .ok)',false,
+      ':has(*)',true,':not([a], [b])',true]);
+  }finally{host.close();}
+});
