@@ -106,3 +106,24 @@ test('view timeline ranges retime effect sampling without changing author keyfra
     return [...result,middle,invalid];
   `)).toEqual([50,'entry','auto','percent','0.6','0.5',true]);
 },25000);
+
+test('temporarily losing a scroll box hides both offsets and restores them within the new extent',async()=>{
+  expect(await page(`
+    const read=()=>[port.scrollLeft,port.scrollTop];
+    const rows=[];
+    for(const [property,value]of [['overflow','visible'],['overflow','clip'],['display','none'],['display','contents']]){
+      port.scrollTo(42,150);
+      port.style[property]=value;
+      const hidden=read();
+      port.style[property]='';
+      rows.push([...hidden,...read()]);
+    }
+    port.style.overflow='visible';
+    const inactive=read();
+    port.firstElementChild.style.width='115px';
+    port.style.overflow='auto';
+    const narrower=read();
+    port.remove();const removed=read();document.body.append(port);
+    return [rows,inactive,narrower,removed,read()];
+  `)).toEqual([Array(4).fill([0,0,42,150]),[0,0],[15,150],[0,0],[0,0]]);
+},25000);
