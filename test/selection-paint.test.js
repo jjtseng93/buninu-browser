@@ -90,3 +90,24 @@ test('text controls share selection ink and repaint without changing their value
     }
   });
 },30000);
+
+test('selection can reveal transparent text and cover preserved spaces after an unselected paint',async()=>{
+  await page(`<style>body{background:white;font:bold 32px/1.25 monospace}
+    div{white-space:pre;color:transparent}
+    div::selection{color:#ab3519;background-color:#60c6e0}</style><div>MMMM</div><div>    </div>`,async(run,colors)=>{
+    const select=i=>run("getSelection().selectAllChildren(document.querySelectorAll('div')["+i+"])");
+    let count=await colors();
+    expect(count(0x60c6e0)+count(0xab3519)).toBe(0);
+    await select(0);
+    count=await colors();
+    expect(count(0xab3519)).toBeGreaterThan(50);
+    expect(count(0x60c6e0)).toBeGreaterThan(500);
+    await select(1);
+    count=await colors();
+    expect(count(0xab3519)).toBe(0);
+    expect(count(0x60c6e0)).toBeGreaterThan(500);
+    await run("getSelection().removeAllRanges()");
+    count=await colors();
+    expect(count(0x60c6e0)+count(0xab3519)).toBe(0);
+  });
+},30000);
