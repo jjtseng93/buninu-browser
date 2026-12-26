@@ -8,9 +8,9 @@ engine's userspace components can be inspected, modified, and executed
 directly as JavaScript and WebAssembly.
 
 > [!WARNING]
-> Buninu Browser is in an early experimental stage and is not yet a
-> general-purpose browser engine or replacement for Chromium. The headless
-> shell is the initial frontend; a standard Wayland frontend is experimental.
+> Buninu Browser is in an early stage, WPT ~60%
+> It's not yet a general-purpose browser engine or replacement for Chromium
+> Current frontends: Headless/Wayland, Casty(Kitty/Win32)
 
 ## Contents
 
@@ -129,6 +129,18 @@ not native Qt/Quickshell; see [supported features and recipes](lib/qml/README.md
 Local QML runs as a trusted application with Bun/host capabilities, rather than
 inside the ordinary web-page sandbox. Only run QML files you trust; see
 [QML isolation](lib/qml/README.md#local-host-services-and-isolation).
+
+### Mainly tested sites
+- <https://buninu.org>
+- <https://unkernel.dev>
+- <https://npm.im/jsmdcui>
+- <https://chatgpt.com>
+- GitHub
+  * Basic browsing & jumping
+  * Commit history
+  * Zip download
+- YouTube
+  * Playing > 60s only by luck
 
 ### Engine options
 
