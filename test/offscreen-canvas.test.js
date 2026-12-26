@@ -180,3 +180,26 @@ test('cooperative transfer adopts Worker canvas interfaces and returns the same 
     expect(result).toEqual([Array(18).fill(true),Array(18).fill(true)]);
   }finally{await host.close();}
 },25000);
+
+test('offscreen IDs are enums and negative drawImage extents preserve pixel order',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.start();
+    await host.call('loadDocument',{url:'https://canvas.test/',contentType:'text/html',source:'<canvas width=4 height=2></canvas>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const dest=document.querySelector('canvas'),canvas=new OffscreenCanvas(2,1);
+      const x=canvas.getContext('2d'),d=dest.getContext('2d');
+      const typeError=fn=>{try{fn()}catch(e){return e instanceof TypeError}return false};
+      const errors=[()=>canvas.getContext(),()=>canvas.getContext('2D'),()=>dest.getContext(),
+        ()=>x.drawImage(null,0,0),()=>x.drawImage(document.body,0,0),()=>x.drawImage(dest,0,0,1),
+        ()=>x.fillText('x',1),()=>x.strokeText(),()=>x.measureText()].map(typeError);
+      x.fillStyle='red';x.fillRect(0,0,1,1);
+      x.fillStyle='blue';x.fillRect(1,0,1,1);
+      d.drawImage(canvas,2,1,-2,-1,4,2,-2,-1);
+      return [errors,dest.getContext('2D'),Object.prototype.toString.call(canvas),
+        Object.getOwnPropertyDescriptor(OffscreenCanvasRenderingContext2D,'prototype').writable,
+        Array.from(d.getImageData(2,1,2,1).data)];
+    })()`)).toEqual([Array(9).fill(true),null,'[object OffscreenCanvas]',false,[255,0,0,255,0,0,255,255]]);
+  }finally{host.close();}
+},25000);
