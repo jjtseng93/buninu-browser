@@ -125,3 +125,9 @@ test('keyframe segments keep step discontinuities at initial, intermediate, reve
     expect(sample(-3,'normal','none').width).toBe(10);
   }finally {animation.dispose();expect(tasks.size).toBe(0);}
 });
+
+test('cubic curves preserve exact roots at dyadic sample times',()=>{
+  expect(sampleEasing(.5,'cubic-bezier(0, 0, 1, 1)')).toBe(.5);
+  expect(sampleEasing(.5,'cubic-bezier(0, 1.5, 1, .5)')).toBe(.875);
+  expect(sampleEasing(.15625,'cubic-bezier(0, 0, 1, 1)')).toBe(.15625);
+});

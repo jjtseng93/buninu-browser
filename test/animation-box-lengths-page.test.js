@@ -12,3 +12,23 @@ test('effect easing overshoot survives the linear keyframe segment and clamps on
  a.effect.updateTiming({easing:'cubic-bezier(0, -0.8333333333333334, 1, -0.8333333333333334)'});
  const lower=[getComputedStyle(box).marginLeft,getComputedStyle(box).paddingLeft].map(parseFloat);a.cancel();return [...upper,...lower].map(Math.round);`)).toEqual([30,30,-10,0]);
 });
+
+test('shape values, text sizing and integer stacking interpolate at a shared exact midpoint',async()=>{
+ expect(await page(`const box=document.getElementById('box');
+ const a=box.animate([
+   {shapeMargin:'10px',shapeImageThreshold:0.2,fontWeight:'200',textSizeAdjust:'120%',zIndex:8},
+   {shapeMargin:'30px',shapeImageThreshold:0.8,fontWeight:'500',textSizeAdjust:'160%',zIndex:9}
+ ],{duration:1000,easing:'cubic-bezier(0,0,1,1)'});
+ a.pause();a.currentTime=500;
+ const s=getComputedStyle(box);
+ const mid=[s.shapeMargin,s.shapeImageThreshold,s.fontWeight,s.textSizeAdjust,s.zIndex];
+ a.cancel();
+ const b=box.animate({fontWeight:['800','500']},{duration:1000,easing:'cubic-bezier(0,-0.5666666666666667,1,-0.5666666666666667)'});
+ b.pause();b.currentTime=500;
+ const absolute=getComputedStyle(box).fontWeight;b.cancel();
+ box.style.fontWeight=500;
+ const c=box.animate([{fontWeight:100,composite:'add'},{fontWeight:500,composite:'add'}],
+   {duration:1000,easing:'cubic-bezier(0,-0.5666666666666667,1,-0.5666666666666667)'});
+ c.pause();c.currentTime=500;
+ return [...mid,absolute,getComputedStyle(box).fontWeight];`)).toEqual(['20px','0.5','350','140%','9','889.75','480']);
+});
