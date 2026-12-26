@@ -17,6 +17,7 @@ export default class SelectorItem {
 	public tagName: string | null;
 	public id: string | null;
 	public classNames: string[] | null;
+	declare public classPrefixes?: string[];
 	public attributes: ISelectorAttribute[] | null;
 	public pseudos: ISelectorPseudo[] | null;
 	public isPseudoElement: boolean;
@@ -536,7 +537,9 @@ export default class SelectorItem {
 	 */
 	private getSelectorString(): string {
 		return `${this.tagName ? this.tagName.toLowerCase() : ''}${this.id ? `#${this.id}` : ''}${
-			this.classNames ? `.${this.classNames.join('.')}` : ''
+			this.classNames?.length ? `.${this.classNames.join('.')}` : ''
+		}${
+			this.classPrefixes ? `.${this.classPrefixes.join('*.')}*` : ''
 		}${
 			this.attributes
 				? this.attributes

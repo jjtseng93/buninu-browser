@@ -164,3 +164,28 @@ test('overlapping relative searches visit a failed subtree once and still find t
     expect(document.body.matches(':has(div > b)')).toBeTrue();
   }finally{window.happyDOM.close();}
 });
+
+test('class prefixes require a nonempty suffix after exactly the requested dashes',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://selector.test/',source:'<!doctype html><style>'+
+      '.row-*{color:red}.row--*{color:blue}.row-* .child{margin-left:6px}'+
+      '.row-* + .sibling{padding-top:5px}main:has(>.row-*){margin-top:4px}'+
+      '</style><main><div><span class="child"></span></div><i class="sibling"></i></main>'});
+    expect(await host.call('evaluate',String.raw`(()=>{
+      const main=document.querySelector('main'),row=main.firstChild,child=row.firstChild,other=row.nextSibling;
+      const state=value=>{
+        row.className=value;
+        return [row.matches('.row-*'),row.matches('.row--*'),getComputedStyle(row).color,
+          getComputedStyle(child).marginLeft,getComputedStyle(other).paddingTop,getComputedStyle(main).marginTop];
+      };
+      const a=state('row-'),b=state('row-x row-y'),c=state('row--x'),d=state('row-* tag-b');
+      return [a,b,c,d,row.matches('.row-\\*'),row.matches('.tag-*.row-*'),row.matches(':is(.invalid*,.row-*)'),
+        document.querySelectorAll('i.row-*, div.tag-*').length,CSS.supports('selector(.row-*)'),
+        CSS.supports('selector(.row*)'),CSS.supports('selector(.row-**)')];
+    })()`)).toEqual([
+      [false,false,'rgb(0, 0, 0)','0px','0px','0px'],[true,false,'rgb(255, 0, 0)','6px','5px','4px'],
+      [false,true,'rgb(0, 0, 255)','0px','0px','0px'],[true,false,'rgb(255, 0, 0)','6px','5px','4px'],
+      true,true,true,1,true,false,false]);
+  }finally{host.close();}
+});

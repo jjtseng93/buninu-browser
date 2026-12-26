@@ -371,7 +371,15 @@ export default class SelectorParser {
 				selectorItem.id = SelectorParser.cssUnescape(match[3]);
 			} else if (match[4]) {
 				selectorItem.classNames ??= [];
-				selectorItem.classNames.push(SelectorParser.cssUnescape(match[4]));
+				const name = SelectorParser.cssUnescape(match[4]);
+				if (selector[regexp.lastIndex] === '*' && name.endsWith('-')) {
+					// A literal '*' after a hyphen belongs to this class selector.
+					// Keep classNames present to exclude the tag-only query shortcut.
+					(selectorItem.classPrefixes ??= []).push(name);
+					regexp.lastIndex++;
+				} else {
+					selectorItem.classNames.push(name);
+				}
 			} else if (match[5]) {
 				const raw = match[7] ?? match[8] ?? match[9];
 				const value = raw === undefined ? null : SelectorParser.cssUnescape(raw);
