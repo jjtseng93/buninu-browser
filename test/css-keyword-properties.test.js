@@ -129,3 +129,23 @@ test('typographic keyword sets reject conflicts and preserve CSS strings',()=>{
   expect(normalizeKeywordProperty('text-autospace','replace')).toBe('replace');
   expect(normalizeKeywordProperty('hyphenate-limit-chars','5 2 2')).toBe('5 2');
 });
+
+test('text box and spacing shorthands expand independently and retain pending variables',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://text.test/',source:'<span></span>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const el=document.querySelector('span'),s=el.style,c=getComputedStyle(el);
+      s.textBox='cap alphabetic trim-start';
+      s.textBox='cap trim-end alphabetic';
+      s.textSpacing='no-autospace space-all';
+      const values=[s.textBox,c.textBoxTrim,c.textBoxEdge,s.textSpacing,c.textSpacingTrim,c.textAutospace];
+      s.setProperty('--t','trim-end ex');
+      s.textBox='var(--t)';
+      s.textSpacing='normal';
+      return values.concat([s.textBox,c.textBox,c.textSpacingTrim,c.textAutospace]);
+    })()`)).toEqual(['trim-start cap alphabetic','trim-start','cap alphabetic','none','space-all','no-autospace',
+      'var(--t)','trim-end ex','normal','normal']);
+  }finally{host.close();}
+},30000);
