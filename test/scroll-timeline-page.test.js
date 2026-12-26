@@ -127,3 +127,20 @@ test('temporarily losing a scroll box hides both offsets and restores them withi
     return [rows,inactive,narrower,removed,read()];
   `)).toEqual([Array(4).fill([0,0,42,150]),[0,0],[15,150],[0,0],[0,0]]);
 },25000);
+
+test('intermediate transforms do not alter view ranges and a held end time leaves the active phase',async()=>{
+  expect(await page(`
+    item.style.translate='0 30px';
+    const timeline=new ViewTimeline({subject:item});
+    const animation=item.animate({opacity:[.3,.7]},{timeline});
+    let event;
+    animation.onfinish=e=>event=e;
+    await animation.ready;await frame();
+    port.scrollTop=175;await frame();
+    const middle=getComputedStyle(item).opacity;
+    port.scrollTop=400;await frame();
+    return [timeline.startOffset.value,timeline.endOffset.value,middle,
+      animation.currentTime.value,getComputedStyle(item).opacity,event instanceof AnimationPlaybackEvent,
+      event.currentTime.value,event.timelineTime.value];
+  `)).toEqual([100,250,'0.5',100,'1',true,100,200]);
+},25000);
