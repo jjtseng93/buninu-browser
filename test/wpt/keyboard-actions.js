@@ -167,6 +167,25 @@ function installInputDriver(path) {
   const send=actions=>fetch(path,{method:'POST',body:JSON.stringify(actions)})
     .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
   const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
+  // A reference obtained through a same-origin frame belongs to that
+  // viewport. Route the pointer through each embedding box so real hit
+  // testing, clipping, focus and activation still happen in the browser.
+  function toTopPoint(element, x, y) {
+    if (globalThis !== globalThis.top) return null;
+    let owner = element?.ownerDocument;
+    while (owner && owner !== document) {
+      const frame = owner.defaultView?.frameElement;
+      if (!frame || !frame.isConnected || frame.contentDocument !== owner) return null;
+      const rect = frame.getBoundingClientRect();
+      const style = frame.ownerDocument.defaultView.getComputedStyle(frame);
+      const sx = rect.width / frame.offsetWidth, sy = rect.height / frame.offsetHeight;
+      if (!sx || !sy) return null;
+      x = rect.left + (frame.clientLeft + (parseFloat(style.paddingLeft)||0) + x) * sx;
+      y = rect.top + (frame.clientTop + (parseFloat(style.paddingTop)||0) + y) * sy;
+      owner = frame.ownerDocument;
+    }
+    return owner === document ? {x,y} : null;
+  }
   internal.delete_all_cookies=function(context=null){
     if(context!==null&&context!==globalThis)return delete_all_cookies.apply(this,arguments);
     return send({command:'delete-cookies',href:location.href});
@@ -186,12 +205,15 @@ function installInputDriver(path) {
       for(const item of source.actions) {
         const element=item.origin;
         if(!element || typeof element==='string') {entries.push(item);continue;}
-        if(!local(element))return action_sequence.apply(this,arguments);
+        const view = element?.ownerDocument?.defaultView;
+        if (!view) return action_sequence.apply(this,arguments);
         const rect=element.getClientRects()[0];
         if(!rect||!element.isConnected)return Promise.reject(new Error('element not interactable'));
-        const x=Math.floor((Math.max(0,rect.left)+Math.min(innerWidth,rect.right))/2);
-        const y=Math.floor((Math.max(0,rect.top)+Math.min(innerHeight,rect.bottom))/2);
-        entries.push({...item,origin:'viewport',x:x+item.x,y:y+item.y});
+        const x=Math.floor((Math.max(0,rect.left)+Math.min(view.innerWidth,rect.right))/2);
+        const y=Math.floor((Math.max(0,rect.top)+Math.min(view.innerHeight,rect.bottom))/2);
+        const point=toTopPoint(element,x+item.x,y+item.y);
+        if(!point)return action_sequence.apply(this,arguments);
+        entries.push({...item,origin:'viewport',...point});
       }
       sources.push({...source,actions:entries});
     }
@@ -200,7 +222,8 @@ function installInputDriver(path) {
   internal.click=function(element,point) {
     if(element?.ownerDocument===document && (globalThis!==globalThis.top || globalThis.opener))
       return send({command:'document-click',href:location.href,x:point.x,y:point.y});
-    if(!local(element))return click.apply(this,arguments);
+    point = toTopPoint(element,point.x,point.y);
+    if(!point)return click.apply(this,arguments);
     return send([{type:'pointer',id:'webdriver-click',actions:[
       {type:'pointerMove',x:point.x,y:point.y},{type:'pointerDown',button:0},{type:'pointerUp',button:0},
     ]}]);

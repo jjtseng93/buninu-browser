@@ -106,3 +106,48 @@ test('fullscreen retargets a closed shadow root and clears flags on removal', as
       .toEqual([true,false,false,null]);
   } finally { host.close(); }
 },15000);
+
+test('iframe fullscreen changes arrive in tree order and discarded documents keep their last state', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://fullscreen.test/',source:'<!doctype html><iframe id=f></iframe>'});
+    await host.call('whenLoaded');
+    await host.call('evaluate',`
+      const child = f.contentDocument, target = child.body, log = [];
+      document.onfullscreenchange = e => log.push(['parent', e.isTrusted, document.fullscreen]);
+      child.onfullscreenchange = e => log.push(['child', e.isTrusted, child.fullscreen]);
+      onkeydown = () => {
+        window.pending = new Promise(resolve => child.addEventListener('fullscreenchange', resolve, {once:true}));
+        window.request = target.requestFullscreen();
+      };
+    `);
+    await host.call('press','f');
+    expect(await host.call('evaluate',`Promise.all([request,pending]).then(() =>
+      [log, document.fullscreenElement===f,child.fullscreenElement===target])`))
+      .toEqual([[['parent',true,true],['child',true,true]],true,true]);
+    expect(await host.call('evaluate',`(async () => {
+      const changed = new Promise(resolve => document.addEventListener('fullscreenchange', resolve, {once:true}));
+      f.remove();
+      await changed;
+      return [log, document.fullscreen, child.fullscreenElement===target, child.body===target,child.fullscreenEnabled];
+    })()`)).toEqual([[['parent',true,true],['child',true,true],['parent',true,false]],false,true,true,false]);
+  } finally { host.close(); }
+}, 15000);
+
+test('a pending fullscreen request rejects when the iframe is removed', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument', {url:'https://fullscreen.test/',source:'<!doctype html><iframe id=f></iframe>'});
+    await host.call('whenLoaded');
+    await host.call('evaluate',`
+      onkeydown = () => {
+        const child = f.contentDocument;
+        window.pending = child.body.requestFullscreen().then(()=>'resolved', e=>e.name);
+        f.remove();
+      };
+    `);
+    await host.call('press','f');
+    expect(await host.call('evaluate','pending')).toBe('TypeError');
+    expect(await host.call('evaluate','document.fullscreen')).toBe(false);
+  } finally { host.close(); }
+}, 15000);
