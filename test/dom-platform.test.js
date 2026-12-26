@@ -2236,3 +2236,17 @@ test("SVG list bounds and read-only failures use the document DOMException",asyn
       }));
   })()`)).toEqual(Array(8).fill(true));
 });
+
+test("SVG class and arithmetic coefficients reflect live attributes and invalid lengths recover defaults",async()=>{
+  await load('<svg class="one"><filter><feComposite k2="3"/></filter></svg>');
+  expect(await evaluate(`(()=>{
+    const svg=document.querySelector('svg'), filter=svg.querySelector('filter'),fe=filter.firstElementChild;
+    const name=svg.className,k=fe.k2,width=filter.width;
+    const values=[name instanceof SVGAnimatedString,name.baseVal,k.baseVal];
+    name.baseVal='two three';svg.classList.remove('three');
+    k.baseVal=-.5;
+    values.push(svg.classList.contains('two'),name.animVal,fe.getAttribute('k2'));
+    fe.setAttribute('k2','5.');filter.setAttribute('width','broken');
+    return values.concat(k.animVal,width.baseVal.valueAsString,width.animVal.valueAsString);
+  })()`)).toEqual([true,'one',3,true,'two','-0.5',0,'120%','120%']);
+});
