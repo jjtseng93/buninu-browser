@@ -1,0 +1,51 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+async function scrollPage(run) {
+  const host=new RendererHost({timeout:20000});
+  const call=(...args)=>host.call(...args);
+  try {
+    await call('loadDocument',{url:'https://scroll.test/',source:`<!doctype html>
+      <style>body{margin:0;height:1500px} #box{width:120px;height:120px;overflow:auto} #inner{width:600px;height:600px}</style>
+      <div id="box"><div id="inner"></div></div>
+      <script>
+        const box=document.querySelector('#box'), seen=[];
+        for(const n of [box,document,window])for(const type of ['scroll','scrollend']){
+          n.addEventListener(type,e=>seen.push([type,n===window?'window':n===document?'document':n.id,
+            e.target===document?'document':e.target.id,e.bubbles,e.isTrusted]));
+        }
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(seen.slice())));
+      </script>`});
+    await call('whenLoaded');
+    await run(call,code=>call('evaluate',code));
+  } finally {await host.close();}
+}
+
+test('scroll events coalesce by target before the frame, only document events bubble',async()=>{
+  await scrollPage(async(call,run)=>{
+    const records=await run('box.scrollTop=10; box.scrollBy(0,30); scrollTo(0,10); scrollTo(0,45); frame()');
+    expect(records).toEqual([
+      ['scroll','box','box',false,true],['scrollend','box','box',false,true],
+      ['scroll','document','document',true,true],['scroll','window','document',true,true],
+      ['scrollend','document','document',true,true],['scrollend','window','document',true,true],
+    ]);
+    expect(await run('seen.length=0;box.scrollTop=40;scrollTo(0,45);frame()')).toEqual([]);
+    expect(await run('box.scrollTop=80;box.remove();frame()')).toEqual([]);
+  });
+},30000);
+
+test('touch scrollend waits for release and wheel scrollend groups input deltas',async()=>{
+  await scrollPage(async(call,run)=>{
+    const touch={pointerType:'touch',pointerId:9};
+    await call('click',65,95,{...touch,phase:'down'});
+    await call('move',65,55,touch);
+    expect(await run('frame()')).toEqual([['scroll','box','box',false,true]]);
+    await call('click',65,55,{...touch,phase:'up'});
+    expect((await run('frame()')).at(-1)).toEqual(['scrollend','box','box',false,true]);
+    await run('seen.length=0');
+    await call('wheel',20,20,0,2);
+    await call('wheel',20,20,0,22);
+    await Bun.sleep(180);
+    expect(await run('seen.filter(e=>e[0]==="scrollend")')).toEqual([['scrollend','box','box',false,true]]);
+  });
+},30000);
