@@ -111,7 +111,7 @@ test('CSP rejects disallowed module requests before prefetch and reports script-
   const requests=[];
   const host=new RendererHost({fetch:async url=>{
     requests.push(String(url));
-    return new Response(wasm,{headers:{'content-type':'application/wasm'}});
+    return new Response(wasm,{headers:{'content-type':'application/wasm','access-control-allow-origin':'https://binary.test'}});
   }});
   try{
     await host.call('loadDocument',{url:'https://binary.test/',contentPolicies:["default-src 'self' https://cdn.test"],
