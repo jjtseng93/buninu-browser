@@ -142,3 +142,25 @@ test('CSSOM distinguishes forgiving alternatives from invalid host and negation 
       ':has(*)',true,':not([a], [b])',true]);
   }finally{host.close();}
 });
+
+test('overlapping relative searches visit a failed subtree once and still find the next branch',async()=>{
+  const {parseHTMLDocument}=await import('../lib/happy-dom/parser.js');
+  const depth=36;
+  const {document,window}=parseHTMLDocument('<div>'.repeat(depth)+'</div>'.repeat(depth)+
+    '<section><div><div><div><b id=found></b></div></div></div></section>'+
+    '<i></i><i></i><em></em><i></i><b></b>');
+  try {
+    let reads=0;
+    for(const node of document.body.firstElementChild.querySelectorAll('div')){
+      Object.defineProperty(node,'id',{get(){reads++;return '';}});
+    }
+    expect(document.body.matches(':has(div div div #missing)')).toBeFalse();
+    expect(reads).toBeLessThanOrEqual(depth);
+    expect(document.body.matches(':has(div div div #found)')).toBeTrue();
+    const first=document.querySelector('i');
+    expect(first.matches(':has(~ i ~ em)')).toBeTrue();
+    expect(first.matches(':has(~ i ~ u)')).toBeFalse();
+    expect(first.matches(':has(~ i + b)')).toBeTrue();
+    expect(document.body.matches(':has(div > b)')).toBeTrue();
+  }finally{window.happyDOM.close();}
+});
