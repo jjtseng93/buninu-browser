@@ -72,9 +72,10 @@ test('terminating one pending DedicatedWorker preserves the other consumer of a 
  // coalescing, cancellation or response delivery. The two requests must keep
  // distinct signals while sharing the one identical network transfer.
  const network=new class extends NetworkService {
-  subresource(url,documentUrl,kind,options){
-   if(new URL(url).pathname==='/same.js')consumers.push(options.signal);
-   return super.subresource(url,documentUrl,kind,options);
+  pageFetch(request,documentUrl,options){
+   if(new URL(request.url).pathname==='/same.js'&&options.destination==='worker')
+     consumers.push(options.signal);
+   return super.pageFetch(request,documentUrl,options);
   }
  }({fetch:fetchScript});
  await withPage(fetchScript,async host=>{
@@ -133,3 +134,27 @@ test('DedicatedWorker self.close and external terminate release only its IDB con
   }
  });
 },25000);
+
+test('worker transfers are partitioned and stop only when their last consumer aborts',async()=>{
+ const pending=[],ready=Promise.withResolvers();
+ const network=new NetworkService({fetch:async(url,{signal})=>new Promise((resolve,reject)=>{
+   pending.push({signal,resolve});
+   if(pending.length===4)ready.resolve();
+   signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+ })});
+ const request={url:origin+'/worker.js',mode:'same-origin'};
+ const read=options=>network.pageFetch(request,origin+'/index',{destination:'worker',signal:new AbortController().signal,...options});
+ const a=new AbortController(),b=new AbortController();
+ const results=Promise.allSettled([
+   read({signal:a.signal}),read({signal:b.signal}),read({topLevelURL:'https://other.test/'}),
+   read({destination:'sharedworker'}),read({checkRedirect:()=>true})
+ ]);
+ await ready.promise;
+ expect(pending.length).toBe(4);
+ a.abort();
+ expect(pending.some(x=>x.signal.aborted)).toBe(false);
+ b.abort();
+ expect(pending.filter(x=>x.signal.aborted)).toHaveLength(1);
+ for(const entry of pending)entry.resolve(script(''));
+ expect((await results).map(r=>r.status)).toEqual(['rejected','rejected','fulfilled','fulfilled','fulfilled']);
+});
