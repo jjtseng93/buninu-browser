@@ -554,22 +554,20 @@ test("an aborted CORS preflight does not send the API request or cache a grant",
   await expect(pending).rejects.toThrow('cancelled preflight');expect(calls).toBe(1);
 });
 
-test("aborting a preflight after headers arrive does not retain its permission grant", async () => {
+test("aborting before preflight header processing finishes does not retain its permission grant", async () => {
   const calls = [];
-  let headersArrived = false;
+  const controller = new AbortController();
   const network = new NetworkService({ fetch: async (url, init) => {
     calls.push(init.method);
-    const body = calls.length === 1 ? new ReadableStream({ start(controller) {
-      headersArrived = true;
-      init.signal.addEventListener('abort', () => controller.error(init.signal.reason), {once:true});
+    // Cancel synchronously while the response body is discarded. Waiting
+    // for a timer would race the now-independent actual request.
+    const body = calls.length === 1 ? new ReadableStream({cancel(){
+      controller.abort(new Error('cancelled after headers'));
     }}) : null;
     return new Response(body,{headers:{'access-control-allow-origin':'*','access-control-allow-methods':'PUT','access-control-max-age':'60'}});
   }});
-  const controller = new AbortController();
   const request = {url:'https://api.test/',method:'PUT'};
   const pending = network.pageFetch(request,'https://page.test/',{signal:controller.signal});
-  while (!headersArrived) await Bun.sleep(1);
-  controller.abort(new Error('cancelled after headers'));
   await expect(pending).rejects.toThrow('cancelled after headers');
   await network.pageFetch(request,'https://page.test/');
   expect(calls).toEqual(['OPTIONS','OPTIONS','PUT']);
@@ -745,4 +743,35 @@ test('redirects preserve raw header octets and reject cross-origin credentials b
   await expect(network.pageFetch(request,base)).rejects.toThrow();
   await expect(network.pageFetch({...request,redirect:'manual',mode:'no-cors'},'https://b.test/')).rejects.toThrow();
   expect(seen).toEqual([request.url,'https://a.test/next?%22%E2%98%83%FF',request.url]);
+});
+
+test('preflight uses the reduced referrer and skips the body, then drops grants on network errors',async()=>{
+  const calls=[];
+  let fail=false,discarded=0;
+  const network=new NetworkService({fetch:async(url,init)=>{
+    calls.push([init.method,init.headers.get('referer')]);
+    if(fail)throw Error('offline');
+    const body=init.method==='OPTIONS'?new ReadableStream({cancel(){discarded++}}):null;
+    return new Response(body,{headers:{'access-control-allow-origin':'*','access-control-allow-methods':'PUT',
+      'access-control-max-age':'120'}});
+  }});
+  const load=()=>network.pageFetch({url:'https://api.test/put',method:'PUT'},'https://page.test/private?q=1');
+  await load();
+  expect(discarded).toBe(1);
+  fail=true;
+  await expect(load()).rejects.toThrow();
+  fail=false;
+  await load();
+  expect(calls).toEqual(['OPTIONS','PUT','PUT','OPTIONS','PUT'].map(method=>[method,'https://page.test/']));
+});
+
+test('invalid permission list tokens reject a preflight even alongside a matching token',async()=>{
+  let methods='PUT';
+  const network=new NetworkService({fetch:async()=>new Response(null,{headers:{
+    'access-control-allow-origin':'*','access-control-allow-methods':methods,
+    'access-control-allow-headers':methods==='PUT'?'x-ok,bad name':'x-ok'}})});
+  const fetch=()=>network.pageFetch({url:'https://api.test/',method:'PUT',headers:[['x-ok','yes']]},'https://a.test/');
+  await expect(fetch()).rejects.toThrow();
+  methods='PUT,bad name';
+  await expect(fetch()).rejects.toThrow();
 });
