@@ -149,3 +149,19 @@ test('shadow longhands keep independent lists and cycle to match the offset list
     expect(read()).toMatchObject([{x:0,y:10,inset:true},{x:1,y:3,inset:false}]);
   }finally{window.close();}
 });
+
+test('text-shadow shares shadow serialization but disallows spread and inset before cascade',()=>{
+  const f=parseHTMLDocument('<body>');
+  try {
+    const s=f.document.body.style;
+    s.textShadow='1px 2px lime, blue 0 2em';
+    expect(s.textShadow).toBe('lime 1px 2px, blue 0px 2em');
+    for(const value of ['1px','0 0 -2px','0 0 2px 3px','0 0, inset red 0 0','1px red 2px','0 0 2%']){
+      expect(supportsDeclaration('text-shadow',value)).toBeFalse();
+      s.textShadow=value;
+      expect(s.textShadow).toBe('lime 1px 2px, blue 0px 2em');
+      expect(parseDeclarations('text-shadow:0 0;text-shadow:'+value)).toEqual(parseDeclarations('text-shadow:0 0'));
+    }
+    expect(supportsDeclaration('box-shadow','inset 0 0 2px 3px')).toBeTrue();
+  }finally{f.window.happyDOM.close()}
+});
