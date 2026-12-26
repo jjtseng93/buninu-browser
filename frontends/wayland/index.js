@@ -63,7 +63,7 @@ export async function launch({url='about:blank',width=800,height=600,socket,chro
       },
       write:text=>client.clipboard?client.clipboard.write(text):writeClipboard(text),
     };
-    browser=await createBrowser({...profileOptions(profileArgs),restoreTabId:'wayland',spareRenderer:false,clipboard});
+    browser=await createBrowser({...profileOptions(profileArgs),restoreTabId:'wayland',tabControls:true,spareRenderer:false,clipboard});
     if(closed){await browser.close();return {browser,client,window,close,done};}
 
     // qml handle begin: operation-triggered local QML clipboard bridge

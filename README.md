@@ -786,12 +786,26 @@ through postMessage and transferred ports. The controller checks embedded
 response policies and binds IndexedDB storage to the frame origin and
 schemeful top-level site, including any cross-site ancestor. Auxiliary HTTP(S)
 windows use their own browsing contexts, support opener messages and can
-be closed by their creator. They do not open native UI. The parent renderer
-owns their lifetime. Remote handles do not provide synchronous same-origin
-DOM access across processes. Sandboxed cross-origin frame navigations,
-remote form submissions from a parent and named window reuse are limited.
+be closed by their creator. Remote handles do not provide synchronous
+same-origin DOM access across processes. Sandboxed cross-origin frame
+navigations, remote form submissions and named window reuse are limited.
 
-An auxiliary window opened without an opener can keep one previous document
+The headless CDP shell (including Casty) and the Wayland frontend show
+`window.open()` popups and `target="_blank"` links as tabs. Newly opened
+tabs take focus when ready. With multiple tabs, **←** in the top left
+cycles in reverse opening order (C → B → A → C). **×** in the top right
+closes the visible tab. Closing a popup, including via `self.close()`,
+returns to its opener when available. The original tab can also be closed.
+The buttons are compositor overlays outside the page DOM. They disappear
+and stop capturing input when one tab remains. Switching keeps each
+document, its typed text, scroll position and history. The attached CDP
+viewport follows the selection, including URL and history events. These
+controls do not expose a separate CDP target per popup.
+
+Embedded `createBrowser()` clients can opt in with `tabControls: true`.
+By default they keep their original document selected and the parent
+renderer owns the lifetime of auxiliary windows. In that mode an
+auxiliary window opened without an opener can keep one previous document
 alive for back/forward traversal. Eligible pages pause timers, finish outstanding
 IndexedDB transactions and resume on return. An upgrade or deletion that needs
 a suspended connection evicts that page. Navigations with active workers,

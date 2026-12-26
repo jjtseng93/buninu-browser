@@ -113,3 +113,55 @@ test('clicking the home page clock keeps same-document history URLs in sync', as
     site.stop(true);
   }
 }, 60000);
+
+test('one attached CDP viewport reports the visible tab and restores each history without adding a navigation',async()=>{
+  const site=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
+    const page=new URL(req.url).pathname;
+    return new Response('<!doctype html><title>'+page+'</title><body>'+page,
+      {headers:{'content-type':'text/html'}});
+  }});
+  const base='http://127.0.0.1:'+site.port;
+  let app;
+  try{
+    app=await launch(base+'/one');
+    const {cdp,targetId}=app;
+    const history=()=>cdp.send('Page.getNavigationHistory');
+    const visit=async path=>{
+      await until(()=>cdp.events.some(e=>e.method==='Page.frameNavigated'&&e.params.frame.url===base+path));
+      cdp.events.length=0;
+      expect((await cdp.send('Target.getTargetInfo',{targetId})).targetInfo.url).toBe(base+path);
+      expect((await cdp.send('Page.getFrameTree')).frameTree.frame.url).toBe(base+path);
+      expect(await cdp.evaluate('location.href')).toBe(base+path);
+      const {currentIndex,entries}=await history();
+      expect(entries[currentIndex].url).toBe(base+path);
+      return entries;
+    };
+    const click=async x=>{
+      for(const type of ['mousePressed','mouseReleased'])
+        await cdp.send('Input.dispatchMouseEvent',{type,x,y:20,button:'left',clickCount:1});
+    };
+    await until(async()=>await cdp.evaluate('location.pathname')==='/one');
+    const original=await history();
+    await cdp.evaluate('window.child=open("/two");!!child');
+    const second=await visit('/two');
+    expect(second.map(e=>e.url)).toEqual([base+'/two']);
+    await cdp.evaluate('history.pushState({},"","/two?updated");true');
+    await until(async()=>(await history()).entries.at(-1).url===base+'/two?updated');
+    const updated=await history();
+    await click(20);
+    expect((await visit('/one')).map(e=>e.id)).toEqual(original.entries.map(e=>e.id));
+    await click(20);
+    expect((await visit('/two?updated')).map(e=>e.id)).toEqual(updated.entries.map(e=>e.id));
+    await cdp.send('Page.navigateToHistoryEntry',{entryId:second[0].id});
+    await until(async()=>await cdp.evaluate('location.href')===base+'/two');
+    const afterBack=await history();
+    expect(afterBack.currentIndex).toBe(0);
+    expect(afterBack.entries.map(e=>e.id)).toEqual(updated.entries.map(e=>e.id));
+    await cdp.send('Page.navigateToHistoryEntry',{entryId:updated.entries[1].id});
+    await until(async()=>await cdp.evaluate('location.href')===base+'/two?updated');
+    expect((await history()).currentIndex).toBe(1);
+    await click(380);
+    expect((await visit('/one')).map(e=>e.id)).toEqual(original.entries.map(e=>e.id));
+    expect(await cdp.evaluate('child.closed')).toBeTrue();
+  }finally{await app?.close();site.stop(true)}
+},60000);
