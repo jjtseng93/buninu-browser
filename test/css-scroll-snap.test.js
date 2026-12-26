@@ -86,3 +86,20 @@ test('snap targets are exposed as page Nodes before scrollend without duplicate 
     return new Promise(r=>requestAnimationFrame(()=>r([box.scrollLeft,box.scrollTop,log])));
   })()`)).toEqual([320,300,[['scrollsnapchanging',true,true,false,true],'scroll',['scrollsnapchange',true,true,false,true],'scrollend']]);
 });
+
+test('diagonal touch pans track both axes and snap on release, respecting the touch-action axis lock',async()=>{
+  await load('#box{scroll-snap-type:both mandatory}#start,#target{position:absolute;top:0;left:0;width:60px;height:60px;scroll-snap-align:start}#target{top:100px;left:100px}',
+    '<div id=start></div><div id=target></div>');
+  const touch={pointerType:'touch',pointerId:42};
+  const position=()=>run('[box.scrollLeft,box.scrollTop]');
+  await call('click',150,140,{...touch,phase:'down'});
+  await call('move',70,60,touch);
+  expect(await position()).toEqual([80,80]);
+  await call('click',70,60,{...touch,phase:'up'});
+  expect(await position()).toEqual([100,100]);
+  await run('box.scrollTo(0,0);box.style.touchAction="pan-y"');
+  await call('click',150,140,{...touch,phase:'down'});
+  await call('move',80,60,touch);
+  await call('click',80,60,{...touch,phase:'up'});
+  expect(await position()).toEqual([0,100]);
+});
