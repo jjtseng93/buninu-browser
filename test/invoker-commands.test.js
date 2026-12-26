@@ -107,3 +107,39 @@ test('nested command sources are retargeted without escaping the shared shadow t
     return log;
   })()`)).toEqual([['--Save',true,2]]);
 });
+
+test('unstyled modal fits its contents and centers in the viewport, with a cancelable backdrop',async()=>{
+  await load('<button commandfor=d command=show-modal>Open</button><dialog id=d closedby=any>Save changes? <button commandfor=d command=close>Save</button></dialog>');
+  await click(25,18);
+  const [centerX,centerY,width,height]=await evaluate(`(()=>{
+    const {x,y,width,height}=d.getBoundingClientRect();
+    return [x+width/2,y+height/2,width,height];
+  })()`);
+  expect(centerX).toBeCloseTo(200,0);
+  expect(centerY).toBeCloseTo(115,0);
+  expect(width).toBeGreaterThan(90);
+  expect(width).toBeLessThan(400);
+  expect(height).toBeGreaterThan(36);
+  expect(height).toBeLessThan(230);
+  await call('click',200,115,{phase:'down'});
+  await call('click',380,205,{phase:'up'});
+  expect(await evaluate('d.open')).toBe(true);
+  await evaluate('d.addEventListener("cancel",e=>e.preventDefault(),{once:true})');
+  await click(380,205);
+  expect(await evaluate('d.open')).toBe(true);
+  await click(380,205);
+  expect(await evaluate('d.open')).toBe(false);
+});
+
+test('dialogs opened by markup or attribute participate in close order and reconnect cleanly',async()=>{
+  await load('<dialog id=d open closedby=any>First</dialog><dialog id=next closedby=any>Second</dialog>');
+  await call('press','Escape');
+  expect(await evaluate('d.open')).toBe(false);
+  await evaluate('d.open=true;next.open=true;d.setAttribute("open","open")');
+  await click(390,215);
+  expect(await evaluate('[d.open,next.open]')).toEqual([true,false]);
+  await evaluate('((dialog)=>{dialog.close();dialog.showModal();dialog.remove();document.body.append(dialog)})(d)');
+  expect(await evaluate('[d.open,d.matches(":modal")]')).toEqual([true,false]);
+  await call('press','Escape');
+  expect(await evaluate('d.open')).toBe(false);
+});
