@@ -25,5 +25,8 @@ test('drag selects document text and controls without stealing canceled mouse ge
  await run('globalThis.selectedRange=getSelection().getRangeAt(0);getSelection().removeAllRanges();getSelection().addRange(selectedRange)');
  expect(await run('getSelection().toString()')).toBe('abcdefghij');
  await Bun.write(join(tmpdir(), 'document-selection.png')  ,Buffer.from(await c.screenshot({format:'png'}),'base64'));
+ await c.navigate('data:text/html,'+encodeURIComponent('<style>body{margin:0}p{margin:0;font:20px/1 monospace;writing-mode:vertical-rl}</style><p>abcdefghij</p>'));
+ await down(10,12);await c.move(10,60);await up(10,60);
+ expect(await run('getSelection().toString()')).toBe('bcde');
  }finally{b.close()}
 },30000);

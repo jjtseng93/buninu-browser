@@ -360,3 +360,27 @@ test("absolute fit-content sizing leaves room for automatic margins and respects
   expect(box('#a')).toEqual({x:60,y:50,width:80,height:40});
   expect(box('#b')).toEqual({x:70,y:0,width:60,height:40});
 });
+
+test("vertical text measures its lines across the block axis and turns paint inside the physical hit box", () => {
+  const {box, layout, tree} = render('<div>ABC<br>DE</div><aside>XYZ</aside>',
+    'div,aside{position:absolute;writing-mode:vertical-rl;font:20px/1 monospace} div{left:5px;top:10px;transform:translate(3px,4px)} aside{right:5px;top:0;bottom:0}');
+  expect(box("div")).toEqual({x:8,y:14,width:40,height:30});
+  expect(box("aside")).toEqual({x:375,y:0,width:20,height:300});
+  const list = buildDisplayList(layout,tree);
+  const abc = list.items.find(item => item.text === "ABC");
+  expect(abc.bounds).toEqual({x:28,y:14,width:20,height:30});
+  expect(list.hits.find(hit => hit.textRun?.text === "ABC").rect).toEqual(abc.bounds);
+  expect(list.items.find(item => item.text === "DE").bounds).toEqual({x:8,y:14,width:20,height:20});
+});
+
+test("vertical-lr keeps CJK and upright graphemes intact between rotated spans", () => {
+  const {layout,tree,box} = render('<div>AB漢C<br>文</div><aside>ÁB</aside>',
+    'div,aside{writing-mode:vertical-lr;font:20px/1 monospace} aside{text-orientation:upright}');
+  expect(box("div")).toEqual({x:0,y:0,width:40,height:50});
+  expect(box("aside")).toEqual({x:0,y:50,width:20,height:40});
+  const list = buildDisplayList(layout,tree);
+  expect(list.hits.filter(hit=>hit.textRun).map(({textRun:r})=>[r.text,r.x,r.y,r.height,r.sideways,r.sourceStart])).toEqual([
+    ["AB",0,0,20,true,0], ["漢",0,20,20,false,2], ["C",0,40,10,true,3],
+    ["文",20,0,20,false,0], ["Á",0,50,20,false,0], ["B",0,70,20,false,2],
+  ]);
+});
