@@ -301,3 +301,25 @@ test('retained paint finds changes in separate subtrees without scanning the nod
     expectEquivalent(f, next, repaintLayout(f.layout, f.first, {...next, nodesById}));
   } finally { f.window.happyDOM.abort(); }
 });
+
+test('object-fit and edge offsets repaint a cropped image in its unchanged content box',()=>{
+  const f=fixture('<body><img id=a style="width:120px;height:80px;object-fit:contain">');
+  try{
+    const resources=new Map([[f.element,{width:100,height:50,image:{}}]]);
+    const build=()=>f.builder.build(f.document,new StyleEngine().compute(f.document),resources);
+    const original=build(), layout=f.engine.layout(original,f.options);
+    const first=buildDisplayList(layout,original).items.find(item=>item.op==='drawImage');
+    expect(first.pictureRect).toEqual({...first.rect,y:first.rect.y+10,height:60});
+    f.element.style.objectFit='cover';
+    f.element.style.objectPosition='right top';
+    const next=build();
+    const picture=expectEquivalent(f,next,repaintLayout(layout,original,next)).items.find(item=>item.op==='drawImage');
+    expect(picture.rect).toEqual(first.rect);
+    expect(picture.pictureRect).toEqual({...first.rect,x:first.rect.x-40,width:160});
+    f.element.style.objectFit='scale-down cover';
+    f.element.style.objectPosition='bottom 5px right 3px';
+    const final=build();
+    const last=buildDisplayList(f.engine.layout(final,f.options),final).items.find(item=>item.op==='drawImage');
+    expect(last.pictureRect).toEqual({x:first.rect.x+17,y:first.rect.y+25,width:100,height:50});
+  }finally{f.window.happyDOM.abort()}
+});

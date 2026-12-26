@@ -1,6 +1,6 @@
 import {beforeAll,test,expect} from 'bun:test';
 import CanvasKitInit from '../usr/lib/canvaskit/canvaskit.js';
-import {SvgPathCache} from '../lib/renderer/svg-painter.js';
+import {SvgPathCache,paintSvg} from '../lib/renderer/svg-painter.js';
 import {decodeSvgImage} from '../lib/renderer/svg-image.js';
 import {createImageResourceLoader} from '../lib/renderer/image-resources.js';
 let kit;
@@ -75,4 +75,17 @@ test('repainted SVG shapes keep independent fill rules and path lifetimes', () =
     first.delete();
     second?.delete();
   }
+});
+
+test('a fixed SVG image without viewBox scales its paths to the destination',()=>{
+ const resource=image('<rect width="20" height="20" fill="red"/><rect x="20" width="20" height="20" fill="blue"/>');
+ const surface=kit.MakeSurface(80,60);
+ let snapshot;
+ try{
+  paintSvg(kit,surface.getCanvas(),resource.svg,{x:0,y:0,width:80,height:60});
+  surface.flush();
+  snapshot=surface.makeImageSnapshot();
+  expect(pixel({image:snapshot},25,45)).toEqual([255,0,0,255]);
+  expect(pixel({image:snapshot},70,45)).toEqual([0,0,255,255]);
+ }finally{snapshot?.delete();surface.dispose();resource.image.delete()}
 });
