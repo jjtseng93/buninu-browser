@@ -117,3 +117,27 @@ test('a preparation callback may remove or change a script without executing it 
     document.body.append(script,script.cloneNode(true));
     return hits;`)).toEqual([1]);
 },30000);
+
+test('eval and Function require unchanged code, while string timers run policy output before CSP',async()=>{
+  expect(await check([requireScript,"script-src 'trusted-types-eval'"],`
+    const p=trustedTypes.createPolicy('p',{createScript:s=>s});
+    const two=p.createScript('1+1'),body=p.createScript('return a');
+    two.toString=body.toString=()=>{throw new Error('overridden')};
+    const calls=[];
+    trustedTypes.createPolicy('default',{createScript:(code,kind,sink)=>{
+      calls.push(sink);return sink==='Window setTimeout'?'globalThis.accepted=1':code+' ';
+    }});
+    const input={},values=[eval(input)===input,eval(two),(0,eval)(two),
+      new Function(p.createScript('a'),body)(3),
+      attempt(()=>eval('4')),attempt(()=>new Function('a',body)),
+      attempt(()=>new Function(p.createScript('a'),'return a'))];
+    setTimeout('unused',0);
+    await new Promise(resolve=>setTimeout(resolve,25));
+    return [values,calls,globalThis.accepted];`))
+    .toEqual([[true,2,2,3,'EvalError','EvalError','EvalError'],['eval','Function','Function','Window setTimeout'],1]);
+  expect(await check(["default-src 'self' 'report-sample'"],`
+    const blocked=[attempt(()=>eval('1')),setInterval('2',10)];
+    await new Promise(resolve=>setTimeout(resolve,25));
+    return [blocked,reports];`))
+    .toEqual([['EvalError',0],[['enforce','script-src','eval','1',true],['enforce','script-src','eval','2',true]]]);
+},30000);
