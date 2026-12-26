@@ -19,3 +19,29 @@ test('explicit passive listeners cannot cancel an event and do not constrain lat
     })()`)).toEqual(Array.from({length:3},()=>[false,true,true,false]));
   }finally{host.close();}
 },20000);
+
+test('trusted wheel cancellation follows the listener path and legacy delivery stays local',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://event-options.test/',source:`<!doctype html>
+      <div style="width:200px;height:100px"></div><aside></aside>
+      <script>
+        const log=[],box=document.querySelector('div'),seen=e=>{
+          e.preventDefault();
+          log.push([e.type,e.cancelable,e.defaultPrevented]);
+        };
+        document.addEventListener('wheel',seen);
+        document.addEventListener('mousewheel',()=>log.push('duplicate'));
+        document.querySelector('aside').addEventListener('wheel',seen);
+        box.addEventListener('mousewheel',seen,{once:true});
+      </script>`});
+    await host.call('whenLoaded');
+    await host.call('wheel',40,40,0,10);
+    await host.call('wheel',40,40,0,10);
+    await host.call('evaluate',`box.addEventListener('mousewheel',seen);
+      box.dispatchEvent(new WheelEvent('wheel',{cancelable:true,bubbles:true}))`);
+    expect(await host.call('evaluate','log')).toEqual([
+      ['mousewheel',true,true],['wheel',true,true],['wheel',false,false],['wheel',true,false]
+    ]);
+  }finally{host.close();}
+},30000);
