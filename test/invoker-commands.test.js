@@ -1,0 +1,109 @@
+import {afterAll, beforeAll, expect, test} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+const renderer=new RendererHost({timeout:20000});
+const call=(...args)=>renderer.call(...args);
+const evaluate=code=>call('evaluate',code);
+const fixture=`<!doctype html>
+<style>
+body{margin:0;background:#f1f5f9;font:16px sans-serif}
+button{box-sizing:border-box;width:84px;height:36px;position:absolute;left:12px;top:12px;background:#1346bc;color:white;border:0}
+dialog{position:fixed;top:55px;left:95px;width:200px;height:110px;border:2px solid #173d69;padding:0;margin:0;background:#ecfeff}
+dialog button{top:55px}
+dialog p{margin:12px}
+#reject{left:108px;background:#7b4151}
+</style>
+<button id="launch" commandfor="panel" command="show-modal"><span>Open</span></button>
+<dialog id="panel"><p>Save changes?</p>
+  <button id="save" value="yes" commandfor="panel" command="close">Save</button>
+  <button id="reject" value="no" commandfor="panel" command="request-close">Cancel</button>
+</dialog>`;
+
+beforeAll(async()=>{
+  await renderer.start();
+  await call('resize',400,230,1);
+});
+afterAll(()=>renderer.close());
+
+async function load(source=fixture,sandbox=null){
+  await call('loadDocument',{url:'https://test.example/',source,status:200,contentType:'text/html',sandbox});
+  await call('whenLoaded');
+}
+async function click(x,y){
+  for(const phase of ['down','up'])await call('click',x,y,{phase});
+}
+
+test('pure HTML opens and closes a modal with real pointer and key input, including with scripts disabled',async()=>{
+  let reference;
+  for(const sandbox of [null,['allow-same-origin','allow-modals']]){
+    await load(fixture,sandbox);
+    const closed=await call('screenshot');
+    await click(54,28);
+    const opened=await call('screenshot');
+    expect(opened).not.toBe(closed);
+    if(sandbox){
+      expect(await evaluate('42')).toBeUndefined();
+      expect(opened).toBe(reference);
+    }else{
+      reference=opened;
+      expect(await evaluate('[panel.open,panel.matches(":modal"),document.activeElement.id]')).toEqual([true,true,'save']);
+    }
+    await click(141,128);
+    expect(await call('screenshot')).toBe(closed);
+    if(!sandbox)expect(await evaluate('[panel.returnValue,document.activeElement.id]')).toEqual(['yes','launch']);
+    await call('press','Enter');
+    expect(await call('screenshot')).toBe(opened);
+    await call('press','Tab');
+    await call('press',' ',{eventType:'keydown'});
+    await call('press',' ',{eventType:'keyup'});
+    expect(await call('screenshot')).toBe(closed);
+    if(!sandbox)expect(await evaluate('panel.returnValue')).toBe('no');
+    await click(54,28);
+    await call('press','Escape');
+    expect(await call('screenshot')).toBe(closed);
+  }
+},30000);
+
+test('command and beforetoggle can veto opening, and request-close honors cancel and return values',async()=>{
+  await load();
+  expect(await evaluate(`(()=>{
+    const log=[];
+    panel.oncommand=e=>{log.push([e instanceof CommandEvent,e.isTrusted,e.source.id,e.command]);e.preventDefault()};
+    launch.click(); log.push(panel.open);panel.oncommand=null;
+    panel.onbeforetoggle=e=>{log.push([e.newState,e.source.id]);e.preventDefault()};
+    launch.click(); log.push(panel.open);panel.onbeforetoggle=null;
+    launch.click();panel.returnValue='previous';
+    panel.oncancel=e=>e.preventDefault();reject.click();log.push([panel.open,panel.returnValue]);
+    panel.oncancel=null;save.removeAttribute('value');save.click();log.push([panel.open,panel.returnValue]);
+    launch.click();reject.value='';reject.click();log.push([panel.open,panel.returnValue]);
+    return log;
+  })()`)).toEqual([[true,true,'launch','show-modal'],false,['open','launch'],false,
+    [true,'previous'],[false,'previous'],[false,'']]);
+});
+
+test('a form requires an explicit button type and preserves submit and disabled semantics',async()=>{
+  await load('<form id=f><button id=b commandfor=d command=SHOW-MODAL></button></form><dialog id=d></dialog>');
+  expect(await evaluate(`(()=>{
+    let submissions=0;
+    f.onsubmit=e=>{e.preventDefault();submissions++};
+    b.click();const log=[b.command,b.type,d.open];
+    b.type='submit';b.click();log.push(submissions,d.open);
+    b.type='button';b.disabled=true;b.click();log.push(d.open);
+    b.disabled=false;b.click();log.push(d.open);
+    return log;
+  })()`)).toEqual(['show-modal','button',false,1,false,false,true]);
+});
+
+test('nested command sources are retargeted without escaping the shared shadow tree',async()=>{
+  await load('<div id=outer></div>');
+  expect(await evaluate(`(()=>{
+    const root=outer.attachShadow({mode:'open'}),host=root.appendChild(document.createElement('div'));
+    const button=host.attachShadow({mode:'closed'}).appendChild(document.createElement('button'));
+    const log=[];
+    button.commandForElement=host;button.command='--Save';
+    root.addEventListener('command',e=>log.push([e.command,e.source===host,e.composedPath().length]),true);
+    outer.addEventListener('command',()=>log.push('escaped'),true);
+    button.click();button.setAttribute('commandfor','');button.click();
+    return log;
+  })()`)).toEqual([['--Save',true,2]]);
+});
