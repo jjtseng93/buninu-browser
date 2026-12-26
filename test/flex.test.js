@@ -312,3 +312,12 @@ test('images use their flexed width when computing the line height and stretch t
  try{expect(['a','b'].map(id=>[f.rect('#'+id).width,f.rect('#'+id).height])).toEqual([[345,345],[255,345]])}
  finally{f.done()}
 });
+
+test("an inline flex row synthesizes its baseline from a centered empty item", () => {
+  const {rect, done} = flex('<div id="line"><span><i></i></span></div>',
+    'span{display:inline-flex;height:28px;align-items:center}i{width:16px;height:16px}');
+  try {
+    expect(rect("i").top).toBe(6);
+    expect(rect("#line").height).toBe(28);
+  } finally { done(); }
+});
