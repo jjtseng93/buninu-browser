@@ -158,3 +158,47 @@ test('MathML elements have MathMLElement inline style, and observers see empty i
       .toEqual({ a: [true, 1], b: [true, 1] });
   } finally { host.close(); }
 }, 60000);
+
+test('SVG character geometry, selections and paint follow glyph positions and textPath changes', async () => {
+  const host=new RendererHost({timeout:20000});
+  try {
+    await host.start();
+    await host.call('loadDocument',{url:'https://svg.test/',contentType:'text/html',source:`<!doctype html>
+      <style>body{margin:0} text{font:18px sans-serif}</style>
+      <svg width="300" height="240">
+        <path id="curve" d="M10 35 H210" display="none"/>
+        <text><textPath href="#curve" startOffset="25%" id="link">AB</textPath></text>
+        <text x="10" y="90" textLength="100" lengthAdjust="spacingAndGlyphs" id="wide">XX</text>
+        <text x="60" y="190" style="writing-mode:sideways-lr" id="up">abc</text>
+        <text x="130" y="130" rotate="90" id="turn">X</text>
+        <text x="100" y="190" id="spaces">   one   two<tspan>!</tspan></text>
+      </svg>`});
+    await host.call('whenLoaded');
+    const before=await host.call('screenshot');
+    const result=await host.call('evaluate',`(()=>{
+      const byId=id=>document.getElementById(id);
+      const link=byId('link'),wide=byId('wide'),up=byId('up'),turn=byId('turn'),spaces=byId('spaces');
+      const p=link.getStartPositionOfChar(0);
+      byId('curve').setAttribute('d','M10 60 H210');
+      const q=link.getStartPositionOfChar(0);
+      const start=turn.getStartPositionOfChar(0),end=turn.getEndPositionOfChar(0);
+      let error;
+      try{link.getStartPositionOfChar(2)}catch(e){error=e.name}
+      spaces.selectSubString(4,9);
+      const selected=getSelection().toString();
+      const r=document.createRange();
+      r.setStart(spaces.firstChild,9);
+      r.collapse(true);
+      const caret=r.getBoundingClientRect();
+      return [[p.x,p.y,q.x,q.y],wide.textLength.baseVal.value,wide.getComputedTextLength(),
+        wide.getSubStringLength(0,1),wide.getExtentOfChar(1).x,wide.getCharNumAtPosition({x:95,y:88}),
+        up.getRotationOfChar(1),up.getStartPositionOfChar(1).y<190,
+        start.x===end.x&&end.y>start.y,error,spaces.getNumberOfChars(),selected,
+        caret.width===0&&caret.height>0&&caret.x>100];
+    })()`);
+    const [positions,...metrics]=result;
+    for(const [i,n] of [60,35,60,60].entries())expect(positions[i]).toBeCloseTo(n,4);
+    expect(metrics).toEqual([100,100,50,60,1,-90,true,true,'IndexSizeError',8,'two!',true]);
+    expect(await host.call('screenshot')).not.toBe(before);
+  } finally {host.close();}
+},30000);
