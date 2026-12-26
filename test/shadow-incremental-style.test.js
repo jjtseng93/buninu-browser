@@ -168,7 +168,7 @@ test('scoped global state dependencies follow parsed nested selectors and sheet 
     const dependencies = selector => shadowSelectorDependencies(f.host, compileShadowSelector(f.host, selector));
     for (const selector of [':host(:popover-open)', ':host(:is(.north,.south))', ':host([data-note=":defined :target"])'])
       expect(dependencies(selector)).toEqual({outside:false,defined:false,target:false});
-    for (const selector of [':host(:defined)', ':host(:not(:is(:defined)))', '::slotted(:where(:defined))', '.box:has(.child:defined)', ':host-context(:is(:defined))', '.box:nth-last-child(2 of :is(:defined,.x))'])
+    for (const selector of [':host(:defined)', ':host(:not(:is(:defined)))', '::slotted(:where(:defined))', '.box:has(.child:defined)', ':host-context(:is(:defined))', '.box:nth-last-child(2 of :is(:defined,.x))', '.box:nth-child(1 of .x, .parent > :defined)'])
       expect(dependencies(selector).defined).toBeTrue();
     for (const selector of [':host:target', ':host(:not(:where(:target)))', '::slotted(:is(:target))', '.box:has(+ .child:target)', ':host-context(:target)', ':host(:nth-child(1 of :target))'])
       expect(dependencies(selector).target).toBeTrue();
