@@ -2,10 +2,18 @@ import {expect, test} from 'bun:test';
 import {parseWebVTT} from '../lib/media/webvtt.js';
 
 test('loads identified and anonymous WebVTT cues and skips comments', () => {
-  const text = '\uFEFFWEBVTT captions\r\n\r\nNOTE ignored\r\n00:00.000 --> 00:01.000\r\n\r\nopening\r\n00:01.250 --> 01:01:01.500 align:start\r\n第一行\r\n第二行\r\n\r\n00:02.000 --> 00:03.000\r\nnext';
+  const text = '\uFEFFWEBVTT captions\r\n\r\nNOTE ignored\r\nplain comment\r\n\r\nopening\r\n00:01.250 --> 01:01:01.500 align:start\r\n第一行\r\n第二行\r\n\r\n00:02.000 --> 00:03.000\r\nnext';
   expect(parseWebVTT(text)).toEqual([
     {id:'opening',startTime:1.25,endTime:3661.5,settings:'align:start',text:'第一行\n第二行'},
     {id:'',startTime:2,endTime:3,settings:'',text:'next'},
+  ]);
+});
+
+test('WebVTT recovers a cue after a NOTE block and accepts adjacent timing separators', () => {
+  const text = 'WEBVTT\n\nNOTE ignored\n00:00.000 --> 00:01.000\n\nNOTE a\nNOTE b\n00:02.000\f-->00:03.000\nText';
+  expect(parseWebVTT(text)).toEqual([
+    {id:'NOTE ignored',startTime:0,endTime:1,settings:'',text:''},
+    {id:'',startTime:2,endTime:3,settings:'',text:'Text'},
   ]);
 });
 
@@ -187,5 +195,32 @@ test('cue start tags preserve annotation whitespace, class separators and implic
         parse('<v..one..two.   Ada  >').className, parse('<v..one..two.   Ada  >').title,
         parse('<lang en\\n US >').lang, parse('<c.a b>').className];
     })()`)).toEqual(['b',false,'one  two ','  Ada  ','en\n US ','a b']);
+  } finally { await host.close(); }
+});
+
+test('detached default tracks load after insertion and reset the live cue list on src changes', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.start();
+    await host.call('loadDocument', {url:'https://video.test/',contentType:'text/html',status:200,source:'<!doctype html>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate', `(async () => {
+      const video = document.createElement('video'), track = document.createElement('track');
+      track.default = true;
+      track.kind = 'metadata';
+      track.srclang = 'en';
+      track.src = 'data:text/vtt,' + encodeURIComponent('WEBVTT\\n\\n00:01.000 --> 00:02.000\\nfirst');
+      video.append(track);
+      const before = [track.track.mode, track.readyState, track.hasAttribute('default')];
+      const added = new Promise(resolve => video.textTracks.onaddtrack = e => resolve(e.track === track.track));
+      await new Promise(resolve => track.onload = resolve);
+      const cues = track.track.cues, cue = cues[0];
+      const loaded = [track.track.mode, track.track.language, track.readyState, cue.text];
+      track.src = '';
+      const cleared = [cues === track.track.cues, cues.length, cue.track];
+      await new Promise(resolve => track.onerror = resolve);
+      const empty = new VTTCue(0, 1, '').getCueAsHTML();
+      return [before, await added, loaded, cleared, track.readyState, empty.firstChild instanceof Text];
+    })()`)).toEqual([['disabled',0,true], true, ['hidden','en',2,'first'], [true,0,null], 3, true]);
   } finally { await host.close(); }
 });
