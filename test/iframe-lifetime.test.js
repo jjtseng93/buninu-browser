@@ -11,6 +11,8 @@ test('removed iframe realms stop queued and newly requested work before the next
       globalThis.frame = document.createElement('iframe');
       document.body.append(frame);
       globalThis.child = frame.contentWindow;
+      globalThis.saved = child.document.createElement('div');
+      saved.id = 'saved'; child.document.body.append(saved);
       // Layout queues an asynchronous child resize; removal must cancel its
       // effects as well as ordinary page tasks.
       globalThis.frameWidth = frame.getBoundingClientRect().width;
@@ -38,6 +40,8 @@ test('removed iframe realms stop queued and newly requested work before the next
     `)).toEqual([true, true, true, true]);
     await Bun.sleep(180);
     expect(await host.call('evaluate', 'calls')).toEqual(['connected timeout']);
+    expect(await host.call('evaluate', `saved.isConnected && child.document.getElementById('saved') === saved &&
+      saved.parentElement === child.document.body`)).toBe(true);
   } finally { host.close(); }
 }, 20000);
 
