@@ -3949,3 +3949,26 @@ test("offsetParent of a fixed descendant follows its fixed containing block", as
     return [...before, box.offsetParent, box.offsetLeft, box.offsetTop];
   })())`))).toEqual([true, 2, 4, null, 2, 4]);
 });
+
+test("sloppy block functions publish only executed branches across classic scripts",async()=>{
+  await load(`<!doctype html><body><div id="log"></div>
+    <script>
+      var before=typeof skipped,inside;
+      if(false){function skipped(){return 'absent'}}
+      else{
+        inside=log();
+        function log(){return 'present'}
+      }
+      if(true)function single(){return 'single'}
+      switch(1){case 1:function chosen(){return 'case'};break}
+      let reserved='lexical';
+      if(true){function reserved(){return 'shadow'}}
+      {async function asyncOnly(){} function* generatorOnly(){}}
+      function outer(){if(true){function inner(){}}}
+    </script>
+    <script>"use strict";if(true){function strictOnly(){}}</script>
+    <script>window.blockResult=[before,inside,log(),single(),chosen(),reserved,typeof skipped,
+      typeof asyncOnly,typeof generatorOnly,typeof inner,typeof strictOnly,window.log===log]</script>`);
+  expect(await evaluate('blockResult')).toEqual(['undefined','present','present','single','case','lexical',
+    'undefined','undefined','undefined','undefined','undefined',true]);
+});
