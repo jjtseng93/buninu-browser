@@ -29,6 +29,11 @@ test('part syntax validates names and hidden-tree boundaries and serializes iden
     expect(parsePartSelector('[data-text="::part(x)"]')).toBeUndefined();
     expect(parsePartSelector('::part(target):is(:first-child,:hover)').suffix).toBe(':is(:hover)');
     expect(parsePartSelector('::part(target):where(.hidden)').suffix).toBe(':where(:not(*))');
+    for (const fn of ['is','where']) {
+      const author = `[foo='bar']`;
+      expect(serializeIdentifierPseudos(`::part(target):${fn}(${author})`)).toBe(`::part(target):${fn}(${author})`);
+      expect(serializeIdentifierPseudos(`:${fn}(${author})`)).toBe(`:${fn}([foo="bar"])`);
+    }
     expect(parsePartSelector('::part(target)'+':not('.repeat(140)+':hover'+')'.repeat(140))).toBeNull();
     expect(shadowSelectorDependencies(f.outer,compileShadowSelector(f.outer,'::part(target):lang(en)')).outside).toBeTrue();
     expect(shadowSelectorDependencies(f.outer,compileShadowSelector(f.outer,'::part(target):defined')).defined).toBeTrue();
