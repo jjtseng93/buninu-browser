@@ -141,3 +141,34 @@ test('implicit head consumes only leading HTML whitespace in a mixed text node',
     finally {window.happyDOM.close();}
   }
 });
+
+test("tables respect paragraph scope and the document mode at the start tag", () => {
+  for (const [doctype, url, quirks] of [
+    ["<!doctype html>", "about:blank", false],
+    ["", "about:blank", true],
+    ["", "about:srcdoc", false],
+    ['<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Frameset//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd">', "about:blank", false],
+    ['<!DOCTYPE html SYSTEM "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd">', "about:blank", true],
+  ]) {
+    const {document, window} = parseHTMLDocument(doctype +
+      '<div id=wrap><p id=x><table><tbody><tr><td><p></p></td></tr></tbody></table></p><p id=y></p></div>', url);
+    try {
+      const wrap = document.getElementById("wrap");
+      expect(Array.from(wrap.children, el => el.localName)).toEqual(quirks ? ["p", "p"] : ["p", "table", "p", "p"]);
+      expect(wrap.querySelector("table").parentNode).toBe(quirks ? wrap.firstElementChild : wrap);
+      expect(Array.from(wrap.querySelectorAll("p:not(table p)"), el => el.id)).toEqual(quirks ? ["x", "y"] : ["x", "", "y"]);
+      if (document.doctype) document.removeChild(document.doctype);
+      wrap.innerHTML = "<p><span>text<table></table>";
+      expect(wrap.querySelector("table").parentNode).toBe(quirks ? wrap.querySelector("span") : wrap);
+    } finally { window.happyDOM.abort(); }
+  }
+});
+
+test("an unmatched paragraph end tag creates an empty paragraph inside button scope", () => {
+  const {document, window} = parseHTMLDocument("<!doctype html></p><p>start<button></p></button>tail</p>");
+  try {
+    expect(document.body.innerHTML).toBe("<p></p><p>start<button><p></p></button>tail</p>");
+    document.body.firstElementChild.innerHTML = "text</p>after";
+    expect(document.body.firstElementChild.innerHTML).toBe("text<p></p>after");
+  } finally { window.happyDOM.abort(); }
+});

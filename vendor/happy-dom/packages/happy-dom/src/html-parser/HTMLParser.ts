@@ -634,6 +634,11 @@ export default class HTMLParser {
 			}
 			this.formElement = this.nextElement;
 		}
+		// A table closes an open paragraph only in standards and limited
+		// quirks documents, including when inline elements intervene.
+		const tableInParagraph = lowerTagName === 'table' && config &&
+			(this.rootDocument![PropertySymbol.quirksMode] ?? !this.rootDocument!.doctype);
+		if (lowerTagName === 'table' && config && !tableInParagraph) this.closeParagraph();
 		// In body, a heading start tag closes a heading at the top of the
 		// stack, even at a different level. A fragment context is not open.
 		if (this.currentNode !== this.rootNode && tagName[0] === 'H' && /^H[1-6]$/.test(tagName) &&
@@ -675,6 +680,7 @@ export default class HTMLParser {
 				parentConfig?.contentModel === HTMLElementConfigContentModelEnum.textOrComments ||
 				(parentConfig?.contentModel ===
 					HTMLElementConfigContentModelEnum.noForbiddenFirstLevelDescendants &&
+					!(tableInParagraph && parentLowerTagName === 'p') &&
 					parentConfig?.forbiddenDescendants?.includes(lowerTagName)) ||
 				(parentConfig?.contentModel === HTMLElementConfigContentModelEnum.permittedDescendants &&
 					!parentConfig?.permittedDescendants?.includes(lowerTagName) &&
@@ -864,6 +870,22 @@ export default class HTMLParser {
 		this.startTagIndex = this.markupRegExp!.lastIndex;
 	}
 
+	/** The fragment context is not an open element. */
+	private closeParagraph(): boolean {
+		for (let i = this.nodeStack.length - 1; i > 0; i--) {
+			const node = <Element>this.nodeStack[i];
+			if (node[PropertySymbol.namespaceURI] !== NamespaceURI.html) break;
+			const tag = this.tagNameStack[i];
+			if (tag === 'P') {
+				this.nodeStack.length = this.tagNameStack.length = i;
+				this.currentNode = this.nodeStack[i - 1];
+				return true;
+			}
+			if (tag && ['BUTTON', 'APPLET', 'CAPTION', 'HTML', 'TABLE', 'TD', 'TH', 'MARQUEE', 'OBJECT', 'TEMPLATE'].includes(tag)) break;
+		}
+		return false;
+	}
+
 	/**
 	 * Parses end tag.
 	 *
@@ -873,13 +895,21 @@ export default class HTMLParser {
 		const ns = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
 		if ((ns === NamespaceURI.svg || ns === NamespaceURI.mathML) && /^(?:p|br)$/i.test(tagName)) {
 			this.leaveForeignContent();
-			// A stray </br> behaves like <br>. An unmatched </p> creates
-			// an empty paragraph at the HTML insertion point.
-			if (tagName.length === 2 || !this.tagNameStack.includes('P')) {
-				const element = this.rootDocument!.createElement(tagName);
-				this.currentNode![PropertySymbol.appendChild](element, true);
-				return;
-			}
+		}
+		if (tagName === 'p' || tagName === 'P') {
+			if (this.closeParagraph()) return;
+			// HTML's in-body rule inserts and immediately closes an empty
+			// paragraph when there is no paragraph in button scope.
+			const nodes = this.documentStructure?.nodes;
+			const parent = nodes && (this.currentNode === this.rootNode || this.currentNode === nodes.documentElement ||
+				this.currentNode === nodes.head) ? nodes.body : this.currentNode!;
+			if (nodes && parent === nodes.body) this.documentStructure!.level = HTMLDocumentStructureLevelEnum.body;
+			parent[PropertySymbol.appendChild](this.rootDocument!.createElement('p'), true);
+			return;
+		}
+		if ((ns === NamespaceURI.svg || ns === NamespaceURI.mathML) && /^br$/i.test(tagName)) {
+			this.currentNode![PropertySymbol.appendChild](this.rootDocument!.createElement('br'), true);
+			return;
 		}
 		if (this.formElement && StringUtility.asciiLowerCase(tagName) === 'form' && !this.hasTemplateContext()) {
 			let htmlContext = true;
