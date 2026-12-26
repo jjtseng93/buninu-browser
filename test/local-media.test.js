@@ -186,3 +186,24 @@ test("pause interrupts a pending play before and inside its play event", async (
     })()`)).toBe(true);
   }
 });
+
+test("a pending media start overrides the fragment and seeking exposes the latest target in event order", async () => {
+  await browser.context.navigate(audioURL);
+  await evaluate(`{
+    const clip = window.seekClip = document.createElement("audio");
+    window.seekLog = [];
+    for (const type of ["seeking", "timeupdate", "seeked"]) clip.addEventListener(type, () => {
+      seekLog.push([type, clip.seeking, clip.currentTime]);
+    });
+    clip.currentTime = 0.2;
+    window.beforeSource = [clip.currentTime, clip.seeking];
+    clip.src = ${JSON.stringify(audioURL + "#t=npt:00:00:00.3")};
+  }`);
+  expect(await evaluate("beforeSource")).toEqual([0.2, false]);
+  await until("seekLog.some(e => e[0] === 'seeked')");
+  expect(await evaluate("seekLog")).toEqual([["seeking", true, 0.2], ["timeupdate", false, 0.2], ["seeked", false, 0.2]]);
+  expect(await evaluate(`seekLog.length = 0; seekClip.currentTime = 0.1; seekClip.currentTime = -1;
+    [seekClip.seeking, seekClip.currentTime]`)).toEqual([true, 0]);
+  await until("seekLog.some(e => e[0] === 'seeked')");
+  expect(await evaluate("seekLog")).toEqual([["seeking", true, 0], ["timeupdate", false, 0], ["seeked", false, 0]]);
+});
