@@ -384,3 +384,22 @@ test("vertical-lr keeps CJK and upright graphemes intact between rotated spans",
     ["文",20,0,20,false,0], ["Á",0,50,20,false,0], ["B",0,70,20,false,2],
   ]);
 });
+
+test("normal-flow justify-self fits content, respects auto margins and overrides legacy alignment", () => {
+  const {box} = render('<main><div id="center">hi</div><div id="legacy"></div><div id="left"></div><div id="auto"></div></main>',
+    'main{width:100px;justify-items:center;text-align:-webkit-right}div{height:10px}' +
+    '#legacy{width:30px;justify-self:normal}#left{width:20px;justify-self:left}#auto{width:30px;margin-left:auto;justify-self:start}');
+  expect(box("#center")).toEqual({x:40,y:0,width:20,height:10});
+  expect(box("#legacy").x).toBe(70);
+  expect(box("#left").x).toBe(0);
+  expect(box("#auto").x).toBe(70);
+});
+
+test("block justification uses the container inline axis and the child's self axis", () => {
+  const {box} = render('<main><div id="start"></div><div id="self"></div><div id="stretch"></div></main>',
+    'main{width:90px;height:50px;writing-mode:vertical-rl;direction:rtl}div{width:30px;writing-mode:horizontal-tb}' +
+    'div::before{content:"";display:block;height:10px}#start{justify-self:start}#self{justify-self:self-start}#stretch{justify-self:stretch}');
+  expect(box("#start")).toEqual({x:60,y:40,width:30,height:10});
+  expect(box("#self")).toEqual({x:30,y:0,width:30,height:10});
+  expect(box("#stretch")).toEqual({x:0,y:0,width:30,height:50});
+});
