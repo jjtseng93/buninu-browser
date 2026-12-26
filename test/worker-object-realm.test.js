@@ -81,3 +81,26 @@ for(const type of ['classic','module'])test(type+' Worker class and function pro
     expect(result).toEqual([3,true,true,true,true,true,'fn',true,true]);
   }finally{host.close()}
 },20000);
+
+test('strict worker scripts can shadow and restore their original name',async()=>{
+  const script=`"use strict";
+    const initial=self.name;
+    let result;
+    for(var name in {replacement:true})result=self.name;
+    const property=Object.getOwnPropertyDescriptor(self,'name');
+    delete self.name;
+    const data=[initial,result,property.writable,property.enumerable,property.configurable,self.name];
+    if('onconnect' in self)self.onconnect=e=>e.ports[0].postMessage(data);
+    else postMessage(data);`;
+  const host=new RendererHost({timeout:15000,fetch:async()=>new Response(script,{headers:{'content-type':'text/javascript'}})});
+  try{
+    await host.call('loadDocument',{url:'https://local.test/',source:'<body>'});
+    for(const shared of [false,true]){
+      expect(await host.call('evaluate',`new Promise(resolve=>{
+        const w=new ${shared?'SharedWorker':'Worker'}('/scope.js',{name:'original'});
+        w.onerror=e=>resolve(e.message);
+        (w.port??w).onmessage=e=>{resolve(e.data);if(w.port)w.port.close();else w.terminate()};
+      })`)).toEqual(['original','replacement',true,true,true,'original']);
+    }
+  }finally{await host.close();}
+});
