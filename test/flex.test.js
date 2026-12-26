@@ -277,3 +277,23 @@ test('wrapped columns distribute space independently and reverse in both dimensi
       {left:50,top:35,width:40,height:20},{left:50,top:0,width:40,height:20},{left:0,top:35,width:40,height:20}]);
   }finally{f.done()}
 });
+
+test('absolute flex children align in the content box independently of explicit insets',()=>{
+  const f=flex('<div id="root"><div id="a"></div><div id="b"></div><div id="c"></div></div>',
+    '#root{display:flex;position:relative;width:100px;height:70px;padding:5px 10px;justify-content:end;align-items:center}'+
+    '#root>div{position:absolute;width:20px;height:10px}#b{top:4px}#c{right:3px;align-self:flex-end}');
+  try {
+    expect(['a','b','c'].map(id=>{const {left,top}=f.rect('#'+id);return [left,top]}))
+      .toEqual([[70,30],[70,4],[77,55]]);
+  }finally{f.done()}
+});
+
+test('reversed static positions follow the flex parent across ancestor containing blocks',()=>{
+  const f=flex('<div style="position:relative"><div id="root"><div id="a"></div><div id="b"></div></div></div>',
+    '#root{display:flex;flex-flow:row-reverse wrap-reverse;margin-left:11px;width:100px;height:70px}'+
+    '#root>div{position:absolute;width:20px;height:10px}#b{align-self:start}');
+  try {
+    expect(f.rect('#a')).toEqual({left:91,top:60,width:20,height:10});
+    expect(f.rect('#b')).toEqual({left:91,top:0,width:20,height:10});
+  }finally{f.done()}
+});
