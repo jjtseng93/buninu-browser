@@ -47,3 +47,24 @@ test('a flipped anchor percentage exposes the selected opposite inset and follow
     expect(await host.call('evaluate','tip.before(document.createElement("span"));'+read)).toEqual(['40px',40]);
   } finally {host.close();}
 },15000);
+
+test('fixed overlays choose a fitting side in viewport coordinates after scrolling', async () => {
+  const host = new RendererHost();
+  try {
+    await host.call('resize',320,200,1);
+    await host.call('loadDocument',{url:'https://example.test/',contentType:'text/html',source:`
+      <style>
+        body {margin:0;height:1200px;padding-top:400px}
+        main {width:80px;height:20px;anchor-name:--button}
+        aside {position:fixed;position-anchor:--button;left:anchor(left);
+          top:calc(anchor(bottom) + 4px);width:120px;height:70px;position-try-fallbacks:flip-block}
+        nav {position:fixed;top:10px;height:10px;width:60px;anchor-name:--fixed}
+        footer {position:fixed;position-anchor:--fixed;top:anchor(bottom);width:60px;height:10px}
+      </style>
+      <main></main><nav></nav><aside></aside><footer></footer>`});
+    const read = y => host.call('evaluate', `scrollTo(0,${y});['main','aside','footer'].map(tag=>document.querySelector(tag).getBoundingClientRect().top)`);
+    expect(await read(320)).toEqual([80,104,20]);
+    expect(await read(250)).toEqual([150,76,20]);
+    expect(await read(340)).toEqual([60,84,20]);
+  } finally {host.close();}
+},15000);

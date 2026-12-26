@@ -403,3 +403,10 @@ test("block justification uses the container inline axis and the child's self ax
   expect(box("#self")).toEqual({x:30,y:0,width:30,height:10});
   expect(box("#stretch")).toEqual({x:0,y:0,width:30,height:50});
 });
+
+test("opposing insets respect minimum and maximum widths before fallback placement", () => {
+  const {box} = render('<div class="min"></div><div class="max"></div>',
+    'div{position:fixed;height:20px;right:10px}.min{left:390px;min-width:25%}.max{left:0;max-width:200px}');
+  expect(box(".min").width).toBe(100);
+  expect(box(".max").width).toBe(200);
+});
