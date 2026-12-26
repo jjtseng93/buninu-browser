@@ -82,3 +82,29 @@ test('workers receive realm-owned crypto interfaces and cloned keys', async () =
     worker.postMessage(key);
   })`)).toEqual([true,true,true,32]);
 });
+
+test('native Web Crypto errors belong to each caller while author errors retain identity',async()=>{
+  await load();
+  const check=async()=>{
+    const results=[];
+    const large=new Uint16Array(32769);
+    Object.defineProperty(large,'byteLength',{value:1});
+    try {crypto.getRandomValues(large)}
+    catch(e){results.push(e.name,e.constructor===QuotaExceededError,e.quota,e.requested)}
+    try {crypto.getRandomValues(new Float32Array(20000))}
+    catch(e){results.push(e.name,e.constructor===DOMException)}
+    try {await crypto.subtle.importKey('raw',new Uint8Array(0),'AES-GCM',false,['encrypt'])}
+    catch(e){results.push(e.name,e.constructor===DOMException)}
+    const original=new DOMException('author','DataError');
+    try {await crypto.subtle.digest({get name(){throw original}},new Uint8Array(1))}
+    catch(e){results.push(e===original)}
+    return results;
+  };
+  const expected=['QuotaExceededError',true,null,null,'TypeMismatchError',true,'DataError',true,true];
+  expect(await evaluate(`(${check})()`)).toEqual(expected);
+  expect(await evaluate(`new Promise((resolve,reject)=>{
+    const worker=new Worker(URL.createObjectURL(new Blob([${JSON.stringify('('+check+')().then(r=>postMessage(r))')}])));
+    worker.onmessage=e=>{resolve(e.data);worker.terminate()};
+    worker.onerror=reject;
+  })`)).toEqual(expected);
+},20000);
