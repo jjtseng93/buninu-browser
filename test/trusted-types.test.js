@@ -1,0 +1,71 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+const requireScript="require-trusted-types-for 'script'";
+async function check(policy,script,{head='',report=false}={}){
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://policies.test/',source:'<!doctype html><head>'+head+'</head><body><div></div>',
+      [report?'reportPolicies':'contentPolicies']:policy});
+    await host.call('whenLoaded');
+    return await host.call('evaluate',`(async()=>{
+      const reports=[];
+      addEventListener('securitypolicyviolation',event=>reports.push([event.disposition,event.effectiveDirective,event.blockedURI,event.sample,event.isTrusted]));
+      const attempt=fn=>{try{return fn()}catch(e){return e instanceof TypeError?'TypeError':e.name}};
+      const div=document.querySelector('div'),script=document.createElement('script');
+      ${script}
+    })()`);
+  }finally{await host.close()}
+}
+
+test('policy factories enforce allowed names and duplicate rules and report actual policy violations',async()=>{
+  expect(await check([], `
+    const ok=trustedTypes.createPolicy('ok',{createHTML:s=>s});
+    const errors=[attempt(()=>trustedTypes.createPolicy('ok')),attempt(()=>trustedTypes.createPolicy('NO'))];
+    div.innerHTML=ok.createHTML('<b>ok</b>');
+    await new Promise(resolve=>setTimeout(resolve,20));
+    return [errors,div.innerHTML,reports];`,{head:'<meta http-equiv="Content-Security-Policy" content="trusted-types ok">'}))
+  .toEqual([['TypeError','TypeError'],'<b>ok</b>',[
+    ['enforce','trusted-types','trusted-types-policy','ok',true],
+    ['enforce','trusted-types','trusted-types-policy','NO',true],
+  ]]);
+},30000);
+
+test('HTML and script sinks use internal brands, default callbacks and namespaces',async()=>{
+  expect(await check([requireScript],`
+    const factory=trustedTypes, trusted=factory.createPolicy('p',{createHTML:s=>s,createScript:s=>s});
+    const html=trusted.createHTML('<b>ok</b>');
+    html.toString=()=>'<em>no</em>';div.innerHTML=html;
+    const first=[div.innerHTML,attempt(()=>div.innerHTML='blocked'),div.innerHTML,
+      attempt(()=>script.src=html),attempt(()=>script.setAttribute('onclick','no')),
+      attempt(()=>new DOMParser().parseFromString('text','text/html'))];
+    const calls=[],convert=(s,kind,sink)=>{calls.push([s,kind,sink]);return 'safe'};
+    trustedTypes.createPolicy('default',{createHTML:convert,createScript:convert,createScriptURL:convert});
+    div.insertAdjacentHTML('beforeend','tail');
+    script.textContent=trusted.createScript('allowed');
+    const src=document.createAttribute('src');src.value='url';script.setAttributeNode(src);
+    src.value='updated';
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','script');
+    svg.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href','external');
+    return [first,div.innerHTML,script.textContent,src.value,svg.getAttribute('xlink:href'),calls];`))
+  .toEqual([['<b>ok</b>','TypeError','<b>ok</b>','TypeError','TypeError','TypeError'],
+    '<b>ok</b>safe','allowed','safe','safe',[
+      ['tail','TrustedHTML','Element insertAdjacentHTML'],
+      ['url','TrustedScriptURL','HTMLScriptElement src'],
+      ['updated','TrustedScriptURL','HTMLScriptElement src'],
+      ['external','TrustedScriptURL','SVGScriptElement href'],
+    ]]);
+},30000);
+
+test('report-only directs strings through the default policy but permits reported failures',async()=>{
+  expect(await check([requireScript],`
+    trustedTypes.createPolicy('default',{createHTML:s=>s==='allowed'?'transformed':null});
+    div.innerHTML='allowed';const first=div.innerHTML;
+    div.innerHTML='plain';
+    await new Promise(resolve=>setTimeout(resolve,20));
+    return [first,div.innerHTML,reports];`,{report:true})).toEqual(['transformed','plain',
+      [['report','require-trusted-types-for','trusted-types-sink','Element innerHTML|plain',true]]]);
+  expect(await check([],`
+    trustedTypes.createPolicy('default',{createHTML:()=>{throw Error()}});
+    div.innerHTML='unchanged';
+    return div.innerHTML;`)).toBe('unchanged');
+},30000);
