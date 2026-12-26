@@ -319,3 +319,44 @@ test('backface-hidden card faces respect preserve-3d rotations and remain correc
   expect(list.items.filter(item=>item.op==='drawText').map(item=>item.text)).toEqual([flipped?'front':'back']);
  }
 });
+
+test("absolute self alignment sizes to content and uses container and item axes separately", () => {
+  const {box}=render(
+    '<main><div id="a"></div><div id="b"></div><div id="c"></div></main>',
+    `main {position:relative;writing-mode:vertical-rl;direction:rtl;width:70px;height:50px}
+     div {position:absolute;inset:5px;writing-mode:horizontal-tb;direction:ltr}
+     div::before {content:"";display:block;width:20px;height:10px}
+     #a {place-self:start center}
+     #b {place-self:self-start self-end}
+     #c {place-self:stretch stretch}`
+  );
+  expect(box('#a')).toEqual({x:45,y:20,width:20,height:10});
+  expect(box('#b')).toEqual({x:5,y:35,width:20,height:10});
+  expect(box('#c')).toEqual({x:5,y:5,width:60,height:40});
+});
+
+test("absolute overflow alignment allows the original containing block and respects auto margins", () => {
+  const {box}=render(
+    '<main><div id="a"></div><div id="b"></div><div id="c"></div><div id="d"></div></main>',
+    `main {position:relative;width:100px;height:100px}
+     div {position:absolute;inset:20px 10px 10px 20px;width:95px;height:110px;place-self:center}
+     #b {place-self:unsafe center unsafe center}
+     #c {inset:0;width:50px;height:20px;margin:auto;place-self:end}
+     #d {inset:-20px 0 -10px;height:160px;align-self:safe end}`
+  );
+  expect(box('#a')).toEqual({x:5,y:0,width:95,height:110});
+  expect(box('#b')).toEqual({x:7.5,y:0,width:95,height:110});
+  expect(box('#c')).toEqual({x:25,y:40,width:50,height:20});
+  expect(box('#d').y).toBe(-20);
+});
+
+test("absolute fit-content sizing leaves room for automatic margins and respects max-width",()=>{
+  const {box}=render('<main><div id="a"></div><div id="b"></div></main>',
+    `main {position:relative;width:200px;height:140px}
+     div {position:absolute;inset:0}
+     div::before {content:"";display:block;width:80px;height:40px}
+     #a {margin:auto;width:fit-content;height:fit-content}
+     #b {justify-self:center;max-width:60px;height:fit-content}`);
+  expect(box('#a')).toEqual({x:60,y:50,width:80,height:40});
+  expect(box('#b')).toEqual({x:70,y:0,width:60,height:40});
+});
