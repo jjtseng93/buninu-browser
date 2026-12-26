@@ -333,7 +333,7 @@ test("places direct flex-column children on separate lines with column gap", () 
     measureText: (text) => text.length * 10,
   });
 
-  // The button's spans are flex items of the inline-flex row, 8px apart,
+  // The button's spans are flex items of a blockified inline-flex row, 8px apart,
   // inside the UA button padding (1px 6px) and 1px border.
   expect(layout.fragments.map((fragment) => [fragment.text, fragment.x, fragment.y])).toEqual([
     ["macOS / Linux", 0, 0],
@@ -341,7 +341,7 @@ test("places direct flex-column children on separate lines with column gap", () 
     ["curl -fsSL", 25, 28],
     ["Copy", 133, 28],
   ]);
-  expect([...tree.nodesById.values()].find((node) => node.tagName === "BUTTON")?.type).toBe("inline-flex");
+  expect([...tree.nodesById.values()].find((node) => node.tagName === "BUTTON")?.type).toBe("flex");
   window.happyDOM.abort();
 });
 

@@ -1078,3 +1078,18 @@ test("shared filters resolve relative lengths and currentcolor on each element",
     expect(second.backdropFilter).toContain('rgb(0, 0, 255)');
   } finally { window.happyDOM.abort(); }
 });
+
+test("flex and grid items blockify through contents wrappers only as far as the next box", () => {
+  const { document, window } = parseHTMLDocument(`<div><span><i><img><b></b><em></em><u></u><a><small></small></a></i></span></div>`);
+  const engine = new StyleEngine();
+  const computed = () => [...document.querySelectorAll("div *")].map(el => engine.get(el).display);
+  const css = "span,i{display:contents} b{display:inline-flex} em{display:inline-grid} u{display:inline-table} a{display:inline-block}";
+  try {
+    for (const mode of ["grid","inline-flex","block"]) {
+      engine.compute(document, [css + `div{display:${mode}}`]);
+      expect(computed()).toEqual(["contents", "contents", ...mode === "block" ?
+        ["inline","inline-flex","inline-grid","inline-table","inline-block"] :
+        ["block","flex","grid","table","block"], "inline"]);
+    }
+  } finally { window.happyDOM.abort(); }
+});
