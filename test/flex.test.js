@@ -10,14 +10,14 @@ import { StyleEngine } from "../lib/style/computed-style.js";
  * TermDOM's expectations are hand-derived from css-flexbox-1; they are kept
  * as-is and re-expressed as HTML/CSS fixtures in CSS pixels.
  */
-function flex(html, css) {
+function flex(html, css, viewport) {
   const { document, window } = parseHTMLDocument(`<body style="margin:0">${html}</body>`);
-  const styles = new StyleEngine().compute(document, [`div { box-sizing: border-box } ${css}`]);
+  const styles = new StyleEngine().compute(document, [`div { box-sizing: border-box } ${css}`], viewport);
   const tree = new RenderTreeBuilder().build(document, styles);
   const layout = layoutText(tree, {
     x: 0,
     y: 0,
-    width: 400,
+    width: viewport?.width ?? 400,
     lineHeight: 10,
     measureText: (text) => text.length * 10,
     fontMetrics: () => ({ ascent: 8, height: 10 }),
@@ -319,5 +319,20 @@ test("an inline flex row synthesizes its baseline from a centered empty item", (
   try {
     expect(rect("i").top).toBe(6);
     expect(rect("#line").height).toBe(28);
+  } finally { done(); }
+});
+
+test("a calculated narrow breakpoint reorders the pane after the main flex item", () => {
+  const {rect, done} = flex('<div class="root"><div class="main"></div><div class="pane"></div></div>',
+    `.root {display:flex;flex-wrap:wrap}
+     .main {flex:1 1 0;min-width:1px;order:2;height:70px}
+     .pane {width:100%;height:30px}
+     @media (width<=calc(48rem - .02px)) {
+       .root {flex-direction:column}
+       .pane {order:3}
+     }`, {width:720,height:836});
+  try {
+    expect(rect(".main").top).toBe(0);
+    expect(rect(".pane").top).toBe(70);
   } finally { done(); }
 });
