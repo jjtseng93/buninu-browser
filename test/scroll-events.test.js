@@ -60,3 +60,16 @@ test('keyboard scrolls the focused overflow box on both axes and rechecks progra
     expect(await run('box.blur();box.style.overflow="hidden";box.focus();document.activeElement===box')).toBe(false);
   });
 },30000);
+
+test('the ordered compositor reply cannot replay a wheel delta after a script scroll',async()=>{
+  await scrollPage(async(call,run)=>{
+    await call('applyCompositorScroll',0,120,2);
+    expect(await run('scrollY')).toBe(120);
+    await run('scrollTo(0,0)');
+    await call('applyCompositorScroll',0,120,2);
+    await call('applyCompositorScroll',0,90,1);
+    expect(await run('scrollY')).toBe(0);
+    await call('applyCompositorScroll',0,135,3);
+    expect(await run('scrollY')).toBe(135);
+  });
+},30000);
