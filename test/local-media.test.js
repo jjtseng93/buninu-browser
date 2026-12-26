@@ -137,3 +137,52 @@ test("HTTP and data documents cannot load file media or fetch local bytes after 
     expect(await evaluate(`fetch(${JSON.stringify(audioURL)}).then(() => 'read', () => 'blocked')`)).toBe("blocked");
   }
 });
+
+test("source candidates report their own errors, load once and stay paused", async () => {
+  const file = join(directory, "candidates.html");
+  await Bun.write(file, `<!doctype html><script>window.events=[]</script>
+    <video id="v" onloadstart="events.push(event.type)" onerror="events.push('video error')"
+      onloadedmetadata="events.push(event.type)" onloadeddata="events.push(event.type)"
+      oncanplay="events.push(event.type)">
+      <source type="application/pdf" src="skip.pdf" onerror="events.push('unsupported')">
+      <source src="missing.mp4" onerror="events.push('missing')">
+      <source src="${videoURL}">
+    </video>`);
+  await browser.context.navigate(Bun.pathToFileURL(file).href);
+  await until('events.includes("canplay")');
+  await evaluate('window.v=document.querySelector("video"); v.style.width="99px"; void v.offsetWidth');
+  expect(await evaluate("[events, v.currentSrc, v.paused, v.error, v.readyState]")).toEqual([
+    ["loadstart", "unsupported", "missing", "loadedmetadata", "loadeddata", "canplay"], videoURL, true, null, 4,
+  ]);
+});
+
+test("preload none suspends selection and changing it resumes the same resource", async () => {
+  const file = join(directory, "preload.html");
+  await Bun.write(file, "<!doctype html><body>");
+  await browser.context.navigate(Bun.pathToFileURL(file).href);
+  await evaluate(`window.v=document.createElement("video"); window.events=[];
+    v.preload="none"; v.src=${JSON.stringify(videoURL)};
+    for (const type of ["loadstart","suspend","loadeddata"]) v.addEventListener(type, () => events.push(type));`);
+  await until('events.includes("suspend")');
+  expect(await evaluate("[v.readyState, v.networkState, v.currentSrc]")).toEqual([0, 1, videoURL]);
+  await evaluate("v.preload='auto'");
+  await until('events.includes("loadeddata")');
+  expect(await evaluate("events")).toEqual(["loadstart", "suspend", "suspend", "loadeddata"]);
+});
+
+test("pause interrupts a pending play before and inside its play event", async () => {
+  const file = join(directory, "pause.html");
+  await Bun.write(file, "<!doctype html><body>");
+  await browser.context.navigate(Bun.pathToFileURL(file).href);
+  for (const immediate of [true, false]) {
+    expect(await evaluate(`(async () => {
+      const v = document.createElement("video");
+      v.src = ${JSON.stringify(videoURL)};
+      const request = v.play();
+      if (${immediate}) v.pause();
+      else v.onplay = () => v.pause();
+      try { await request; return false; }
+      catch (e) { return e instanceof DOMException && e.name === "AbortError" && v.paused; }
+    })()`)).toBe(true);
+  }
+});
