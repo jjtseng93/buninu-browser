@@ -63,8 +63,10 @@ function integrationPoint(node: Element): boolean {
  */
 // HTML names are delimited by ASCII whitespace, '/', '>' or '='. Unicode
 // letters and non-ASCII whitespace remain part of the name (and unquoted value).
+// A leading quote starts a quoted value. Inside an unquoted value, even
+// parse-error characters such as '=' are appended until whitespace or '>'.
 const ATTRIBUTE_REGEXP =
-	/[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*([^"'=<>\\`\t\n\f\r ]+)|[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*"([^"]*)("{0,1})|[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*'([^']*)('{0,1})|[\t\n\f\r ]*([^\t\n\f\r />=]+)/gm;
+	/[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*((?!["'])[^\t\n\f\r >]+)|[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*"([^"]*)("{0,1})|[\t\n\f\r ]*([^\t\n\f\r />=]+)[\t\n\f\r ]*=[\t\n\f\r ]*'([^']*)('{0,1})|[\t\n\f\r ]*([^\t\n\f\r />=]+)/gm;
 
 /**
  * Document type attribute RegExp.

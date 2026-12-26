@@ -159,3 +159,7 @@ and the HTML foreign-fragment cases.
 `0035-html-implicit-head-end.patch` ignores duplicate head start tags and
 switches to the existing body for non-metadata elements or non-whitespace
 text in the head. Covered by `test/html-parser.test.js`.
+
+`0036-unquoted-attribute-values.patch` follows the HTML unquoted attribute
+value state. Keep equals signs in query parameters and recover embedded
+quotes and other unexpected characters. Covered by `test/html-parser.test.js`.

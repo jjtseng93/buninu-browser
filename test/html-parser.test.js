@@ -98,3 +98,19 @@ test("body elements and non-space character tokens implicitly close the head", (
     } finally { window.happyDOM.abort(); }
   }
 });
+
+test("unquoted HTML values preserve query parameters and recover unexpected characters", () => {
+  const {document,window} = parseHTMLDocument(`<script src=common.js?pipe=sub&amp;q=a=b></script>
+    <div data-a=one"two'three\\four\`five data-b==first data-c='x=y > z' data-d="a=b c" hidden></div>
+    <a href=/path?first=1&next=2></a>`, "https://example.test/");
+  try {
+    expect(document.querySelector("script").getAttribute("src")).toBe("common.js?pipe=sub&q=a=b");
+    const node = document.querySelector("div");
+    expect(node.getAttribute("data-a")).toBe("one\"two'three\\four`five");
+    expect(node.getAttribute("data-b")).toBe("=first");
+    expect(node.getAttribute("data-c")).toBe("x=y > z");
+    expect(node.getAttribute("data-d")).toBe("a=b c");
+    expect(node.hasAttribute("hidden")).toBe(true);
+    expect(document.querySelector("a").href).toBe("https://example.test/path?first=1&next=2");
+  } finally { window.happyDOM.abort(); }
+});
