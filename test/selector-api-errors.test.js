@@ -129,3 +129,21 @@ test('comments separate CSS tokens without changing quoted text or compound sele
       '[foo="bar" s]','4px','0px','5px']);
   }finally{host.close();}
 });
+
+test('DOM selector preprocessing closes EOF blocks without relaxing CSS rule validation',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://attrs.test/',source:'<!doctype html><style></style>'+
+      '<p foo="bar" id="spaces"></p><b id="eof�"></b><i id="a�b"></i>'});
+    expect(await host.call('evaluate',String.raw`(()=>{
+      const result=[];
+      for(const q of ["#spac\\65\r\ns","#eof\\","#a\0b","[foo='bar'","::slotted(p","::highlight(info)"])
+        result.push(document.querySelector(q)?.localName??null);
+      for(const q of ["::slotted(a b)","::slotted(,)","[foo=]","[foo='bar']]",":has(>)"])
+        try{document.querySelector(q);result.push(false)}catch(e){result.push(e.name==='SyntaxError')}
+      const style=document.querySelector('style');
+      style.textContent="[foo='bar' {i}]{color:red}";
+      return [...result,style.sheet.cssRules.length];
+    })()`)).toEqual(['p','b','i','p',null,null,true,true,true,true,true,0]);
+  }finally{host.close();}
+},20000);
