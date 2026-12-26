@@ -1,6 +1,7 @@
 import type Element from '../nodes/element/Element.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import type SelectorItem from './SelectorItem.js';
+import { htmlTypeMatching } from './SelectorItem.js';
 import NodeList from '../nodes/node/NodeList.js';
 import NodeTypeEnum from '../nodes/node/NodeTypeEnum.js';
 import SelectorCombinatorEnum from './SelectorCombinatorEnum.js';
@@ -643,15 +644,17 @@ export default class QuerySelector {
 		// A comma-separated list of type selectors needs one tag lookup per
 		// descendant. Use the parsed names and SelectorItem.match's casing.
 		const selectors = groups.map(group => group[0]);
-		const tags = selectors.every(item => item.tagName && !item.id && !item.classNames && !item.attributes && !item.isPseudoElement)
+		const tags = selectors.every(item => item.tagName && !item.id && !item.classNames && !item.attributes && !item.pseudos && !item.isPseudoElement)
 			? new Set(selectors.map(item => item.tagName!)) : null;
 		const universal = tags?.has('*');
+		const htmlTags = tags && !universal && selectors.some(item => item.htmlTagName)
+			? new Set(selectors.map(item => item.htmlTagName ?? item.tagName!)) : null;
 		const pending = node[PropertySymbol.elementArray].slice().reverse();
 		while (pending.length) {
 			const child = pending.pop()!;
 			this.affectsCache(child, cachedItem);
 			if (tags) {
-				if (universal || tags.has(child[PropertySymbol.tagName]!.toUpperCase())) {
+				if (universal || (htmlTags && htmlTypeMatching(child) ? htmlTags : tags).has(child[PropertySymbol.localName]!)) {
 					if (!items) return child;
 					items.push(child);
 				}

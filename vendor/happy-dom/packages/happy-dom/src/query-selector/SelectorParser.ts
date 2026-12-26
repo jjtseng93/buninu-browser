@@ -375,7 +375,11 @@ export default class SelectorParser {
 			} else if (match[2]) {
 				// Matches tag name, e.g. "div"
 
-				selectorItem.tagName = SelectorParser.cssUnescape(match[2]).toUpperCase();
+				selectorItem.tagName = SelectorParser.cssUnescape(match[2]);
+				// Only HTML elements in HTML documents fold type selectors.
+				if (/[A-Z]/.test(selectorItem.tagName)) {
+					selectorItem.htmlTagName = selectorItem.tagName.replace(/[A-Z]/g, c => c.toLowerCase());
+				}
 			} else if (match[3]) {
 				// Matches ID, e.g. "#id"
 

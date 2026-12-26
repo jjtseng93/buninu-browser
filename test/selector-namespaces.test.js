@@ -63,3 +63,25 @@ test('namespace rules retain their bindings across CSSOM edits and reject invali
       'InvalidStateError','InvalidStateError','HierarchyRequestError','SyntaxError',3,3]);
   }finally{host.close();}
 },20000);
+
+test('XML type selectors use the local name, and structural positions use the expanded name',async()=>{
+  const {RendererHost}=await import('../lib/renderer/host.js');
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://namespace.test/',source:'<!doctype html><main><p></p></main>'});
+    expect(await host.call('evaluate',`(()=>{
+      const doc=new DOMParser().parseFromString('<Root xmlns:a="urn:a" xmlns:b="urn:b" xmlns:c="urn:a">'+
+        '<a:Item id="one"/><b:Item id="two"/><c:Item id="three"/></Root>','application/xml');
+      const items=doc.querySelectorAll('Item');
+      const result=[document.querySelector('MAIN > P').localName,doc.querySelector('root'),items.length,
+        doc.querySelector('Root > Item').id,doc.querySelectorAll('item, root').length,
+        doc.querySelector('Item:nth-of-type(2)').id,doc.querySelector('Item:only-of-type').id,
+        items[0].matches(':first-of-type'),items[2].matches(':last-of-type'),items[0].matches(':nth-last-of-type(2)')];
+      for(const q of ['a|Item','[a|foo]']){
+        try{doc.querySelector(q);result.push(false)}
+        catch(e){result.push(e instanceof DOMException && e.name==='SyntaxError' && e.code===12)}
+      }
+      return result;
+    })()`)).toEqual(['p',null,3,'one',0,'three','two',true,true,true,true,true]);
+  }finally{host.close();}
+},20000);

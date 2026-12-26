@@ -10,11 +10,22 @@ import NodeTypeEnum from '../nodes/node/NodeTypeEnum.js';
 import type ShadowRoot from '../nodes/shadow-root/ShadowRoot.js';
 import type { TGlobalMatchFunction } from './TGlobalMatchFunction.js';
 
+export function htmlTypeMatching(element: Element): boolean {
+	return element[PropertySymbol.namespaceURI] === 'http://www.w3.org/1999/xhtml' &&
+		element[PropertySymbol.ownerDocument].contentType === 'text/html';
+}
+
+function sameType(a: Element, b: Element): boolean {
+	return a[PropertySymbol.localName] === b[PropertySymbol.localName] &&
+		a[PropertySymbol.namespaceURI] === b[PropertySymbol.namespaceURI];
+}
+
 /**
  * Selector item.
  */
 export default class SelectorItem {
 	public tagName: string | null;
+	declare public htmlTagName?: string;
 	public id: string | null;
 	public classNames: string[] | null;
 	declare public classPrefixes?: string[];
@@ -89,8 +100,9 @@ export default class SelectorItem {
 
 		// Tag name match
 		if (this.tagName) {
-			if (this.tagName !== '*' && this.tagName !== element[PropertySymbol.tagName]!.toUpperCase()) {
-				return null;
+			if (this.tagName !== '*') {
+				const name = this.htmlTagName && htmlTypeMatching(element) ? this.htmlTagName : this.tagName;
+				if (name !== element[PropertySymbol.localName]) return null;
 			}
 			priorityWeight += 1;
 		}
@@ -246,7 +258,7 @@ export default class SelectorItem {
 					: null;
 			case 'first-of-type':
 				for (const child of parentChildren) {
-					if (child[PropertySymbol.tagName] === element[PropertySymbol.tagName]) {
+					if (sameType(child, element)) {
 						return child === element ? { priorityWeight: 10 } : null;
 					}
 				}
@@ -254,7 +266,7 @@ export default class SelectorItem {
 			case 'last-of-type':
 				for (let i = parentChildren.length - 1; i >= 0; i--) {
 					const child = parentChildren[i];
-					if (child[PropertySymbol.tagName] === element[PropertySymbol.tagName]) {
+					if (sameType(child, element)) {
 						return child === element ? { priorityWeight: 10 } : null;
 					}
 				}
@@ -262,7 +274,7 @@ export default class SelectorItem {
 			case 'only-of-type':
 				let isFound = false;
 				for (const child of parentChildren) {
-					if (child[PropertySymbol.tagName] === element[PropertySymbol.tagName]) {
+					if (sameType(child, element)) {
 						if (isFound || child !== element) {
 							return null;
 						}
@@ -326,7 +338,7 @@ export default class SelectorItem {
 			case 'nth-of-type':
 				let nthOfTypeIndex = -1;
 				for (let i = 0, max = parentChildren.length; i < max; i++) {
-					if (parentChildren[i][PropertySymbol.tagName] === element[PropertySymbol.tagName]) {
+					if (sameType(parentChildren[i], element)) {
 						nthOfTypeIndex++;
 					}
 					if (parentChildren[i] === element) {
@@ -358,7 +370,7 @@ export default class SelectorItem {
 			case 'nth-last-of-type':
 				let nthLastOfTypeIndex = -1;
 				for (let i = parentChildren.length - 1; i >= 0; i--) {
-					if (parentChildren[i][PropertySymbol.tagName] === element[PropertySymbol.tagName]) {
+					if (sameType(parentChildren[i], element)) {
 						nthLastOfTypeIndex++;
 					}
 					if (parentChildren[i] === element) {
@@ -469,8 +481,7 @@ export default class SelectorItem {
 			if (attribute.value !== null) {
 				const actual = elementAttribute[PropertySymbol.value];
 				const pattern = attribute.htmlRegExp && !elementAttribute.namespaceURI &&
-					element.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-					element[PropertySymbol.ownerDocument].contentType === 'text/html'
+					htmlTypeMatching(element)
 					? attribute.htmlRegExp : attribute.regExp;
 				if (actual === null || (pattern ? !pattern.test(actual) : attribute.value !== actual)) return null;
 			}
