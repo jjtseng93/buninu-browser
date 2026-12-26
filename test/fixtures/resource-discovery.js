@@ -13,10 +13,10 @@ try {
   await renderer.whenLoaded();
   await renderer.evaluate("document.body.setAttribute('data-warm','1');document.body.clientWidth");
   const document = nodeOf(globalThis.document), query = document.querySelectorAll.bind(document);
-  const watched = new Set(["video, audio", "img", "style, link[rel~='stylesheet']", "iframe"]);
+  const watched = /^(video, audio|img|style, link|iframe|track)(?:,|\[|$)/;
   const queries = [];
   document.querySelectorAll = selector => {
-    if (watched.has(selector)) queries.push(selector);
+    if (watched.test(selector)) queries.push(selector);
     return query(selector);
   };
   await renderer.evaluate(`for(let i=0;i<30;i++) {
@@ -27,10 +27,16 @@ try {
   assert.deepEqual(queries, [], "metadata-only geometry flushes retain resource discovery");
   const wrapper = globalThis.document.createElement('video');
   const video = nodeOf(wrapper), reads = [];
-  const getAttribute = video.getAttribute.bind(video);
-  video.getAttribute = name => { reads.push(name); return getAttribute(name); };
+  // Discovery checks the source once. The unloaded media resource now
+  // has a fixed 300x150 fallback independent of author dimensions.
+  const hasAttribute = video.hasAttribute.bind(video);
+  video.hasAttribute = name => { reads.push(name); return hasAttribute(name); };
   globalThis.document.body.appendChild(wrapper);
   assert.equal(await renderer.evaluate("document.querySelector('video').offsetWidth"), 300);
-  assert.ok(reads.includes("width") && reads.includes("height"), "geometry flush initializes inserted media");
+  assert.ok(reads.includes("src"), "geometry flush initializes inserted media");
+  assert.equal(wrapper.offsetHeight, 150);
+  wrapper.width = 180;
+  assert.equal(wrapper.offsetWidth, 180);
+  assert.equal(wrapper.offsetHeight, 150);
   process.stdout.write("resource discovery integration passed\n");
 } finally { renderer.dispose(); }
