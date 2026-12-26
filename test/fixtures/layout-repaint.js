@@ -108,6 +108,22 @@ try {
     return box.getBoundingClientRect().width;
   })()`);
   assert.equal(scaled, 182, 'ancestor transform participates after deferred reads');
+
+  await renderer.loadDocument({url:'https://root.test/',contentType:'text/html',source:
+    '<!doctype html><style>html{width:600px;height:800px}body{margin:0;width:50%;height:25%}</style><body>'});
+  await renderer.whenLoaded();
+  const sizes = `(() => {
+    const root=document.documentElement, rect=root.getBoundingClientRect(), body=document.body.getBoundingClientRect();
+    return [root.clientWidth,root.clientHeight,rect.width,rect.height,root.scrollWidth,root.scrollHeight,body.width,body.height];
+  })()`;
+  const initial = [320,240,600,800,600,800,300,200];
+  assert.deepEqual(await renderer.evaluate(sizes),initial);
+  const beforeRoot = layouts;
+  assert.deepEqual(await renderer.evaluate(`document.documentElement.style.backgroundColor='red'; ${sizes}`),initial);
+  assert.equal(layouts,beforeRoot,'paint-only HTML changes retain body layout');
+  assert.deepEqual(await renderer.evaluate(`document.documentElement.style.width='700px'; ${sizes}`),
+    [320,240,700,800,700,800,350,200]);
+  assert.equal(layouts,beforeRoot+1,'HTML containing block changes invalidate retained body geometry');
 } finally {
   renderer.dispose();
   LayoutEngine.prototype.layout = original;
