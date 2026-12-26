@@ -167,3 +167,8 @@ quotes and other unexpected characters. Covered by `test/html-parser.test.js`.
 `0037-document-open-doctype.patch` leaves a newly opened stream without
 a doctype until the parser actually emits one. Covered by
 `test/document-stream.test.js`.
+
+`0038-open-without-synthetic-tree.patch` moves the inert parser's scaffold
+to its own write path. The renderer starts its document stream from an empty
+tree, without reporting insertions of synthetic nodes to mutation observers.
+Covered by `test/document-stream.test.js`.

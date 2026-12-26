@@ -58,6 +58,16 @@ top-level declarations onto the page's global object. The bundle is used
 unmodified; its SHA-256 is
 `953573b8fdab71599749ea5f2b33d3e760c2116178f9423ee7458dbe39d59453`.
 
+## parse5 and entities
+
+The generated JavaScript in `vendor/parse5/parser.js` includes the HTML
+parser from [parse5 8.1.1](https://github.com/inikulin/parse5) under
+the [MIT license](LICENSES/parse5.txt) and the character decoder from
+[entities 9.0.0](https://github.com/fb55/entities) under the
+[BSD 2-Clause license](LICENSES/entities.txt).
+The [build notes](vendor/parse5/VENDORING.md) record the source archives,
+integrity checks and build command.
+
 ## wasmparser
 
 The compressed module in `vendor/wasmparser/validator.wasm.zst` contains the

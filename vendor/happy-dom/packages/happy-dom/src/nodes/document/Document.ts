@@ -1737,10 +1737,14 @@ export default class Document extends Node {
 				this[PropertySymbol.isFirstWrite] = false;
 			}
 
-			const { documentElement, head, body } = this;
-
-			if (!documentElement || !head || !body) {
-				this.open();
+			// The inert HTMLParser needs an existing scaffold. The renderer's
+			// streaming parser builds its own tree, starting with an empty document.
+			if (!this.documentElement || !this.head || !this.body) {
+				if (this.firstChild) this.open();
+				const documentElement = this.createElement('html');
+				this.appendChild(documentElement);
+				documentElement.appendChild(this.createElement('head'));
+				documentElement.appendChild(this.createElement('body'));
 			}
 
 			this[PropertySymbol.isFirstWrite] = false;
@@ -1786,16 +1790,6 @@ export default class Document extends Node {
 		while (childNodes.length) {
 			this.removeChild(childNodes[0]);
 		}
-
-		// A fresh input stream has no doctype until the parser reads one.
-		const documentElement = this.createElement('html');
-		const bodyElement = this.createElement('body');
-		const headElement = this.createElement('head');
-
-		this.appendChild(documentElement);
-
-		documentElement.appendChild(headElement);
-		documentElement.appendChild(bodyElement);
 
 		return this;
 	}
