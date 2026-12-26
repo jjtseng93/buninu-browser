@@ -152,9 +152,7 @@ export default class QuerySelector {
 			return nodeList;
 		}
 
-		if (groups.some(group => group.some(item =>
-			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
-			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
+		if (this.needsSubjectWalk(node, groups)) {
 			for (const element of this.findInTreeOrder(node, scope, groups, cachedItem, false)) items.push(element);
 			return nodeList;
 		}
@@ -305,9 +303,7 @@ export default class QuerySelector {
 			cachedItem.result = {element: element ? new WeakRef(element) : null};
 			return element;
 		}
-		if (groups.some(group => group.some(item =>
-			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
-			item.combinator === SelectorCombinatorEnum.subsequentSibling))) {
+		if (this.needsSubjectWalk(node, groups)) {
 			const element = this.findInTreeOrder(node, scope, groups, cachedItem, true)[0] ?? null;
 			cachedItem.result = {element: element ? new WeakRef(element) : null};
 			return element;
@@ -616,6 +612,16 @@ export default class QuerySelector {
 		}
 
 		return null;
+	}
+
+	// An Element query restricts the returned subjects to its subtree. A
+	// complex selector can still start above the query root, including a
+	// :has() which refers back to that root via an explicit :scope.
+	private static needsSubjectWalk(node: Element | Document | DocumentFragment, groups: SelectorItem[][]): boolean {
+		const hasAncestor = node[PropertySymbol.nodeType] === NodeTypeEnum.elementNode && !!node.parentElement;
+		return groups.some(group => group.length > 1 && (hasAncestor || group.some(item =>
+			item.combinator === SelectorCombinatorEnum.adjacentSibling ||
+			item.combinator === SelectorCombinatorEnum.subsequentSibling)));
 	}
 
 	private static independentCompounds(groups: SelectorItem[][]): boolean {

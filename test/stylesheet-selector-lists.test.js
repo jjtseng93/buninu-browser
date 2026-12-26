@@ -43,3 +43,53 @@ test('stylesheet recovery is scoped to functional arguments and never changes DO
       'SyntaxError','SyntaxError','SyntaxError','SyntaxError',false,'#x, [title="x,y"]','rgb(0, 0, 255)']);
   }finally{host.close();}
 });
+
+test('relative lists use each branch combinator and keep sibling dependencies after a rejected alternative',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://selector.test/',source:`<!doctype html><style>
+      #x:has(> .absent, > .ok, :bogus) {margin-left:11px}
+      #x:has(:bogus, > .absent, + span.on > b) {margin-right:12px}
+      #x:has(:bogus, ~ p) {padding-left:13px}
+      #x:has(> .absent, .ok, :bogus) {padding-right:14px}
+      #x:has(> .ok .absent, .absent + b, :bogus) {padding-top:15px}
+      </style><main><div id=x><b class=ok></b></div><span><b></b></span><p></p></main>`});
+    expect(await host.call('evaluate',`(()=>{
+      const x=document.getElementById('x'),s=getComputedStyle(x),next=x.nextElementSibling;
+      const result=[s.marginLeft,s.marginRight,s.paddingLeft,s.paddingRight,s.paddingTop];
+      next.className='on';
+      result.push(getComputedStyle(x).marginRight,x.matches(':has(>.bad, + span.on > b, ~ .missing)'));
+      next.className='';
+      result.push(getComputedStyle(x).marginRight,x.matches(':has(~ p)'),x.matches(':has(.ok .missing)'));
+      const err=f=>{try{f();return ''}catch(e){return e.name}};
+      x.matches(':has(*)');
+      result.push(err(()=>x.matches(':has(:has(*))')),x.matches(':has(:is(:has(*),b))'),
+        x.matches(':has(:is(:has(*)))'),x.matches(':has(*)'));
+      const parent=x.parentElement;
+      result.push(parent.querySelector('body:has(:scope) b')===x.firstElementChild,
+        parent.querySelectorAll('body:has(:scope) b').length);
+      return result;
+    })()`)).toEqual(['11px','0px','13px','14px','0px','12px',true,'0px',true,false,
+      'SyntaxError',true,false,true,true,2]);
+  }finally{host.close();}
+});
+
+test('shadow host relative selectors operate inside the tree and do not borrow the host class',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://selector.test/',source:`<!doctype html><div class=outer id=x>
+      <template shadowrootmode=open><style>
+        :host:has(.child){padding-left:10px}
+        :host:has(:is(.outer .child)){padding-right:12px}
+      </style><div><span></span></div></template><span class=child></span></div>`});
+    expect(await host.call('evaluate',`(()=>{
+      const x=document.getElementById('x'),child=x.shadowRoot.querySelector('span');
+      const read=()=>[getComputedStyle(x).paddingLeft,getComputedStyle(x).paddingRight];
+      const result=read();
+      child.className='child';
+      result.push(...read());
+      child.parentElement.className='outer';
+      return result.concat(read());
+    })()`)).toEqual(['0px','0px','10px','0px','10px','12px']);
+  }finally{host.close();}
+});
