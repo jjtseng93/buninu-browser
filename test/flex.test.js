@@ -336,3 +336,25 @@ test("a calculated narrow breakpoint reorders the pane after the main flex item"
     expect(rect(".pane").top).toBe(70);
   } finally { done(); }
 });
+
+test("auto-height flex buttons center icons within the minimum border box, including inline wrappers", () => {
+  const f = flex(
+    '<div id="row"><button><i id="direct"></i></button><div><button><i id="wrapped"></i></button></div></div>',
+    '#row{display:flex;align-items:center;height:32px;gap:4px}' +
+    'button{display:inline-flex;appearance:none;box-sizing:border-box;min-height:44px;min-width:44px;' +
+    'align-items:center;justify-content:center;vertical-align:middle;margin:-6px;padding:0;border:1px solid transparent}' +
+    'i{width:20px;height:20px}');
+  try {
+    expect(f.rect("#direct").top).toBe(6);
+    expect(f.rect("#wrapped").top).toBe(6);
+  } finally { f.done(); }
+});
+
+test("a single flex line uses max-height before centering an oversized item", () => {
+  const f = flex('<div id="row"><div id="child"></div></div>',
+    '#row{display:flex;align-items:center;max-height:40px}#child{height:60px;width:10px}');
+  try {
+    expect(f.rect("#row").height).toBe(40);
+    expect(f.rect("#child").top).toBe(-10);
+  } finally { f.done(); }
+});
