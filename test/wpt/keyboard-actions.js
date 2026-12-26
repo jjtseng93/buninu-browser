@@ -35,11 +35,20 @@ function keyDescriptor(value) {
 const pointerProperties = ['width','height','pressure','tangentialPressure','tiltX','tiltY','twist','altitudeAngle','azimuthAngle'];
 function pointerAction(source,action) {
   const type = action?.type;
-  if (pointerProperties.some(key=>action?.[key]!==undefined))
-    throw new Error('action_sequence: unsupported pointer properties');
+  const properties={};
+  for(const key of pointerProperties){
+    const value=action?.[key];
+    if(value===undefined)continue;
+    const range={pressure:[0,1],tangentialPressure:[-1,1],tiltX:[-90,90],tiltY:[-90,90],
+      twist:[0,359],altitudeAngle:[0,Math.PI/2],azimuthAngle:[0,2*Math.PI]}[key]??[0,Infinity];
+    if(!Number.isFinite(value)||value<range[0]||value>range[1]||
+        (['tiltX','tiltY','twist'].includes(key)&&!Number.isInteger(value)))
+      throw new Error('action_sequence: invalid pointer property');
+    properties[key]=value;
+  }
   if (source.type==='pointer' && (type==='pointerDown'||type==='pointerUp')) {
     if (![0,1,2].includes(action.button)) throw new Error('action_sequence: unsupported mouse button');
-    return {type,button:action.button};
+    return {type,button:action.button,properties};
   }
   const wheel=source.type==='wheel';
   if (type!==(wheel?'scroll':'pointerMove')) throw new Error('action_sequence: unsupported pointer action');
@@ -48,7 +57,7 @@ function pointerAction(source,action) {
       (origin!=='viewport' && (wheel || origin!=='pointer')) ||
       (wheel && (!Number.isFinite(deltaX)||!Number.isFinite(deltaY))))
     throw new Error('action_sequence: invalid pointer coordinates or duration');
-  return {type,origin,duration,x,y,deltaX,deltaY};
+  return {type,origin,duration,x,y,deltaX,deltaY,properties};
 }
 
 // Run the same input methods as the front end. A duration moves through
@@ -70,7 +79,7 @@ async function motion(input,state,action,modifiers,sleep) {
       await input.scroll(nextX-dx,nextY-dy,{x,y},{modifiers});
       dx=nextX;dy=nextY;
     } else {
-      await input.move(nextX,nextY,{modifiers});
+      await input.move(nextX,nextY,{modifiers,...state.options,...action.properties});
       state.x=nextX;state.y=nextY;
     }
   }
@@ -80,6 +89,7 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
   const sources=new Map();
   // The browser has a single physical mouse. A new Actions builder may
   // assign it another source id between a press and the matching release.
+  let nextPointer=2;
   const mouseState={type:'pointer',pressed:new Map(),x:0,y:0};
   let tail=Promise.resolve();
   function validate(actions) {
@@ -90,15 +100,18 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
       if (!source || !['key','none'].includes(source.type) && !(input && ['pointer','wheel'].includes(source.type)) || typeof source.id !== 'string'
         || ids.has(source.id) || !Array.isArray(source.actions))
         throw new Error('action_sequence: unsupported or duplicate input source');
-      if(source.type==='pointer') {
-        if(mouse || (source.parameters?.pointerType ?? 'mouse')!=='mouse')
-          throw new Error('action_sequence: only one mouse is supported');
-        mouse=true;
+      const pointerType=source.parameters?.pointerType??'mouse';
+      if(source.type==='pointer'){
+        if(!['mouse','pen','touch'].includes(pointerType)||mouse&&pointerType==='mouse')
+          throw new Error('action_sequence: invalid pointer type or duplicate mouse');
+        if(pointerType==='mouse')mouse=true;
+        if(sources.has(source.id)&&(sources.get(source.id).options?.pointerType??'mouse')!==pointerType)
+          throw new Error('action_sequence: pointer type changed');
       }
       ids.add(source.id);
       if (sources.has(source.id) && sources.get(source.id).type !== source.type)
         throw new Error('action_sequence: input source type changed');
-      return {id:source.id,type:source.type,actions:source.actions.map(action=>{
+      return {id:source.id,type:source.type,pointerType,actions:source.actions.map(action=>{
         if (action?.type === 'pause') {
           const duration=action.duration ?? 0;
           if (!Number.isSafeInteger(duration) || duration < 0)
@@ -116,7 +129,9 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
     // Validate the entire payload before sending any input or mutating state.
     const plan=validate(actions);
     for (const source of plan) if (!sources.has(source.id))
-      sources.set(source.id,source.type==='pointer'?mouseState:{type:source.type,pressed:new Map()});
+      sources.set(source.id,source.type!=='pointer'?{type:source.type,pressed:new Map()}:
+        source.pointerType==='mouse'?mouseState:{type:'pointer',pressed:new Map(),x:0,y:0,
+          options:{pointerType:source.pointerType,pointerId:nextPointer++}});
     const modifiers=()=>{
       let mask=0;
       for (const source of sources.values()) for (const bit of source.pressed.values()) mask|=bit;
@@ -139,7 +154,7 @@ export function createKeyboardActionDriver(press, sleep=ms=>Bun.sleep(ms), input
           const down=action.type==='pointerDown';
           if (pressed.has(action.button)===down) continue;
           if(down)pressed.set(action.button,0);else pressed.delete(action.button);
-          await input.click(state.x,state.y,{phase:down?'down':'up',button:action.button,modifiers:modifiers()});
+          await input.click(state.x,state.y,{phase:down?'down':'up',button:action.button,modifiers:modifiers(),...state.options,...action.properties});
           continue;
         }
         const [key,code,bit=0]=action.key, down=action.type==='keyDown',repeat=pressed.has(key);

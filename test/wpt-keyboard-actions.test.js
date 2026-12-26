@@ -101,9 +101,9 @@ test('WPT pointer and wheel actions reject unsupported input before moving, and 
   const scroll={id:'wheel',type:'wheel',actions:[{type:'scroll',x:15,y:8,deltaX:3,deltaY:27}]};
   for(const invalid of [
     [mouse(move,{type:'pointerDown',button:5})],
-    [{...mouse(move),parameters:{pointerType:'touch'}}],
+    [{...mouse(move),parameters:{pointerType:'unknown'}}],
     [mouse(move),{...mouse(move),id:'second'}],
-    [mouse(move,{...move,pressure:.5})],
+    [mouse(move,{...move,pressure:1.5})],
     [mouse(move,{...move,origin:'unknown'})],
   ]) await expect(driver(invalid)).rejects.toThrow('action_sequence');
   expect(calls).toHaveLength(0);
@@ -172,3 +172,18 @@ test('WPT click and send_keys use trusted events, default actions and element co
     ]);
   }finally{await browser?.close()}
 },20000);
+
+test('WebDriver keeps distinct touch and pen IDs, coordinates and transducer properties across ticks',async()=>{
+  const calls=[], driver=createKeyboardActionDriver(async()=>{},async()=>{},{
+    click:async(...args)=>calls.push(args),move:async()=>{},
+  });
+  const source=(pointerType,x)=>({type:'pointer',id:pointerType,parameters:{pointerType},actions:[
+    {type:'pointerMove',x,y:10},{type:'pointerDown',button:0,pressure:0.4,tiltX:4},
+  ]});
+  await driver([source('pen',20),source('touch',30)]);
+  await driver(['touch','pen'].map(id=>({...source(id),actions:[{type:'pointerUp',button:0}]})));
+  expect(calls.map(([x,y,p])=>[x,y,p.pointerType,p.pointerId,p.pressure,p.tiltX,p.phase])).toEqual([
+    [20,10,'pen',2,0.4,4,'down'],[30,10,'touch',3,0.4,4,'down'],
+    [30,10,'touch',3,undefined,undefined,'up'],[20,10,'pen',2,undefined,undefined,'up'],
+  ]);
+});
