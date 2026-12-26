@@ -107,3 +107,26 @@ test('upgrade-insecure-requests applies to sockets and inherited subresources, b
     expect(seen).toContainEqual(['https://assets.test/inherited','GET']);
   }finally{await host.close()}
 },30000);
+
+test('CORS images retain their destination and upgrade without exempting author fetches',async()=>{
+  const seen=[];
+  const host=new RendererHost({fetch:async(url,init)=>{
+    seen.push([url,init.headers.get('sec-fetch-dest')]);
+    return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+      {headers:{'content-type':'image/svg+xml','access-control-allow-origin':'*'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:parent,source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const url='http://assets.test:8900/picture.svg';
+      const blocked=await fetch(url,{destination:'image'}).then(()=>false,e=>e instanceof TypeError);
+      const loaded=await new Promise(resolve=>{
+        const img=new Image(); img.crossOrigin='anonymous';
+        img.onload=()=>resolve(true);img.onerror=()=>resolve(false);img.src=url;
+        document.body.append(img);
+      });
+      return [blocked,loaded];
+    })()`)).toEqual([true,true]);
+    expect(seen).toEqual([['https://assets.test:8900/picture.svg','image']]);
+  }finally{await host.close();}
+},15000);
