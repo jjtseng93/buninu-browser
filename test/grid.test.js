@@ -402,3 +402,29 @@ test("static positions follow preceding inline text in a grid descendant even ou
     '<div style="grid-area:2 / 2">a<br>bc<i style="position:absolute;display:inline;grid-area:auto / auto / 1 / 1">word</i></div>'));
   expect(item(0)).toEqual({left:11,top:8,width:4,height:1});
 });
+
+test("leading implicit grid tracks retain explicit lines for in-flow and absolute items", () => {
+  const {items} = render(grid("position:relative;grid:4px 8px / 3px 5px;grid-auto-columns:2px 1px;grid-auto-rows:3px",
+    '<i style="grid-area:-5/-5/4/4"></i><i style="grid-area:1/1/2/2;position:absolute;inset:0"></i>'));
+  expect(items()).toEqual([
+    {left:0,top:0,width:13,height:21},
+    {left:3,top:6,width:3,height:4},
+  ]);
+});
+
+test("empty auto-fit rows and columns collapse with their gaps at the grid start", () => {
+  const css = "position:relative;width:24px;height:24px;padding:2px;gap:1px;grid:repeat(auto-fit,5px) / repeat(auto-fit,5px)";
+  const item = '<i style="position:absolute;inset:0;grid-area:auto/auto/2/2"></i>';
+  expect(render(grid(css,item)).item(0)).toEqual({left:0,top:0,width:2,height:2});
+  expect(render(grid(css+";direction:rtl",item)).item(0)).toEqual({left:26,top:0,width:2,height:2});
+});
+
+test("a grid supplies its static origin separately from its absolute containing block", () => {
+  const {items} = render('<div style="position:relative;width:30px;height:12px">' +
+    grid("width:20px;height:8px;direction:rtl;padding:2px;grid:4px / 10px",
+      '<i style="position:absolute;width:100%;height:100%"></i><i style="width:100%;height:100%"></i>')+'</div>');
+  expect(items()).toEqual([
+    {left:-8,top:2,width:30,height:12},
+    {left:12,top:2,width:10,height:4},
+  ]);
+});

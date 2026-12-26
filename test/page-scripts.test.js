@@ -3939,3 +3939,13 @@ test('RegExp.escape quotes literal page strings without coercing non-strings', a
     return [RegExp.escape(input), new RegExp(RegExp.escape(input),'u').test(input), converted, rejected];
   })()`)).toEqual(['\\x61\\x2db\\/c',true,false,true]);
 });
+
+test("offsetParent of a fixed descendant follows its fixed containing block", async () => {
+  await load('<div id="holder" style="margin:13px;transform:translate(8px,5px)"><div style="position:relative"><div id="target" style="position:fixed;left:2px;top:4px"></div></div></div>');
+  expect(JSON.parse(await evaluate(`JSON.stringify((() => {
+    const box = document.getElementById("target"), holder = document.getElementById("holder");
+    const before = [box.offsetParent === holder, box.offsetLeft, box.offsetTop];
+    holder.style.transform = "none";
+    return [...before, box.offsetParent, box.offsetLeft, box.offsetTop];
+  })())`))).toEqual([true, 2, 4, null, 2, 4]);
+});
