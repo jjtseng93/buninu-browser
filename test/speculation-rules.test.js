@@ -14,6 +14,7 @@ test('only valid same-origin list rules produce actionable navigation candidates
   expect(listSpeculations(text(['relative','/absolute','https://else.test/','file:///tmp/','//user@speculation.test/']),base,source))
     .toEqual([{...rule('/dir/relative'),referrerPolicy:''},{...rule('/absolute'),referrerPolicy:''}]);
   for(const options of [{unknown:1},{source:'document'},{where:{}},{target_hint:'_parent'},{eagerness:'conservative'},
+      {expects_no_vary_search:0},{expects_no_vary_search:null},{expects_no_vary_search:'x'.repeat(16385)},
       {requires:['unknown']},{referrer_policy:'invalid'}]){
     expect(listSpeculations(JSON.stringify({prerender:[{urls:['/url'],...options}]}),base,source)).toEqual([]);
   }
