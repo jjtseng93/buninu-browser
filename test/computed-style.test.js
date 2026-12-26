@@ -1093,3 +1093,24 @@ test("flex and grid items blockify through contents wrappers only as far as the 
     }
   } finally { window.happyDOM.abort(); }
 });
+
+test("relative ancestor results are shared within one style pass and expire on the next",()=>{
+  const {window,document}=parseHTMLDocument('<main><div>'+'<span></span>'.repeat(128)+'<b></b></div></main>');
+  try {
+    const engine=new StyleEngine(), needle=document.querySelector('b'), first=document.querySelector('span');
+    const rules=['main:has(#flag) span { color:red } main:has(span + b) span { font-size:21px }'];
+    let reads=0, id='other';
+    Object.defineProperty(needle,'id',{configurable:true,get(){reads++;return id;}});
+    engine.compute(document,rules);
+    expect(engine.get(first).color).toBe('rgba(0, 0, 0, 1)');
+    expect(engine.get(first).fontSize).toBe(21);
+    expect(reads).toBeLessThan(16);
+    id='flag';
+    engine.compute(document,rules);
+    expect(engine.get(first).color).toBe('rgba(255, 0, 0, 1)');
+    needle.remove();
+    engine.compute(document,rules);
+    expect(engine.get(first).color).toBe('rgba(0, 0, 0, 1)');
+    expect(engine.get(first).fontSize).not.toBe(21);
+  } finally { window.happyDOM.close(); }
+});

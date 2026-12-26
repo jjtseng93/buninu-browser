@@ -93,3 +93,27 @@ test('shadow host relative selectors operate inside the tree and do not borrow t
     })()`)).toEqual(['0px','0px','10px','0px','10px','12px']);
   }finally{host.close();}
 });
+
+test('a changed relational match invalidates both earlier anchors and following subjects',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://selector.test/',source:`<!doctype html><style>
+      main:has(+ aside){margin-left:9px}
+      main:has(> .ok) + aside {margin-right:7px}
+      main:has(.ok) ~ footer{padding-top:11px}
+      </style><main><b></b></main><aside></aside><footer></footer>`});
+    expect(await host.call('evaluate',`(()=>{
+      const main=document.querySelector('main'),aside=main.nextElementSibling,footer=aside.nextElementSibling;
+      const read=()=>[getComputedStyle(main).marginLeft,getComputedStyle(aside).marginRight,getComputedStyle(footer).paddingTop];
+      const result=[read()];
+      main.firstElementChild.className='ok';
+      result.push(read());
+      const divider=document.createElement('div');
+      main.after(divider);
+      result.push(read());
+      divider.remove();
+      main.firstElementChild.remove();
+      return result.concat([read()]);
+    })()`)).toEqual([['9px','0px','0px'],['9px','7px','11px'],['0px','0px','11px'],['9px','0px','0px']]);
+  }finally{host.close();}
+});
