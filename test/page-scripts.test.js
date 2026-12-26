@@ -134,6 +134,7 @@ beforeAll(async () => {
       }
       if (pages.has(target.href)) return new Response(pages.get(target.href), { headers: { "content-type": "text/html" } });
       const body = scripts.get(target.href);
+      if (body instanceof Response) return body.clone();
       return body === undefined
         ? new Response("missing", { status: 404 })
         : new Response(await body, { headers: { "content-type": target.pathname.endsWith('.json')?'application/json':'text/javascript' } });
@@ -1636,7 +1637,9 @@ test("ES modules: graphs, live exports, JSON, import.meta, dynamic import, TLA, 
   scripts.set(`${base}lazy.js`, `export const lazy = 'loaded lazily from ' + import.meta.url.split('/').pop();`);
   scripts.set(`${base}a.js`, `import { b } from './b.js'; export const a = () => 'a+' + b();`);
   scripts.set(`${base}b.js`, `import { a } from './a.js'; export function b() { return 'b' } export const usesA = () => a();`);
-  scripts.set("https://cdn.test/lib/index.js", `export const fromCdn = 'bare specifier via import map';`);
+  scripts.set("https://cdn.test/lib/index.js", new Response(`export const fromCdn = 'bare specifier via import map';`, {
+    headers: {"content-type": "text/javascript", "access-control-allow-origin": "https://page.test"},
+  }));
   scripts.set(`${base}main.js`, `
     import { counter, increment, twice } from './barrel.js';
     import * as math from './math.js';
