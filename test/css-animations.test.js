@@ -189,3 +189,15 @@ test('line height keeps unitless interpolation separate from absolute distances'
    expect(t.animation.sample(t.element,absolute)).toBe(absolute);
  }finally{t.animation.dispose()}
 });
+
+test('object-position animates both axes from the initial center and retains mixed lengths',()=>{
+ const t=timeline();
+ t.animation.setSheets(['@keyframes grow {from{object-position:initial}to{object-position:10px bottom}}'],{});
+ const style={...t.style,objectPosition:null};
+ expect(t.animation.sample(t.element,style).objectPosition).toEqual([{unit:'%',value:50},{unit:'%',value:50}]);
+ t.setTime(500);
+ expect(t.animation.sample(t.element,style).objectPosition).toEqual([
+   {unit:'math',kind:'calc',percent:25,px:5},{unit:'%',value:75},
+ ]);
+ expect(style.objectPosition).toBeNull();
+});
