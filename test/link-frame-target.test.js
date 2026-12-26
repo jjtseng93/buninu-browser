@@ -104,3 +104,33 @@ test('window.open resolves a newly named child and an empty URL preserves its cu
     expect(navigations).toEqual([]);
   }finally{await host.close()}
 },20000);
+
+test('Enter activates focused HTML, SVG and MathML links once and respects a cancelled click',async()=>{
+  const {host,navigations}=fixture(()=>doc('unused'));
+  try{
+    await host.call('loadDocument',{url:root+'/parent',source:`<!doctype html>
+      <a href="/html">html</a><svg><a href="/svg"><text>svg</text></a></svg>
+      <math><a href="/math"><mtext>math</mtext></a></math><button>after</button>`});
+    await host.call('whenLoaded');
+    await host.call('evaluate',`window.events=[];
+      for(const a of document.querySelectorAll('a')){
+        a.addEventListener('click',e=>{
+          events.push([a.getAttribute('href'),e.detail,e.isTrusted]);
+          if(events.length%2)e.preventDefault();
+        });
+      }`);
+    for(const [i,path] of ['html','svg','math'].entries()){
+      expect(await host.call('evaluate',`(()=>{
+        const a=document.querySelectorAll('a')[${i}];a.focus();return document.activeElement===a;
+      })()`)).toBe(true);
+      await host.call('press','Enter');
+      expect(navigations).toHaveLength(i);
+      await host.call('press','Enter');
+      expect(navigations.map(entry=>entry[0]).at(-1)).toBe(root+'/'+path);
+    }
+    expect(navigations).toHaveLength(3);
+    expect(await host.call('evaluate','events')).toEqual(['html','svg','math'].flatMap(path=>
+      [['/'+path,0,true],['/'+path,0,true]]));
+    expect(await host.call('evaluate',`document.querySelector("button").focus();document.activeElement.localName`)).toBe('button');
+  }finally{host.close()}
+},25000);
