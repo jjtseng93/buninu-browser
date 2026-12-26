@@ -82,3 +82,25 @@ test('a redirect into a foreign frame fetches once and never reveals a foreign d
     expect(requests).toEqual([[root+'/start',root+'/'],[foreign+'/finish',root+'/']]);
   }finally{host.close()}
 },25000);
+
+test('window.open resolves a newly named child and an empty URL preserves its current document',async()=>{
+  const {host,requests,navigations}=fixture(()=>doc('<body>child document</body>'));
+  try{
+    await host.call('loadDocument',{url:root+'/parent',encoding:'windows-1252',source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      const frame=document.createElement('iframe');
+      frame.name='inside';
+      document.body.append(frame);
+      const current=frame.contentWindow;
+      const loaded=new Promise(resolve=>{frame.onload=()=>{if(frame.contentDocument?.body?.textContent)resolve()}});
+      const child=window.open('/child?å','inside');
+      await loaded;
+      child.name='changed';
+      const again=window.open('', 'changed');
+      return [child===current,again===child,child.document.body.textContent,child.location.search,window.length];
+    })()`)).toEqual([true,true,'child document','?%E5',1]);
+    expect(requests.map(([url])=>url)).toEqual([root+'/child?%E5']);
+    expect(navigations).toEqual([]);
+  }finally{await host.close()}
+},20000);
