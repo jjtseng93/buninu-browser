@@ -228,3 +228,41 @@ test('base path segments, sampled d, measured geometry and painted pixels stay d
     expect(await pixel(45,10)).toEqual([255,255,255,255]);
   });
 },30000);
+
+test('marker orientation and enumerated attributes expose sampled values only on animVal',async()=>{
+  await page(`<defs>
+    <marker id="tip" orient="10deg"><animate attributeName="orient" from="0deg" to="200grad" dur="4s"/>
+      <set attributeName="orient" to="auto-start-reverse" begin="4s" dur="2s"/></marker>
+    <filter><feBlend id="blend" mode="screen"><animate attributeName="mode" values="normal;multiply;screen" dur="3s" fill="freeze"/></feBlend>
+      <feConvolveMatrix id="conv" preserveAlpha="false"><animate attributeName="preserveAlpha" from="false" to="true" dur="4s"/></feConvolveMatrix>
+      <feMorphology id="morph" operator="dilate"><set attributeName="operator" to="over"/></feMorphology></filter>
+    </defs>`,async evaluate=>{
+    expect(await evaluate(`(()=>{
+      const root=document.querySelector('svg'),tip=document.getElementById('tip'),angle=tip.orientAngle.animVal;
+      const blend=document.getElementById('blend').mode,alpha=document.getElementById('conv').preserveAlpha;
+      root.pauseAnimations();
+      root.setCurrentTime(1.5);
+      const first=[blend.baseVal,blend.animVal,alpha.animVal,document.getElementById('morph').operator.animVal];
+      root.setCurrentTime(2); first.push(alpha.animVal);
+      root.setCurrentTime(3);
+      const last=[angle.value,angle.unitType,angle.valueInSpecifiedUnits,alpha.baseVal,alpha.animVal];
+      root.setCurrentTime(5);
+      const keyword=[tip.orientType.animVal,tip.orientType.baseVal,angle.value,tip.orientAngle.baseVal.value];
+      root.setCurrentTime(7);
+      return [...first,...last,...keyword,tip.getAttribute('orient'),angle.value,angle===tip.orientAngle.animVal];
+    })()`)).toEqual([3,2,false,2,false,135,4,150,false,true,3,2,0,10,'10deg',10,true]);
+  });
+});
+
+test('gradient spread animation changes sampled pixels without writing to the attribute',async()=>{
+  await page(`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x2="20" spreadMethod="pad">
+    <stop stop-color="red"/><stop offset="1" stop-color="blue"/>
+    <animate attributeName="spreadMethod" values="pad;repeat" dur="4s" fill="freeze"/>
+    </linearGradient></defs><rect width="100" height="40" fill="url(#g)"/>`,async(evaluate,pixel)=>{
+    await evaluate(`window.s=document.querySelector('svg');s.pauseAnimations();s.setCurrentTime(1)`);
+    expect(await pixel(42,20)).toEqual([0,0,255,255]);
+    expect(await evaluate(`s.setCurrentTime(3);const grad=document.getElementById('g');
+      [grad.spreadMethod.baseVal,grad.spreadMethod.animVal,grad.getAttribute('spreadMethod')]`)).toEqual([1,3,'pad']);
+    expect((await pixel(42,20))[0]).toBeGreaterThan(180);
+  });
+});
