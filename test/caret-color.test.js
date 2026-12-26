@@ -43,12 +43,19 @@ test('caret-color validates paired colors and resolves inherited keywords at the
       s.setProperty('--ink', 'rgb(128 0 128) currentColor');
       const substituted = read();
       s.caretColor = 'initial';
+      const initial = read();
+      s.caretColor = 'light-dark(red, blue) light-dark(lime, purple)';
+      s.colorScheme = 'light';
+      const light = css.caretColor;
+      s.colorScheme = 'dark';
       return [CSS.supports('caret-color', 'red blue'), CSS.supports('caret-color', 'auto blue'),
-        inherited, kept, invalid, substituted, read()];
+        inherited, kept, invalid, substituted, initial, light, css.caretColor,
+        CSS.supports('caret-color', 'red marK'), CSS.supports('caret-color', 'light-dark(red, none)')];
     })()`);
     const inherited = ['rgb(0, 0, 255) rgb(0, 128, 0)', 'currentcolor rgb(0, 128, 0)'];
     expect(result).toEqual([true, false, inherited, ['red auto', 'rgb(255, 0, 0)'], inherited,
-      ['rgb(128, 0, 128) rgb(0, 0, 255)', 'rgb(128, 0, 128) currentcolor'], ['rgb(0, 0, 255)', 'auto']]);
+      ['rgb(128, 0, 128) rgb(0, 0, 255)', 'rgb(128, 0, 128) currentcolor'], ['rgb(0, 0, 255)', 'auto'],
+      'rgb(255, 0, 0) rgb(0, 255, 0)', 'rgb(0, 0, 255) rgb(128, 0, 128)', false, false]);
   } finally { await host.close(); }
 }, 25000);
 
