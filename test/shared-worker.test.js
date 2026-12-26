@@ -208,3 +208,26 @@ test('a shared worker has OPFS and its own agent cluster even with an isolated f
     expect(await isolated.call('evaluate',run(blob))).toEqual([1,false,'undefined',true]);
   });
 },30000);
+
+test('opaque shared workers inherit HTTPS mixed-content checks without creator cookie authority',async()=>{
+  const seen=[];
+  const network=new NetworkService({fetch:async(url,init)=>{
+    seen.push([url,init.headers.get('origin'),init.headers.get('cookie')]);
+    return new Response('ok',{headers:{'access-control-allow-origin':'*'}});
+  }});
+  const host=new RendererHost({network,timeout:15000});
+  const script=`onconnect=async e=>{
+    const blocked=await fetch('http://insecure.test/').then(()=>false,()=>true);
+    const text=await fetch('https://shared.test/ok').then(r=>r.text(),e=>e.name);
+    e.source.postMessage([origin,blocked,text]);close();
+  }`;
+  try{
+    await host.call('loadDocument',{url:base,source:'<!doctype html>'});
+    expect(await host.call('evaluate',`new Promise(resolve=>{
+      document.cookie='test=1';
+      const w=new SharedWorker(${JSON.stringify('data:text/javascript,'+encodeURIComponent(script))});
+      w.port.onmessage=e=>resolve(e.data);w.onerror=e=>resolve(e.message);
+    })`)).toEqual(['null',true,'ok']);
+    expect(seen).toEqual([[base+'ok','null',null]]);
+  }finally{await host.close();}
+},25000);
