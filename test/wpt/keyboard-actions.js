@@ -172,7 +172,8 @@ function installInputDriver(path) {
     return send({command:'delete-cookies',href:location.href});
   };
   internal.set_permission=function({descriptor,state},context=null){
-    if((context!==null && context!==globalThis) || !['storage-access','persistent-storage'].includes(descriptor?.name))
+    if((context!==null && context!==globalThis) || !['storage-access','persistent-storage','fullscreen','window-management'].includes(descriptor?.name)
+      || (descriptor?.name === 'fullscreen' && !descriptor.allowWithoutGesture))
       return set_permission.apply(this,arguments);
     return send({command:'permission',href:location.href,name:descriptor.name,state});
   };
