@@ -185,3 +185,26 @@ test('separate controller connections retain deleted Cache handles until both cl
     a.close();b.close();first.close();second.close();rmSync(path,{recursive:true,force:true});
   }
 });
+
+test('Cache additions follow live request aborts and never store a failed batch',async()=>{
+  await load();
+  expect(await evaluate(`(async()=>{
+    const cache=await caches.open('abort'),out=[];
+    for (const early of [true,false]) {
+      const controller=new AbortController();
+      const source=new Request('/aborted',{signal:controller.signal});
+      if(early)controller.abort();
+      const pending=early?cache.add(source):cache.addAll(['/batch',source]);
+      if(!early)controller.abort();
+      try{await pending;out.push('stored')}catch(error){out.push(error.name,error.constructor===DOMException)}
+    }
+    const invalid=new Request('/post',{method:'POST',body:'untouched'});
+    try{await cache.addAll(['/ok',invalid])}catch(error){out.push(error.name,invalid.bodyUsed)}
+    const controller=new AbortController();
+    await cache.add(new Request('/success',{signal:controller.signal}));
+    controller.abort();
+    const keys=await cache.keys();
+    out.push(keys.length,keys[0].url,keys[0].signal.aborted);
+    return out;
+  })()`)).toEqual(['AbortError',true,'AbortError',true,'TypeError',false,1,'https://cache.test/success',false]);
+});
