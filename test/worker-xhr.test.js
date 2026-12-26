@@ -60,7 +60,7 @@ test('worker async XHR owns its events, Blob interfaces and final script base UR
   });
   const binary=await read('binary','blob'),array=await read('binary','arraybuffer'),json=await read('json','json');
   const text=await read('text'),xml=new XMLHttpRequest();xml.responseType='document';
-  let sync;try{xml.open('GET','text',false)}catch(e){sync=[e.name,e instanceof DOMException]}
+  xml.open('GET','text',false);xml.send();const sync=[xml.status,xml.responseText];
   let invalid;try{xml.open('bad method','text')}catch(e){invalid=[e.name,e instanceof DOMException]}
   let typeError;try{xml.open(Symbol(), 'text')}catch(e){typeError=e instanceof TypeError}
   const probe=fn=>{try{return fn('return typeof Bun')()}catch(e){return 'blocked:'+e.name}};
@@ -82,7 +82,7 @@ test('worker async XHR owns its events, Blob interfaces and final script base UR
   const {globals,...data}=result;
   expect(data).toEqual({href:'https://worker.test/final/worker.js',request:'https://worker.test/final/relative',fetch:'/final/fetch',
    bytes:[...bytes],blob:[true,true,true],array:true,json:[true,true],text:'/final/text',status:200,url:'https://worker.test/final/text',
-   events:[['loadstart',true,true,true,true]],xml:[false,false,''],sync:['InvalidAccessError',true],invalid:['SyntaxError',true],
+   events:[['loadstart',true,true,true,true]],xml:[false,false,''],sync:[200,'/final/text'],invalid:['SyntaxError',true],
    typeError:true,headers:true});
   // Updating the creator's <base> must never retarget a running worker.
   expect(await evaluate(`new Promise(resolve=>{worker.onmessage=e=>resolve(e.data);document.head.innerHTML='<base href="https://worker.test/changed/">';worker.postMessage('again');})`)).toBe('/final/after-base');
