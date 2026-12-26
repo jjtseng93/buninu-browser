@@ -242,3 +242,61 @@ test('CORS redirect timing requires permission at each hop for its current reque
       [true,'cors',200,'text/plain',allowed?4:0,allowed?304:0,allowed,allowed,allowed]));
   } finally {host.close();}
 });
+
+for(const isolated of [false,true])test('Worker observes its own fetch timings and reports buffer saturation '+(isolated?'on a dedicated thread':'in cooperative mode'),async()=>{
+  const host=new RendererHost({timeout:20000,fetch:async url=>{
+    const worker=String(url).endsWith('entry.js');
+    return new Response(worker?`
+      importScripts('lib.js');
+      const [script]=performance.getEntriesByType('resource');
+      performance.clearResourceTimings();
+      performance.setResourceTimingBufferSize(0);
+      let observed,full;
+      function done(){
+        if(!observed||!full)return;
+        postMessage([script.name,script.initiatorUrl,observed.name,observed.initiatorUrl,
+          observed instanceof PerformanceResourceTiming,observed.decodedBodySize,
+          observed.responseStatus,observed.responseEnd>=observed.startTime,
+          performance.getEntriesByType('resource').length,full,performance instanceof EventTarget]);
+      }
+      performance.onresourcetimingbufferfull=e=>{full=e.isTrusted&&e.target===performance;done()};
+      new PerformanceObserver(list=>{observed=list.getEntries()[0];done()}).observe({type:'resource'});
+      fetch('body').then(r=>r.text());
+    `:'1234',{headers:{'content-type':'text/javascript','cross-origin-embedder-policy':'require-corp'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://timing.test/',source:'<!doctype html><body>',
+      ...(isolated&&{isolation:{isolated:true,embedder:'require-corp'}})});
+    const result=await host.call('evaluate',`new Promise((resolve,reject)=>{
+      const w=new Worker('entry.js');
+      w.onerror=e=>reject(Error(e.message));
+      w.onmessage=e=>{w.terminate();resolve([e.data,performance.getEntriesByType('resource').map(r=>r.name)])};
+    })`);
+    expect(result).toEqual([['https://timing.test/lib.js','https://timing.test/entry.js',
+      'https://timing.test/body','https://timing.test/entry.js',true,4,200,true,0,true,true],['https://timing.test/entry.js']]);
+  }finally{await host.close()}
+},25000);
+
+test('worker module graph timing separates creator loads from later dynamic imports',async()=>{
+  const host=new RendererHost({timeout:20000,fetch:async url=>{
+    const source=String(url).endsWith('/entry.js')?`
+      import './static.js';
+      self.onmessage=async()=>{
+        await import('./dynamic.js');
+        postMessage(performance.getEntriesByType('resource').map(r=>[r.name,r.initiatorUrl]));
+      };`:'export const value=1;';
+    return new Response(source,{headers:{'content-type':'text/javascript'}});
+  }});
+  try{
+    await host.call('loadDocument',{url:'https://timing.test/page',source:'<!doctype html><body>'});
+    const result=await host.call('evaluate',`new Promise((resolve,reject)=>{
+      const w=new Worker('entry.js',{type:'module'});
+      w.onerror=e=>reject(Error(e.message));
+      w.onmessage=e=>{w.terminate();resolve([e.data,performance.getEntriesByType('resource').map(r=>[r.name,r.initiatorUrl]).sort()])};
+      w.postMessage('');
+    })`);
+    expect(result).toEqual([[['https://timing.test/dynamic.js','https://timing.test/entry.js']],[
+      ['https://timing.test/entry.js','https://timing.test/page'],
+      ['https://timing.test/static.js','https://timing.test/entry.js']]]);
+  }finally{await host.close()}
+},25000);
