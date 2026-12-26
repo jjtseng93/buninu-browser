@@ -1316,12 +1316,12 @@ test("page scripts cannot escape the sandbox or reach engine state", async () =>
     attempt('constructorChain', () => (function(){}).constructor('return this')().process);
     attempt('bindingConstructor', () => document.getElementById('p').constructor.constructor('return globalThis')().Bun);
     attempt('hostGlobals', () => [typeof process, typeof Bun, typeof require, typeof fetch].join('/'));
-    attempt('privateState', () => Object.getOwnPropertySymbols(document).length + '/' + Object.getOwnPropertyNames(document).length);
+    attempt('privateState', () => Object.getOwnPropertySymbols(document).length + '/' + Object.getOwnPropertyNames(document).join(','));
     // Document is a public constructor. Its result must still be an inert
     // binding with no native state or host window reachable from page code.
     attempt('newBinding', () => { const d = new document.constructor();
       return [d instanceof Document, d.defaultView, Object.getOwnPropertySymbols(d).length,
-        Object.getOwnPropertyNames(d).length].join('/'); });
+        Object.getOwnPropertyNames(d).join(',')].join('/'); });
     attempt('newBindingConstructor', () => new document.constructor().constructor.constructor('return globalThis')().Bun);
     attempt('patchPrototype', () => { Object.getPrototypeOf(document.body).appendChild = () => 'pwned'; return 'patched'; });
     // Page Array prototypes are mutable, while another document must remain isolated.
@@ -1335,8 +1335,9 @@ test("page scripts cannot escape the sandbox or reach engine state", async () =>
     bindingConstructor: "undefined",
     // fetch is the page's own fetch (through the controller), not Bun's.
     hostGlobals: "undefined/undefined/undefined/function",
-    privateState: "0/0",
-    newBinding: "true//0/0",
+    // Both documents expose the public [LegacyUnforgeable] location property.
+    privateState: "0/location",
+    newBinding: "true//0/location",
     newBindingConstructor: "undefined",
     patchPrototype: "patched",
     patchIntrinsic: "patched",
@@ -3044,7 +3045,7 @@ test("a canvas 2d context samples colours through CanvasKit", async () => {
       const first = context.fillStyle;
       context.fillStyle = "#fff";
       context.fillStyle = color;
-      if (first !== context.fillStyle) return null;
+      if (first !== context.fillStyle) return [first, context.fillStyle];
       context.fillRect(0, 0, 1, 1);
       const data = [...context.getImageData(0, 0, 1, 1).data];
       context.clearRect(0, 0, 1, 1);
@@ -3059,7 +3060,7 @@ test("a canvas 2d context samples colours through CanvasKit", async () => {
       bad: sample("not-a-color"),
     };
   })()`)).toEqual({
-    onDiv: false, same: true, webgl: null, size: [300, 150], red: [255, 0, 0, 255], bad: [0, 0, 0, 255],
+    onDiv: false, same: true, webgl: null, size: [300, 150], red: [255, 0, 0, 255], bad: ["#000000", "#ffffff"],
   });
 });
 
