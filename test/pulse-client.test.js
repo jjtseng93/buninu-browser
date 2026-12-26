@@ -436,3 +436,22 @@ test('live synthesis prepares PCM even after server credits are exhausted',async
   stream.kill();
  },{credit:100});
 });
+
+test("drain requires stopped end cursors but ignores residual shared sink latency", async () => {
+  await playbackTimers(async ({ client, intervals }) => {
+    const times = [];
+    const atEnd = { readIndex: 500, writeIndex: 500, playing: false, sinkSeconds: 0.05 };
+    const reports = [atEnd, { ...atEnd, playing: true }, { ...atEnd, readIndex: 480 },
+      { ...atEnd, writeIndex: 480 }, atEnd];
+    client.playbackTiming = async () => reports.shift() ?? { ...atEnd, sinkSeconds: 0 };
+    const stream = await client.openPlayback({ rate: 500, channels: 1,
+      onRequest() {}, onTiming: timing => times.push(timing.seconds) });
+    stream.write(new Uint8Array(500));
+    expect(stream.queued).toBe(0);
+    await stream.updateTiming();
+    expect(times).toEqual([0.45]);
+    await stream.finish();
+    expect(times).toEqual([0.45, 0.45, 0.45, 0.45, 0.5]);
+    expect(intervals.size).toBe(0);
+  });
+});
