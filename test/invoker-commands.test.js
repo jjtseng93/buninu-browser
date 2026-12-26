@@ -177,3 +177,51 @@ test('a visible backdrop targets its dialog even when the dialog box cannot rece
   await click(10,10);
   expect(await evaluate('clicked')).toBe(true);
 });
+
+test('removing and reinserting an open popover drops its state without restoring focus or firing beforetoggle',async()=>{
+  await load(`<!doctype html><button id="prior">Prior</button><section><div id="box" popover autofocus tabindex="-1">Message</div></section>
+    <dialog id="panel" popover autofocus><button>button</button></dialog>`);
+  expect(await evaluate(`(()=>{
+    const prior=document.querySelector('#prior'),box=document.querySelector('#box'),section=box.parentNode;
+    const log=[];
+    box.addEventListener('beforetoggle',e=>log.push(e.newState));
+    prior.focus();box.showPopover();
+    log.push(document.activeElement===box);
+    section.remove();
+    document.body.appendChild(section);
+    log.push(box.matches(':popover-open'),document.activeElement===prior);
+    prior.focus();box.showPopover();log.push(document.activeElement===box);
+    box.hidePopover();log.push(document.activeElement===prior);
+    const panel=document.querySelector('#panel');panel.showPopover();log.push(document.activeElement===panel);
+    return log;
+  })()`)).toEqual(['open',true,false,false,'open',true,'closed',true,true]);
+},25000);
+
+test('a popover transition blocks synchronous shows until its beforetoggle listeners finish',async()=>{
+  await load('<div id=outer popover><div id=inner popover=manual></div></div>');
+  expect(await evaluate(`(()=>{
+    const outer=document.querySelector('#outer'), inner=outer.firstElementChild, events=[];
+    outer.onbeforetoggle=event=>{
+      try{inner.showPopover()}catch(error){events.push(event.newState,error.name)}
+    };
+    outer.showPopover();
+    outer.hidePopover();
+    events.push(inner.matches(':popover-open'));
+    inner.showPopover();
+    return events.concat(inner.matches(':popover-open'));
+  })()`)).toEqual(['open','InvalidStateError','closed','InvalidStateError',false,true]);
+});
+
+test('a retained popover can still close when the containing iframe goes away',async()=>{
+  await load('<iframe srcdoc="&lt;div popover&gt;&lt;/div&gt;"></iframe>');
+  expect(await evaluate(`(()=>{
+    const frame=document.querySelector('iframe'), popover=frame.contentDocument.querySelector('div');
+    popover.showPopover();
+    frame.remove();
+    const log=[];
+    popover.addEventListener('beforetoggle',event=>log.push(event.newState));
+    log.push(popover.togglePopover(false),popover.matches(':popover-open'));
+    try{popover.showPopover()}catch(error){log.push(error.name)}
+    return log;
+  })()`)).toEqual(['closed',false,false,'InvalidStateError']);
+},25000);
