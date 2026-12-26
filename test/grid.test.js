@@ -383,3 +383,22 @@ test("grid shorthand replaces template and implicit tracks without resetting gut
   expect(render(grid("grid:3px / 8px;grid:4px / auto-flow dense dense",letters(1))).item(0))
     .toEqual({left:0,top:0,width:8,height:3});
 });
+
+test("positioned grid lines use each side of gutters and keep auto edges at the padding box",()=>{
+  const absolute=area=>`<i style="position:absolute;inset:0;grid-area:${area}"></i>`;
+  const style="position:relative;width:30px;height:15px;padding:1px;grid:4px 5px / 6px 10px;gap:2px";
+  const {items}=render(grid(style,absolute("2 / 2 / 3 / 3")+absolute("1 / 1 / 2 / 2")+
+    absolute("auto / -2 / auto / 10")+absolute("1 / 1 / span 2 / span 2")));
+  expect(items()).toEqual([
+    {left:9,top:7,width:10,height:5},{left:1,top:1,width:6,height:4},
+    {left:9,top:0,width:23,height:17},{left:1,top:1,width:18,height:11},
+  ]);
+  expect(render(grid(style+";direction:rtl",absolute("2 / 2 / 3 / 3"))).item(0))
+    .toEqual({left:13,top:7,width:10,height:5});
+});
+
+test("static positions follow preceding inline text in a grid descendant even outside its area",()=>{
+  const {item}=render(grid("position:relative;width:30px;grid:4px 5px / 6px 10px;padding:1px;gap:2px",
+    '<div style="grid-area:2 / 2">a<br>bc<i style="position:absolute;display:inline;grid-area:auto / auto / 1 / 1">word</i></div>'));
+  expect(item(0)).toEqual({left:11,top:8,width:4,height:1});
+});
