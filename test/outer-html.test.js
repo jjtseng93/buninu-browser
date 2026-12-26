@@ -103,3 +103,29 @@ test('page outerHTML paints replacement HTML/XML, updates IDs, and keeps fragmen
     }
   }finally{await host.close()}
 },30000);
+
+test('adjacent insertion uses the actual parent, table and SVG contexts and the calling realm for errors',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://adjacent.test/',
+      source:'<!doctype html><table id="t"><tbody><tr><td>cell</td></tr></tbody></table><svg></svg><i></i>'});
+    expect(await host.call('evaluate',`(()=>{
+      const table=document.getElementById("t"),body=table.firstChild,svg=document.querySelector('svg');
+      const i=document.querySelector('i'), detached=document.createElement('div');
+      body.insertAdjacentHTML('beforeBegin','<caption>Caption</caption>');
+      table.insertAdjacentHTML('afterbegin','<caption>First</caption>');
+      svg.insertAdjacentHTML('beforeEnd','<circle/><path/>');
+      i.insertAdjacentText('afterEnd','<b>');
+      const result=[table.firstChild.localName,table.firstChild.textContent,body.previousSibling.localName,
+        svg.firstChild.namespaceURI,i.nextSibling.data,detached.insertAdjacentElement('beforebegin',i)];
+      for(const fn of [
+        ()=>i.insertAdjacentText('bad','text'),()=>detached.insertAdjacentHTML('afterend','<b>'),
+        ()=>document.documentElement.insertAdjacentText('afterend','bad'),
+        ()=>i.insertAdjacentElement('afterbegin',document.body),
+        ()=>i.insertAdjacentElement('afterbegin',document.createTextNode('bad'))
+      ])try{fn();result.push(false)}catch(e){result.push(e instanceof DOMException?e.name:e instanceof TypeError)}
+      return result;
+    })()`)).toEqual(['caption','First','caption',SVG,'<b>',null,
+      'SyntaxError','NoModificationAllowedError','HierarchyRequestError','HierarchyRequestError',true]);
+  }finally{await host.close()}
+},30000);
