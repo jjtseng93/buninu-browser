@@ -369,3 +369,17 @@ test("large grid placements bound implicit tracks and keep spanned cells occupie
   expect(item(1).left).toBe(65);
   expect(item(2).left).toBe(9999);
 });
+
+test("grid shorthand replaces template and implicit tracks without resetting gutters",()=>{
+  const {items}=render(grid("grid-auto-columns:12px;gap:1px;grid:3px 5px / 7px 9px",letters(4)));
+  expect(items()).toEqual([
+    {left:0,top:0,width:7,height:3},{left:8,top:0,width:9,height:3},
+    {left:0,top:4,width:7,height:5},{left:8,top:4,width:9,height:5},
+  ]);
+  expect(render(grid("grid:auto-flow dense 4px / 6px",letters(2))).item(1))
+    .toEqual({left:0,top:4,width:6,height:4});
+  expect(render(grid("grid:4px / dense auto-flow 6px",letters(2))).item(1))
+    .toEqual({left:6,top:0,width:6,height:4});
+  expect(render(grid("grid:3px / 8px;grid:4px / auto-flow dense dense",letters(1))).item(0))
+    .toEqual({left:0,top:0,width:8,height:3});
+});
