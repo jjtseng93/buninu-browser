@@ -266,3 +266,42 @@ test('gradient spread animation changes sampled pixels without writing to the at
     expect((await pixel(42,20))[0]).toBeGreaterThan(180);
   });
 });
+
+test('SMIL coordinate lists keep held animVal items live and independent of base edits',async()=>{
+  await page(`<text x="0 40" y="38" rotate="0 0" font-size="10px">AB
+    <animate attributeName="x" from="0px 4em" to="50% 100%" dur="4s"/>
+    <animate attributeName="rotate" from="0 0" by="40 80" dur="4s"/></text>
+    <defs><filter><feGaussianBlur stdDeviation="2">
+      <animate attributeName="stdDeviation" from="2" to="6 8" dur="4s"/>
+    </feGaussianBlur></filter></defs>`,async evaluate=>{
+    expect(await evaluate(`(()=>{
+      const s=document.querySelector('svg'),text=document.querySelector('text'),blur=document.querySelector('feGaussianBlur');
+      s.pauseAnimations();s.setCurrentTime(0);
+      const x=text.x.animVal[0],second=text.x.animVal[1],angle=text.rotate.animVal[1];
+      s.setCurrentTime(2);
+      const values=[x.value,x.unitType,second.value,angle.value,blur.stdDeviationX.animVal,blur.stdDeviationY.animVal];
+      text.x.baseVal[0].value=15;
+      values.push(x.value,text.x.baseVal[0].value);
+      s.setCurrentTime(3);
+      values.push(x.value,x.unitType,angle.value,x===text.x.animVal[0]);
+      try{x.value=42}catch(e){values.push(e.name)}
+      s.setCurrentTime(5);
+      return values.concat([x.value,angle.value,blur.stdDeviationY.animVal]);
+    })()`)).toEqual([30,5,80,40,4,5,30,15,45,2,60,true,'NoModificationAllowedError',15,0,2]);
+  });
+});
+
+test('sampled polygon points and viewBox affect geometry and paint without rewriting source',async()=>{
+  await page(`<animate attributeName="viewBox" from="0 0 120 60" to="20 0 120 60" dur="4s"/>
+    <polygon points="10,10 30,10 30,40 10,40" fill="red">
+      <animate attributeName="points" by="0 0 60 0 60 0 0 0" dur="4s"/></polygon>`,async(evaluate,pixel)=>{
+    await evaluate(`window.s=document.querySelector('svg');window.p=document.querySelector('polygon');
+      s.pauseAnimations();s.setCurrentTime(0);window.a=p.animatedPoints[1];window.box=s.viewBox.animVal`);
+    expect(await pixel(40,20)).toEqual([255,255,255,255]);
+    expect(await evaluate(`s.setCurrentTime(2);
+      [a.x,box.x,p.points[1].x,p.getBBox().width,p.getAttribute('points'),s.hasAttribute('viewBox')]`))
+      .toEqual([60,10,30,50,'10,10 30,10 30,40 10,40',false]);
+    expect(await pixel(40,20)).toEqual([255,0,0,255]);
+    expect(await pixel(55,20)).toEqual([255,255,255,255]);
+  });
+});
