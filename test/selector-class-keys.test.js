@@ -22,3 +22,19 @@ test('selector keys follow class, id and attribute changes across repeated passe
     node.className=' \ta\n';expect(check()).toBe(true);expect(width()).toBe(11);
   } finally { await window.happyDOM.close(); }
 });
+
+test('escaped punctuation in a utility class keeps its calculated inset indexed', async () => {
+  const token = 'top-[calc(var(--pad)+var(--gap,0px))]';
+  const {document,window} = parseHTMLDocument('<!doctype html><body><div></div></body>');
+  try {
+    const node = document.querySelector('div');
+    const engine = new StyleEngine();
+    const sheets = ['div{position:absolute;--pad:8px}.top-\\[calc\\(var\\(--pad\\)\\+var\\(--gap\\,0px\\)\\)\\]{top:calc(var(--pad) + var(--gap,0px))}'];
+    const top = () => engine.compute(document,sheets).get(node).inset[0];
+    expect(top()).toBe('auto');
+    node.className = token;
+    expect(top()).toBe(8);
+    node.className = '';
+    expect(top()).toBe('auto');
+  } finally { await window.happyDOM.close(); }
+});

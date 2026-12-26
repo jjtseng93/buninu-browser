@@ -16,8 +16,12 @@ test("indexes a selector by its subject's first key and its ancestors' keys", ()
 test("escapes, quotes and digits in names", () => {
   expect(selectorKeys(".a\\:hover .b\\.c").ancestors).toEqual([".a:hover"]);
   expect(selectorKeys(".a\\:hover .b\\.c").subject).toEqual([{ kind: "class", name: "b.c" }]);
-  // A hex escape cannot be resolved here: the name is left out.
-  expect(selectorKeys(".\\31 0").subject).toBeNull();
+  expect(selectorKeys(".\\31 0").subject).toEqual([{kind:"class", name:"10"}]);
+  expect(selectorKeys(".a\\28 b\\29  #\\000031 a")).toEqual({
+    ancestors:[".a(b)"], subject:[{kind:"id",name:"1a"}],
+  });
+  expect(selectorKeys(".a\\28\r\nb").subject).toEqual([{kind:"class",name:"a(b"}]);
+  expect(selectorKeys(".a\\110000 x").subject).toEqual([{kind:"class",name:"a\ufffdx"}]);
   // Class names cannot start with a digit; ids can.
   expect(selectorKeys(".1a").subject).toBeNull();
   expect(selectorKeys("#1a").subject).toEqual([{ kind: "id", name: "1a" }]);
