@@ -2206,3 +2206,33 @@ test('layout observer Web IDL prototype attributes and operations are enumerable
     ['time','rootBounds','boundingClientRect','intersectionRect','isIntersecting','isVisible','intersectionRatio','target'],
   ]);
 });
+
+test("SVG lengths use live CSS units, keep non-legacy units and reject unknown enum values",async()=>{
+  await load('<style>html{font-size:12px}</style><svg><text x="2rem" style="font:20px/30px sans-serif"></text></svg>');
+  expect(await evaluate(`(()=>{
+    const node=document.querySelector('text'),item=node.x.baseVal[0];
+    const values=[item.unitType,item.valueAsString,item.value];
+    document.documentElement.style.fontSize='18px';
+    values.push(item.value);
+    item.valueAsString='2lh';
+    values.push(item.value,item.valueInSpecifiedUnits);
+    item.convertToSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_EMS);
+    values.push(item.valueAsString);
+    node.style.fontSize='10px';item.value=20;
+    values.push(item.valueAsString);
+    try{item.convertToSpecifiedUnits(11)}catch(e){values.push(e instanceof DOMException,e.name)}
+    return values;
+  })()`)).toEqual([0,'2rem',24,36,60,2,'3em','2em',true,'NotSupportedError']);
+});
+
+test("SVG list bounds and read-only failures use the document DOMException",async()=>{
+  await load('<svg><polyline points="10,20"/><text x="1" rotate="2"/><g transform="translate(2)"/></svg>');
+  expect(await evaluate(`(()=>{
+    const [p,t,g]=document.querySelector('svg').children;
+    const lists=[p.points,t.x.baseVal,t.rotate.baseVal,g.transform.baseVal,g.systemLanguage];
+    return lists.map(list=>{try{list.getItem(-1)}catch(e){return e instanceof DOMException&&e.name==='IndexSizeError'}})
+      .concat([t.x.animVal,t.rotate.animVal,g.transform.animVal].map(list=>{
+        try{list.clear()}catch(e){return e instanceof DOMException&&e.name==='NoModificationAllowedError'}
+      }));
+  })()`)).toEqual(Array(8).fill(true));
+});
