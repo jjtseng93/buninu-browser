@@ -91,3 +91,35 @@ test('page feature queries and live colors agree with inherited currentcolor pai
     });
   } finally {await host.close();}
 });
+
+test('light-dark validates both colors and keeps the selected scheme live in the CSSOM', async () => {
+  for (const value of ['light-dark(red,blue)', 'LIGHT-DARK(currentColor, rgb(2, 3, 4))',
+    'light-dark(#fff, light-dark(transparent, green))','light-dark(var(--day), black)']) {
+    expect(supportsDeclaration('color', value)).toBeTrue();
+    expect(supportsCSS('(color: '+value+')')).toBeTrue();
+  }
+  for (const value of ['light-dark()', 'light-dark(red)', 'light-dark(red,)', 'light-dark(,blue)',
+    'light-dark(red, bogus)', 'light-dark(bogus, red)', 'light-dark(red, blue, green)',
+    'light-dark(red, inherit)', 'light-dark(red, light-dark(2px, blue))', 'light-dark(red, blue) red']) {
+    expect(supportsDeclaration('color', value)).toBeFalse();
+  }
+  const host = new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://color.test/',source:`<!doctype html>
+      <style>body{color:green} #x{color:red;color:light-dark(blue, bogus)}
+      @supports (color: light-dark(white, black)){#x{background:light-dark(white,black)}}</style>
+      <div id="x"></div>`});
+    expect(await host.call('evaluate',`(() => {
+      const el=document.getElementById('x'), style=getComputedStyle(el);
+      const read=()=>[style.color,style.backgroundColor];
+      const results=[CSS.supports('color','light-dark(red, blue)'),CSS.supports('(color: light-dark(red,blue))'),read()];
+      el.style.color='light-dark(blue, currentColor)';
+      el.style.color='light-dark(none, red)';
+      results.push(el.style.color!=='',read());
+      el.style.colorScheme='dark';
+      results.push(read());
+      return results;
+    })()`)).toEqual([true,true,['rgb(255, 0, 0)','rgb(255, 255, 255)'],true,
+      ['rgb(0, 0, 255)','rgb(255, 255, 255)'],['rgb(0, 128, 0)','rgb(0, 0, 0)']]);
+  } finally {host.close();}
+});
