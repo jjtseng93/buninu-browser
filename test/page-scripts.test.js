@@ -3973,3 +3973,20 @@ test("sloppy block functions publish only executed branches across classic scrip
   expect(await evaluate('blockResult')).toEqual(['undefined','present','present','single','case','lexical',
     'undefined','undefined','undefined','undefined','undefined',true]);
 });
+
+test('classic sloppy writes to read-only global constants preserve side effects, shadowing and strict code', async () => {
+  await load(`<script>
+    window.values=[];
+    let count=0;
+    values.push(undefined=++count, count, typeof undefined, Infinity-=2, NaN++,
+      ((undefined)=>{undefined=7;return undefined})(3), (function(){let NaN=8;return ++NaN})());
+    function change() { undefined = 4; }
+    values.push(change.toString(), eval('undefined=2'));
+    for(const callback of [()=>{"use strict";undefined=1}, function(){"use strict";Infinity++},
+        (class { static f(){NaN=1} }).f]) {
+      try{callback();values.push(false)}catch(e){values.push(e instanceof TypeError)}
+    }
+  </script><script>"use strict";try{undefined=1}catch(e){values.push(e instanceof TypeError)}</script>`);
+  expect(await evaluate('JSON.stringify(values)')).toBe(JSON.stringify([1,1,'undefined',Infinity,NaN,7,9,
+    'function change() { undefined = 4; }',2,true,true,true,true]));
+});
