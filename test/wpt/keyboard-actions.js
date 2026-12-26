@@ -212,9 +212,14 @@ function installInputDriver(path) {
       if(index<0 || !element.multiple && paths.length>1)return Promise.reject(new Error('Invalid file selection'));
       return send({command:'files',index,paths});
     }
-    // WebDriver treats the root element and body as keyboard-interactable.
-    // Sending a key to either must not take focus from a modal descendant.
-    if(document.activeElement!==element && element!==document.documentElement && element!==document.body) {
+    // Element Send Keys targets the requested element, unlike key actions.
+    // ChromeDriver blurs the previous active element even when the root or
+    // body accepts keys on behalf of the viewport without itself taking focus.
+    if(element===document.documentElement || element===document.body) {
+      const previous=document.activeElement;
+      if(previous!==element)previous?.blur();
+      if(element.hasAttribute('tabindex')||element.isContentEditable)element.focus({preventScroll:true});
+    } else if(document.activeElement!==element) {
       element.focus({preventScroll:true});
       if(document.activeElement!==element && !element.isContentEditable)
         return Promise.reject(new Error('element not keyboard-interactable'));

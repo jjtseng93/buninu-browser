@@ -143,3 +143,13 @@ test('dialogs opened by markup or attribute participate in close order and recon
   await call('press','Escape');
   expect(await evaluate('d.open')).toBe(false);
 });
+
+test('an untargeted Escape restores focus from a modeless dialog and permits reentrant showModal',async()=>{
+  await load('<button id=b>Open</button><dialog id=d closedby=any></dialog>');
+  await evaluate(`b.focus();
+    b.addEventListener('focusin',()=>d.showModal(),{once:true});
+    d.show()`);
+  expect(await evaluate('document.activeElement===d')).toBe(true);
+  await call('press','Escape');
+  expect(await evaluate('[d.open,d.matches(":modal"),document.activeElement===d]')).toEqual([true,true,true]);
+});

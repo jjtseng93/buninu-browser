@@ -122,7 +122,7 @@ test('WPT click and send_keys use trusted events, default actions and element co
   const driver=createKeyboardActionDriver((...args)=>browser.context.press(...args),undefined,{
     move:(...args)=>browser.context.move(...args),click:(...args)=>browser.context.click(...args),
   });
-  const source=`<!doctype html><input type="checkbox" id="check"><input id="field" value="hi">
+  const source=`<!doctype html><input type="checkbox" id="check"><input id="field" value="hi"><button id="after">Next</button>
     <script>globalThis.test_driver_internal={};${keyboardDriverScript}
     const api=test_driver_internal;
     const box=document.getElementById('check'),field=document.getElementById('field');
@@ -133,9 +133,13 @@ test('WPT click and send_keys use trusted events, default actions and element co
       await api.click(box,{x:r.left+r.width/2,y:r.top+r.height/2});
       await api.action_sequence([{id:'other',type:'pointer',actions:[{type:'pointerMove',x:0,y:0,origin:field}]}]);
       await api.send_keys(field,'ab\\uE003c');
+      const keys=[];
+      document.addEventListener('keydown',event=>keys.push([event.key,event.target.tagName]));
       await api.send_keys(document.documentElement,'d');
+      field.focus();
       await api.send_keys(document.body,'e');
-      window.done=[box.checked,field.value,events];
+      await api.send_keys(document.body,'\\uE004');
+      window.done=[box.checked,field.value,events,keys,document.activeElement.id];
     };
     </script>`;
   const network=new NetworkService({fetch:async(url,init)=>{
@@ -151,7 +155,7 @@ test('WPT click and send_keys use trusted events, default actions and element co
     const deadline=Date.now()+8000;
     while(!await browser.context.evaluate('!!window.done') && Date.now()<deadline)await Bun.sleep(15);
     expect(JSON.parse(await browser.context.evaluate('JSON.stringify(window.done??null)'))).toEqual([
-      true,'hiacde',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],
+      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],[['d','BODY'],['e','BODY'],['Tab','BODY']],'after',
     ]);
   }finally{await browser?.close()}
 },20000);
