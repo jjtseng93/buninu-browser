@@ -1787,13 +1787,11 @@ export default class Document extends Node {
 			this.removeChild(childNodes[0]);
 		}
 
-		// Default document elements
-		const doctype = this[PropertySymbol.implementation].createDocumentType('html', '', '');
+		// A fresh input stream has no doctype until the parser reads one.
 		const documentElement = this.createElement('html');
 		const bodyElement = this.createElement('body');
 		const headElement = this.createElement('head');
 
-		this.appendChild(doctype);
 		this.appendChild(documentElement);
 
 		documentElement.appendChild(headElement);

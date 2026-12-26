@@ -163,3 +163,7 @@ text in the head. Covered by `test/html-parser.test.js`.
 `0036-unquoted-attribute-values.patch` follows the HTML unquoted attribute
 value state. Keep equals signs in query parameters and recover embedded
 quotes and other unexpected characters. Covered by `test/html-parser.test.js`.
+
+`0037-document-open-doctype.patch` leaves a newly opened stream without
+a doctype until the parser actually emits one. Covered by
+`test/document-stream.test.js`.
