@@ -96,3 +96,36 @@ test('white-space and text-wrap share the mode without resetting each other’s 
     ]);
   }finally{host.close()}
 });
+
+test('OpenType settings normalize in computed style and re-shape both layout and retained paint', async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://font.test/',source:`<!doctype html>
+      <style>span{font:44px sans-serif}body{font-variant-numeric:ordinal tabular-nums}</style>
+      <span id="t">AVAVAV fi fi</span>`});
+    await host.call('whenLoaded');
+    const measure=()=>host.call('evaluate',`document.querySelector('span').getBoundingClientRect().width`);
+    const width=await measure(),before=await host.call('screenshot');
+    expect(await host.call('evaluate',`(()=>{
+      const t=document.querySelector('span'),s=getComputedStyle(t);
+      t.style.fontFeatureSettings='"liga" on, "kern" off, "liga" 0';
+      t.style.fontFeatureSettings='"invalid"';
+      t.style.fontVariantNumeric='lining-nums oldstyle-nums';
+      return [s.fontFeatureSettings,s.fontVariantNumeric,t.style.fontVariantNumeric];
+    })()`)).toEqual(['"kern" 0, "liga" 0','tabular-nums ordinal','']);
+    expect(await measure()).toBeGreaterThan(width);
+    expect(await host.call('screenshot')).not.toBe(before);
+    await host.call('evaluate',`document.querySelector('span').style.fontFeatureSettings='normal'`);
+    expect(await measure()).toBe(width);
+    expect(await host.call('screenshot')).toBe(before);
+  }finally{host.close();}
+},30000);
+
+test('typographic keyword sets reject conflicts and preserve CSS strings',()=>{
+  expect(normalizeKeywordProperty('font-variant-east-asian','ruby full-width jis78')).toBe('jis78 full-width ruby');
+  expect(normalizeKeywordProperty('font-variant-ligatures','contextual no-contextual')).toBeNull();
+  expect(normalizeKeywordProperty('font-variation-settings','"wdth" 120, "wght" 1e2')).toBe('"wdth" 120, "wght" 100');
+  expect(normalizeKeywordProperty('font-language-override','"ENG "')).toBe('"ENG"');
+  expect(normalizeKeywordProperty('text-autospace','replace')).toBe('replace');
+  expect(normalizeKeywordProperty('hyphenate-limit-chars','5 2 2')).toBe('5 2');
+});
