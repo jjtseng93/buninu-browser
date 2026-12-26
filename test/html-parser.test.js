@@ -2,6 +2,21 @@ import { expect, test } from "bun:test";
 import { parseHTMLDocument } from "../lib/happy-dom/parser.js";
 import { RenderTreeBuilder, renderTreeText } from "../lib/render-tree/index.js";
 
+test("a literal less-than sign preserves the next text character or tag opener", () => {
+  const { document, window } = parseHTMLDocument('<body><p>"<" <3 <é <<B>bold</B></p>');
+  try {
+    const paragraph = document.querySelector("p");
+    expect(paragraph.textContent).toBe('"<" <3 <é <bold');
+    expect(paragraph.children.length).toBe(1);
+    expect(paragraph.firstElementChild.localName).toBe("b");
+    document.body.insertAdjacentHTML("beforeend", '<div>"<" <math><mo><</mo><mo><=</mo></math></div>');
+    const operators = document.querySelectorAll("mo");
+    expect(Array.from(operators, element => element.textContent)).toEqual(["<", "<="]);
+    expect(operators[0].namespaceURI).toBe("http://www.w3.org/1998/Math/MathML");
+    expect(document.querySelector("div").textContent).toBe('"<" <<=');
+  } finally { window.happyDOM.abort(); }
+});
+
 test("formal parser builds an inert Happy DOM document tree", () => {
   const { document, window } = parseHTMLDocument(`<!doctype html>
     <title>A &amp; B</title>

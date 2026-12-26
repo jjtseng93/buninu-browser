@@ -177,3 +177,7 @@ Covered by `test/document-stream.test.js`.
 immediately following a parser script for incomplete written tokens and
 prevents a stray comment end marker from duplicating its leading text.
 Covered by `test/document-write-insertion.test.js`.
+
+`0040-ascii-start-tag-open.patch` requires an ASCII letter after `<` to start a tag.
+This keeps text like `<3` and MathML operators intact and lets a following
+`<` introduce a real start or end tag. Covered by `test/html-parser.test.js`.

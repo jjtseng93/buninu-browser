@@ -24,7 +24,8 @@ import type Text from '../nodes/text/Text.js';
 /**
  * Markup RegExp.
  *
- * Group 1: Beginning of start tag (e.g. "div" in "<div").
+ * Group 1: A start tag can only begin with an ASCII letter. Otherwise a
+ * literal "<" stays in the text and the next character is reconsumed.
  * Group 2: End tag (e.g. "div" in "</div>").
  * Group 3: Comment start tag "<!--"
  * Group 4: Comment end tag "-->"
@@ -33,7 +34,7 @@ import type Text from '../nodes/text/Text.js';
  * Group 7: End of self closing start tag (e.g. "/>" in "<img/>").
  * Group 8: End of start tag or comment tag (e.g. ">" in "<div>").
  */
-const MARKUP_REGEXP = /<([^\s/!>?]+)|<\/([^\s/!>?]+)\s*>|(<!--)|(-->|--!>)|(<!)|(<\?)|(\/>)|(>)/gm;
+const MARKUP_REGEXP = /<([A-Za-z][^\s/!>?]*)|<\/([^\s/!>?]+)\s*>|(<!--)|(-->|--!>)|(<!)|(<\?)|(\/>)|(>)/gm;
 
 // Tokens reprocessed in the HTML insertion mode at a foreign boundary.
 const HTML_BREAKOUT = new Set(('b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 ' +
