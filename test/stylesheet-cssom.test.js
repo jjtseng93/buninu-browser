@@ -36,7 +36,7 @@ test('rule validation is atomic and constructed sheets parse individual rules',a
  const host=new RendererHost({timeout:20000});
  try{
   await host.start();await host.call('loadDocument',{url:'https://test.local/',contentType:'text/html',source:'<!doctype html><style>div{color:red}</style>'});await host.call('whenLoaded');
-  expect(await host.call('evaluate',`(()=>{const s=new CSSStyleSheet(),r=[];s.replaceSync('a{color:red}b{color:blue}');const rules=s.cssRules;r.push(rules.length);for(const action of [()=>s.insertRule('a{}b{}'),()=>s.deleteRule(2),()=>s.insertRule('a{}',4),()=>document.styleSheets[0].replaceSync('a{}')])try{action()}catch(e){r.push(e.name)}r.push(rules.length,s.cssRules===rules);s.deleteRule(0);r.push(rules.length,rules[0].selectorText);return r})()`)).toEqual([2,'SyntaxError','IndexSizeError','IndexSizeError','NotAllowedError',2,true,1,'b']);
+  expect(await host.call('evaluate',`(()=>{const s=new CSSStyleSheet(),r=[];s.replaceSync('a{color:red}b{color:blue}');const rules=s.cssRules;r.push(rules.length);for(const action of [()=>s.insertRule('a{}b{}'),()=>s.deleteRule(2),()=>s.insertRule('a{}',4),()=>document.styleSheets[0].replaceSync('a{}')])try{action()}catch(e){r.push(e.constructor===DOMException?e.name:'wrong constructor')}r.push(rules.length,s.cssRules===rules);s.deleteRule(0);r.push(rules.length,rules[0].selectorText);return r})()`)).toEqual([2,'SyntaxError','IndexSizeError','IndexSizeError','NotAllowedError',2,true,1,'b']);
  }finally{await host.close();}
 });
 
