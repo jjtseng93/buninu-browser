@@ -47,3 +47,42 @@ test('pending scroll shorthands keep their variable and important longhands thro
     return before.concat(style.scrollPadding,getComputedStyle(box).scrollPadding);
   })()`)).toEqual(['','','5px 10% 5px 7px','var(--sizes)','5px 10%']);
 });
+
+test('absolute scrolling selects the nearest area, relative scrolling respects the first stop and reflow follows the target',async()=>{
+  await load('#box{scroll-snap-type:y mandatory}#box>div{scroll-snap-align:start}#target{left:0;top:250px;scroll-snap-stop:always}#space{scroll-snap-align:none}#last{position:absolute;top:600px;width:50px;height:40px}',
+    '<div></div><div id=target></div><div id=last></div><div style="position:absolute;top:0;width:40px;height:40px"></div>');
+  expect(await run(`(()=>{
+    box.scrollTo(0,590);
+    const values=[box.scrollTop];
+    box.scrollTop=0;box.scrollBy(0,590);values.push(box.scrollTop);
+    target.style.top='400px';values.push(box.scrollTop);
+    box.style.scrollSnapType='none';box.scrollTop=10;values.push(box.scrollTop);
+    box.style.scrollSnapType='y mandatory';values.push(box.scrollTop);
+    return values;
+  })()`)).toEqual([600,250,400,10,0]);
+});
+
+test('scrolling to a target accounts for scroll-padding, scroll-margin and preventScroll',async()=>{
+  await load('#box{scroll-padding:10% 20px}#target{scroll-margin:7px 4px}', '<button id="target">OK</button>');
+  expect(await run(`(()=>{
+    target.focus({preventScroll:true});
+    const offsets=[box.scrollLeft,box.scrollTop];
+    target.scrollIntoView({block:'start',inline:'start'});
+    return offsets.concat(box.scrollLeft,box.scrollTop);
+  })()`)).toEqual([0,0,296,275]);
+});
+
+test('snap targets are exposed as page Nodes before scrollend without duplicate notifications',async()=>{
+  await load('#box{scroll-snap-type:both mandatory}#target,#start{scroll-snap-align:start}#start{position:absolute;top:0;left:0;width:10px;height:10px}',
+    '<div id=start></div><div id=target></div>');
+  await run('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+  expect(await run(`(()=>{
+    const log=[];
+    for(const type of ['scrollsnapchanging','scroll','scrollsnapchange','scrollend']){
+      box.addEventListener(type,event=>log.push(event instanceof SnapEvent
+        ?[event.type,event.snapTargetBlock===target,event.snapTargetInline===target,event.bubbles,event.isTrusted]:event.type));
+    }
+    box.scrollTo(305,285);box.scrollTo(310,300);
+    return new Promise(r=>requestAnimationFrame(()=>r([box.scrollLeft,box.scrollTop,log])));
+  })()`)).toEqual([320,300,[['scrollsnapchanging',true,true,false,true],'scroll',['scrollsnapchange',true,true,false,true],'scrollend']]);
+});
