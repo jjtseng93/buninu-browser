@@ -1931,9 +1931,11 @@ test("SVG text length lists use the viewport axis and keep item edits live", asy
     result.push(text.getAttribute("dx"),animated.value);
     try { animated.value=5 } catch (e) { result.push(e.name) }
     text.setAttribute("dx","7");
+    // SVG 2 synchronizes retained objects at the surviving indices.
+    result.push(old===list[0],old.value);
     old.valueAsString="9";
     return [...result,list[0].value,text.getAttribute("dx")];
-  })()`)).toEqual([50,25,"10% 3",20,"NoModificationAllowedError",7,"7"]);
+  })()`)).toEqual([50,25,"10% 3",20,"NoModificationAllowedError",true,7,9,"9"]);
 });
 
 test("picture-in-picture requests and exits reject asynchronously without a display backend", async () => {
@@ -2249,4 +2251,24 @@ test("SVG class and arithmetic coefficients reflect live attributes and invalid 
     fe.setAttribute('k2','5.');filter.setAttribute('width','broken');
     return values.concat(k.animVal,width.baseVal.valueAsString,width.animVal.valueAsString);
   })()`)).toEqual([true,'one',3,true,'two','-0.5',0,'120%','120%']);
+});
+
+test("SVG list attribute changes keep item, animated item and matrix identities at surviving indices",async()=>{
+  await load('<svg><text x="10px 20px" rotate="10 20"/><g transform="translate(5)"/><polyline points="1,2 3,4"/></svg>');
+  expect(await evaluate(`(()=>{
+    const [t,g,p]=document.querySelector('svg').children;
+    const item=t.x.baseVal[0],removed=t.x.baseVal[1],angle=t.rotate.animVal[0];
+    const matrix=g.transform.baseVal[0].matrix,point=p.points[0],animated=p.animatedPoints[0];
+    t.setAttribute('x','2em');
+    t.setAttribute('x','3em 6em');
+    t.setAttribute('rotate','80 40');
+    g.setAttribute('transform','scale(4)');
+    p.setAttribute('points','8,6');
+    const result=[item.valueAsString,item===t.x.baseVal[0],angle.value,
+      matrix===g.transform.baseVal[0].matrix,matrix.a,matrix.e,point.x,animated.y];
+    removed.value=12;item.valueInSpecifiedUnits=4;
+    result.push(removed.valueAsString,t.getAttribute('x'));
+    p.setAttribute('points','1,2 BAD');g.setAttribute('transform','scale(2) BAD');
+    return result.concat(p.points.length,g.transform.baseVal.length,point.x,matrix.a);
+  })()`)).toEqual(['3em',true,80,true,4,0,8,6,'12px','4em 6em',0,0,8,4]);
 });
