@@ -466,13 +466,13 @@ export default class SelectorItem {
 
 			priorityWeight += 10;
 
-			if (
-				attribute.value !== null &&
-				(elementAttribute[PropertySymbol.value] === null ||
-					(attribute.regExp && !attribute.regExp.test(elementAttribute[PropertySymbol.value])) ||
-					(!attribute.regExp && attribute.value !== elementAttribute[PropertySymbol.value]))
-			) {
-				return null;
+			if (attribute.value !== null) {
+				const actual = elementAttribute[PropertySymbol.value];
+				const pattern = attribute.htmlRegExp && !elementAttribute.namespaceURI &&
+					element.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+					element[PropertySymbol.ownerDocument].contentType === 'text/html'
+					? attribute.htmlRegExp : attribute.regExp;
+				if (actual === null || (pattern ? !pattern.test(actual) : attribute.value !== actual)) return null;
 			}
 		}
 

@@ -34,6 +34,15 @@ function isWhitespace(code: number): boolean {
 // selectors. Keep punctuation and digits escaped at the start of a name.
 const CSS_ESCAPE = String.raw`\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f])`;
 const IDENT = String.raw`(?:--|-?(?:[a-zA-Z_\u0080-\uFFFF]|${CSS_ESCAPE}))(?:[-a-zA-Z0-9_\u0080-\uFFFF]|${CSS_ESCAPE})*`;
+// HTML §4.16.2. The same compiled selector can be used in an XML document
+// or on a foreign element, so choose the default comparison at match time.
+const HTML_FOLDED_VALUES = new Set((
+	'accept accept-charset align alink axis bgcolor charset checked clear codetype color compact ' +
+	'declare defer dir direction disabled enctype face frame hreflang http-equiv lang language link ' +
+	'media method multiple nohref noresize noshade nowrap readonly rel rev rules scope scrolling ' +
+	'selected shape target text type valign valuetype vlink'
+).split(' '));
+
 const WS = String.raw`[\t\n\f\r ]*`;
 const SELECTOR_REGEXP = new RegExp([
 	// 1–4: universal, type, ID, class.
@@ -136,7 +145,9 @@ export default class SelectorParser {
 
 		const groups = this.getSelectorGroupsUncached(selector);
 
-		this.window[PropertySymbol.querySelectorCache].set(selector, groups);
+		// CSS validation may silently reject a rule. A later DOM query for
+		// the same text must still throw its own SyntaxError.
+		if (groups.length) this.window[PropertySymbol.querySelectorCache].set(selector, groups);
 
 		return groups;
 	}
@@ -386,8 +397,11 @@ export default class SelectorParser {
 				const modifier = match[10] ? SelectorParser.cssUnescape(match[10]).toLowerCase() : null;
 				if (modifier !== null && modifier !== 'i' && modifier !== 's') return null;
 				selectorItem.attributes ??= [];
+				const name = SelectorParser.cssUnescape(match[5]);
 				selectorItem.attributes.push({
-					name: SelectorParser.cssUnescape(match[5]),
+					name,
+					htmlRegExp: value !== null && !modifier && HTML_FOLDED_VALUES.has(name.toLowerCase())
+						? this.getAttributeRegExp({ operator: match[6], value, modifier: 'i' }) : null,
 					operator: match[6] || null, value, modifier,
 					regExp: value === null ? null : this.getAttributeRegExp({
 						operator: match[6], value, modifier: modifier ?? undefined

@@ -4,4 +4,5 @@ export default interface ISelectorAttribute {
 	value: string | null;
 	modifier: 's' | 'i' | null;
 	regExp: RegExp | null;
+	htmlRegExp?: RegExp | null;
 }

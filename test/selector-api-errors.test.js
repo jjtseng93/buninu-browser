@@ -88,3 +88,27 @@ test('CSS identifiers, namespace qualifiers and attribute value flags survive se
     true,true,true,true]);
  }finally{host.close();}
 });
+
+test('stylesheet rejection leaves future DOM queries strict and implicit attribute flags are HTML-only',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://attrs.test/',source:'<!doctype html>'+
+      '<style>[lang|=en]{color:green}[type=ab]{margin-left:5px}[type=ab s]{margin-right:8px}</style>'+
+      '<div type="AB" lang="EN-us"></div><svg><a type="AB"></a></svg>'});
+    expect(await host.call('evaluate',`(()=>{
+      const style=document.createElement('style');
+      document.head.appendChild(style);
+      const div=document.querySelector('div'),a=document.querySelector('svg a');
+      const result=[getComputedStyle(div).color,getComputedStyle(div).marginLeft,getComputedStyle(div).marginRight,
+        div.matches('[lang^=en]'),div.matches('[lang=EN-US s]'),a.matches('[type=ab]'),a.matches('[type=ab i]')];
+      for(const q of ['[foo="bar" i i]','[foo= i "bar"]','[foo="abc" z]']){
+        style.textContent=q+'{margin:1px}';
+        result.push(style.sheet.cssRules.length);
+        for(const query of [()=>document.querySelector(q),()=>document.querySelectorAll(q),()=>div.matches(q)])
+          try{query();result.push(false)}catch(e){result.push(e instanceof DOMException && e.name==='SyntaxError')}
+      }
+      return result;
+    })()`)).toEqual(['rgb(0, 128, 0)','5px','0px',true,false,false,true,
+      0,true,true,true,0,true,true,true,0,true,true,true]);
+  }finally{host.close();}
+});
