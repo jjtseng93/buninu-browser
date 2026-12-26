@@ -25,7 +25,7 @@ try{
       native:AudioContext.prototype.createOscillator.toString().includes('[native code]'),
       output:osc.context===c&&gain.context===c,state:c.state};
   })()`);
-  assert.deepEqual(result,{context:true,node:true,eventTarget:true,param:true,alias:true,name:'AudioContext',native:mode==='ses',output:true,state:'running'});
+  assert.deepEqual(result,{context:true,node:true,eventTarget:true,param:true,alias:true,name:'AudioContext',native:mode==='ses',output:true,state:'suspended'});
   assert.equal(outputs.length,2);
   assert.deepEqual(outputs[0].options,{rate:8000,channels:2,name:'Web Audio',renderDuringPaint:true});
   outputs[0].listener({event:'request',bytes:512});

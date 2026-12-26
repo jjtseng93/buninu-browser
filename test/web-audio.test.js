@@ -445,3 +445,19 @@ test('a synchronous WebGL wait services device demand before its fence completes
     expect(requests).toEqual([512]);
   }finally{unwatchWebAudio(id);}
 });
+
+test('AudioContext publishes startup and a queued suspend in separate control tasks',async()=>{
+  const scope=createWebAudioScope(),context=new scope.api.AudioContext();
+  const states=[];
+  context.onstatechange=()=>states.push(context.state);
+  expect(context.state).toBe('suspended');
+  expect(context.getOutputTimestamp()).toEqual({contextTime:0,performanceTime:0});
+  const resume=context.resume(),pause=context.suspend();
+  await resume;
+  expect(context.state).toBe('running');
+  await pause;
+  expect(context.state).toBe('suspended');
+  await new Promise(resolve=>setImmediate(resolve));
+  expect(states).toEqual(['running','suspended']);
+  scope.dispose();
+});
