@@ -117,3 +117,33 @@ test('destroying a frame does not dispatch custom element reactions into its dis
     })()`)).toEqual(['removed']);
   } finally { host.close(); }
 }, 20000);
+
+test('explicit blank frame navigations replace the document but relayout and masked src changes keep it', async () => {
+  const host = new RendererHost({timeout:12000});
+  try {
+    await host.call('loadDocument', {url:'https://example.test/',contentType:'text/html',source:'<body><iframe id="child"></iframe>'});
+    await host.call('whenLoaded');
+    const observed = await host.call('evaluate', `(async()=>{
+      const frame=document.getElementById('child');
+      const proxy=frame.contentWindow;
+      const next=async(name,src)=>{
+        const old=frame.contentDocument;
+        const ready = new Promise(resolve=>{frame.onload=()=>resolve(true)});
+        frame.setAttribute(name,src);
+        const ok=await Promise.race([ready,new Promise(r=>setTimeout(()=>r(false),1800))]);
+        return [ok,frame.contentDocument!==old,proxy===frame.contentWindow];
+      };
+      const values=[await next('src','about:blank'),await next('src','about:blank'),await next('srcdoc','<p>hi</p>')];
+      const doc=frame.contentDocument;
+      let fired=0;
+      frame.onload=()=>fired++;
+      frame.src='about:blank#masked';
+      frame.style.width='240px';
+      frame.title='new';
+      frame.getBoundingClientRect();
+      await new Promise(r=>setTimeout(r,80));
+      return [values,doc===frame.contentDocument,fired];
+    })()`);
+    expect(observed).toEqual([[[true,true,true],[true,true,true],[true,true,true]],true,0]);
+  } finally {host.close();}
+},16000);
