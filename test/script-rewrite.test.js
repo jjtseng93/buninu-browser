@@ -431,3 +431,13 @@ test("function wrappers survive optional chains, parameter defaults and nested d
     expect(code).toContain('$buninu$function(g)');
   }
 });
+
+test('classic documents retain direct property reads for declared functions and vars', () => {
+  const source = 'function measure(){ return calc(counter) + supplied; } var counter=1; function calc(x){ return x }';
+  const {code} = rewriteClassicScriptSource(source,true);
+  expect(code).toContain('$buninu$g.calc');
+  expect(code).toContain('$buninu$g.counter');
+  expect(code).not.toContain('$buninu$l.calc');
+  expect(code).not.toContain('$buninu$l.counter');
+  expect(code).toContain('$buninu$l.supplied');
+});

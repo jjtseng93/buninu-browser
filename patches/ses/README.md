@@ -36,4 +36,6 @@ done
 
 | `0006-immutable-unscopables.patch` | `dist/ses.mjs` | Pin the global unscopables guard to an immutable undefined value so workers can verify it is inert when locking down their globals. | `bun test test/worker-modules.test.js` |
 
+| `0007-document-lexicals.patch` | `dist/ses.mjs` | Accept a per-compartment lexical environment shared by cached evaluators, including the outer scope of import overrides. This keeps document declarations separate from Window. | `bun test test/classic-lexicals.test.js test/page-scripts.test.js test/with-eval.test.js` |
+
 Keep future local SES changes in numbered patches and update this manifest.

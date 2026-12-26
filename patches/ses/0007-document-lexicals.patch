@@ -1,0 +1,46 @@
+diff --git a/dist/ses.mjs b/dist/ses.mjs
+index 64428180..cefd07e3 100644
+--- a/dist/ses.mjs
++++ b/dist/ses.mjs
+@@ -12592,7 +12592,7 @@ const provideCompartmentEvaluator = (compartmentFields, options) => {
+     let { globalTransforms } = compartmentFields;
+     const { globalObject } = compartmentFields;
+ 
+-    let moduleLexicals;
++    let moduleLexicals = compartmentFields.globalLexicals;
+     if (__moduleShimLexicals__ !== undefined) {
+       // When using `evaluate` for ESM modules, as should only occur from the
+       // module-shim's module-instance.js, we do not reveal the SES-shim's
+@@ -12605,7 +12605,7 @@ const provideCompartmentEvaluator = (compartmentFields, options) => {
+       globalTransforms = undefined;
+ 
+       moduleLexicals = create(
+-        null,
++        compartmentFields.globalLexicals ?? null,
+         getOwnPropertyDescriptors(__moduleShimLexicals__),
+       );
+     }
+@@ -13690,6 +13690,7 @@ defineProperties(InertCompartment, {
+       transforms = [],
+       __shimTransforms__ = [],
+       globals: endowmentsOption = {},
++      __globalLexicals__: globalLexicals = undefined,
+       modules: moduleMapOption = {},
+       resolveHook,
+       importHook,
+@@ -13730,6 +13731,7 @@ defineProperties(InertCompartment, {
+ 
+     const { safeEvaluate } = makeSafeEvaluator({
+       globalObject,
++      moduleLexicals: globalLexicals,
+       globalTransforms,
+       sloppyGlobalsMode: false,
+     });
+@@ -13794,6 +13796,7 @@ defineProperties(InertCompartment, {
+       name: `${name}`,
+       globalTransforms,
+       globalObject,
++      globalLexicals,
+       safeEvaluate,
+       resolveHook,
+       importHook,

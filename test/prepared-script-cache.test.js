@@ -1,17 +1,21 @@
 import { expect, test } from "bun:test";
 import { createDirectEvalPreparation, PreparedScriptCache, prepareClassicScript } from "../lib/renderer/prepared-script-cache.js";
+import {createScriptEvaluator} from '../lib/renderer/script-evaluator.js';
 import { escapeSesHtmlComments, rewriteClassicScriptSource } from "../lib/renderer/script-rewrite.js";
 
 test("cached preparation preserves source semantics and does not retain evaluated globals", () => {
   const source = "var result = supplied + 1; function read() { return result; }";
   const prepared = prepareClassicScript(source);
-  const original = rewriteClassicScriptSource(source);
+  const original = rewriteClassicScriptSource(source, true);
   expect(prepared).toEqual({ code: escapeSesHtmlComments(original.code), parsed: true, strict: false });
   expect(prepareClassicScript(source)).toBe(prepared);
   const run = supplied => {
     const page = { supplied, $buninu$function:value=>value, $buninu$ref: name => { throw new ReferenceError(name); } };
     page.globalThis = page;
-    Function("page", "source", "with(page) { eval(source); }")(page, prepared.code);
+    const bindings = Object.create(null);
+    const run = Function("page", "bindings", "source", "with(page) { with(bindings) { eval(source); } }");
+    const evaluate = createScriptEvaluator({evaluate:code => run.call(page,page,bindings,code)},page,bindings);
+    evaluate(prepared.code, {}, "", true);
     return page;
   };
   const first = run(2), second = run(8);
@@ -31,7 +35,7 @@ test("import method escapes match final-source preparation across hoisting and l
     'const text = "import("; const re = /import/; const tpl = `import`; class A { import() {} }',
     'const text = "<!--"; class A { import() {} }',
   ]) {
-    const classic = rewriteClassicScriptSource(source);
+    const classic = rewriteClassicScriptSource(source, true);
     expect(prepareClassicScript(source)).toEqual({
       code: escapeSesHtmlComments(classic.code), parsed: classic.parsed, strict: classic.strict,
     });
