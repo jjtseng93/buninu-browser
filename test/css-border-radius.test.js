@@ -159,3 +159,24 @@ test('software-painted CSSOM elliptical corners remain clipped and update with r
     expect([...partial.subarray((37*80+2)*4,(37*80+2)*4+4)]).toEqual([255,255,255,255]);
   } finally {image?.delete();await host.close();}
 });
+
+test('side radii expand in edge order and map logical corners in the used writing mode',()=>{
+  const {window,document}=parseHTMLDocument('<div></div>');
+  try{
+    const node=document.querySelector('div'),style=node.style;
+    style.borderBottomRadius='10px 20px / 30px 40px';
+    expect(style.borderBottomLeftRadius).toBe('10px 30px');
+    expect(style.borderBottomRightRadius).toBe('20px 40px');
+    style.borderBottomRadius='2px 3px 4px';
+    expect(style.borderBottomRadius).toBe('10px 20px / 30px 40px');
+    expect(supportsDeclaration('border-left-radius','2px / 1em')).toBe(true);
+    expect(supportsDeclaration('border-right-radius','2px / -1px')).toBe(false);
+    style.removeProperty('border-bottom-radius');
+    expect(style.borderBottomRightRadius).toBe('');
+    style.cssText='writing-mode:vertical-rl;direction:rtl;--corner:8px 9px / 10px;border-block-start-radius:var(--corner)';
+    expect(style.borderBlockStartRadius).toBe('var(--corner)');
+    expect(corners(new StyleEngine().compute(document).get(node)).slice(1,3)).toEqual([[9,10],[8,10]]);
+    style.direction='ltr';
+    expect(corners(new StyleEngine().compute(document).get(node)).slice(1,3)).toEqual([[8,10],[9,10]]);
+  }finally{window.close();}
+});
