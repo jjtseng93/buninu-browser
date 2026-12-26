@@ -69,3 +69,51 @@ test('report-only directs strings through the default policy but permits reporte
     div.innerHTML='unchanged';
     return div.innerHTML;`)).toBe('unchanged');
 },30000);
+
+test('script preparation uses child text, preserves trust across text splits and checks untrusted clones',async()=>{
+  expect(await check([requireScript],`
+    const p=trustedTypes.createPolicy('p',{createScript:s=>s});
+    globalThis.hits=[];
+    script.text=p.createScript('hits.push(1)');
+    script.firstChild.splitText(5);
+    const copy=script.cloneNode(true);
+    document.body.append(script,copy);
+    const plain=document.createElement('script');
+    plain.append('hits.push(2)');
+    document.body.append(plain);
+    const calls=[];
+    trustedTypes.createPolicy('default',{createScript:(s,kind,sink)=>{
+      calls.push([s,sink]);
+      return 'hits.push(3)';
+    }});
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','script');
+    svg.append('hits.push(4)');
+    document.body.append(svg);
+    const original=document.querySelector('script[type="text/plain"]');
+    original.remove();
+    original.removeAttribute('type');
+    original.firstChild.data='hits.push(5)';
+    document.body.append(original);
+    await new Promise(resolve=>setTimeout(resolve,25));
+    return [hits,calls,svg.textContent,reports.map(r=>r[3])];`,{head:'<script type="text/plain">old</script>'}))
+  .toEqual([[1,3,3],[['hits.push(4)','SVGScriptElement text'],['hits.push(5)','HTMLScriptElement text']],
+    'hits.push(4)',['HTMLScriptElement text|hits.push(1)','HTMLScriptElement text|hits.push(2)']]);
+},30000);
+
+test('a preparation callback may remove or change a script without executing it twice',async()=>{
+  expect(await check([requireScript],`
+    globalThis.hits=[];
+    const detached=document.createElement('script');
+    trustedTypes.createPolicy('default',{createScript:text=>{
+      if(text==='detach')detached.remove();
+      else script.type='application/javascript';
+      return 'hits.push(1)';
+    }});
+    detached.append('detach');
+    script.type='ignored';
+    script.append('classic');
+    document.body.append(detached,script);
+    script.remove();
+    document.body.append(script,script.cloneNode(true));
+    return hits;`)).toEqual([1]);
+},30000);
