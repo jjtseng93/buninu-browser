@@ -6,14 +6,16 @@ test('unknown pseudo-classes throw before matching, with forgiving is/where bran
   await host.start();await host.call('loadDocument',{url:'https://test.local/',contentType:'text/html',source:'<!doctype html><div class="x" data-value=":visible"></div>'});await host.call('whenLoaded');
   expect(await host.call('evaluate',`(()=>{
    const el=document.querySelector('.x'),r=[];
-   for(const selector of [':visible',':hidden',':first','.absent:unknown',':not(:unknown)',':has(:unknown)',':checked(1)'])
+   for(const selector of [':visible',':hidden',':first','.absent:unknown',':not(:unknown)',':has(:unknown)',':checked(1)','.x, ::bogus','::bogus, .x','::-apple-attachment-controls-container'])
     for(const [node,method] of [[el,'matches'],[el,'closest'],[el,'querySelector'],[document,'querySelectorAll'],[document.createDocumentFragment(),'querySelector']]){
      for(let attempt=0;attempt<2;attempt++)try{node[method](selector);r.push(false)}catch(e){r.push(e.name==='SyntaxError'&&e instanceof DOMException)}
     }
    return [r.every(Boolean),r.length,document.querySelectorAll(':is(:unknown,.x)').length,
+    document.querySelectorAll(':is(::bogus,.x)').length,document.querySelectorAll('::selection, .x').length,
+    document.querySelectorAll('::-webkit-thing001, .x').length,document.querySelectorAll('[title="::bogus"],.x').length,
     document.querySelectorAll(':where(:not(:unknown),.x)').length,document.querySelectorAll(':is(:unknown)').length,
     document.querySelectorAll('[data-value=":visible"]').length];
-  })()`)).toEqual([true,70,1,1,0,1]);
+  })()`)).toEqual([true,100,1,1,1,1,1,1,0,1]);
  }finally {await host.close();}
 });
 test('selector APIs share the alias and expose standard parser and conversion exceptions',async()=>{
