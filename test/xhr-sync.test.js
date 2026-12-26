@@ -90,3 +90,22 @@ test('synchronous Worker XHR supports typed responses, opaque origins, CORS and 
     expect(values).toEqual([[[200,0,255],denied,timedOut],[denied,denied,timedOut]]);
   }
 });
+
+test('Blob ranges are byte-based and share Fetch and synchronous XHR header behavior',async()=>{
+  const value=await run(`
+    const blob=new Blob(['文abc'],{type:'text/plain'});
+    const url=URL.createObjectURL(blob)+'#anchor';
+    const response=await fetch(url,{headers:{Range:'bytes=3-99'}});
+    function read(range){
+      const x=new XMLHttpRequest();
+      x.open('GET',url,false);
+      x.setRequestHeader('Range',range);
+      try{x.send()}catch(e){return e.name}
+      return [x.status,x.responseText,x.getResponseHeader('Content-Range'),x.getResponseHeader('Content-Length')];
+    }
+    return [[response.status,await response.text(),response.headers.get('content-range'),response.headers.get('content-length')],
+      read('bytes = 3 - 5'),read('bytes=-3'),read('bytes=6-'),read('bytes=0-1,3-4')];
+  `,()=>{throw Error('Local Blob reached network')});
+  const ok=[206,'abc','bytes 3-5/6','3'];
+  expect(value).toEqual([ok,ok,ok,'NetworkError','NetworkError']);
+});
