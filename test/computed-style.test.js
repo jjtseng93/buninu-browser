@@ -886,12 +886,12 @@ test("links get the UA link style; text decorations propagate to in-flow descend
   expect(style("inside").textDecorations).toEqual({ lines: ["underline"], color: "rgba(0, 0, 238, 1)", style: "solid" });
   expect(style("atomic").textDecorations).toBeNull();
   expect(style("anchor")).toMatchObject({ color: "rgba(0, 0, 0, 1)", textDecorations: null });
-  expect(style("own").textDecorations).toEqual({ lines: ["line-through"], color: "rgba(255, 0, 0, 1)", style: "wavy" });
+  expect(style("own").textDecorations).toEqual({ lines: ["line-through"], color: "rgba(255, 0, 0, 1)", style: "wavy", thickness: 2 });
   // Existing renderer limitation: ancestor lines share one color/style rather
   // than retaining a separate decoration for each decorating box.
   expect(style("nested").textDecorations).toEqual({ lines: ["line-through", "underline", "overline"], color: "rgba(0, 0, 0, 1)", style: "solid" });
   // "none" on a descendant does not remove what an ancestor draws.
-  expect(style("cleared").textDecorations).toEqual({ lines: ["line-through"], color: "rgba(255, 0, 0, 1)", style: "wavy" });
+  expect(style("cleared").textDecorations).toEqual({ lines: ["line-through"], color: "rgba(255, 0, 0, 1)", style: "wavy", thickness: 2 });
   expect(style("bad").textDecorations).toEqual({ lines: ["underline"], color: "rgba(0, 0, 255, 1)", style: "solid" });
   expect(style("invalid").textDecorations).toBeNull();
   expect(style("double").textDecorations).toEqual({ lines: ["underline"], color: "rgba(0, 0, 0, 1)", style: "double" });
