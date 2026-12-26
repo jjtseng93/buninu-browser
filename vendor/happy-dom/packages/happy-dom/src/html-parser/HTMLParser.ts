@@ -112,9 +112,8 @@ enum HTMLDocumentStructureLevelEnum {
 	doctype = 1,
 	documentElement = 2,
 	head = 3,
-	additionalHeadWithoutBody = 4,
-	body = 5,
-	afterBody = 6
+	body = 4,
+	afterBody = 5
 }
 
 interface IHTMLDocumentStructure {
@@ -471,11 +470,12 @@ export default class HTMLParser {
 				const textNode = this.rootDocument!.createTextNode(
 					XMLEncodeUtility.decodeHTMLEntities(htmlText)
 				);
-				if (
-					this.currentNode === head &&
-					level === HTMLDocumentStructureLevelEnum.additionalHeadWithoutBody
-				) {
-					documentElement[PropertySymbol.insertBefore](textNode, body, true);
+				if (this.currentNode === head && /[^\t\n\f\r ]/.test(textNode.data)) {
+					const start = textNode.data.search(/[^\t\n\f\r ]/);
+					if (start) head[PropertySymbol.appendChild](this.rootDocument!.createTextNode(textNode.data.slice(0, start)), true);
+					textNode[PropertySymbol.data] = textNode.data.slice(start);
+					this.leaveHead();
+					body[PropertySymbol.appendChild](textNode, true);
 				} else if (
 					this.currentNode === this.rootNode ||
 					this.currentNode === documentElement ||
@@ -1081,6 +1081,16 @@ export default class HTMLParser {
 		}
 	}
 
+	// A body token or non-metadata content implicitly ends "in head".
+	// Keep the precreated body on the stack so later raw text is appended
+	// to the body too, even when the source omits the closing head tag.
+	private leaveHead(): void {
+		this.currentNode = this.documentStructure!.nodes.body;
+		this.nodeStack[this.nodeStack.length - 1] = this.currentNode;
+		this.tagNameStack[this.tagNameStack.length - 1] = 'BODY';
+		this.documentStructure!.level = HTMLDocumentStructureLevelEnum.afterBody;
+	}
+
 	/**
 	 * Creates an element or returns a reference to it.
 	 *
@@ -1088,6 +1098,11 @@ export default class HTMLParser {
 	 */
 	private getStartTagElement(tagName: string): Element | null {
 		const lowerTagName = StringUtility.asciiLowerCase(tagName);
+		if (this.documentStructure && this.currentNode === this.documentStructure.nodes.head &&
+			!['html', 'head', 'base', 'basefont', 'bgsound', 'link', 'meta', 'noframes', 'noscript',
+				'script', 'style', 'template', 'title'].includes(lowerTagName)) {
+			this.leaveHead();
+		}
 		const ns = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
 		const breakout = (ns === NamespaceURI.svg || ns === NamespaceURI.mathML) &&
 			HTML_BREAKOUT.has(lowerTagName) && !integrationPoint(<Element>this.currentNode);
@@ -1154,11 +1169,8 @@ export default class HTMLParser {
 				if (!this.documentStructure) {
 					return null;
 				}
-				if (this.documentStructure.level < HTMLDocumentStructureLevelEnum.head) {
-					this.documentStructure.level = HTMLDocumentStructureLevelEnum.head;
-				} else if (this.documentStructure.level === HTMLDocumentStructureLevelEnum.head) {
-					this.documentStructure.level = HTMLDocumentStructureLevelEnum.additionalHeadWithoutBody;
-				}
+				if (this.documentStructure.level >= HTMLDocumentStructureLevelEnum.head) return null;
+				this.documentStructure.level = HTMLDocumentStructureLevelEnum.head;
 				return this.documentStructure.nodes.head ?? null;
 			case 'body':
 				if (!this.documentStructure) {

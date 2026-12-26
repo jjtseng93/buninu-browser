@@ -155,3 +155,7 @@ parses xmp, noembed and noframes as raw text. Covered by `test/html-rcdata.test.
 `0034-foreign-html-boundaries.patch` uses the current namespace for CDATA,
 foreign attributes and HTML breakout tokens. Covered by `test/mathml-parsing.test.js`
 and the HTML foreign-fragment cases.
+
+`0035-html-implicit-head-end.patch` ignores duplicate head start tags and
+switches to the existing body for non-metadata elements or non-whitespace
+text in the head. Covered by `test/html-parser.test.js`.

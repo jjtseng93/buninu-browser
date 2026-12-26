@@ -75,3 +75,26 @@ test("head and body follow direct HTML children after reordering", () => {
     expect(document.head).toBeNull();
   } finally { window.happyDOM.abort(); }
 });
+
+test("a repeated head cannot move later body scripts back before page content", () => {
+  const { document, window } = parseHTMLDocument(
+    '<html><head id="first"><title>x</title><head class="ignored"><body id="page"><div></div></body><script>readBody()</script></html>');
+  try {
+    expect(document.head.outerHTML).toBe('<head id="first"><title>x</title></head>');
+    expect(document.body.id).toBe('page');
+    expect([...document.body.children].map(e=>e.localName)).toEqual(['div','script']);
+  } finally { window.happyDOM.abort(); }
+});
+
+test("body elements and non-space character tokens implicitly close the head", () => {
+  for(const [source,head,body] of [
+    ['<head> <p>hello</p><script>x</script>',' ','<p>hello</p><script>x</script>'],
+    ['<head> &#x9;&amp;content<style></style>',' \t','&amp;content<style></style>'],
+  ]){
+    const { document, window }=parseHTMLDocument(source);
+    try {
+      expect(document.head.innerHTML).toBe(head);
+      expect(document.body.innerHTML).toBe(body);
+    } finally { window.happyDOM.abort(); }
+  }
+});
