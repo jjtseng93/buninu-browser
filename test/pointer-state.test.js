@@ -79,3 +79,57 @@ test('links track href without exposing visited history and nonprimary button pr
    }
  });
 },30000);
+
+test('focus and blur handlers see the new style and default focus rings stay local', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://focus.test/', source:`<!doctype html>
+      <style>
+        body {margin:0}
+        div {height:40px}
+        section:focus-within {color:green}
+        #author:focus-visible {outline:5px solid blue}
+        #off {outline:none}
+      </style>
+      <section><div id=author tabindex=0>target</div></section>
+      <div id=plain tabindex=0>plain</div><div id=other tabindex=0>other</div>
+      <div id=off tabindex=0>opt out</div>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const t=document.getElementById('author'), p=document.getElementById('plain'),
+        q=document.getElementById('other'), off=document.getElementById('off');
+      const live=getComputedStyle(t), parent=getComputedStyle(t.parentElement), events=[];
+      function read(){events.push([t.matches(':focus-visible'),parent.color,live.outlineStyle,live.outlineColor]);}
+      t.onfocus=read;t.onblur=read;t.focus();t.blur();
+      const ring=x=>getComputedStyle(x).outlineStyle;
+      p.focus();events.push([ring(p),getComputedStyle(p).outlineWidth,ring(q)]);
+      q.focus();events.push([ring(p),ring(q)]);
+      off.focus();events.push([ring(off),ring(q)]);
+      return events;
+    })()`)).toEqual([[true,'rgb(0, 128, 0)','solid','rgb(0, 0, 255)'],
+      [false,'rgb(0, 0, 0)','none','rgb(0, 0, 0)'],['auto','1px','none'],['none','auto'],['none','none']]);
+    await host.call('click',20,60);
+    expect(await host.call('evaluate',"getComputedStyle(document.getElementById('plain')).outlineStyle")).toBe('none');
+    await host.call('press','a');
+    expect(await host.call('evaluate',"getComputedStyle(document.getElementById('plain')).outlineStyle")).toBe('auto');
+  } finally {host.close();}
+},30000);
+
+test('pointer activation through a label preserves the control keyboard indicator policy', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://focus.test/',source:`<!doctype html>
+      <style>body{margin:0}label{display:block;height:40px}</style>
+      <label for=check>Checkbox</label><label for=text>Text</label>
+      <input id=check type=checkbox><input id=text>`});
+    await host.call('whenLoaded');
+    const read=()=>host.call('evaluate',"[document.activeElement.id, document.activeElement.matches(':focus-visible')]");
+    await host.call('click',20,15);
+    expect(await read()).toEqual(['check',false]);
+    await host.call('click',20,55);
+    expect(await read()).toEqual(['text',true]);
+    await host.call('press','Escape');
+    await host.call('evaluate',"document.querySelector('label').click()");
+    expect(await read()).toEqual(['check',true]);
+  } finally {host.close();}
+},30000);
