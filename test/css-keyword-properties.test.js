@@ -101,7 +101,7 @@ test('OpenType settings normalize in computed style and re-shape both layout and
   const host=new RendererHost({timeout:20000});
   try{
     await host.call('loadDocument',{url:'https://font.test/',source:`<!doctype html>
-      <style>span{font:44px sans-serif}body{font-variant-numeric:ordinal tabular-nums}</style>
+      <style>span{font-size:44px;font-family:sans-serif}body{font-variant-numeric:ordinal tabular-nums}</style>
       <span id="t">AVAVAV fi fi</span>`});
     await host.call('whenLoaded');
     const measure=()=>host.call('evaluate',`document.querySelector('span').getBoundingClientRect().width`);
@@ -147,5 +147,49 @@ test('text box and spacing shorthands expand independently and retain pending va
       return values.concat([s.textBox,c.textBox,c.textSpacingTrim,c.textAutospace]);
     })()`)).toEqual(['trim-start cap alphabetic','trim-start','cap alphabetic','none','space-all','no-autospace',
       'var(--t)','trim-end ex','normal','normal']);
+  }finally{host.close();}
+},30000);
+
+test('font resets independent feature properties and aliases font stretch to width',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://font.test/',source:`<style>
+      div{font-kerning:none;font-variant-numeric:tabular-nums;font:italic 20px serif}
+    </style><div></div>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const node=document.querySelector('div'),s=node.style,c=getComputedStyle(node);
+      const result=[c.fontKerning,c.fontVariantNumeric];
+      s.font='16px sans-serif';
+      s.fontVariant='ordinal small-caps';
+      result.push(s.fontVariant,s.font,c.fontVariantNumeric);
+      s.font='oblique 15deg small-caps 600 16px serif';
+      result.push(c.fontStyle,c.fontVariantNumeric,s.fontVariantCaps);
+      s.fontWidth='calc(50% + 25%)';
+      result.push(s.fontStretch,c.fontWidth,c.fontStretch);
+      s.font='menu';
+      return result.concat([s.font,s.fontVariant,s.fontVariantCaps]);
+    })()`)).toEqual(['auto','normal','small-caps ordinal','','ordinal','oblique 15deg','normal','small-caps',
+      'calc(75%)','75%','75%','menu','','']);
+  }finally{host.close();}
+},30000);
+
+test('oblique and width animations interpolate through normal and follow inherited angles',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://font.test/',source:'<div style="font-style:oblique 20deg"><span>x</span></div>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const span=document.querySelector('span'),style=getComputedStyle(span);
+      const anim=span.animate({fontStyle:['oblique -20deg','inherit'],fontStretch:['75%','125%']},1000);
+      anim.pause();
+      anim.currentTime=500;
+      const result=[style.fontStyle,style.fontStretch];
+      span.parentNode.style.fontStyle='oblique 10deg';
+      result.push(style.fontStyle);
+      anim.cancel();
+      span.style.fontStyle='oblique 0.785398165rad';
+      return result.concat(style.fontStyle);
+    })()`)).toEqual(['normal','100%','oblique -5deg','oblique 45deg']);
   }finally{host.close();}
 },30000);
