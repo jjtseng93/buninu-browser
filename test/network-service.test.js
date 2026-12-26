@@ -207,7 +207,7 @@ test("a manual redirect gives the page an opaque-redirect response", async () =>
   seen = [];
   const network = new NetworkService();
   const same = await network.pageFetch({ url: local("/moved"), redirect: "manual" }, local("/"));
-  expect(same).toMatchObject({ type: "opaqueredirect", status: 0, url: "", headers: [] });
+  expect(same).toMatchObject({ type: "opaqueredirect", status: 0, url: local("/moved"), headers: [] });
   expect(same.body.byteLength).toBe(0);
   // Cross-origin: the redirect still passes the CORS check.
   const cross = await network.pageFetch({ url: local(`/moved?allow=${encodeURIComponent(loopback(""))}`), redirect: "manual" }, loopback("/"));
@@ -716,4 +716,33 @@ test("streamed media retains cross-origin redirect history after returning to it
     await network.streamSubresource(origin + path, origin, "video", e => { if (e.type === "head") head = e; });
     expect([head.url, head.crossedOrigin]).toEqual([origin + "/clip", crossed]);
   }
+});
+
+test('manual redirects expose only the request URL and distinguish a missing Location from an empty one',async()=>{
+  const headers={};
+  const network=new NetworkService({fetch:async()=>new Response(null,{status:302,headers})});
+  const url='https://a.test/original?q=1#part';
+  const request=redirect=>network.pageFetch({url,redirect},'https://a.test/');
+  expect(await request('manual')).toMatchObject({status:0,url:'https://a.test/original?q=1',headers:[]});
+  expect((await request('follow')).status).toBe(302);
+  headers.location='';
+  await expect(request('follow')).rejects.toThrow();
+  headers.location='https://b.test/private';
+  expect(await request('manual')).toMatchObject({status:0,url:'https://a.test/original?q=1',headers:[]});
+});
+
+test('redirects preserve raw header octets and reject cross-origin credentials before the next hop',async()=>{
+  let location='/next?%22\xe2\x98\x83\xff';
+  const seen=[];
+  const network=new NetworkService({fetch:async url=>{
+    seen.push(url);
+    return url.endsWith('/start')?new Response(null,{status:302,headers:{location}}):new Response('ok');
+  }});
+  const request={url:'https://a.test/start'};
+  const base='https://a.test/';
+  expect((await network.pageFetch(request,base)).url).toBe('https://a.test/next?%22%E2%98%83%FF');
+  location='https://user@b.test/end';
+  await expect(network.pageFetch(request,base)).rejects.toThrow();
+  await expect(network.pageFetch({...request,redirect:'manual',mode:'no-cors'},'https://b.test/')).rejects.toThrow();
+  expect(seen).toEqual([request.url,'https://a.test/next?%22%E2%98%83%FF',request.url]);
 });
