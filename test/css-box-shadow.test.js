@@ -121,8 +121,31 @@ test('actual CPU outer-shadow pixels and live computed style update through page
     expect(await pixel(35,15)).toEqual([255,255,255,255]);expect(await pixel(45,15)).toEqual([255,0,0,255]);
     await host.call('evaluate',"document.getElementById('box').style.boxShadow='none'");
     expect(await read()).toBe('none');expect(await pixel(45,15)).toEqual([255,255,255,255]);
+    await host.call('evaluate',`document.getElementById('box').style.cssText=
+      'box-shadow-color:red, blue;box-shadow-offset:20px 0,40px 0;box-shadow-blur:0'`);
+    expect(await pixel(35,15)).toEqual([255,0,0,255]);
+    expect(await pixel(55,15)).toEqual([0,0,255,255]);
+    await host.call('evaluate',`document.getElementById('box').style.boxShadowOffset='none,40px 0'`);
+    expect(await pixel(35,15)).toEqual([255,255,255,255]);
+    expect(await pixel(55,15)).toEqual([0,0,255,255]);
     // Inset remains parsed/computed, but the existing painter skips inner shadows.
     await host.call('evaluate',"document.getElementById('box').style.boxShadow='red 1px 2px 3px 4px inset'");
     expect(await read()).toBe('rgb(255, 0, 0) 1px 2px 3px 4px inset');
   } finally {image?.delete();await host.close();}
 },30000);
+
+test('shadow longhands keep independent lists and cycle to match the offset list',()=>{
+  const {window,document}=parseHTMLDocument('<div></div>');
+  try{
+    const node=document.querySelector('div');
+    node.style.cssText='font-size:20px;box-shadow:green 10px 12px;box-shadow-position:inset,outset;box-shadow-offset:1em,none,3px 5px;box-shadow-blur:4px';
+    node.style.boxShadowBlur='-1px';
+    expect(node.style.boxShadowBlur).toBe('4px');
+    const read=()=>new StyleEngine().compute(document).get(node).boxShadow;
+    expect(read()).toMatchObject([{x:20,y:20,inset:true,blur:4},{x:3,y:5,inset:true,blur:4}]);
+    node.style.boxShadowOffset='none';
+    expect(read()).toBeNull();
+    node.style.boxShadowOffset='0 10px,1px 3px';
+    expect(read()).toMatchObject([{x:0,y:10,inset:true},{x:1,y:3,inset:false}]);
+  }finally{window.close();}
+});
