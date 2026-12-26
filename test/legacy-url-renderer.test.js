@@ -23,3 +23,21 @@ test('legacy reflected URLs encode only queries and keep UTF-8 documents unchang
   }
  }finally{await host.close();}
 },30000);
+
+test('a base URL and Worker resolved by the document encode their query independently of nested worker URLs',async()=>{
+ const {RendererHost}=await import('../lib/renderer/host.js');
+ const host=new RendererHost({timeout:15000,fetch:async url=>new Response(
+   new URL(url).pathname.endsWith('/nested.js')?'postMessage(location.search)':
+   "const next=new Worker('nested.js?\\u00e5');next.onmessage=e=>postMessage([location.search,e.data]);",
+   {headers:{'content-type':'text/javascript'}})});
+ try{
+  await host.call('loadDocument',{url:'https://encoding.test/',encoding:'windows-1252',
+   source:'<!doctype html><base href="/root/?å"><a href=""></a>'});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate',`new Promise((resolve,reject)=>{
+    const w=new Worker("start.js?å");
+    w.onerror=()=>reject(Error('worker failed'));
+    w.onmessage=e=>{resolve([document.baseURI,document.links[0].href,...e.data]);w.terminate()};
+  })`)).toEqual(['https://encoding.test/root/?%E5','https://encoding.test/root/?%E5','?%E5','?%C3%A5']);
+ }finally{await host.close()}
+},20000);
