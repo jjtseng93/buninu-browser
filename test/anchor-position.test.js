@@ -33,3 +33,17 @@ test('named anchors position adjacent boxes, update after movement and flip on o
       CSS.supports('left','anchor(--menu bogus)')]`)).toEqual([true,true,true,true,true,false,false]);
   } finally { await host.close(); }
 },20000);
+
+test('a flipped anchor percentage exposes the selected opposite inset and follows DOM reordering', async () => {
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://example.test/',source:`<!doctype html><style>
+      body{margin:0}section{width:100px;height:100px;anchor-name:--ref}
+      aside{position:absolute;position-anchor:--ref;position-try-fallbacks:flip-block;width:100px;height:100px;
+        bottom:anchor(calc(20% * sibling-index()))}
+    </style><main><section></section><aside id=tip></aside></main>`});
+    const read = '[getComputedStyle(tip).top,tip.getBoundingClientRect().top]';
+    expect(await host.call('evaluate',read)).toEqual(['60px',60]);
+    expect(await host.call('evaluate','tip.before(document.createElement("span"));'+read)).toEqual(['40px',40]);
+  } finally {host.close();}
+},15000);
