@@ -249,3 +249,34 @@ test('regions follow the latest definition, reject invalid compound settings and
     expect(await host.call('screenshot')).toBe(left);
   } finally {await host.close();}
 },25000);
+
+test('::cue selectors paint active cue nodes without exposing them to DOM queries', async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://cue.test/',source:
+      '<style></style><video width="320" height="160"></video>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const t=document.querySelector('video').addTextTrack('captions');
+      window.c=new VTTCue(0,10,'Left <c.hot>Middle</c> <v Ana>Right</v>');
+      t.addCue(c); t.mode='showing';
+      window.sheet=document.querySelector('style');
+      return ['::cue','::cue(*)','video::cue(v, .hot)','::cue(v .hot)','::cue()',':cue(v)']
+        .map(s=>CSS.supports('selector('+s+')'));
+    })()`)).toEqual([true,true,true,false,false,false]);
+    const normal=await host.call('screenshot');
+    await host.call('evaluate',`sheet.textContent='video::cue(.hot) {color:red}';void 0`);
+    const hot=await host.call('screenshot');
+    expect(hot).not.toBe(normal);
+    await host.call('evaluate',`sheet.textContent+='::cue(v[voice="Ana"]) {color:blue}';void 0`);
+    const both=await host.call('screenshot');
+    expect(both).not.toBe(hot);
+    expect(await host.call('evaluate',`document.querySelector('v, .hot, video::cue(.hot)')===null`)).toBe(true);
+    await host.call('evaluate',`sheet.textContent='video::cue(#title){color:lime}';void 0`);
+    expect(await host.call('screenshot')).toBe(normal);
+    await host.call('evaluate',`c.id='title'`);
+    expect(await host.call('screenshot')).not.toBe(normal);
+    await host.call('evaluate',`sheet.textContent='';void 0`);
+    expect(await host.call('screenshot')).toBe(normal);
+  }finally{await host.close()}
+},25000);
