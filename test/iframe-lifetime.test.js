@@ -56,6 +56,7 @@ test('reinsertion gets a fresh child and stale tasks/load events cannot revive t
       globalThis.frame = document.createElement('iframe');
       frame.onload = () => loads++;
       holder.append(frame);
+      globalThis.firstLoads = loads;
       globalThis.old = frame.contentWindow;
       const before = [old.closed, old.opener, window.closed];
       old.opener = null;
@@ -65,6 +66,7 @@ test('reinsertion gets a fresh child and stale tasks/load events cannot revive t
       old.document.body.textContent = 'old';
       old.setTimeout(() => calls.push('old'), 0);
       holder.remove(); document.body.append(holder);
+      globalThis.bothLoads = loads;
       globalThis.fresh = frame.contentWindow;
       fresh.document.body.textContent = 'fresh';
       fresh.document.body.style.background = 'rgb(0, 255, 0)';
@@ -72,8 +74,10 @@ test('reinsertion gets a fresh child and stale tasks/load events cannot revive t
       [old !== fresh, old.marker, fresh.document.body.textContent, before, retainedSetter, old.closed, old.opener, fresh.closed, fresh.opener];
     `)).toEqual([true, 'old', 'fresh', [false, null, false], 'function', true, 'assigned', false, null]);
     await Bun.sleep(180);
+    // Each new browsing context already fired its initial load on insertion.
+    expect(await host.call('evaluate', '[firstLoads, bothLoads]')).toEqual([1, 2]);
     expect(await host.call('evaluate', '[calls, loads, frame.contentWindow === fresh]'))
-      .toEqual([['fresh'], 1, true]);
+      .toEqual([['fresh'], 2, true]);
   } finally { host.close(); }
 }, 20000);
 
@@ -170,3 +174,69 @@ test('closing a replacement document stream fires load on the owning iframe once
     })()`)).toEqual(['ready','inner','new document']);
   }finally{await host.close()}
 },25000);
+
+test('initial blank iframes synchronously expose the complete document, without late window events', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument', {url:'https://frame.test/path/',source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(async()=>{
+      const events = [];
+      for (const src of [null, '', 'about:blank', 'about:blank#anchor', 'about:blank?key']) {
+        const f = document.createElement('iframe');
+        if (src !== null) f.src = src;
+        f.onload = () => events.push([f.contentDocument.location.href, f.contentDocument.readyState,
+          f.contentDocument.baseURI, f.contentWindow.origin]);
+        document.body.append(f);
+        events.push('returned');
+        for (const type of ['load', 'pageshow']) f.contentWindow.addEventListener(type, () => events.push(type));
+      }
+      await new Promise(r => setTimeout(r, 75));
+      return events;
+    })()`);
+    expect(result).toEqual(['about:blank','about:blank','about:blank','about:blank#anchor','about:blank?key']
+      .flatMap(url => [[url, 'complete', 'https://frame.test/path/', 'https://frame.test'], 'returned']));
+  } finally { host.close(); }
+}, 24000);
+
+test('an onload listener assigned after insertion observes the replacement Blob document only', async () => {
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument', {url:'https://frame.test/',source:'<!doctype html><body>'});
+    const result = await host.call('evaluate', `(async()=>{
+      const f = document.createElement('iframe'), events = [];
+      f.hidden = true;
+      document.body.append(f);
+      const url = URL.createObjectURL(new Blob(['<!doctype html><p>new</p>'], {type:'text/html'}));
+      const loaded = new Promise(resolve => f.onload = () => {
+        events.push(f.contentDocument.body.textContent);
+        if (f.contentWindow.location.href === url) resolve();
+      });
+      f.src = url;
+      await Promise.race([loaded, new Promise(resolve => setTimeout(resolve, 2500))]);
+      URL.revokeObjectURL(url);
+      return events;
+    })()`);
+    expect(result).toEqual(['new']);
+  } finally { host.close(); }
+}, 24000);
+
+test('document.open during iframe load does not recursively fire another iframe load', async () => {
+  const host = new RendererHost({timeout:16000});
+  try {
+    await host.call('loadDocument', {url:'https://frame.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate', `(async()=>{
+      const f = document.createElement('iframe');
+      let count = 0;
+      f.onload = () => {
+        if (++count !== 1) return;
+        const doc = f.contentDocument;
+        doc.open();
+        doc.write('<p>replacement</p>');
+        doc.close();
+      };
+      document.body.append(f);
+      await new Promise(resolve => setTimeout(resolve, 75));
+      return [count, f.contentDocument.body.textContent, f.contentDocument.readyState];
+    })()`)).toEqual([1,'replacement','complete']);
+  } finally { host.close(); }
+}, 20000);
