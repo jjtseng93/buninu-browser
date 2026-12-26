@@ -143,7 +143,8 @@ test('computed overflow and actual wheel/programmatic scrolling share the same a
       const sheet=document.createElement('style');sheet.id='sheet';sheet.textContent='#box{overflow-y:auto!important}@media(min-width:1px){#box{--o:hidden clip;overflow:var(--o)}}';document.head.append(sheet);
       window.sheet=sheet.sheet;window.rule=window.sheet.cssRules[1].cssRules[0];rule.style.overflowX='scroll'`);
     expect(await evaluate(`getComputedStyle(box).overflow`)).toBe('scroll auto');
-    await evaluate(`sheet.deleteRule(0)`);
+    // The script's lexical sheet is the <style>, window.sheet is its CSSStyleSheet.
+    await evaluate(`window.sheet.deleteRule(0)`);
     expect(await evaluate(`getComputedStyle(box).overflow`)).toBe('scroll clip');
     await evaluate(`box.scrollLeft=0;box.scrollTop=0`);await host.call('wheel',20,20,30,30);
     expect(await evaluate(`[box.scrollLeft,box.scrollTop]`)).toEqual([30,0]);
