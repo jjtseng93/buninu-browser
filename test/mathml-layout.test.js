@@ -194,3 +194,38 @@ test("inline math sits on the line baseline and flows with the text around it", 
   expect(text("x").x).toBe(30);
   expect(text(" cd").x).toBe(40);
 });
+
+test("a row of stretchy children uses their unstretched extents, even in a phantom", () => {
+  const {tree,layout,box,text} = layoutMath(`<math>
+    <mphantom><mrow><mo stretchy="true">∥</mo><mspace height="60px"/></mrow></mphantom>
+  </math>`);
+  expect(box("mo").height).toBeGreaterThanOrEqual(60);
+  expect(text("∥")).toBeUndefined();
+  expect(buildDisplayList(layout,tree).items.some(item => item.op === "drawText")).toBe(false);
+  const nested = layoutMath(`<math><mrow><mrow>
+    <mo stretchy="true" symmetric="false">⥜</mo><mspace height="54px" depth="9px"/>
+  </mrow></mrow></math>`);
+  expect(nested.box("mo").height).toBe(63);
+  const horizontal = layoutMath(`<math><mo stretchy="true">⥚</mo><mspace height="54px"/></math>`);
+  expect(horizontal.box("mo").height).toBeLessThan(54);
+});
+
+test("mmultiscripts places complete prescript pairs before the base and malformed groups in a row", () => {
+  const valid=layoutMath(`<math><mmultiscripts>
+    <mi>b</mi><mi>r</mi><mi>R</mi><mprescripts/><mi>ll</mi><mi>L</mi>
+  </mmultiscripts></math>`);
+  const {text}=valid;
+  expect(text('ll').x+text('ll').width).toBeCloseTo(text('b').x);
+  expect(text('L').x+text('L').width).toBeCloseTo(text('b').x);
+  expect(text('r').x).toBeCloseTo(text('b').x+text('b').width);
+  expect(text('L').baseline).toBeLessThan(text('ll').baseline);
+  for(const markup of [
+    '<mprescripts/><mi>a</mi><mi>b</mi>',
+    '<mi>a</mi><mprescripts/><mi>b</mi>',
+    '<mi>a</mi><mprescripts/><mprescripts/><mi>b</mi>',
+  ]) {
+    const row=layoutMath('<math><mmultiscripts>'+markup+'</mmultiscripts></math>');
+    expect(row.text('b').x).toBeCloseTo(row.text('a').x+row.text('a').width);
+    expect(row.text('a').baseline).toBe(row.text('b').baseline);
+  }
+});
