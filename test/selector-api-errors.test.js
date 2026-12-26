@@ -65,3 +65,26 @@ test('quoted parentheses in functional selectors preserve matching and style buc
     })()`)).toEqual(['rgb(1, 2, 3)','123px',2]);
   } finally { host.close(); }
 });
+
+test('CSS identifiers, namespace qualifiers and attribute value flags survive selector list validation',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try {
+  await host.call('loadDocument',{url:'https://attrs.test/',source:'<!doctype html><style>'+
+    'div[data-name=value i],.no{margin-left:11px} .yes,#-3{margin-right:10px}'+
+    '.yes, [data-name=value z]{padding-left:9px}</style>'+
+    '<div class=yes data-name=VaLuE data-中文=ok title="Ä" empty="" words="a b"></div>'});
+  expect(await host.call('evaluate',String.raw`(()=>{
+    const x=document.querySelector('div');
+    const s=getComputedStyle(x);
+    const result=[s.marginLeft,s.marginRight,s.paddingLeft];
+    for(const q of ['[data-name=value I]','[data-name="value"S]','[data-name=va/**/i]',
+      '[data-name^="va" \\69]','[data-name$=ue i ]','[title="ä" i]','[data-中文]',
+      '[*|data-name]','[|data-name=VaLuE s]',':not(:is(undefined|div))',
+      '[empty~=""]','[words~="a b"]','[words|="a"]','[empty^=""]']) result.push(x.matches(q));
+    for(const q of ['.yes,#-3','.yes,[title=foo z]','.yes,[title=value i i]','.yes,undefined|div'])
+      try{x.matches(q);result.push(false)}catch(e){result.push(e.name==='SyntaxError')}
+    return result;
+  })()`)).toEqual(['11px','0px','0px',true,false,false,true,true,false,true,true,true,true,false,false,false,false,
+    true,true,true,true]);
+ }finally{host.close();}
+});

@@ -30,35 +30,19 @@ function isWhitespace(code: number): boolean {
 	return code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
 }
 
-/**
- * Selector RegExp.
- *
- * Group 1: All (e.g. "*")
- * Group 2: Tag name (e.g. "div")
- * Group 3: ID (e.g. "#id")
- * Group 4: ID capture characters (e.g. "\:") (should be ignored)
- * Group 5: Class (e.g. ".class")
- * Group 6: Class capture characters (e.g. "r") (should be ignored)
- * Group 7: Attribute name when no value (e.g. "attr1")
- * Group 8: Attribute name capture characters (e.g. "t") (should be ignored)
- * Group 9: Attribute name when there is a value using apostrophe (e.g. "attr1")
- * Group 10: Attribute name capture characters (e.g. "t") (should be ignored)
- * Group 11: Attribute operator when using apostrophe (e.g. "~")
- * Group 12: Attribute value including apostrophes (e.g. "'value1'")
- * Group 13: Attribute value when using double apostrophes (e.g. "value1")
- * Group 14: Attribute value when using single apostrophes (e.g. "value1")
- * Group 15: Attribute modifier when using apostrophe (e.g. "i" or "s")
- * Group 16: Attribute name when there is a value not using apostrophe (e.g. "attr1")
- * Group 17: Attribute name capture characters (e.g. "t") (should be ignored)
- * Group 18: Attribute operator when not using apostrophe (e.g. "~")
- * Group 19: Attribute value when not using apostrophe (e.g. "value1")
- * Group 20: Attribute value capture characters (e.g. "s") (should be ignored)
- * Group 21: Pseudo name when arguments (e.g. "nth-child")
- * Group 22: Pseudo name when no arguments (e.g. "empty")
- * Group 23: Pseudo element (e.g. "::after", "::-webkit-inner-spin-button").
- */
-const SELECTOR_REGEXP =
-	/(\*)|((?:[a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)|#(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)|\.(([a-zA-Z0-9\u00A0-\uFFFF_-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*("((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)')\s*(s|i){0,1}\]|\[(([a-zA-Z0-9-_]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\s*([~|^$*]{0,1})\s*=\s*(([a-zA-Z0-9\u00A0-\uFFFF_¤£-]|\\[0-9a-fA-F]{1,6}[\t\n\f\r ]?|\\.)+)\]|:([a-zA-Z-]+)\s*\([\s\S]*\)|:([a-zA-Z-]+)|::([a-zA-Z-]+)/g;
+// CSS identifiers share one grammar across type, id, class and attribute
+// selectors. Keep punctuation and digits escaped at the start of a name.
+const CSS_ESCAPE = String.raw`\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f])`;
+const IDENT = String.raw`(?:--|-?(?:[a-zA-Z_\u0080-\uFFFF]|${CSS_ESCAPE}))(?:[-a-zA-Z0-9_\u0080-\uFFFF]|${CSS_ESCAPE})*`;
+const WS = String.raw`[\t\n\f\r ]*`;
+const SELECTOR_REGEXP = new RegExp([
+	// 1–4: universal, type, ID, class.
+	String.raw`(\*)|(${IDENT})|#(${IDENT})|\.(${IDENT})`,
+	// 5–10: attribute name, operator, double/single quoted or unquoted value, flag.
+	String.raw`\[${WS}(${IDENT})${WS}(?:([~|^$*]?)=${WS}(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|(${IDENT}))${WS}(?:(${IDENT})${WS})?)?\]`,
+	// 11–13: functional pseudo-class, pseudo-class, pseudo-element.
+	String.raw`:([a-zA-Z-]+)\([\s\S]*\)|:([a-zA-Z-]+)|::([a-zA-Z-]+)`
+].join('|'), 'g');
 
 /**
  * Selector pseudo RegExp.
@@ -372,6 +356,7 @@ export default class SelectorParser {
 				return null;
 			}
 
+			if (lastIndex && (match[1] || match[2])) return null;
 			if (match[1]) {
 				// Matches all, e.g. "*"
 
@@ -384,52 +369,23 @@ export default class SelectorParser {
 				// Matches ID, e.g. "#id"
 
 				selectorItem.id = SelectorParser.cssUnescape(match[3]);
+			} else if (match[4]) {
+				selectorItem.classNames ??= [];
+				selectorItem.classNames.push(SelectorParser.cssUnescape(match[4]));
 			} else if (match[5]) {
-				// Matches class names, e.g. ".class1"
-
-				selectorItem.classNames = selectorItem.classNames || [];
-				selectorItem.classNames.push(SelectorParser.cssUnescape(match[5]));
-			} else if (match[7]) {
-				// Matches attributes without value, e.g. [attr]
-
-				selectorItem.attributes = selectorItem.attributes || [];
+				const raw = match[7] ?? match[8] ?? match[9];
+				const value = raw === undefined ? null : SelectorParser.cssUnescape(raw);
+				const modifier = match[10] ? SelectorParser.cssUnescape(match[10]).toLowerCase() : null;
+				if (modifier !== null && modifier !== 'i' && modifier !== 's') return null;
+				selectorItem.attributes ??= [];
 				selectorItem.attributes.push({
-					name: SelectorParser.cssUnescape(match[7]),
-					operator: null,
-					value: null,
-					modifier: null,
-					regExp: null
-				});
-			} else if (match[9] && (match[13] !== undefined || match[14] !== undefined)) {
-				// Matches attributes with apostrophes, e.g. [attr='value'] or [attr="value"] or [attr='value' i]
-
-				const value = match[13] ?? match[14];
-				const unescapedValue = SelectorParser.cssUnescape(value);
-				selectorItem.attributes = selectorItem.attributes || [];
-				selectorItem.attributes.push({
-					name: SelectorParser.cssUnescape(match[9]),
-					operator: match[11] || null,
-					value: unescapedValue,
-					modifier: <'s'>match[15] || null,
-					regExp: this.getAttributeRegExp({
-						operator: match[11],
-						value: unescapedValue,
-						modifier: match[15]
+					name: SelectorParser.cssUnescape(match[5]),
+					operator: match[6] || null, value, modifier,
+					regExp: value === null ? null : this.getAttributeRegExp({
+						operator: match[6], value, modifier: modifier ?? undefined
 					})
 				});
-			} else if (match[16] && match[19] !== undefined) {
-				// Matches attributes without apostrophes, e.g. [attr=value] or [attr=value i]
-
-				const unescapedValue = SelectorParser.cssUnescape(match[19]);
-				selectorItem.attributes = selectorItem.attributes || [];
-				selectorItem.attributes.push({
-					name: SelectorParser.cssUnescape(match[16]),
-					operator: match[18] || null,
-					value: unescapedValue,
-					modifier: null,
-					regExp: this.getAttributeRegExp({ operator: match[18], value: unescapedValue })
-				});
-			} else if (match[21]) {
+			} else if (match[11]) {
 				// Matches pseudo selectors with arguments, e.g. ":nth-child(2n+1)" or ":not(.class)"
 
 				const pseudoRegExp = new RegExp(SELECTOR_PSEUDO_REGEXP);
@@ -473,12 +429,12 @@ export default class SelectorParser {
 						}
 					}
 				}
-			} else if (match[22]) {
+			} else if (match[12]) {
 				// Matches pseudo selectors without arguments, e.g. ":empty" or ":checked"
 
 				selectorItem.pseudos = selectorItem.pseudos || [];
-				selectorItem.pseudos.push(this.getPseudo(match[22], null));
-			} else if (match[23]) {
+				selectorItem.pseudos.push(this.getPseudo(match[12], null));
+			} else if (match[13]) {
 				// Matches pseudo elements, e.g. "::after" or "::-webkit-inner-spin-button"
 
 				selectorItem.isPseudoElement = true;
@@ -509,33 +465,24 @@ export default class SelectorParser {
 		operator?: string;
 		modifier?: string;
 	}): RegExp | null {
-		const modifier = attribute.modifier === 'i' ? 'i' : '';
-
-		if (!attribute.operator || !attribute.value) {
-			return null;
+		const { value, operator } = attribute;
+		if (value === undefined || (!operator && attribute.modifier !== 'i')) return null;
+		// Empty substrings never match. ~= compares one CSS whitespace-delimited word.
+		if ((operator && operator !== '|' && value === '') || (operator === '~' && /[\t\n\f\r ]/.test(value))) {
+			return /(?!)/;
 		}
-
-		// Escape special regex characters in the value
-		const escapedValue = attribute.value.replace(ATTRIBUTE_ESCAPE_REGEXP, '\\$&');
-
-		switch (attribute.operator) {
-			// [attribute~="value"] - Contains a specified word.
-			case '~':
-				return new RegExp(`(^|\\s)${escapedValue}(\\s|$)`, modifier);
-			// [attribute|="value"] - Starts with the specified word.
-			case '|':
-				return new RegExp(`^${escapedValue}[- ]|^${escapedValue}$`, modifier);
-			// [attribute^="value"] - Begins with a specified value.
-			case '^':
-				return new RegExp(`^${escapedValue}`, modifier);
-			// [attribute$="value"] - Ends with a specified value.
-			case '$':
-				return new RegExp(`${escapedValue}$`, modifier);
-			// [attribute*="value"] - Contains a specified value.
-			case '*':
-				return new RegExp(`${escapedValue}`, modifier);
-			default:
-				return null;
+		let pattern = value.replace(ATTRIBUTE_ESCAPE_REGEXP, '\\$&');
+		// The i flag only folds ASCII. A regexp's i flag would also fold e.g. Ä.
+		if (attribute.modifier === 'i') {
+			pattern = pattern.replace(/[a-z]/gi, c => `[${c.toLowerCase()}${c.toUpperCase()}]`);
+		}
+		switch (operator) {
+			case '~': return new RegExp(`(?:^|[\\t\\n\\f\\r ])${pattern}(?:[\\t\\n\\f\\r ]|$)`);
+			case '|': return new RegExp(`^${pattern}(?:-|$)`);
+			case '^': return new RegExp(`^${pattern}`);
+			case '$': return new RegExp(`${pattern}$`);
+			case '*': return new RegExp(pattern);
+			default: return new RegExp(`^${pattern}$`);
 		}
 	}
 
