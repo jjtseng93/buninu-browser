@@ -58,3 +58,51 @@ test('timeline members and options enforce WebIDL brands and page errors',async(
     return [new ScrollTimeline().source===document.scrollingElement,new ScrollTimeline({source:null}).currentTime,...failures];
   `)).toEqual([true,null,true,true,true,true,true,true,true]);
 },25000);
+
+test('scroll-linked playback aligns once ready and follows scroll through completion and reversal',async()=>{
+  expect(await page(`
+    port.scrollTop=100;
+    const timeline=new ScrollTimeline({source:port});
+    const animation=new Animation(new KeyframeEffect(item,{opacity:[0,1]},500),timeline);
+    animation.play();
+    const pending=[animation.pending,animation.startTime,animation.currentTime];
+    await animation.ready;
+    const read=()=>[animation.playState,animation.startTime.toString(),animation.currentTime.toString(),
+      animation.effect.getComputedTiming().progress,getComputedStyle(item).opacity];
+    const initial=read();
+    port.scrollTop=400;
+    await animation.finished;
+    const final=read();
+    // The finished reaction runs before this frame's rAF callbacks.
+    await frame();
+    port.scrollTop=200;
+    await frame();
+    const reversed=read();
+    animation.cancel();
+    return [pending,initial,final,reversed,animation.currentTime,animation.effect.getTiming().duration];
+  `)).toEqual([[true,null,null],['running','0%','25%',.25,'0.25'],['finished','0%','100%',1,'1'],
+    ['running','0%','50%',.5,'0.5'],null,500]);
+},25000);
+
+test('view timeline ranges retime effect sampling without changing author keyframes',async()=>{
+  expect(await page(`
+    const timeline=new ViewTimeline({subject:item});
+    const offset=CSS.percent(50);
+    const animation=item.animate({opacity:[0,1]},
+      {timeline,fill:'both',rangeStart:{rangeName:'entry',offset},rangeEnd:'entry 100%'});
+    offset.value=0;
+    port.scrollTop=140;
+    await animation.ready;
+    const result=[animation.rangeStart.offset.value,animation.rangeEnd.rangeName,
+      animation.effect.getTiming().duration,animation.effect.getComputedTiming().duration.unit,getComputedStyle(item).opacity];
+    await frame();
+    animation.rangeStart='contain 0%';animation.rangeEnd='contain 100%';
+    port.scrollTop=175;
+    await frame();
+    const middle=getComputedStyle(item).opacity;
+    let invalid;
+    try{animation.currentTime=100;}catch(error){invalid=error instanceof TypeError;}
+    animation.cancel();
+    return [...result,middle,invalid];
+  `)).toEqual([50,'entry','auto','percent','0.6','0.5',true]);
+},25000);
