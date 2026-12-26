@@ -64,3 +64,35 @@ test("font, em and glyph bounds have distinct metrics relative to the selected a
     expect(tiny.actualBoundingBoxAscent).toBeCloseTo(regular.actualBoundingBoxAscent*1.5/40,1);
   }finally{render.clear()}
 });
+
+test('extended text metrics retain UTF-16 ranges and numeric geometry after reusing the canvas',async()=>{
+  const {RendererHost}=await import('../lib/renderer/host.js');
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://canvas.test/',source:'<!doctype html><canvas></canvas>'});
+    await host.call('whenLoaded');
+    const result=await host.call('evaluate',`(()=>{
+      const ctx=document.querySelector('canvas').getContext('2d');
+      ctx.font='24px sans-serif';
+      ctx.textAlign='center';
+      ctx.textBaseline='top';
+      const tm=ctx.measureText('a😀中b'), first=tm.getActualBoundingBox(1,3);
+      ctx.font='10px serif';
+      ctx.textAlign='right';
+      for(let i=0;i<140;i++)ctx.measureText('word'+i);
+      const parts=tm.getTextClusters(), rect=tm.getActualBoundingBox(1,3);
+      const errors=[];
+      for(const f of [()=>tm.getSelectionRects(-1,0),()=>tm.getActualBoundingBox(5,5),
+        ()=>tm.getTextClusters(1,6),()=>ctx.fillTextCluster({},0,0)]) {
+        try{f()}catch(e){errors.push([e.name,e instanceof TypeError||e instanceof DOMException])}
+      }
+      ctx.fillTextCluster(parts[0],20,20);
+      return [tm instanceof TextMetrics,parts instanceof Array,parts[1] instanceof TextCluster,
+        parts.map(c=>[c.start,c.end]),rect instanceof DOMRectReadOnly,first.x===rect.x,
+        tm.getIndexFromOffset(-tm.width),tm.getIndexFromOffset(tm.width),errors,
+        tm.getSelectionRects(0,5)[0].bottom===tm.fontBoundingBoxDescent,ctx.textAlign];
+    })()`);
+    expect(result).toEqual([true,true,true,[[0,1],[1,3],[3,4],[4,5]],true,true,0,5,
+      [['TypeError',true],['IndexSizeError',true],['IndexSizeError',true],['TypeError',true]],true,'right']);
+  }finally{host.close()}
+},25000);
