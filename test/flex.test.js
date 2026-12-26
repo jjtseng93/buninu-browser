@@ -297,3 +297,18 @@ test('reversed static positions follow the flex parent across ancestor containin
     expect(f.rect('#b')).toEqual({left:91,top:0,width:20,height:10});
   }finally{f.done()}
 });
+
+test('cross-axis stretch honors borders, padding and explicit limits instead of growing to fit content',()=>{
+ const f=flex('<div id="root"><div id="a"><div id="child"></div></div><div id="b"></div><div id="c"></div></div>',
+   '#root{display:flex;height:100px}#a{overflow:auto;padding-bottom:100px}#child{height:100px}'+
+   '#b{height:auto;min-height:120px}#c{box-sizing:content-box;max-height:50px;padding:5px}');
+ try{expect(['a','child','b','c'].map(id=>f.rect('#'+id).height)).toEqual([100,100,120,60])}
+ finally{f.done()}
+});
+
+test('images use their flexed width when computing the line height and stretch to that line',()=>{
+ const f=flex('<div id="root"><img id="a" width="100" height="100"><img id="b" width="10" height="10"></div>',
+  '#root{display:flex;width:600px}img{flex:1 0 auto;height:auto;aspect-ratio:1}');
+ try{expect(['a','b'].map(id=>[f.rect('#'+id).width,f.rect('#'+id).height])).toEqual([[345,345],[255,345]])}
+ finally{f.done()}
+});
