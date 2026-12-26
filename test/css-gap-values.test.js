@@ -68,8 +68,12 @@ test('definite flex and grid gaps resolve their own content-box axes including r
       expect(Math.abs(column?b.y-a.y:b.x-a.x)).toBe(column?35:55);expect(f.box('box')).toMatchObject({width:230,height:130});
     }finally{f.close();}
   }
-  const f=fixture(`<main style="display:flex;flex-wrap:wrap;width:30px;height:100px;gap:10%">${items}</main>`);
-  try{f.render();expect(f.box('b').y-f.box('a').y).toBe(30);}finally{f.close();}
+  // Two fixed-height items leave 50px after the 10px gap. Default
+  // align-content stretches each line by 25px even for fixed items.
+  for(const [align,distance] of [['normal',55],['flex-start',30]]){
+    const f=fixture(`<main style="display:flex;flex-wrap:wrap;width:30px;height:100px;gap:10%;align-content:${align}">${items}</main>`);
+    try{f.render();expect(f.box('b').y-f.box('a').y).toBe(distance);}finally{f.close();}
+  }
 });
 
 test('auto block-axis flex gaps use zero while final inline/grid gaps can overflow intrinsic dimensions',()=>{

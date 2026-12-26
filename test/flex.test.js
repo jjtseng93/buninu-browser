@@ -241,3 +241,39 @@ test("intrinsic flex bases use the text contribution instead of a separate speci
     expect(rect('#b').width).toBe(60);
   }finally{done()}
 });
+
+test('a wrapping container distributes its cross axis even with just one line',()=>{
+  for (const [flow,align,expected] of [
+    ['row nowrap','end',0],['row wrap','end',60],
+    ['row wrap-reverse','flex-start',60],['row wrap-reverse','flex-end',0],
+    ['column wrap-reverse','flex-start',60],['column wrap','center',30],
+  ]) {
+    const f=flex('<div id="root"><div id="a"></div></div>',
+      `#root{display:flex;width:80px;height:80px;align-items:flex-start;flex-flow:${flow};align-content:${align}}
+      #a{width:20px;height:20px}`);
+    try {expect(f.rect('#a')[flow.startsWith('column')?'left':'top']).toBe(expected)}
+    finally{f.done()}
+  }
+});
+
+test('balanced lines distribute unequal sizes and honor minimum line count and ties',()=>{
+  const html='<div id="root">'+['a','b','c','d'].map(id=>'<div id="'+id+'"></div>').join('')+'</div>';
+  for (const [css,tops] of [
+    ['#root{width:105px} #d{width:40px}',[0,0,10,10]],
+    ['#root{width:130px;flex-line-count:3}',[0,0,10,20]],
+    ['#root{width:130px;flex-wrap:wrap;flex-line-count:3}',[0,0,0,0]],
+  ]) {
+    const f=flex(html,'#root{display:flex;flex-wrap:balance}#root>div{width:30px;height:10px}'+css);
+    try {expect(['a','b','c','d'].map(id=>f.rect('#'+id).top)).toEqual(tops)}
+    finally {f.done()}
+  }
+});
+
+test('wrapped columns distribute space independently and reverse in both dimensions',()=>{
+  const f=flex('<div id="root"><div id="a"></div><div id="b"></div><div id="c"></div></div>',
+    '#root{width:90px;height:55px;display:flex;flex-flow:column-reverse wrap-reverse;gap:5px 10px;justify-content:space-between}#root>div{height:20px;flex:none}');
+  try {
+    expect(['a','b','c'].map(id=>f.rect('#'+id))).toEqual([
+      {left:50,top:35,width:40,height:20},{left:50,top:0,width:40,height:20},{left:0,top:35,width:40,height:20}]);
+  }finally{f.done()}
+});
