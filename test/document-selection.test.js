@@ -30,3 +30,27 @@ test('drag selects document text and controls without stealing canceled mouse ge
  expect(await run('getSelection().toString()')).toBe('bcde');
  }finally{b.close()}
 },30000);
+
+test('click counts select words and blocks without changing the direction of script ranges',async()=>{
+ const browser=await createBrowser({spareRenderer:false});
+ const c=browser.context;
+ const click=async(x,y,clickCount)=>{
+   for(const state of [1,0])await c.pointerButton(x,y,272,state,{clickCount});
+ };
+ try{
+   await c.resize(360,160,1);
+   await c.navigate('data:text/html,'+encodeURIComponent('<style>body{margin:0;font:20px/1.5 monospace}input{font:20px monospace;padding:0}</style>'+
+     '<div><span>hello</span>, world</div><input value="alpha beta">'));
+   const read=()=>c.evaluate("[getSelection().toString(),getSelection().direction]");
+   await click(15,15,2);
+   expect(await read()).toEqual(['hello','none']);
+   await click(15,15,3);
+   expect(await read()).toEqual(['hello, world','none']);
+   await c.evaluate('getSelection().selectAllChildren(document.querySelector("span"))');
+   expect(await read()).toEqual(['hello','forward']);
+   await click(15,15,1);
+   expect(await read()).toEqual(['','none']);
+   await click(15,43,2);
+   expect(await c.evaluate('[document.activeElement.selectionStart,document.activeElement.selectionEnd]')).toEqual([0,5]);
+ }finally{browser.close()}
+},30000);
