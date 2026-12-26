@@ -13,7 +13,8 @@ retain list identity. File entries use the same native clone graph as files
 outside the list, preserving File identity as required by File API
 sub-serialization. No file path is captured or opened during restoration.
 
-ImageData stores independent 8-bit pixel bytes, dimensions and color space.
+ImageData stores an independent Uint8ClampedArray or Float16Array, dimensions
+and color space. The typed array identifies the pixel format in format 3.
 Float pixel formats and general structuredClone/postMessage support remain
 separate work. Format 5 adds RTCCertificate records. The controller generates
 self-signed certificates and wraps the private key with an AES-GCM profile key,
@@ -97,9 +98,8 @@ Deserialization validates all side tables before hydrating any target; only the
 receiving trusted factory installs private slots/prototypes. Host indexing sees
 neutral image placeholders, as it does for geometry. Detached images are rejected.
 
-Workers currently inherit their parent's ImageData and OffscreenCanvas factory.
-IDB restores through that captured factory too, preserving their existing
-instanceof relationship. This does not claim independent Worker interface realms.
+IDB restores ImageData and its pixel view through the receiving Window or
+Worker's captured factory, even if script later replaces a global constructor.
 Canvas readback still shares the array it already owns; storage-specific pixel
 copying happens only on the IDB path.
 

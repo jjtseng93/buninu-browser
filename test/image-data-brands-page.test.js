@@ -63,3 +63,56 @@ test('Canvas image overloads truncate coordinates, use the original slots and pr
     bad(()=>ctx.putImageData({},0,0)),bad(()=>ctx.putImageData(source,1n,0))]];
  })()`)).toEqual([[2,1,0,true,true],[true,25,50,75,255,0,0,0,0],[true],Array(6).fill(true)]);
 },25000);
+
+test('floating canvas pixels survive crop, resize, bitmap and out-of-bounds reads',async()=>{
+ expect(await page(`(async()=>{
+  const opt={pixelFormat:'rgba-float16'},canvas=document.querySelector('canvas');
+  const ctx=canvas.getContext('2d',{colorType:'float16'});
+  const values=new Float16Array([0,0,0,1,1,2,-1,1,0,1,0,1,0.5,0.25,0,1]);
+  const image=new ImageData(values,2,2,opt);
+  let mismatch;
+  try{new ImageData(values,2,2);}catch(e){mismatch=e.name;}
+  const bitmap=await createImageBitmap(image,1,0,1,1,{resizeWidth:2});
+  canvas.width=2;canvas.height=2;
+  ctx.drawImage(bitmap,0,0);
+  bitmap.close();
+  const crop=ctx.getImageData(-1,0,2,1,opt);
+  ctx.putImageData(image,-1,0,1,0,1,2);
+  const output=ctx.getImageData(0,0,1,2,opt);
+  return [mismatch,crop.data instanceof Float16Array,Array.from(crop.data),Array.from(output.data),ctx.createImageData(output).pixelFormat];
+ })()`)).toEqual(['InvalidStateError',true,[0,0,0,0,1,2,-1,1],[1,2,-1,1,0.5,0.25,0,1],'rgba-float16']);
+},25000);
+
+test('canvas color conversion, opaque writes and creation settings are isolated',async()=>{
+ expect(await page(`(()=>{
+  const canvas=document.querySelector('canvas');
+  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+  const a=ctx.getContextAttributes();a.alpha=true;a.toneMapping.mode='extended';
+  const b=canvas.getContext('2d',{get alpha(){throw Error('cached');}}).getContextAttributes();
+  const values=new Uint8ClampedArray([128,128,128,64]);
+  ctx.putImageData(new ImageData(values,1),0,0);
+  const linear=ctx.getImageData(0,0,1,1,{colorSpace:'srgb-linear',pixelFormat:'rgba-float16'});
+  ctx.clearRect(0,0,2,1);
+  ctx.fillStyle='rgba(255,255,255,0.5)';ctx.fillRect(1,0,1,1);
+  const bytes=ctx.getImageData(0,0,2,1).data;
+  return [Object.getPrototypeOf(b)===Object.prototype,Object.getPrototypeOf(b.toneMapping)===Object.prototype,
+    b.alpha,b.toneMapping.mode,b.willReadFrequently,values[3],Math.round(linear.data[0]*1000),linear.data[3],
+    bytes[3],Math.abs(bytes[4]-128)<=1,bytes[7]];
+ })()`)).toEqual([true,true,false,'standard',true,64,216,1,255,true,255]);
+},25000);
+
+test('Display P3 paint, shadow and bitmap preserve gamut through canvas resets and save/restore',async()=>{
+ expect(await page(`(async()=>{
+  const canvas=document.querySelector('canvas'),p3={colorSpace:'display-p3'};
+  const x=canvas.getContext('2d',p3);
+  canvas.width=3;
+  x.fillStyle='color(display-p3 100% 0 0)';
+  x.save();x.fillStyle='#ff0000';x.fillRect(0,0,1,1);x.restore();
+  x.shadowColor=x.fillStyle;x.shadowOffsetX=1;x.fillRect(1,0,1,1);
+  const bitmap=await createImageBitmap(canvas);
+  const y=new OffscreenCanvas(3,1).getContext('2d',{colorType:'float16'});
+  y.drawImage(bitmap,0,0);bitmap.close();
+  const data=y.getImageData(0,0,3,1,p3).data;
+  return [x.getImageData(0,0,1,1).colorSpace,Array.from(data)];
+ })()`)).toEqual(['display-p3',[234,51,35,255,255,0,0,255,255,0,0,255]]);
+},25000);

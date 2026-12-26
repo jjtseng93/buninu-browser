@@ -73,3 +73,18 @@ test('invalid ImageData storage records fail before any geometry or image hydrat
   expect(()=>readIDBValue(serialize(value),()=>hydrated++,()=>hydrated++)).toThrow(expect.objectContaining({name:'DataCloneError'}));expect(hydrated).toBe(0);
  }
 });
+
+test('Float16 ImageData storage keeps extended colors and independent receiving views',()=>{
+ const a=setup(),b=setup(),data=new Float16Array([9,9,9,9,2,-1,0.5,1]);
+ const image=new a.ImageData(data.subarray(4),1,1,{colorSpace:'display-p3-linear',pixelFormat:'rgba-float16'});
+ const packed=pack({image,again:image},a);
+ data.fill(0);
+ const copy=read(packed.bytes,b);
+ expect(copy.image).toBe(copy.again);
+ expect(copy.image).toBeInstanceOf(b.ImageData);
+ expect(copy.image.data).toBeInstanceOf(Float16Array);
+ expect(copy.image.data.buffer.byteLength).toBe(8);
+ expect(copy.image.pixelFormat).toBe('rgba-float16');
+ expect(copy.image.colorSpace).toBe('display-p3-linear');
+ expect([...copy.image.data]).toEqual([2,-1,0.5,1]);
+});
