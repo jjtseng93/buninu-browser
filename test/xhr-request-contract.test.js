@@ -119,17 +119,26 @@ test('controller repeats method/header guards and CORS allows custom methods cas
 
 test('native transport rejects rewritten methods before any CORS preflight or request',async()=>{
  const seen=[];
- const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(request){
-  seen.push(request.method);
-  return new Response(null,{status:204,headers:{'access-control-allow-origin':'http://source.test',
-   'access-control-allow-methods':request.headers.get('access-control-request-method')??request.method}});
+ // Bun.fetch can preserve an extension method that Bun.serve rejects
+ // with 501 before invoking its handler. Observe the wire bytes directly.
+ const server=Bun.listen({hostname:'127.0.0.1',port:0,socket:{
+  data(socket,bytes){
+   socket.data=(socket.data??'')+bytes.toString();
+   if(!socket.data.includes('\r\n\r\n'))return;
+   const method=socket.data.split(' ')[0];
+   seen.push(method);
+   const requested=/\r\naccess-control-request-method: *([^\r\n]+)/i.exec(socket.data)?.[1]??method;
+   socket.end('HTTP/1.1 204 No Content\r\nConnection: close\r\n'+
+    'Access-Control-Allow-Origin: http://source.test\r\nAccess-Control-Allow-Methods: '+requested+'\r\n\r\n');
+  },
  }});
+ const url='http://127.0.0.1:'+server.port+'/';
  try{
   const network=new NetworkService();
   for(const method of ['PATCH','patch','MiXeD']){
    seen.length=0;
-   const transmitted=new Request(server.url,{method}).method;
-   const pending=network.pageFetch({url:server.url.href,method},'http://source.test/');
+   const transmitted=new Request(url,{method}).method;
+   const pending=network.pageFetch({url,method},'http://source.test/');
    if(transmitted!==method){
     await expect(pending).rejects.toThrow('Native HTTP transport cannot preserve method');
     expect(seen).toEqual([]);
