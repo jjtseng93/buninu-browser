@@ -565,6 +565,16 @@ export default class HTMLParser {
 			}
 			this.formElement = this.nextElement;
 		}
+		// In body, a heading start tag closes a heading at the top of the
+		// stack, even at a different level. A fragment context is not open.
+		if (this.currentNode !== this.rootNode && tagName[0] === 'H' && /^H[1-6]$/.test(tagName) &&
+			this.nextElement![PropertySymbol.namespaceURI] === NamespaceURI.html &&
+			(<Element>this.currentNode)[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+			/^H[1-6]$/.test(this.tagNameStack[this.tagNameStack.length - 1] || '')) {
+			this.nodeStack.pop();
+			this.tagNameStack.pop();
+			this.currentNode = this.nodeStack[this.nodeStack.length - 1];
+		}
 		let previousCurrentNode: Node | null = null;
 
 		while (previousCurrentNode !== this.rootNode) {
@@ -816,6 +826,20 @@ export default class HTMLParser {
 		// <span> in the mtext, or </p> while inside MathML. Foreign tag names are stored as
 		// written, HTML ones in upper case, so the later of both spellings is the one closed.
 		const foreign = SVGElementConfig[StringUtility.asciiLowerCase(tagName)]?.localName || StringUtility.asciiLowerCase(tagName);
+		// Any heading end tag closes the nearest in-scope HTML heading.
+		if (/^H[1-6]$/.test(name)) {
+			for (let i = this.nodeStack.length - 1; i > 0; i--) {
+				const node = <Element>this.nodeStack[i];
+				if (node[PropertySymbol.namespaceURI] !== NamespaceURI.html) break;
+				const tag = node[PropertySymbol.tagName] || '';
+				if (/^H[1-6]$/.test(tag)) {
+					this.nodeStack.length = this.tagNameStack.length = i;
+					this.currentNode = this.nodeStack[i - 1];
+					return;
+				}
+				if (['APPLET', 'CAPTION', 'HTML', 'TABLE', 'TD', 'TH', 'MARQUEE', 'OBJECT', 'TEMPLATE'].includes(tag)) return;
+			}
+		}
 		const index = Math.max(
 			this.tagNameStack.lastIndexOf(name),
 			this.tagNameStack.lastIndexOf(StringUtility.asciiUpperCase(tagName)),
@@ -1021,13 +1045,19 @@ export default class HTMLParser {
 		if (namespaceURI === NamespaceURI.mathML) {
 			const parentName = (<Element>this.currentNode)[PropertySymbol.localName];
 			const textIntegrationPoint = ['mi', 'mo', 'mn', 'ms', 'mtext'].includes(parentName);
-			if (!textIntegrationPoint || lowerTagName === 'mglyph' || lowerTagName === 'malignmark') {
+			const htmlIntegrationPoint = parentName === 'annotation-xml' &&
+				/^(?:text\/html|application\/xhtml\+xml)$/i.test((<Element>parent).getAttribute('encoding') ?? '');
+			if (!htmlIntegrationPoint && (!textIntegrationPoint || lowerTagName === 'mglyph' || lowerTagName === 'malignmark')) {
 				return document.createElementNS(NamespaceURI.mathML, lowerTagName, registryOptions);
 			}
 		}
 
 		// New element.
 		switch (lowerTagName) {
+			case 'image':
+				// The legacy HTML token is an alias for img. SVG image was
+				// already handled above, and createElement is unaffected.
+				return document.createElementNS(NamespaceURI.html, 'img', registryOptions);
 			case 'html':
 				if (!this.documentStructure) {
 					return null;

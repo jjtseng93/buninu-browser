@@ -376,6 +376,18 @@ export default <
 		className: 'HTMLPictureElement',
 		contentModel: HTMLElementConfigContentModelEnum.anyDescendants
 	},
+	noembed: {
+		className: 'HTMLElement',
+		contentModel: HTMLElementConfigContentModelEnum.rawText
+	},
+	noframes: {
+		className: 'HTMLElement',
+		contentModel: HTMLElementConfigContentModelEnum.rawText
+	},
+	xmp: {
+		className: 'HTMLPreElement',
+		contentModel: HTMLElementConfigContentModelEnum.rawText
+	},
 	pre: {
 		className: 'HTMLPreElement',
 		contentModel: HTMLElementConfigContentModelEnum.anyDescendants

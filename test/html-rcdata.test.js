@@ -67,3 +67,28 @@ test('pre and listing discard one immediately following line feed only on a star
     expect(div.firstChild.childNodes.length).toBe(0);
   } finally {window.happyDOM.abort();}
 });
+
+test('legacy RAWTEXT and HTML integration points leave ampersands and apparent markup inert',()=>{
+  const {document:d}=parseHTMLDocument('<math><annotation-xml encoding="TeXt/HtMl"><xmp>&lt;<i>raw</i></xmp></annotation-xml></math>'+
+    '<svg><desc><noembed>&lt;<b>text</b></noembed></desc><title><noframes>&lt;body></noframes></title></svg>'+
+    '<math><annotation-xml encoding="image/png"><xmp/></annotation-xml></math>');
+  for(const tag of ['xmp','noembed','noframes']){
+    const el=d.querySelector(tag);
+    expect(el.namespaceURI).toBe('http://www.w3.org/1999/xhtml');
+    expect(el.textContent.startsWith('&lt;')).toBe(true);
+    expect(el.childElementCount).toBe(0);
+  }
+  expect(d.querySelectorAll('xmp')[1].namespaceURI).toBe('http://www.w3.org/1998/Math/MathML');
+});
+
+test('heading recovery closes the current level and HTML image tokens preserve SVG and DOM distinctions',()=>{
+  const {document:d}=parseHTMLDocument('<h1>A<h2>B</h3>C<image alt="old"><svg><image/></svg>');
+  const h1=d.querySelector('h1'),h2=d.querySelector('h2');
+  expect(h1.nextSibling).toBe(h2);
+  expect(h1.textContent).toBe('A');
+  expect(h2.textContent).toBe('B');
+  expect(h2.nextSibling.data).toBe('C');
+  expect(d.querySelector('img').getAttribute('alt')).toBe('old');
+  expect(d.querySelector('svg').firstChild.localName).toBe('image');
+  expect(d.createElement('image').localName).toBe('image');
+});

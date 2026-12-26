@@ -147,3 +147,7 @@ letter spacing through CSSOM.
 
 `0032-pre-listing-leading-newline.patch` consumes the first line feed immediately
 after an HTML pre or listing start tag. Covered by `test/html-rcdata.test.js`.
+
+`0033-html-headings-foreign-integration.patch` closes headings at the appropriate
+level, recognizes HTML image tokens and MathML HTML integration points, and
+parses xmp, noembed and noframes as raw text. Covered by `test/html-rcdata.test.js`.
