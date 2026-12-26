@@ -8,8 +8,8 @@ engine's userspace components can be inspected, modified, and executed
 directly as JavaScript and WebAssembly.
 
 > [!WARNING]
-> Buninu Browser is in an early stage, WPT ~60%
-> It's not yet a general-purpose browser engine or replacement for Chromium
+> Buninu Browser is in an early stage, WPT ~60%.
+> It's not yet a general-purpose browser engine or replacement for Chromium.
 > Current frontends: Headless/Wayland, Casty(Kitty/Win32)
 
 ## Contents
