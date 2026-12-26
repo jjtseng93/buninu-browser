@@ -50,3 +50,34 @@ test('no policy, allowed self and report-only requests keep using the original t
   expect(report.requests).toEqual(plain.requests);
   expect(report.events.map(e=>e[2])).toEqual(['report','report','report']);
 },30000);
+
+test('CSP checks each redirect before a new request and keeps redirect details out of violation events',async()=>{
+  const requests=[];
+  const network=new NetworkService({fetch:async url=>{
+    requests.push(String(url));
+    if(url.startsWith('https://client.test/start'))return new Response(null,{status:302,headers:{location:'/next'}});
+    if(url.endsWith('/next'))return new Response(null,{status:302,headers:{location:'https://other.test/details?x=123'}});
+    return new Response('export const ok=true',{headers:{'access-control-allow-origin':'*','content-type':'text/javascript'}});
+  }});
+  const host=new RendererHost({network,timeout:20000});
+  try{
+    for(const report of [false,true]){
+      requests.length=0;
+      await host.call('loadDocument',{url:'https://client.test/',source:'<!doctype html><body>',
+        [report?'reportPolicies':'contentPolicies']:['connect-src https://client.test/start/; script-src https://client.test/start/']});
+      const result=await host.call('evaluate',`(async()=>{
+        const events=[];
+        addEventListener('securitypolicyviolation',e=>events.push([e.effectiveDirective,e.blockedURI,e.disposition]));
+        const a=await fetch('/start/a').then(()=>true,()=>false);
+        const b=await CSS.paintWorklet.addModule('/start/b').then(()=>true,()=>false);
+        await new Promise(resolve=>setTimeout(resolve,30));
+        return [a,b,events];
+      })()`);
+      const disposition=report?'report':'enforce';
+      expect(result).toEqual([report,report,[['connect-src','https://client.test/start/a',disposition],
+        ['script-src-elem','https://client.test/start/b',disposition]]]);
+      expect(requests.filter(url=>url.includes('other.test'))).toHaveLength(report?2:0);
+      expect(requests.filter(url=>url.endsWith('/next'))).toHaveLength(2);
+    }
+  }finally{await host.close()}
+},30000);
