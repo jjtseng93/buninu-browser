@@ -82,3 +82,27 @@ test('pen motion preserves physical samples, boundary events have no movement',a
     expect(await run('events')).toEqual([['pointerover',0],['pointerrawupdate',...sample],['pointermove',...sample]]);
   });
 },30000);
+
+test('touch-action is fixed at contact and scrolling cancels pointer events without a click',async()=>{
+  await withInput(`
+    a.style.cssText='overflow:auto;touch-action:pan-y';
+    a.innerHTML='<section style="width:150px;height:500px"></section>';
+    for(const type of ['pointercancel','pointerup','lostpointercapture','pointerout','touchend','wheel','click'])
+      a.addEventListener(type,e=>events.push(e.type));
+    a.onpointerdown=()=>a.style.touchAction='none';
+  `,async(call,run)=>{
+    const options={pointerType:'touch',pointerId:5};
+    async function pan(){
+      await call('click',23,61,{...options,phase:'down'});
+      await call('move',23,43,options);
+      await call('move',23,16,options);
+      await call('click',23,16,{...options,phase:'up'});
+    }
+    expect(await run('[CSS.supports("touch-action","pan-x pan-right"),getComputedStyle(a).touchAction]')).toEqual([false,'pan-y']);
+    await pan();
+    expect(await run('[a.scrollTop,...events]')).toEqual([45,'pointercancel','lostpointercapture','pointerout','touchend']);
+    await run('events.length=0');
+    await pan();
+    expect(await run('[a.scrollTop,events.includes("pointerup"),events.includes("pointercancel")]')).toEqual([45,true,false]);
+  });
+},30000);
