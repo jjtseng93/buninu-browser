@@ -1,0 +1,98 @@
+import {test,expect} from 'bun:test';
+import {createCSSAnimations} from '../lib/renderer/css-animations.js';
+import {RendererHost} from '../lib/renderer/host.js';
+
+function timeline(){
+  let time=0,id=0;
+  const tasks=new Map(),events=[],element={isConnected:true};
+  const animations=createCSSAnimations({
+    now:()=>time,invalidate(){},
+    setTimer(fn,delay){tasks.set(++id,{fn,at:time+delay});return id;},
+    clearTimer(id){tasks.delete(id);},
+    dispatch(target,type,detail){events.push([type,detail.propertyName,detail.elapsedTime,detail.pseudoElement]);},
+  });
+  return {events,element,animations,
+    sample(at,style){time=at;return animations.sample(element,style);},
+    flush(){for(const [key,task] of [...tasks])if(task.at<=time){tasks.delete(key);task.fn();}},
+  };
+}
+
+test('transition sampling schedules a single run/start/end sequence even when a frame skips the active interval',()=>{
+  const t=timeline(),style={display:'block',transitionProperty:'width',transitionDuration:'100ms',transitionTimingFunction:'linear',width:0};
+  t.sample(0,style);
+  const changed={...style,width:100,transitionDelay:'-25ms'};
+  expect(t.sample(0,changed).width).toBe(25);
+  expect(t.sample(50,{...changed,transitionDuration:'1s'}).width).toBe(75);
+  expect(t.events).toEqual([]);
+  t.flush();
+  expect(t.events).toEqual([['transitionrun','width',.025,''],['transitionstart','width',.025,'']]);
+  expect(t.sample(100,changed).width).toBe(100);
+  t.sample(200,changed);t.flush();
+  expect(t.events.slice(2)).toEqual([['transitionend','width',.1,'']]);
+  const delayed={...style,transitionDelay:'100ms',transitionDuration:'0s'};
+  expect(t.sample(200,delayed).width).toBe(100);
+  t.flush();
+  expect(t.events.at(-1)).toEqual(['transitionrun','width',0,'']);
+  expect(t.sample(320,delayed).width).toBe(0);
+  t.flush();
+  expect(t.events.slice(-2)).toEqual([['transitionstart','width',0,''],['transitionend','width',0,'']]);
+});
+
+test('retargeting uses the visible color, cancels once and honors display and property removal',()=>{
+  const t=timeline(),style={display:'block',transitionProperty:'background',transitionDuration:'1s',
+    transitionTimingFunction:'linear',backgroundColor:'rgba(255, 0, 0, 0)'};
+  const blue={...style,backgroundColor:'rgba(0, 0, 255, 1)'};
+  t.sample(0,style);t.sample(0,blue);
+  expect(t.sample(500,blue).backgroundColor).toBe('rgba(0, 0, 255, 0.5)');
+  const red={...style,backgroundColor:'rgba(255, 0, 0, 1)'};
+  expect(t.sample(500,red).backgroundColor).toBe('rgba(0, 0, 255, 0.5)');
+  expect(t.sample(1000,red).backgroundColor).toBe('rgba(170, 0, 85, 0.75)');
+  expect(t.sample(1100,{...red,transitionProperty:'none'}).backgroundColor).toBe(red.backgroundColor);
+  t.flush();
+  expect(t.events.map(x=>x[0])).toEqual(['transitionrun','transitionstart','transitioncancel','transitionrun','transitionstart','transitioncancel']);
+  expect(t.events[2]).toEqual(['transitioncancel','background-color',.5,'']);
+  expect(t.events[5][2]).toBe(.6);
+  t.sample(1200,blue);t.sample(1300,{...blue,display:'none'});t.flush();
+  expect(t.events.at(-1)).toEqual(['transitioncancel','background-color',.1,'']);
+  const count=t.events.length;
+  t.sample(1400,red);t.flush();
+  expect(t.events.length).toBe(count);
+  t.sample(1500,blue);t.animations.dispose();t.flush();
+  expect(t.events.length).toBe(count);
+});
+
+test('a new parent cancels the previous rendering association before the next style read',()=>{
+  const t=timeline(),style={display:'block',transitionProperty:'width',transitionDuration:'1s',width:100};
+  t.element.parentNode={};
+  t.sample(0,style);
+  const changed={...style,width:200};
+  expect(t.sample(10,changed).width).toBe(100);
+  t.element.parentNode={};
+  expect(t.sample(20,changed).width).toBe(200);
+  t.flush();
+  expect(t.events.at(-1)).toEqual(['transitioncancel','width',.01,'']);
+});
+
+test('transition events reach the page as trusted, bubbling TransitionEvent instances',async()=>{
+  const host=new RendererHost({timeout:15000,indexedDBDirectory:null});
+  try {
+    await host.start();
+    await host.call('loadDocument',{url:'https://test.local/',contentType:'text/html',source:'<!doctype html><div style="padding:0;transition:padding-left .03s linear"></div>'});
+    await host.call('whenLoaded');
+    const events=await host.call('evaluate',`new Promise(resolve=>{
+      const div=document.querySelector('div'),events=[];
+      for(const type of ['transitionrun','transitionstart','transitionend']){
+        document.addEventListener(type,event=>{
+          events.push([event.type,event.propertyName,event.elapsedTime,event.pseudoElement,
+            event instanceof TransitionEvent,event.target===div,event.isTrusted,event.bubbles,event.cancelable]);
+          if(type==='transitionend')resolve(events);
+        });
+      }
+      getComputedStyle(div).paddingLeft;
+      div.style.paddingLeft='30px';
+      getComputedStyle(div).paddingLeft;
+    })`);
+    expect(events).toEqual(['transitionrun','transitionstart','transitionend'].map((type,i)=>
+      [type,'padding-left',i===2 ? .03 : 0,'',true,true,true,true,false]));
+  } finally {host.close();}
+});
