@@ -4,6 +4,12 @@ import {NetworkService} from '../../lib/network/network-service.js';
 import http2 from 'node:http2';
 import {publicFixtureFiles} from './file-fixtures.js';
 const [url, output, timeout='15000',root=process.env.WPT_ROOT??'../wpt']=process.argv.slice(2);
+// Match wptrunner's timeout_multiplier on slow devices. Apply the same
+// factor to every testharness document, including nested frames.
+const multiplier=Number(process.env.WPT_TIMEOUT_MULTIPLIER??1);
+if(!Number.isFinite(multiplier)||multiplier<=0)throw new RangeError('Invalid WPT_TIMEOUT_MULTIPLIER');
+const reporter=multiplier===1?'\n;setup({output:false});':
+  '\n;setup({output:false,timeout_multiplier:'+multiplier+'});';
 const collector=`\n;(()=>{const results=[];globalThis.__buninuWpt={results,done:false};add_result_callback(t=>results.push({name:t.name,status:t.status,message:t.message}));add_completion_callback((tests,status)=>{globalThis.__buninuWpt.status={status:status.status,message:status.message};globalThis.__buninuWpt.done=true;});})();`;
 const infrastructure=[], networkErrors=[];
 const domainConfig=await Bun.file(new URL('./domains.json',import.meta.url)).json();
@@ -17,6 +23,7 @@ const keyboardActions=createKeyboardActionDriver((...args)=>browser.context.pres
   scroll:(...args)=>browser.context.scroll(...args),
 });
 const result={url,results:[],done:false};
+if(multiplier!==1)result.timeoutMultiplier=multiplier;
 const started=performance.now();
 try {
  const network=new NetworkService({fetch:async(input,init={})=>{
@@ -64,7 +71,7 @@ try {
     // Match wptrunner's automated (pause_after_test=false) reporter. A
     // document can legitimately replace body, detaching the interactive
     // results UI and preventing its rerun button from being found.
-    const adapter=original.pathname.endsWith('testharnessreport.js')?'\n;setup({output:false});':
+    const adapter=original.pathname.endsWith('testharnessreport.js')?reporter:
       original.pathname.endsWith('testdriver.js')?driverProbe+keyboardDriverScript:collector;
     return new Response(await response.text()+adapter,{status:response.status,headers:h});
    }

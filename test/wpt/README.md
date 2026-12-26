@@ -216,6 +216,13 @@ runs a single case as follows.
 bun test/wpt/official-case.js http://web-platform.test:18000/dom/nodes/ChildNode-before.html ../wpt-run/child-before-retest.json 20000
 ```
 
+On slow devices, set `WPT_TIMEOUT_MULTIPLIER=2` to pass a timeout multiplier
+to testharness via the automated reporter in every frame. The default is 1.
+This scales testharness timeouts and steps that use its timer helpers. Choose
+a sufficient outer case deadline separately. Single-case JSON records a
+non-default factor in `timeoutMultiplier`. Keep these results separate from
+runs using the default timing.
+
 Run from the checkout you intend to measure. Keep patched retests separate;
 never merge their passes into the frozen baseline snapshot. `run.js` remains a
 legacy static-resource diagnostic tool, not the current baseline runner.
