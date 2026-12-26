@@ -138,3 +138,29 @@ test('storage estimates include registered service worker sources only for the o
    expect(await estimate(peer)).toBe(0);
  });
 },45000);
+
+test('Trusted Types protect registration URLs and the service worker has its own response policy',async()=>{
+  const entry=new Response(`
+    let result;
+    try{importScripts('/denied.js');result='allowed'}catch(e){result=e.name}
+    self.onmessage=e=>e.ports[0].postMessage(result);
+  `,{headers:{'Content-Type':'text/javascript','Content-Security-Policy':"require-trusted-types-for 'script'"}});
+  await fixture({'/worker.js':entry},async(open,requests)=>{
+    const host=await open();
+    await host.call('loadDocument',{url:base+'page',source:'<!doctype html><body>',
+      contentPolicies:["require-trusted-types-for 'script'; worker-src 'self'"]});
+    const result=await host.call('evaluate',`(async()=>{
+      const service=navigator.serviceWorker;
+      const blocked=await service.register('/denied.js').then(()=>false,e=>e instanceof TypeError);
+      const p=trustedTypes.createPolicy('register',{createScriptURL:s=>s});
+      await service.register(p.createScriptURL('/worker.js'));
+      const registration=await service.ready;
+      const {port1,port2}=new MessageChannel();
+      const message=new Promise(resolve=>port1.onmessage=e=>resolve(e.data));
+      registration.active.postMessage(0,[port2]);
+      return [blocked,await message];
+    })()`);
+    expect(result).toEqual([true,'TypeError']);
+    expect(requests.map(([path])=>path)).toEqual(['/worker.js']);
+  });
+});

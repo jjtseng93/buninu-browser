@@ -91,3 +91,42 @@ test('a local worker inherits connect-src while HTTP workers use their own respo
     expect(events).toEqual([]);
   }
 });
+
+test('dynamic imports convert all URLs before fetch and keep their original script base',async()=>{
+  const source=`
+    const policy=trustedTypes.createPolicy("url",{createScriptURL:url=>url});
+    const load=url=>policy.createScriptURL(url);
+    const errors=[];
+    try{importScripts(load('/avoid.js'),'/untrusted.js')}catch(e){errors.push(e instanceof TypeError)}
+    try{importScripts(load('https://cross.test/throw.js'))}catch(e){errors.push(e.name)}
+    importScripts(load('/lib/dynamic.js'));
+    setTimeout(()=>read().then(m=>postMessage([errors,m.default]),e=>postMessage(e.message)),0);
+  `;
+  const {requests,value}=await check({},`
+    const w=new Worker('/worker.js');
+    return new Promise(resolve=>{w.onmessage=e=>resolve(e.data);w.onerror=e=>resolve(e.message)});
+  `,url=>{
+    if(url.pathname==='/worker.js')return javascript(source,"require-trusted-types-for 'script'");
+    if(url.pathname==='/throw.js')return javascript('throw Error("private")');
+    if(url.pathname==='/lib/dynamic.js')return javascript("self.read=()=>import('./value.js')");
+    return javascript('export default '+JSON.stringify(url.pathname));
+  });
+  expect(requests.some(url=>url.includes('/avoid.js'))).toBe(false);
+  expect(value).toEqual([[true,'NetworkError'],'/lib/value.js']);
+});
+
+test('worker timers and compilation use the worker response Trusted Types policy',async()=>{
+  const source=`
+    const names=[];
+    for(const fn of [()=>setTimeout('1'),()=>eval('1'),()=>Function('return 1')])
+      try{fn()}catch(e){names.push(e.name)}
+    const p=trustedTypes.createPolicy('timer',{createScript:s=>s});
+    self.names=names;
+    setTimeout(p.createScript('postMessage(self.names)'),0);
+  `;
+  const {value}=await check({},`
+    const w=new Worker('/worker.js');
+    return new Promise(resolve=>{w.onmessage=e=>resolve(e.data);w.onerror=e=>resolve(e.message)});
+  `,()=>javascript(source,"require-trusted-types-for 'script'"));
+  expect(value).toEqual(['TypeError','EvalError','EvalError']);
+});
