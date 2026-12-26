@@ -53,3 +53,41 @@ test('Trusted Types conversion for worker scripts runs ahead of URL parsing and 
   expect(value).toEqual([true,'TrustedScriptURL','Worker constructor',42]);
   expect(events).toEqual([['require-trusted-types-for','trusted-types-sink','enforce',true]]);
 });
+
+const javascript=(source,policy)=>new Response(source,{headers:{
+  'content-type':'text/javascript',...(policy?{'content-security-policy':policy}:{}),
+}});
+
+test('the owner checks the entire static worker graph before a cross-origin transfer',async()=>{
+  const {requests,value,events}=await check({contentPolicies:["worker-src 'self'"]},`
+    return Promise.all([Worker,SharedWorker].map(C=>new Promise(resolve=>{
+      const w=new C('/main.js',{type:'module'});
+      w.onerror=e=>{e.preventDefault();resolve('blocked')};
+    })));
+  `,()=>javascript("import 'https://cross.local/dep.js'"));
+  expect(value).toEqual(['blocked','blocked']);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every(url=>url==='https://test.local/main.js')).toBe(true);
+  expect(events).toEqual(Array(2).fill(['worker-src','https://cross.local/dep.js','enforce',true]));
+});
+
+test('a local worker inherits connect-src while HTTP workers use their own response policies',async()=>{
+  const source=`
+    addEventListener('securitypolicyviolation',e=>postMessage([e.effectiveDirective,e.blockedURI,e.isTrusted]));
+    fetch('https://test.local/ping').then(r=>r.text()).then(s=>postMessage(s),()=>{});
+  `;
+  for(const type of ['classic','module']){
+    const {requests,value,events}=await check({contentPolicies:["connect-src 'none'"]},`
+      const blob=URL.createObjectURL(new Blob([${JSON.stringify(source)}],{type:'text/javascript'}));
+      return Promise.all([blob,'/plain.js','/limited.js'].map(url=>new Promise(resolve=>{
+        const w=new Worker(url,{type:'${type}'});
+        w.onmessage=e=>resolve(e.data);
+        w.onerror=e=>resolve(e.message);
+      })));
+    `,url=>url.pathname==='/ping'?new Response('ok'):javascript(source,url.pathname==='/limited.js'?"connect-src 'none'":''));
+    const violation=['connect-src','https://test.local/ping',true];
+    expect(value).toEqual([violation,'ok',violation]);
+    expect(requests.filter(x=>x.endsWith('/ping')).length).toBe(1);
+    expect(events).toEqual([]);
+  }
+});
