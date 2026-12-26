@@ -1158,7 +1158,7 @@ test("performance.timing follows the document lifecycle", async () => {
   await Bun.sleep(50);
   expect(await evaluate("atParse")).toBe("[true,0,0]");
   expect(await evaluate(`(() => { const t = performance.timing;
-    return JSON.stringify([atLoad, t.navigationStart === Math.round(performance.timeOrigin),
+    return JSON.stringify([atLoad, t.navigationStart === Math.floor(performance.timeOrigin),
       t.fetchStart <= t.responseEnd && t.responseEnd <= t.domLoading && t.domLoading <= t.domInteractive
       && t.domInteractive <= t.domContentLoadedEventStart && t.domContentLoadedEventEnd <= t.domComplete
       && t.domComplete <= t.loadEventStart && t.loadEventStart <= t.loadEventEnd,
