@@ -61,3 +61,38 @@ test('logical floats align to their edge and collapsed boxes keep geometry witho
     })()`)).toEqual([170,0,'inline-end','collapse',50,false,'B','visible',true]);
   } finally {host.close()}
 });
+
+test('white-space and text-wrap share the mode without resetting each other’s other longhands',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://wrap.test/',source:`<!doctype html>
+      <style>section{font:16px/20px monospace;width:38px;text-wrap:balance}
+      div{--space:pre;white-space:var(--space)}pre{margin:0;font:inherit}</style>
+      <section><div>abc def</div><pre>abc def</pre></section>`});
+    await host.call('whenLoaded');
+    const values=await host.call('evaluate',`(()=>{
+      const el=document.querySelector('div'), pre=document.querySelector('pre');
+      const css=getComputedStyle(el);
+      const row=()=>[css.whiteSpace,css.whiteSpaceCollapse,css.textWrap,el.offsetHeight];
+      const rows=[row()];
+      el.style.textWrapMode='wrap'; rows.push(row());
+      el.style.textWrap='nowrap pretty'; rows.push(row());
+      el.style.whiteSpace='normal'; rows.push(row());
+      el.style.whiteSpace='discard-before preserve nowrap';
+      rows.push([el.style.whiteSpace,css.textWrap,css.whiteSpaceTrim]);
+      pre.style.textWrapMode='wrap';
+      rows.push([getComputedStyle(pre).whiteSpace,pre.offsetHeight]);
+      el.style.fontSynthesis='position weight oblique-only';
+      rows.push([css.fontSynthesis,css.fontSynthesisSmallCaps,el.style.fontSynthesisStyle]);
+      el.style.cssText='white-space:pre; font-synthesis:none; all:initial';
+      rows.push([css.whiteSpace,css.textWrap,css.fontSynthesisStyle]);
+      return rows;
+    })()`);
+    expect(values).toEqual([
+      ['pre','preserve','nowrap balance',20],['pre-wrap','preserve','balance',40],
+      ['pre','preserve','nowrap pretty',20],['normal','collapse','pretty',40],
+      ['preserve nowrap discard-before','nowrap pretty','discard-before'],
+      ['pre-wrap',40],['weight oblique-only position','none','oblique-only'],['normal','wrap','auto'],
+    ]);
+  }finally{host.close()}
+});
