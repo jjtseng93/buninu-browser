@@ -151,3 +151,22 @@ test('explicit blank frame navigations replace the document but relayout and mas
     expect(observed).toEqual([[[true,true,true],[true,true,true],[true,true,true]],true,0]);
   } finally {host.close();}
 },16000);
+
+test('closing a replacement document stream fires load on the owning iframe once',async()=>{
+  const host=new RendererHost({timeout:18000});
+  try{
+    await host.call('loadDocument',{url:'https://frame.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const f=document.createElement('iframe'),events=[];
+      await new Promise(resolve=>{f.onload=resolve;document.body.append(f)});
+      f.onload=()=>events.push(f.contentDocument.body.textContent);
+      f.contentDocument.write('<body><p>new document</p>');
+      f.contentDocument.addEventListener('DOMContentLoaded',()=>events.push('ready'));
+      f.contentWindow.addEventListener('load',()=>events.push('inner'));
+      f.contentDocument.close();
+      f.contentDocument.close();
+      await new Promise(resolve=>setTimeout(resolve,60));
+      return events;
+    })()`)).toEqual(['ready','inner','new document']);
+  }finally{await host.close()}
+},25000);
