@@ -3992,3 +3992,25 @@ test('classic sloppy writes to read-only global constants preserve side effects,
   expect(await evaluate('JSON.stringify(values)')).toBe(JSON.stringify([1,1,'undefined',Infinity,NaN,7,9,
     'function change() { undefined = 4; }',2,true,true,true,true]));
 });
+
+test("rejection tasks respect parser readiness, same-task handling and source ownership",async()=>{
+  scripts.set("https://third.test/reject.js","window.thirdScript=true;Promise.reject('muted')");
+  await load(`<script src="https://third.test/reject.js"></script>
+    <script>
+      window.events=[];
+      onrejectionhandled=e=>events.push('handled');
+      onunhandledrejection=e=>{
+        e.preventDefault();
+        events.push([e.reason,e.isTrusted,document.readyState]);
+        e.promise.catch(()=>{});
+      };
+      Promise.reject('reported');
+      const caught=Promise.reject('pending');
+      const d=document.createElement('details');
+      d.ontoggle=()=>caught.catch(()=>{});
+      d.open=true;
+      addEventListener('load',()=>events.push('load'));
+    </script>`);
+  await Bun.sleep(40);
+  expect(await evaluate('[thirdScript,events]')).toEqual([true,[['reported',true,'interactive'],'load']]);
+});
