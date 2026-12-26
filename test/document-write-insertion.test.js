@@ -37,3 +37,23 @@ test('implicit body writes and body insertion points keep later siblings and tab
     <script>out.push(document.getElementById('after').previousElementSibling.localName)</script>`))
     .toEqual(['i','tail','cell',true,'table']);
 },25000);
+
+test('the response can finish tags, character references and comments opened by a writer',async()=>{
+  expect(await run(`<script>document.write('<body><span id=na')</script>me>joined</span>
+    <script>document.write('<b>&not')</script>in;abc</b>
+    <script>document.write('<')</script>!--single-->
+    <script>window.out=[document.getElementById('name').textContent,
+      document.querySelector('b').textContent,
+      [...document.body.childNodes].filter(n=>n.nodeType===8).map(n=>n.data)]</script>`))
+    .toEqual(['joined','∉abc',['single']]);
+},25000);
+
+test('modified sibling text is never interpreted as a continuation of HTML source',async()=>{
+  expect(await run(`<body><script>
+      document.currentScript.nextSibling.data='<strong>literal</strong>';
+      document.write('<span>inside');
+    </script>original</span>
+    <script>window.out=[document.querySelector('span').textContent,
+      document.querySelector('strong')===null,document.querySelector('span').nextSibling.data.trim()]</script>`))
+    .toEqual(['inside',true,'<strong>literal</strong>']);
+},25000);

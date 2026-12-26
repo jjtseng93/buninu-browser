@@ -172,3 +172,8 @@ a doctype until the parser actually emits one. Covered by
 to its own write path. The renderer starts its document stream from an empty
 tree, without reporting insertions of synthetic nodes to mutation observers.
 Covered by `test/document-stream.test.js`.
+
+`0039-document-write-input-continuation.patch` retains the character run
+immediately following a parser script for incomplete written tokens and
+prevents a stray comment end marker from duplicating its leading text.
+Covered by `test/document-write-insertion.test.js`.

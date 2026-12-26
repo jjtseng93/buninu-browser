@@ -1,0 +1,36 @@
+diff --git a/packages/happy-dom/src/html-parser/HTMLParser.ts b/packages/happy-dom/src/html-parser/HTMLParser.ts
+index a7705a73..c5921b4d 100755
+--- a/packages/happy-dom/src/html-parser/HTMLParser.ts
++++ b/packages/happy-dom/src/html-parser/HTMLParser.ts
+@@ -85,6 +85,10 @@ const SPACE_REGEXP = /\s+/;
+  */
+ const SPACE_IN_BEGINNING_REGEXP = /^\s+/;
+ 
++// A parser-blocking script can leave an incomplete token at its insertion
++// point. Keep only its immediately following character run, in source form.
++export const scriptContinuations = new WeakMap<Element, string>();
++
+ /**
+  * Markup read state (which state the parser is in).
+  */
+@@ -302,7 +306,7 @@ export default class HTMLParser {
+ 					// Plain text between tags.
+ 					if (
+ 						match.index !== lastIndex &&
+-						(match[1] || match[2] || match[3] || match[4] || match[5] !== undefined || match[6])
++						(match[1] || match[2] || match[3] || match[5] !== undefined || match[6])
+ 					) {
+ 						this.parsePlainText(html.substring(lastIndex, match.index));
+ 					}
+@@ -421,6 +425,11 @@ export default class HTMLParser {
+ 				end.lastIndex = markupRegExp.lastIndex;
+ 				const closing = end.exec(html);
+ 				const text = html.slice(markupRegExp.lastIndex, closing?.index ?? html.length);
++				if (closing && tag === 'script' && this.documentStructure && end.lastIndex < html.length && html[end.lastIndex] !== '<') {
++					const next = html.indexOf('<', end.lastIndex);
++					const following = html.slice(end.lastIndex, next < 0 ? html.length : next);
++					if (/[^\t\n\f\r ]/.test(following)) scriptContinuations.set(<Element>this.currentNode, following);
++				}
+ 				this.parseRawTextElementContent(tag, text);
+ 				markupRegExp.lastIndex = closing ? end.lastIndex : html.length;
+ 			}
