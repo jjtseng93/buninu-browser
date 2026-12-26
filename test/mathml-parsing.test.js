@@ -39,3 +39,26 @@ test('innerHTML parses MathML the same way and serializes it back', () => {
   expect(document.querySelector('msup').namespaceURI).toBe(MATHML);
   expect(document.body.innerHTML).toBe('<math><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup></math>');
 });
+
+test('foreign CDATA is literal and adjacent characters share a text node even at integration points',()=>{
+  const {document:d}=parseHTMLDocument('<svg><desc>a<![CDATA[&amp;<b>]]>c</desc></svg>');
+  const desc=d.querySelector('desc');
+  expect(desc.childNodes.length).toBe(1);
+  expect(desc.textContent).toBe('a&amp;<b>c');
+  const math=d.createElementNS(MATHML,'mi');
+  math.innerHTML='<![CDATA[<x>]]>a';
+  expect(math.childNodes.length).toBe(1);
+  expect(math.textContent).toBe('<x>a');
+});
+
+test('HTML breakout tokens leave the foreign stack and preserve integration points and adjusted names',()=>{
+  const {document:d}=parseHTMLDocument('<div><math><mrow definitionurl="A"><p>after</p></mrow></math></div>'+
+    '<svg><foreignObject><span>inside</span></foreignObject><altglyph/><font data-name="color"/><font color="blue">outside</font></svg>');
+  expect(d.querySelector('mrow').getAttribute('definitionURL')).toBe('A');
+  expect(d.querySelector('p').parentNode.localName).toBe('div');
+  expect(d.querySelector('span').parentNode.localName).toBe('foreignObject');
+  expect(d.querySelector('svg').children[1].localName).toBe('altGlyph');
+  expect(d.querySelector('svg').lastChild.namespaceURI).toBe(SVG);
+  expect(d.querySelector('svg').nextSibling.namespaceURI).toBe(HTML);
+  expect(d.querySelector('svg').nextSibling.getAttribute('color')).toBe('blue');
+});

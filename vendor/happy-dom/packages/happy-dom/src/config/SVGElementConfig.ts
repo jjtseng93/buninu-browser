@@ -1,5 +1,10 @@
 export default <{ [key: string]: { localName: string; className: string } }>{
 	svg: { localName: 'svg', className: 'SVGSVGElement' },
+	altglyph: { localName: 'altGlyph', className: 'SVGElement' },
+	altglyphdef: { localName: 'altGlyphDef', className: 'SVGElement' },
+	altglyphitem: { localName: 'altGlyphItem', className: 'SVGElement' },
+	animatecolor: { localName: 'animateColor', className: 'SVGElement' },
+	glyphref: { localName: 'glyphRef', className: 'SVGElement' },
 	animate: { localName: 'animate', className: 'SVGAnimateElement' },
 	animatemotion: { localName: 'animateMotion', className: 'SVGAnimateMotionElement' },
 	animatetransform: { localName: 'animateTransform', className: 'SVGAnimateTransformElement' },

@@ -151,3 +151,7 @@ after an HTML pre or listing start tag. Covered by `test/html-rcdata.test.js`.
 `0033-html-headings-foreign-integration.patch` closes headings at the appropriate
 level, recognizes HTML image tokens and MathML HTML integration points, and
 parses xmp, noembed and noframes as raw text. Covered by `test/html-rcdata.test.js`.
+
+`0034-foreign-html-boundaries.patch` uses the current namespace for CDATA,
+foreign attributes and HTML breakout tokens. Covered by `test/mathml-parsing.test.js`
+and the HTML foreign-fragment cases.

@@ -35,6 +35,19 @@ import type Text from '../nodes/text/Text.js';
  */
 const MARKUP_REGEXP = /<([^\s/!>?]+)|<\/([^\s/!>?]+)\s*>|(<!--)|(-->|--!>)|(<!)|(<\?)|(\/>)|(>)/gm;
 
+// Tokens reprocessed in the HTML insertion mode at a foreign boundary.
+const HTML_BREAKOUT = new Set(('b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 ' +
+	'head hr i img li listing menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var').split(' '));
+
+function integrationPoint(node: Element): boolean {
+	const name = node[PropertySymbol.localName];
+	if (node[PropertySymbol.namespaceURI] === NamespaceURI.svg)
+		return name === 'foreignObject' || name === 'desc' || name === 'title';
+	return node[PropertySymbol.namespaceURI] === NamespaceURI.mathML &&
+		(['mi', 'mo', 'mn', 'ms', 'mtext'].includes(name) ||
+			name === 'annotation-xml' && /^(?:text\/html|application\/xhtml\+xml)$/i.test(node.getAttribute('encoding') ?? ''));
+}
+
 /**
  * Attribute RegExp.
  *
@@ -309,6 +322,17 @@ export default class HTMLParser {
 						this.startTagIndex = markupRegExp.lastIndex;
 						this.readState = MarkupReadStateEnum.comment;
 					} else if (match[5] !== undefined) {
+						// CDATA depends on the adjusted current node, even for a
+						// foreign integration point used as a fragment context.
+						const ns = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+						if ((ns === NamespaceURI.svg || ns === NamespaceURI.mathML) && html.startsWith('[CDATA[', markupRegExp.lastIndex)) {
+							const start = markupRegExp.lastIndex + 7;
+							const end = html.indexOf(']]>', start);
+							const text = html.slice(start, end < 0 ? html.length : end).replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
+							this.appendForeignText(text);
+							markupRegExp.lastIndex = end < 0 ? html.length : end + 3;
+							break;
+						}
 						// Document type.
 						this.startTagIndex = markupRegExp.lastIndex;
 						this.readState = MarkupReadStateEnum.documentType;
@@ -417,6 +441,11 @@ export default class HTMLParser {
 	 * @param text Text.
 	 */
 	private parsePlainText(text: string): void {
+		const ns = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+		if (ns === NamespaceURI.svg || ns === NamespaceURI.mathML) {
+			this.appendForeignText(XMLEncodeUtility.decodeHTMLEntities(text.replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD')));
+			return;
+		}
 		if (this.ignoreLeadingLF) {
 			this.ignoreLeadingLF = false;
 			// HTML "in body": discard just the first LF token. A character
@@ -472,6 +501,13 @@ export default class HTMLParser {
 		}
 	}
 
+	private appendForeignText(text: string): void {
+		if (!text) return;
+		const last = this.currentNode!.lastChild;
+		if (last?.nodeType === NodeTypeEnum.textNode) last.nodeValue += text;
+		else this.currentNode![PropertySymbol.appendChild](this.rootDocument!.createTextNode(text), true);
+	}
+
 	/**
 	 * Parses end of start tag.
 	 *
@@ -501,13 +537,18 @@ export default class HTMLParser {
 					if (isSelfClosed && attributeMatch[1] && attributeRegexp.lastIndex === attributeString.length) {
 						isSelfClosed = false;
 					}
-					const name =
+					let name =
 						(attributeMatch[1] || attributeMatch[3] || attributeMatch[6] || attributeMatch[9] || '').replace(/\0/g, '\uFFFD');
 					const rawValue = attributeMatch[2] || attributeMatch[4] || attributeMatch[7] || '';
 					const value = rawValue ? XMLEncodeUtility.decodeHTMLAttributeValue(rawValue) : '';
 					const attributes = this.nextElement![PropertySymbol.attributes];
 
-					if (this.nextElement![PropertySymbol.namespaceURI] === NamespaceURI.svg) {
+					const ns = this.nextElement![PropertySymbol.namespaceURI];
+					if (ns === NamespaceURI.svg || ns === NamespaceURI.mathML) {
+						if (ns === NamespaceURI.mathML) {
+							name = StringUtility.asciiLowerCase(name);
+							if (name === 'definitionurl') name = 'definitionURL';
+						}
 						const nameParts = name.split(':');
 						let namespaceURI = null;
 
@@ -517,12 +558,16 @@ export default class HTMLParser {
 								namespaceURI =
 									!nameParts[1] || nameParts[1] === 'xlink' ? NamespaceURI.xmlns : null;
 								break;
+							case 'xml':
+								if (['base', 'lang', 'space'].includes(nameParts[1])) namespaceURI = NamespaceURI.xml;
+								break;
 							case 'xlink':
-								namespaceURI = NamespaceURI.xlink;
+								if (['actuate', 'arcrole', 'href', 'role', 'show', 'title', 'type'].includes(nameParts[1]))
+									namespaceURI = NamespaceURI.xlink;
 								break;
 						}
 
-						if (!attributes.getNamedItemNS(namespaceURI, nameParts[1] ?? name)) {
+						if (!attributes.getNamedItemNS(namespaceURI, namespaceURI ? nameParts[1] ?? name : name)) {
 							const attribute = NodeFactory.createNode(this.rootDocument!, this.window.Attr);
 
 							attribute[PropertySymbol.namespaceURI] = namespaceURI;
@@ -550,6 +595,18 @@ export default class HTMLParser {
 					return;
 				}
 			}
+		}
+
+		// A font start tag breaks out only when the complete attribute
+		// token has color, face or size. Text in other attributes is inert.
+		if (this.nextElement![PropertySymbol.localName] === 'font' &&
+			this.nextElement![PropertySymbol.namespaceURI] !== NamespaceURI.html &&
+			['color', 'face', 'size'].some(attr => this.nextElement!.hasAttribute(attr))) {
+			const token = this.nextElement!;
+			this.leaveForeignContent();
+			const doc = this.currentNode![PropertySymbol.ownerDocument] ?? this.rootDocument!;
+			this.nextElement = doc.createElementNS(NamespaceURI.html, 'font');
+			for (const attr of token.attributes) this.nextElement.setAttribute(attr.name, attr.value);
 		}
 
 		const tagName = this.nextElement![PropertySymbol.tagName]!;
@@ -801,6 +858,17 @@ export default class HTMLParser {
 	 * @param tagName Tag name.
 	 */
 	private parseEndTag(tagName: string): void {
+		const ns = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+		if ((ns === NamespaceURI.svg || ns === NamespaceURI.mathML) && /^(?:p|br)$/i.test(tagName)) {
+			this.leaveForeignContent();
+			// A stray </br> behaves like <br>. An unmatched </p> creates
+			// an empty paragraph at the HTML insertion point.
+			if (tagName.length === 2 || !this.tagNameStack.includes('P')) {
+				const element = this.rootDocument!.createElement(tagName);
+				this.currentNode![PropertySymbol.appendChild](element, true);
+				return;
+			}
+		}
 		if (this.formElement && StringUtility.asciiLowerCase(tagName) === 'form' && !this.hasTemplateContext()) {
 			let htmlContext = true;
 			// A matching foreign <form> consumes its own end tag. Otherwise the
@@ -1003,6 +1071,16 @@ export default class HTMLParser {
 		}
 	}
 
+	private leaveForeignContent(): void {
+		while (this.nodeStack.length > 1) {
+			const p = <Element>this.currentNode;
+			if (p[PropertySymbol.namespaceURI] === NamespaceURI.html || integrationPoint(p)) break;
+			this.nodeStack.pop();
+			this.tagNameStack.pop();
+			this.currentNode = this.nodeStack[this.nodeStack.length - 1];
+		}
+	}
+
 	/**
 	 * Creates an element or returns a reference to it.
 	 *
@@ -1010,6 +1088,10 @@ export default class HTMLParser {
 	 */
 	private getStartTagElement(tagName: string): Element | null {
 		const lowerTagName = StringUtility.asciiLowerCase(tagName);
+		const ns = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+		const breakout = (ns === NamespaceURI.svg || ns === NamespaceURI.mathML) &&
+			HTML_BREAKOUT.has(lowerTagName) && !integrationPoint(<Element>this.currentNode);
+		if (breakout) this.leaveForeignContent();
 		const parent = this.currentNode!;
 		const context = parent instanceof this.window.HTMLTemplateElement ? parent.content : parent;
 		const document = parent instanceof this.window.HTMLTemplateElement
@@ -1020,7 +1102,7 @@ export default class HTMLParser {
 			? undefined : creationOptionsForRegistry(selectedRegistry);
 
 		// NamespaceURI is inherited from the parent element.
-		const namespaceURI = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+		const namespaceURI = breakout ? NamespaceURI.html : (<Element>this.currentNode)[PropertySymbol.namespaceURI];
 
 		// NamespaceURI should be SVG when the tag name is "svg" (even in XML mode).
 		if (lowerTagName === 'svg') {
@@ -1031,7 +1113,7 @@ export default class HTMLParser {
 			!['foreignObject', 'desc', 'title'].includes((<Element>parent)[PropertySymbol.localName])) {
 			return document.createElementNS(
 				NamespaceURI.svg,
-				SVGElementConfig[lowerTagName]?.localName || tagName, registryOptions
+				SVGElementConfig[lowerTagName]?.localName || lowerTagName, registryOptions
 			);
 		}
 
@@ -1043,17 +1125,19 @@ export default class HTMLParser {
 		}
 
 		if (namespaceURI === NamespaceURI.mathML) {
-			const parentName = (<Element>this.currentNode)[PropertySymbol.localName];
-			const textIntegrationPoint = ['mi', 'mo', 'mn', 'ms', 'mtext'].includes(parentName);
-			const htmlIntegrationPoint = parentName === 'annotation-xml' &&
-				/^(?:text\/html|application\/xhtml\+xml)$/i.test((<Element>parent).getAttribute('encoding') ?? '');
-			if (!htmlIntegrationPoint && (!textIntegrationPoint || lowerTagName === 'mglyph' || lowerTagName === 'malignmark')) {
+			const textException = (lowerTagName === 'mglyph' || lowerTagName === 'malignmark') &&
+				(<Element>parent)[PropertySymbol.localName] !== 'annotation-xml';
+			if (textException || !integrationPoint(<Element>parent)) {
 				return document.createElementNS(NamespaceURI.mathML, lowerTagName, registryOptions);
 			}
 		}
 
 		// New element.
 		switch (lowerTagName) {
+			case 'frameset':
+				// The frameset-ok transition requires an actual body in the open
+				// element stack. HTML fragments have only a context element.
+				return this.documentStructure ? document.createElementNS(NamespaceURI.html, 'frameset', registryOptions) : null;
 			case 'image':
 				// The legacy HTML token is an alias for img. SVG image was
 				// already handled above, and createElement is unaffected.
