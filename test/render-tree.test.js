@@ -130,8 +130,8 @@ test("form controls render their live value, placeholder, selection and checked 
 
   expect(text("area")).toBe("changed\nby script");
   expect(node("area").style).toMatchObject({ whiteSpace: "pre-wrap", fontFamily: ["monospace"] });
-  // Three rows of 13.333px * 1.2 lines, plus 2px padding and 1px border on each side.
-  expect(node("area").style.minHeight).toBeCloseTo(3 * 13.333 * 1.2, 2);
+  // Rows determine the intrinsic height, not a minimum on shorter author sizes.
+  expect(node("area").style.height).toBeCloseTo(3 * 13.333 * 1.2, 2);
   expect(text("empty")).toBe("type here");
   expect(node("empty").children[0].style.color).toBe("rgba(117, 117, 117, 1)");
   expect(text("secret")).toBe("•••");
