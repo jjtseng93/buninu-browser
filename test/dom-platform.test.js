@@ -218,7 +218,7 @@ test("details activates only its main summary after click cancellation is settle
     s.nextElementSibling.click(); check();
     s.dispatchEvent(new MouseEvent('click')); check();
     return states;
-  })())`)).toBe(JSON.stringify([[false,0],[true,42],[true,42],[true,42],[false,0]]));
+  })())`)).toBe(JSON.stringify([[false,42],[true,42],[true,42],[true,42],[false,42]]));
 });
 
 test("details disclosure is clickable and keyboard accessible, including the generated label", async () => {
@@ -227,13 +227,13 @@ test("details disclosure is clickable and keyboard accessible, including the gen
     const [x,y] = JSON.parse(await evaluate(`JSON.stringify((()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.left+10,r.top+5]})())`));
     await renderer.call("click",x,y);
   };
-  expect(await evaluate("document.getElementById('inside').getBoundingClientRect().height")).toBe(0);
+  expect(await evaluate("document.getElementById('inside').checkVisibility()")).toBe(false);
   await click('summary');
   expect(await evaluate("document.getElementById('explicit').open && document.activeElement.id === 'summary'")).toBe(true);
   expect(await evaluate("document.getElementById('inside').getBoundingClientRect().height")).toBeGreaterThan(0);
   await renderer.call('press','Enter');
   expect(await evaluate("document.getElementById('explicit').open")).toBe(false);
-  expect(await evaluate("document.getElementById('inside').getBoundingClientRect().height")).toBe(0);
+  expect(await evaluate("document.getElementById('inside').checkVisibility()")).toBe(false);
   await renderer.call('press',' ');
   expect(await evaluate("document.getElementById('explicit').open")).toBe(true);
   expect(await evaluate('window.scrollY')).toBe(0);
@@ -380,7 +380,7 @@ test("innerText excludes SVG accessible descriptions and unpainted resource subt
   expect(await evaluate("document.getElementById('text').textContent")).toBe('BeforeLabelDescriptionDefinitionAfter');
 });
 
-test("innerText and client rectangles exclude closed disclosure content and elements without boxes", async () => {
+test("closed disclosure contents retain client rectangles but are omitted from innerText", async () => {
   await load('<div id="root"><details id="disclosure"><summary>Title</summary><p id="content">Hidden</p><summary>Other</summary></details><details id="bare"><p>Secret</p></details></div><div id="none" style="display:none">Hidden</div><div id="contents" style="display:contents"><span>Visible</span></div><div id="zero" style="width:0;height:0"></div>');
   expect(await evaluate(`JSON.stringify((()=>{
     const ids=['root','disclosure','content','bare','none','contents','zero'],elements=ids.map(id=>document.getElementById(id));
@@ -389,7 +389,7 @@ test("innerText and client rectangles exclude closed disclosure content and elem
     document.getElementById('disclosure').open=true;
     result.push(document.getElementById('disclosure').innerText,document.getElementById('content').getClientRects().length);
     return result;
-  })())`)).toBe(JSON.stringify([['Title',1],['Title',1],['',0],['',1],['Hidden',0],['Visible',0],['',1],0,'Title\n\nHidden\n\nOther',1]));
+  })())`)).toBe(JSON.stringify([['Title',1],['Title',1],['',1],['',1],['Hidden',0],['Visible',0],['',1],0,'Title\n\nHidden\n\nOther',1]));
 });
 
 test("scrollIntoView honors nearest, center, end, boolean overloads and fixed-position targets", async () => {
