@@ -24,9 +24,13 @@ try {
   if(original.pathname===keyboardActionPath){
    try{
     const command=JSON.parse(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));
-    if(['permission','document-click','delete-cookies'].includes(command?.command)){
+    if(['permission','document-click','delete-cookies','accessibility'].includes(command?.command)){
       if(typeof command.href!=='string'||new URL(command.href).origin!==original.origin)
         throw new Error('Wrong automation origin');
+      if(command.command==='accessibility'){
+        const result=await browser.context.accessibility(command.target,command.property,command.href);
+        return Response.json({result});
+      }
       if(command.command==='delete-cookies')network.deleteCookiesFor(command.href);
       else if(command.command==='permission')browser.context.setPermission({name:command.name,state:command.state},command.href);
       else{

@@ -167,6 +167,31 @@ function installInputDriver(path) {
   const send=actions=>fetch(path,{method:'POST',body:JSON.stringify(actions)})
     .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
   const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
+  // Resolve a WebDriver reference without adding observable ids or attributes.
+  const elementReference=element=>{
+    if(!element?.isConnected||element.ownerDocument!==document)throw Error('Stale element reference');
+    const path=[];
+    for(let node=element;node!==document;){
+      if(node.parentNode){
+        path.push(Array.prototype.indexOf.call(node.parentNode.children,node));
+        node=node.parentNode;
+      }else if(node.host){path.push(-1);node=node.host}
+      else throw Error('Stale element reference');
+    }
+    return {path:path.reverse()};
+  };
+  const accessibility=async(target,property)=>{
+    const response=await fetch(path,{method:'POST',body:JSON.stringify({
+      command:'accessibility',href:location.href,target,property,
+    })});
+    const {result,error}=await response.json();
+    if(error)throw Error(error);
+    return result;
+  };
+  internal.get_computed_role=async element=>accessibility(elementReference(element),'role');
+  internal.get_computed_label=async element=>accessibility(elementReference(element),'label');
+  internal.get_accessibility_properties_for_element=async element=>accessibility(elementReference(element));
+  internal.get_accessibility_properties_for_accessibility_node=async accessibilityId=>accessibility({accessibilityId});
   // A reference obtained through a same-origin frame belongs to that
   // viewport. Route the pointer through each embedding box so real hit
   // testing, clipping, focus and activation still happen in the browser.
