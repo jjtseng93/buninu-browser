@@ -136,7 +136,7 @@ beforeAll(async () => {
       const body = scripts.get(target.href);
       return body === undefined
         ? new Response("missing", { status: 404 })
-        : new Response(await body, { headers: { "content-type": "text/javascript" } });
+        : new Response(await body, { headers: { "content-type": target.pathname.endsWith('.json')?'application/json':'text/javascript' } });
     },
   });
   await renderer.start();
