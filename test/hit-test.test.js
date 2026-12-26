@@ -148,3 +148,21 @@ test("transform and element queries share the first block box without sharing DO
   expect(elementBox(next,layout,replacement.domNode).box).toBe(first);
   expect(scans).toBe(1);
 });
+
+test("generated text does not replace the originating block in geometry and hit indexes", () => {
+  for (const pseudo of ['before','after']) {
+    const {document,window}=parseHTMLDocument('<div></div>');
+    try {
+      const element=document.querySelector('div');
+      const styles=new StyleEngine().compute(document,[
+        'body{margin:0}div{width:120px;height:60px;background:green}div::'+pseudo+'{content:"x";pointer-events:none}'
+      ]);
+      const tree=new RenderTreeBuilder().build(document,styles);
+      const layout=layoutText(tree,{x:0,y:0,width:200,measureText:()=>6,lineHeight:12});
+      const {node,box}=elementBox(tree,layout,element);
+      expect(node.type).toBe('block');
+      expect(box).toMatchObject({width:120,height:60});
+      expect(elementAtPoint(tree,buildDisplayList(layout,tree),100,50,{x:0,y:0})).toBe(element);
+    } finally {window.happyDOM.close();}
+  }
+});
