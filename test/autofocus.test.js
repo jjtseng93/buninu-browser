@@ -46,3 +46,26 @@ test('later autofocus insertions skip hidden and inert candidates without steali
     return document.activeElement.id;
   `)).toBe('keep');
 });
+
+test('HTML, SVG and MathML reflect autofocus and a signed tabindex without making SVG definitions focusable',async()=>{
+  expect(await run(`<math><a id="link" href="#x" autofocus><mtext>first</mtext></a>
+    <mi id="identifier" tabindex=" +4more">x</mi></math><input autofocus>
+    <svg><defs tabindex="0"><rect tabindex="0"></rect></defs><circle tabindex="-1"></circle></svg>
+    <a id="anchor"></a><details><summary>a</summary><summary>b</summary></details>`,`
+    await frame();
+    const link=document.getElementById('link'),mi=document.getElementById('identifier');
+    const circle=document.querySelector('circle');
+    const results=[document.activeElement===link,link.autofocus,link.tabIndex,mi.tabIndex];
+    for (const element of document.querySelectorAll('defs,rect')) element.focus();
+    results.push(document.activeElement===link);
+    circle.focus();
+    results.push(document.activeElement===circle);
+    link.autofocus=false;
+    circle.autofocus=true;
+    mi.tabIndex=4294967294;
+    results.push(link.hasAttribute('autofocus'),circle.getAttribute('autofocus'),mi.getAttribute('tabindex'));
+    mi.setAttribute('tabindex','2147483648');
+    results.push(mi.tabIndex,document.getElementById('anchor').tabIndex,...Array.from(document.querySelectorAll('summary'),e=>e.tabIndex));
+    return results;
+  `)).toEqual([true,true,0,4,true,true,false,'','-2',-1,0,0,-1]);
+});
