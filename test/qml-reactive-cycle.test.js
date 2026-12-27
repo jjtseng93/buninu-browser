@@ -42,3 +42,27 @@ test('repeated reads track once per effect and conditional dependencies are rele
   reactive.flush();
   expect(log).toEqual([3,12,6,24]);
 });
+
+test('property observers drop constant jobs and preserve lazy invalidation and disposal', () => {
+  const reactive=createReactive();
+  const current=reactive.state({key:'a',a:5,b:1});
+  const log=[];
+  expect(reactive.binding(()=>log.push(1))).toBeNull();
+  const watcher=reactive.binding(()=>log.push(current[current.key]));
+  watcher.invalidate=()=>log.push('dirty');
+  current.a=6;
+  current.a=8;
+  expect(watcher.dirty).toBe(true);
+  reactive.run(watcher);
+  reactive.flush();
+  current.key='b';
+  reactive.flush();
+  current.a=9;
+  reactive.flush();
+  current.b=2;
+  watcher.dispose();
+  reactive.flush();
+  current.b=3;
+  reactive.flush();
+  expect(log).toEqual([1,5,'dirty',8,'dirty',1,'dirty']);
+});

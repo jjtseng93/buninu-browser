@@ -128,3 +128,30 @@ Item {
   expect(await host.call('evaluate','JSON.stringify(globalThis.notificationTest)')).toBe('[true,true,true,true,false,true,"6,-8,-12"]');
  }finally{host.close()}
 },30000);
+
+test('a literal property can become a live Qt.binding and then be detached',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.start();
+  await host.call('loadDocument',{url:'data:text/x-qml,literal-binding',contentType:'text/x-qml',source:`import QtQuick
+Item {
+ id:root
+ property int level:3
+ property int value:7
+ readonly property int fixed:42
+ Component.onCompleted:{
+   const seen=[value]
+   root.valueChanged.connect(function(){seen.push(root.value)})
+   root.value=Qt.binding(function(){return root.level*2})
+   root.level=4
+   root.value=8
+   root.level=9
+   seen.push(root.value)
+   try { root.fixed=0 } catch (e) { seen.push(root.fixed) }
+   globalThis.literalTest=seen.join(',')
+ }
+}`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','globalThis.literalTest')).toBe('7,6,8,8,42');
+ }finally{host.close()}
+},30000);
