@@ -11,6 +11,37 @@ function fixture(run) {
   try{return run({window,element});}finally{window.happyDOM.close();}
 }
 
+test('serialization reads only the shorthands that can cover the next run of declarations',()=>{
+  function serialize(cssText) {
+    const manager=new Manager({cssText}),reads=[],get=manager.get;
+    manager.get=function(name){reads.push(name);return get.call(this,name);};
+    const text=manager.toString();
+    expect(manager.toString()).toBe(text);
+    return {text,reads};
+  }
+  const corners='border-bottom-right-radius:3px;border-bottom-left-radius:4px;'+
+    'border-top-right-radius:2px;border-top-left-radius:1px';
+  expect(serialize(corners)).toEqual({text:'border-radius: 1px 2px 3px 4px;',reads:['border-radius']});
+  expect(serialize(corners.replace(';border-top',';color:red;border-top'))).toEqual({
+    text:'border-bottom-radius: 4px 3px; color: red; border-top-radius: 1px 2px;',
+    reads:['border-bottom-radius','border-top-radius'],
+  });
+  expect(serialize(corners.replace('2px','2px!important').replace('3px','3px!important'))).toEqual({
+    text:'border-bottom-right-radius: 3px !important; border-bottom-left-radius: 4px; '+
+      'border-top-right-radius: 2px !important; border-top-left-radius: 1px;',
+    reads:[],
+  });
+});
+
+test('a representable border still consumes image resets across an intervening declaration',()=>{
+  const style=new Manager({cssText:'border:1px solid red;color:blue;border-left-color:red'});
+  expect(style.toString()).toContain('border-image-source: initial;');
+  expect(style.toString()).not.toContain('border-image:');
+  style.set('border-left-color','green',false);
+  expect(style.toString()).toContain('border-image: initial;');
+  expect(style.toString()).toContain('color: blue; border-left-color: green;');
+});
+
 test('repeated style writes reuse serialization without losing real changes or mutation old values',()=>fixture(({window,element})=>{
   let notifications=0,clones=0;
   const realm=new BindingRealm(window,{touch(){notifications++;}}),s=realm.wrap(element).style;
