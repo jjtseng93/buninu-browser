@@ -141,3 +141,31 @@ test('MediaList edits normalize the same queries as matchMedia and preserve nest
    'not all, print','not all, print',true,'42px','screen and (min-width: 1px)',0]);
  }finally{await host.close();}
 });
+
+test('nested rules and later declarations keep their CSSOM order through edits and style text replacement',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.start();
+  await host.call('loadDocument',{url:'https://nest.test/',contentType:'text/html',source:
+   '<style>.parent{color:red;.child{color:lime}@media all{color:blue}font-size:18px}</style><div class=parent><b class=child>Hi</b></div>'});
+  await host.call('whenLoaded');
+  const result=await host.call('evaluate',`(()=>{
+    const style=document.querySelector('style'),sheet=style.sheet,parent=sheet.cssRules[0];
+    const box=document.querySelector('.parent'),color=()=>getComputedStyle(box).color;
+    const [child,group,trailing]=parent.cssRules;
+    const initial=[parent.style.color,parent.style.fontSize,child.selectorText,group.cssRules[0] instanceof CSSNestedDeclarations,
+      trailing.parentRule===parent,trailing.style.parentRule===trailing,color()];
+    trailing.style.color='green';
+    initial.push(color(),getComputedStyle(box.firstChild).color);
+    trailing.style='';
+    initial.push(color(),trailing.cssText);
+    group.insertRule('color: purple;',1);
+    initial.push(color());
+    style.textContent=style.textContent;
+    initial.push(style.sheet!==sheet,sheet.ownerNode===null,color());
+    return initial;
+  })()`);
+  expect(result).toEqual(['red','','& .child',true,true,true,'rgb(0, 0, 255)','rgb(0, 128, 0)',
+   'rgb(0, 255, 0)','rgb(0, 0, 255)','','rgb(128, 0, 128)',true,true,'rgb(0, 0, 255)']);
+ }finally{await host.close();}
+});
