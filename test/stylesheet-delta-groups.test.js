@@ -19,6 +19,8 @@ for (const [name, source, count] of [
   ['nested groups', supports('@media(min-width:700px){#subject{color:blue}}'), 1],
   ['comments and strings', '/* @font-face{} */#subject::before{content:"@keyframes {}; @layer"}', 1],
   ['empty active group', supports(''), 0],
+  ['inactive media', '@media(min-width:999999px){#subject{color:blue}}', 0],
+  ['inactive supports', '@supports(width:unsupported-value){#subject{color:blue}}', 0],
 ]) {
   test(`the stylesheet parser classifies ${name} rules during its existing parse`, () => {
     const result = parsed(source);
@@ -42,10 +44,10 @@ for (const [name, source] of [
   });
 }
 
-test('unvisited inactive groups and incomplete constructs keep conservative metadata', () => {
+test('unvisited at-rules and incomplete constructs keep conservative metadata', () => {
   for (const source of [
-    '@media(min-width:999999px){#subject{color:blue}}',
-    '@supports(width:unsupported-value){#subject{color:blue}}',
+    '@media(min-width:999999px){@layer x{#subject{color:blue}}}',
+    '@supports(width:unsupported-value){@unknown{#subject{color:blue}}}',
     supports('@media(min-width:999999px){@font-face{font-family:Hidden;src:url(hidden.woff)}}'),
     supports('@unknown unfinished'),
     '@supports(display:block){#subject{color:blue}',
@@ -129,14 +131,31 @@ test('conditional additions stay incremental without scopes but viewport changes
   } finally {f.window.happyDOM.close();}
 });
 
-test('nested global definitions, unknown statements and inactive groups retain the complete cascade', () => {
+test('mixed conditional additions reuse unrelated scopes until a viewport change activates rules', () => {
+  const f = fixture();
+  try {
+    const stable = f.engine.get(f.get('stable'));
+    f.attach();
+    f.sheets.push('#subject{--tone:blue}@media(max-width:700px){#stable{width:91px}}' +
+      '@supports(width:unsupported-value){#subject{--tone:green}}');
+    f.compute();
+    expect(f.engine.get(f.get('child')).color).toBe('rgba(0, 0, 255, 1)');
+    expect(f.engine.get(f.get('stable'))).toBe(stable);
+    expect(f.engine.restyled).toBeLessThan(f.check().restyled);
+    f.viewport.width = 600;f.compute();
+    expect(f.engine.get(f.get('stable')).width).toBe(91);
+    expect(f.engine.restyled).toBe(f.check().restyled);
+  } finally {f.window.happyDOM.close();}
+});
+
+test('nested global definitions and unknown statements retain the complete cascade', () => {
   for (const source of [
     supports('@layer inserted{#child{color:blue}}'),
     supports('@property --tone{syntax:"<color>";inherits:false;initial-value:blue}'),
     supports('@keyframes inserted{from{opacity:0}to{opacity:1}}'),
     supports('@unknown added;'),
-    '@supports(width:unsupported-value){#child{color:blue}}',
-    '@media(min-width:999999px){#child{color:blue}}',
+    '@supports(width:unsupported-value){@layer unavailable{#child{color:blue}}}',
+    '@media(min-width:999999px){@keyframes added{from{opacity:0}to{opacity:1}}}',
   ]) {
     const f = fixture();
     try {
