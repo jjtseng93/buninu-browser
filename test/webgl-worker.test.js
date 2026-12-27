@@ -25,8 +25,9 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     const pixels=storage.subarray(4,8);
     Object.defineProperty(pixels,Symbol.iterator,{get(){throw Error('iterating texture bytes');}});
     const sourceImage={width:1,height:1,image:{readPixels:()=>pixels}};
-    const allowed={},tainted={};
-    const resolveImage=element=>element===allowed?sourceImage:element===tainted?{...sourceImage,originClean:false}:null;
+    const allowed={},tainted={},canvas={};
+    let snapshot;
+    const resolveImage=element=>element===canvas?snapshot:element===allowed?sourceImage:element===tainted?{...sourceImage,originClean:false}:null;
     context=createWorkerGL(kit,state,(_state,presented)=>{asyncFrame=presented;},{canvas:node,depth:false,resolveImage},true);
     expect(requests).toEqual([false]);
     expect(context.asyncPresentation).toBe(true);
@@ -66,6 +67,43 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     expect([...texel]).toEqual([90,80,70,255]);
     expect([...storage]).toEqual([1,2,3,4,0,0,0,0,5,6,7,8]);
     expect(gl.getError()).toBe(gl.NO_ERROR);
+    // Two consecutive partial writes can reuse the first snapshot. A
+    // missed revision or unbounded repaint must read the entire bitmap.
+    const reads=[],rgba=new Uint8Array(4*4*4).fill(255);
+    function revision(previous){
+      const image={readPixels(x,y,{width,height}){
+        reads.push([x,y,width,height]);
+        const out=new Uint8Array(width*height*4);
+        for(let i=0;i<height;i++){
+          const start=((y+i)*4+x)*4;
+          out.set(rgba.subarray(start,start+width*4),i*width*4);
+        }
+        return out;
+      }};
+      const canvasDamage=previous?{previous:new WeakRef(previous),x:2,y:1,right:3,bottom:3}:undefined;
+      return {image,width:4,height:4,canvasDamage};
+    }
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+    snapshot=revision({});
+    upload(canvas);
+    rgba[24]=18;rgba[40]=22;
+    snapshot=revision(snapshot);
+    upload(canvas);
+    const actual=new Uint8Array(rgba.length);
+    gl.readPixels(0,0,4,4,gl.RGBA,gl.UNSIGNED_BYTE,actual);
+    expect(actual).toEqual(rgba);
+    expect(reads).toEqual([[0,0,4,4],[2,1,1,2]]);
+    rgba[0]=6;
+    snapshot=revision(revision(snapshot));
+    upload(canvas);
+    rgba[12]=78;
+    snapshot=revision();
+    upload(canvas);
+    gl.readPixels(0,0,4,4,gl.RGBA,gl.UNSIGNED_BYTE,actual);
+    expect(actual).toEqual(rgba);
+    expect(reads.slice(2)).toEqual([[0,0,4,4],[0,0,4,4]]);
+    expect(gl.getError()).toBe(gl.NO_ERROR);
+
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     const before=glSubmission();
     gl.clearColor(1,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
