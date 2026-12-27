@@ -33,6 +33,19 @@ test('overflow CSSOM validates axis grammar and expands physical shorthands', ()
   } finally {window.happyDOM.close();}
 });
 
+test('input clipping overrides author overflow except on range and checkable controls', () => {
+  const types = ['text','search','number','button','file','image','range','checkbox','radio'];
+  const {window,document} = parseHTMLDocument(types.map(type=>`<input type="${type}">`).join('')+'<textarea></textarea>');
+  try {
+    const styles = new StyleEngine().compute(document,['input,textarea{overflow:scroll !important}']);
+    for (const element of document.querySelectorAll('input,textarea')) {
+      const style = styles.get(element);
+      const value = element.tagName === 'TEXTAREA' || ['range','checkbox','radio'].includes(element.type) ? 'scroll' : 'clip';
+      expect([style.overflowValueX, style.overflowValueY]).toEqual([value,value]);
+    }
+  } finally {window.happyDOM.close();}
+});
+
 test('overflow resolves both axes after cascade without losing wheel and clip flags', () => {
   const {window,document} = parseHTMLDocument(`<div id=parent><div id=mixed></div><div id=single></div><div id=inherited></div><div id=reset></div><div id=vars></div><div id=invalid></div><div id=logical></div></div>`);
   try {

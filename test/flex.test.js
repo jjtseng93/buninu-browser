@@ -200,6 +200,17 @@ test("percentage fields contribute their fixed minimum to nested flex rows", () 
   expect(width('<span>long value</span>', 'width:100%')).toBe(108);
 });
 
+test("a single-line editor scrolls internally without discarding its flex minimum", () => {
+  for (const [rule, expected] of [['width:80px', 88], ['width:calc(25% + 30px)', 38],
+    ['width:100%', 10], ['width:80px;min-width:0', 10]]) {
+    const f = flex('<div id="root"><input id="a" value="long value"><div id="b"></div></div>',
+      `#root{display:flex;width:100px}#b{flex:0 0 90px}
+       #a{box-sizing:content-box;border:1px solid;padding:0 3px;${rule}}`);
+    try { expect(f.rect('#a').width).toBe(expected); }
+    finally { f.done(); }
+  }
+});
+
 test("row flex automatic minimum follows the computed main-axis overflow", () => {
   for (const [overflow, min, width] of [
     ["visible", "auto", 300], ["clip", "auto", 300], ["clip hidden", "auto", 300],

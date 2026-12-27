@@ -8,6 +8,14 @@ test('text controls clip overflow, keep long inputs on one line and reveal the c
   await b.context.resize(400,300);
   await b.context.navigate('data:text/html,'+encodeURIComponent(`<style>body{margin:0;background:white}input,textarea{display:block;width:200px;box-sizing:border-box;border:1px solid black;padding:4px;font:18px monospace;margin:10px}input{height:36px}textarea{height:100px}</style><input id="i" value="${'abcdef'.repeat(20)}"><textarea id="t">${Array.from({length:12},(_,i)=>'第'+i+'行 abcdef').join('\n')}</textarea><button id="b">after</button>`));
   const state=id=>run(`(()=>{const e=document.getElementById('${id}');return {x:e.scrollLeft,y:e.scrollTop,w:e.scrollWidth,h:e.scrollHeight,rect:e.getBoundingClientRect().toJSON()}})()`);
+  expect(await run(`(()=>{
+    const input=document.getElementById('i');
+    const actual=[getComputedStyle(input).overflow];
+    input.style.setProperty('overflow','auto','important');
+    actual.push(getComputedStyle(input).overflow);
+    input.style.removeProperty('overflow');
+    return actual;
+  })()`)).toEqual(['clip','clip']);
   const initial=await state('i'),area=await state('t');
   expect(area.rect.y).toBe(56);
   expect((await run(`document.getElementById('b').getBoundingClientRect().top`))).toBeLessThan(180);
