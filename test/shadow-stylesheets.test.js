@@ -157,6 +157,53 @@ test('host state hides and restores a forwarded overlay in layout and retained p
   } finally {await host.close();}
 }, 20000);
 
+test('a forwarded grid of images stays inside its measured flex viewport and can advance and return', async () => {
+  const host = new RendererHost({timeout:20000});
+  const pixel = await pixelReader(host);
+  const evaluate = source => host.call('evaluate', source);
+  const image = color => `<li><img width="60" height="120" src="data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="120"><rect width="60" height="120" fill="${color}"/></svg>`
+  )}"></li>`;
+  try {
+    await host.start();
+    await host.call('resize',160,100,1);
+    await host.call('loadDocument',{url:'https://shadow.test/',contentType:'text/html',source:`<!doctype html>
+      <style>body,ul{margin:0;padding:0}#view{display:block;width:120px}
+        li{height:100%;overflow:hidden;list-style:none}
+        img{display:block;width:100%;height:100%;object-fit:contain}</style>
+      <div id="view"><ul>${image('red')}${image('blue')}</ul></div>`});
+    await host.call('whenLoaded');
+    await evaluate(`(()=>{
+      const outer=document.querySelector('#view').attachShadow({mode:'open'});
+      outer.innerHTML='<div><slot></slot></div>';
+      const inner=outer.firstChild.attachShadow({mode:'open'});
+      inner.innerHTML='<style>:host{display:flex;height:60px}section{flex:1 1 0%;overflow:hidden}'+
+        '::slotted(ul){display:grid;grid-auto-flow:column;height:100%;gap:8px;grid-auto-columns:var(--size,auto);position:relative}</style>'+
+        '<section><slot></slot></section>';
+      const port=inner.querySelector('section'),list=document.querySelector('ul');
+      window.measure=()=>{
+        const w=port.clientWidth;
+        inner.querySelector('slot').style.setProperty('--size',w+'px');
+        for(const child of list.children) child.style.width=w+'px';
+        return [port.clientWidth,list.clientWidth,list.scrollWidth,list.firstChild.offsetHeight];
+      };
+      window.advance=index=>{
+        const distance=Math.min(list.children[index].offsetLeft,list.scrollWidth-list.clientWidth);
+        list.style.transform='translateX('+-distance+'px)';
+        return distance;
+      };
+    })()`);
+    for (const width of [120, 96]) {
+      await evaluate(`document.querySelector('#view').style.width='${width}px'`);
+      for (let i=0; i<3; i++) expect(await evaluate('measure()')).toEqual([width,width,2*width+8,60]);
+      for (const index of [0,1,0]) {
+        expect(await evaluate(`advance(${index})`)).toBe(index*(width+8));
+        expect(await pixel(width/2,30)).toEqual(index ? [0,0,255,255] : [255,0,0,255]);
+      }
+    }
+  } finally {await host.close();}
+}, 20000);
+
 test('adopted shadow sheets change real pixels; closed roots, CSSOM and live removal stay isolated', async () => {
   const host = new RendererHost({timeout:20000});
   const evaluate = source => host.call('evaluate', source);

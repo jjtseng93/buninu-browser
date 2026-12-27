@@ -170,3 +170,34 @@ test('visibility-hidden content contributes scroll extents without intercepting 
     expect(await evaluate(`box.scrollTop=9999;box.scrollTop`)).toBe(700);
   } finally {host.close();}
 },30000);
+
+test('visible and clipped overflow expose content sizes without becoming scroll containers', async () => {
+  const host = new RendererHost({timeout:20000});
+  const run = expression => host.call('evaluate', expression);
+  try {
+    await host.start();
+    await host.call('loadDocument',{url:'https://test.local/',contentType:'text/html',source:`<!doctype html>
+      <style>
+        body{margin:0}#outer{position:relative;width:100px;height:60px;padding:3px 4px 5px 6px;border:2px solid}
+        #inner{width:45px;height:45px}#item{width:170px;height:100px;visibility:hidden}
+      </style><div id="outer"><div id="inner"><div id="item"></div></div></div>`});
+    await host.call('whenLoaded');
+    await run(`window.box=document.querySelector('#outer');window.child=document.querySelector('#inner');
+      window.size=()=>[box.clientWidth,box.clientHeight,box.scrollWidth,box.scrollHeight]`);
+    for (const overflow of ['visible','clip']) {
+      expect(await run(`box.style.overflow='${overflow}';child.style.cssText='';size()`)).toEqual([110,68,176,103]);
+      expect(await run('box.scrollLeft=40;box.scrollTop=30;[box.scrollLeft,box.scrollTop]')).toEqual([0,0]);
+      expect(await run("child.style.overflowX='clip';size()")).toEqual([110,68,110,103]);
+      expect(await run("child.style.overflow='hidden';size()")).toEqual([110,68,110,68]);
+      expect(await run("child.style.cssText='contain:layout';size()")).toEqual([110,68,110,68]);
+    }
+    expect(await run(`child.style.cssText='';document.querySelector('#item').style.cssText='position:absolute;left:0;top:0';
+      [child.scrollWidth,child.scrollHeight,box.scrollWidth,box.scrollHeight]`)).toEqual([45,45,170,100]);
+    expect(await run("child.style.position='relative';[child.scrollWidth,child.scrollHeight]")).toEqual([170,100]);
+    expect(await run("child.remove();size()")).toEqual([110,68,110,68]);
+    expect(await run("box.textContent='W'.repeat(100);box.scrollWidth>box.clientWidth")).toBe(true);
+    expect(await run("box.textContent='';size()")).toEqual([110,68,110,68]);
+    expect(await run(`box.style.cssText='width:100px;height:60px;padding:0;direction:rtl;display:grid;grid-auto-flow:column;grid-auto-columns:100px;gap:8px';
+      box.innerHTML='<div></div><div></div>';box.scrollWidth`)).toBe(208);
+  } finally {host.close();}
+}, 20000);
