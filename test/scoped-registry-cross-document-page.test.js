@@ -51,6 +51,24 @@ test('A scoped registry upgrades the original B candidate without replacing its 
  expect(value).toEqual({initial:[true,false],same:true,seen:[true,true],marker:true,type:true,read:31,defined:true,lookup:true,owner:true});
 },30000);
 
+test('a connected upgrade invalidates :defined styles in the owning document, not the registry document',async()=>{
+ const value=await page(`
+  const registry=new CustomElementRegistry();
+  const node=otherDocument.createElement('scope-styled',{customElementRegistry:registry});
+  const style=otherDocument.createElement('style');
+  style.textContent='scope-styled{color:red}scope-styled:defined{color:blue}';
+  otherDocument.head.append(style);otherDocument.body.append(node);
+  const colors=[other.getComputedStyle(node).color];
+  registry.define('scope-styled',class extends HTMLElement{
+    constructor(){super();colors.push(other.getComputedStyle(this).color);}
+  });
+  registry.upgrade(node);
+  colors.push(other.getComputedStyle(node).color);
+  return colors;
+ `);
+ expect(value).toEqual(['rgb(255, 0, 0)','rgb(0, 0, 255)','rgb(0, 0, 255)']);
+},30000);
+
 test('foreign registry initialize and B HTMLElement constructor share the existing B shadow candidate',async()=>{
  const value=await page(`
   const registry=new CustomElementRegistry(),host=otherDocument.createElement('div');

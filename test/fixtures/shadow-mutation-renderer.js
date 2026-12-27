@@ -191,6 +191,27 @@ try{
     'projected and document mutations alongside new scopes'),['rgb(255, 0, 0)','rgb(0, 0, 255)']);
   assert.ok(passes.some(pass=>pass.hostIds.includes('a')&&!pass.hostIds.includes('light')));
 
+  await load();
+  await run(`document.querySelector('style').textContent+='x-doc:defined + i{color:red}x-new:defined{color:blue}';
+    globalThis.ra=a.attachShadow({mode:'closed'});
+    ra.innerHTML='<style>:host-context(.other) i{color:gray}x-inner:defined + i{color:green}</style><x-inner></x-inner><i>Inner</i>';
+    b.innerHTML='<x-doc></x-doc><i>Outer</i><x-new>Upgrade</x-new>';
+    getComputedStyle(ra.querySelector('i')).color`);
+  await renderer.screenshot();
+  assert.equal(await stable(`customElements.define('x-doc',class extends HTMLElement{});
+    getComputedStyle(b.querySelector('i')).color`,'ordinary definition with local shadow rules'),'rgb(255, 0, 0)');
+  assert.equal(await stable(`customElements.define('x-inner',class extends HTMLElement{});
+    getComputedStyle(ra.querySelector('i')).color`,'a closed-root definition updates sibling selectors'),'rgb(0, 128, 0)');
+  assert.deepEqual(await scoped(`customElements.define('x-new',class extends HTMLElement{
+    constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<slot></slot>'}
+  });[getComputedStyle(b.querySelector('x-new')).color,b.querySelector('x-new').offsetWidth>0]`,
+    'a newly attached root preserves unrelated outside selector inputs',0),['rgb(0, 0, 255)',true]);
+  await run(`ra.innerHTML='<style>:host-context(section:has(x-other:defined)) i{color:blue}</style><i>Observe</i>';
+    b.innerHTML='<x-other></x-other>';getComputedStyle(ra.querySelector('i')).color`);
+  await renderer.screenshot();
+  assert.equal(await unknown(`customElements.define('x-other',class extends HTMLElement{});
+    getComputedStyle(ra.querySelector('i')).color`,'a cross-scope definition reaches an unrelated component'),'rgb(0, 0, 255)');
+
   // The first scope did not exist when the unknown operation happened.
   await load();
   await unknown(`outer.normalize();globalThis.first=a.attachShadow({mode:'closed'});first.innerHTML='<span>First</span>';

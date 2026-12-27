@@ -56,14 +56,17 @@ try {
   assert.equal(fullScoped,0,'unobserved definitions must not invalidate scoped style');
   await renderer.showFragment('https://shadow.test/#unrelated');
   assert.equal(fullScoped,0,'unobserved targets must not invalidate scoped style');
-  // Definition changes carry no MutationRecord when no element is upgraded.
-  // Nested scoped :defined must trigger the hook even though :defined
-  // matching itself is not implemented by the selector adapter yet.
-  await evaluate(`root.querySelector('style').textContent+=':host(:is(:defined)){color:orange}';getComputedStyle(host).color`);
+  // Only the upgraded element changes :defined. Neither registration nor
+  // the state transition itself needs to produce a MutationRecord.
+  await evaluate(`globalThis.scopeRules=root.querySelector('style').textContent;
+    root.querySelector('style').textContent+=':host(:is(:defined)){color:orange}';getComputedStyle(host).color`);
   fullScoped=0;
   await evaluate(`customElements.define('second-unused-definition',class extends HTMLElement{});getComputedStyle(host).color`);
-  assert.ok(fullScoped>0,'custom-element definitions invalidate scoped style independently of document traits');
-  await evaluate(`root.querySelector('style').textContent+=':host:target{color:blue}'`);
+  assert.equal(fullScoped,0,'unused registrations leave scoped :defined selectors unchanged');
+  assert.equal(await evaluate(`customElements.define('late-host',class extends HTMLElement{});getComputedStyle(host).color`),
+    'rgb(255, 165, 0)');
+  assert.ok(fullScoped>0,'real upgrades invalidate scoped style independently of document traits');
+  await evaluate(`root.querySelector('style').textContent=scopeRules+':host:target{color:blue}'`);
   assert.equal(await evaluate(`getComputedStyle(host).color`),'rgb(128, 0, 128)');
   fullScoped=0;
   await renderer.showFragment('https://shadow.test/#unrelated');

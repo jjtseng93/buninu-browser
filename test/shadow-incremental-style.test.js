@@ -187,7 +187,11 @@ test('scoped global state dependencies follow parsed nested selectors and sheet 
     expect(dependencies(':host-context([dir=rtl]) span').documentTree).toBeUndefined();
     expect(dependencies(':host(:dir(rtl)) span').documentTree).toBeUndefined();
     expect(dependencies(':host(:nth-child(odd)) span').documentTree).toBeTrue();
-    const conservative={outside:true,defined:true,target:true,interaction:'external',documentTree:true};
+    expect(dependencies('.item:not(:defined) + span').externalDefined).toBeUndefined();
+    for (const selector of [':host(:defined)', ':host-context(:defined) span',
+      '::slotted(:not(:defined))', 'x-tag::part(label):defined', 'slot:has-slotted(:defined)'])
+      expect(dependencies(selector).externalDefined).toBeTrue();
+    const conservative={outside:true,defined:true,target:true,interaction:'external',documentTree:true,externalDefined:true};
     expect(shadowSelectorDependencies(f.host, undefined)).toEqual(conservative);
     expect(shadowSelectorDependencies(f.host, {compiled:undefined})).toEqual(conservative);
     expect(shadowSelectorDependencies(f.host, null)).toEqual({outside:false,defined:false,target:false});
