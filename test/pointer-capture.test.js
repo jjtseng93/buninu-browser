@@ -106,3 +106,23 @@ test('touch-action is fixed at contact and scrolling cancels pointer events with
     expect(await run('[a.scrollTop,events.includes("pointerup"),events.includes("pointercancel")]')).toEqual([45,true,false]);
   });
 },30000);
+
+test('atomic moves preserve capture but a disconnect releases it even after immediate reinsertion',async()=>{
+  await withInput(`
+    for(const type of ['gotpointercapture','lostpointercapture'])
+      document.addEventListener(type,e=>events.push([e.type,e.target===document?'document':e.target.id]));
+    a.onpointerdown=e=>a.setPointerCapture(e.pointerId);
+  `,async(call,run)=>{
+    await call('click',20,20,{phase:'down'});
+    expect(await run('b.moveBefore(a,null);a.hasPointerCapture(1)')).toBe(true);
+    expect(await run('document.body.insertBefore(a,b);a.hasPointerCapture(1)')).toBe(false);
+    await call('move',21,21);
+    expect(await run('events')).toEqual([]);
+    await run('a.setPointerCapture(1)');
+    await call('move',22,22);
+    expect(await run('b.append(a);a.hasPointerCapture(1)')).toBe(false);
+    await call('move',23,23);
+    expect(await run('events')).toEqual([['gotpointercapture','a'],['lostpointercapture','document']]);
+    await call('click',23,23,{phase:'up'});
+  });
+},30000);
