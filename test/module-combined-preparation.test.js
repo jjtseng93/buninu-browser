@@ -7,6 +7,25 @@ import {escapeSesHtmlComments, needsSesSourceEscape, rewriteModuleSource} from '
 const separate=source=>transformModule(rewriteModuleSource(source));
 const combined=source=>prepareModuleSource(source,'ses');
 
+test('nested dynamic and source imports keep their own parse positions across module rewrites',()=>{
+  const source = `
+    export const mod = await import((await import /*x*/ (import.meta.url)).path);
+    export const bytes = await import /*a*/ . source((await import(import . /*b*/ meta.url)).wasm);
+    export const literal = 'import.meta import.source()';
+  `;
+  for (const transform of [transformModule, combined]) {
+    const {code,requests} = transform(source);
+    expect(requests).toEqual([]);
+    expect(code.match(/__buninu_module__\.importDynamic/g)).toHaveLength(3);
+    expect(code.match(/__buninu_module__\.meta/g)).toHaveLength(2);
+    expect(code.match(/__buninu_module__\.importSource/g)).toHaveLength(1);
+    expect(code).toContain("'import.meta import.source()'");
+    expect(transform('export default 1').code).not.toContain('importDynamic');
+    expect(()=>transform('export default import.metadata')).toThrow(SyntaxError);
+  }
+  expect(combined(source)).toEqual(separate(source));
+});
+
 test('SES modules separate adjacent decrement and greater-than tokens before the final escape pass',()=>{
   for (const expression of ['n-->0','n-->=1','n-->>1','n-->>>1','n---1','--n>0','n-- >0']) {
     const source='let n=2; export default ('+expression+');';
