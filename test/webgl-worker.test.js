@@ -16,7 +16,11 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
       alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB})];
   }
   try{
-    const sourceImage={width:1,height:1,image:{readPixels:()=>Uint8Array.of(12,34,56,255)}};
+    // A CanvasKit readback may be a view into a larger, reusable allocation.
+    const storage=Uint8Array.of(1,2,3,4,12,34,56,255,5,6,7,8);
+    const pixels=storage.subarray(4,8);
+    Object.defineProperty(pixels,Symbol.iterator,{get(){throw Error('iterating texture bytes');}});
+    const sourceImage={width:1,height:1,image:{readPixels:()=>pixels}};
     const allowed={},tainted={};
     const resolveImage=element=>element===allowed?sourceImage:element===tainted?{...sourceImage,originClean:false}:null;
     context=createWorkerGL(kit,state,(_state,presented)=>{asyncFrame=presented;},{canvas:node,depth:false,resolveImage},true);
@@ -36,10 +40,16 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     const upload=source=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
     expect(()=>upload(tainted)).toThrow('Cross-origin texture');
     upload(allowed);
+    pixels.set([90,80,70,255]);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
     const texel=new Uint8Array(4);
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,texel);
     expect([...texel]).toEqual([12,34,56,255]);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,allowed);
+    pixels.fill(0);
+    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,texel);
+    expect([...texel]).toEqual([90,80,70,255]);
+    expect([...storage]).toEqual([1,2,3,4,0,0,0,0,5,6,7,8]);
     expect(gl.getError()).toBe(gl.NO_ERROR);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     const before=glSubmission();
