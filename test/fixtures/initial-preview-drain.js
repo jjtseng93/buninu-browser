@@ -7,7 +7,9 @@ import {strict as assert} from 'node:assert';
 const nativeTimeout = globalThis.setTimeout;
 const nativeImmediate = globalThis.setImmediate;
 let previewDelay = null, afterDeadline = null, deadlines = 0;
+const budgets = [];
 globalThis.setTimeout = (callback, delay, ...args) => {
+  if (previewDelay && args[0] === null && delay >= previewDelay) budgets.push(delay);
   if (delay === previewDelay && afterDeadline) {
     const action = afterDeadline;afterDeadline = null;
     return nativeTimeout(() => {
@@ -72,6 +74,25 @@ const makeRenderer = async (styles, frames, phases, errors) => createPageRendere
     for (const pixel of frames) assert.deepEqual(pixel, [0,0,255,255], 'stale preview cannot overwrite the newer document');
     assert.deepEqual(errors, []);
   } finally {afterDeadline = null;release();renderer.dispose();}
+}
+
+{
+  const styles = Promise.withResolvers(), frames = [], phases = [], errors = [];
+  const renderer = await makeRenderer(styles, frames, phases, errors);
+  const release = () => styles.resolve(response('https://drain.test/held.css', 'body{background:green}'));
+  try {
+    renderer.resize(80,60,1);frames.length = 0;phases.length = 0;budgets.length = 0;
+    await renderer.loadDocument({url:'https://drain.test/large',contentType:'text/html',
+      source:'<!doctype html><style>body{background:red}</style><link rel="stylesheet" href="/held.css">' +
+        '<body><!--' + 'x'.repeat(256 * 1024) + '-->'});
+    assert.ok(budgets[0] > previewDelay && budgets[0] <= previewDelay * 1.5);
+    assert.ok(phases.some(message => message.includes(': preview ')));
+    assert.deepEqual(frames[0], [255,0,0,255], 'a slow sheet still permits a bounded preview');
+    release();
+    await renderer.whenLoaded();
+    assert.deepEqual(frames.at(-1), [0,128,0,255]);
+    assert.deepEqual(errors, []);
+  } finally {release();renderer.dispose();}
 }
 
 process.stdout.write('initial preview scheduling passed\n');
