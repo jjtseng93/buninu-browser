@@ -428,3 +428,9 @@ test("a grid supplies its static origin separately from its absolute containing 
     {left:12,top:2,width:10,height:4},
   ]);
 });
+
+test("a capped grid item does not inflate its auto minimum or stretch past max-height", () => {
+  const {item}=render(grid('grid-template-columns:10px 1fr;width:40px',
+    '<i style="height:24px"></i><i style="width:50px;max-width:30px;max-height:12px;margin-inline:auto"></i>'),40);
+  expect(item(1)).toEqual({left:10,top:0,width:30,height:12});
+});

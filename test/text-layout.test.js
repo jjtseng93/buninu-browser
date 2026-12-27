@@ -826,3 +826,22 @@ test('top and bottom inline blocks use the final line edges including each margi
     expect(layout.fragments[0].height).toBe(45);
   }finally{window.happyDOM.abort()}
 });
+
+test("a vertical line clamp shares its budget across paragraphs", () => {
+  const {document,window}=parseHTMLDocument('<body style="margin:0"><section style="width:40px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:10px;line-height:10px;overflow-wrap:anywhere"><p style="margin:0">abcd</p><p style="margin:0">efghijkl</p><p>extra</p></section>');
+  try {
+    const tree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document));
+    const layout=layoutText(tree,{x:0,y:0,width:200,measureText:text=>text.length*10});
+    expect(layout.fragments.flatMap(f=>f.runs).map(r=>r.text).join('')).toBe('abcdefg…');
+    expect(document.querySelector('section').textContent).toBe('abcdefghijklextra');
+  } finally {window.happyDOM.abort();}
+});
+
+test("a leading empty block collapses both margins into its parent and following sibling", () => {
+  const {document,window}=parseHTMLDocument('<body style="margin:0;padding:1px"><div style="height:20px"></div><div><div style="margin:8px 0"></div><div id="next" style="height:10px;margin-top:5px"></div></div>');
+  try {
+    const tree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document));
+    const layout=layoutText(tree,{x:0,y:0,width:200});
+    expect(layout.boxes.find(b=>tree.nodesById.get(b.nodeId)?.domNode?.id==='next').y).toBe(29);
+  } finally {window.happyDOM.abort();}
+});
