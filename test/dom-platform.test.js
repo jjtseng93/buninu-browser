@@ -480,14 +480,17 @@ test("custom element connection callbacks retain their registered methods", asyn
   expect(JSON.parse(result)).toEqual(['read connect','read disconnect','connect a','disconnect a']);
 });
 
-test("upgrade reactions keep initial values and constructor mutations in callback order", async () => {
+test("upgrades snapshot initial values and only enqueue new reactions after construction", async () => {
   await load('<mutable-label count="1"></mutable-label><failed-label count="1"></failed-label>');
   expect(await evaluate(`JSON.stringify((()=>{
     const reactions=[];
     class MutableLabel extends HTMLElement {
       static observedAttributes=['count'];
       constructor(){super();this.setAttribute('count','2');reactions.push('constructor')}
-      attributeChangedCallback(name,before,after){reactions.push([before,after]);if(after==='1')this.setAttribute('count','3')}
+      attributeChangedCallback(name,before,after){
+        reactions.push([before,after]);
+        if(after==='1'){this.setAttribute('count','3');reactions.push('after set')}
+      }
       connectedCallback(){reactions.push('connected')}
     }
     customElements.define('mutable-label',MutableLabel);
@@ -499,7 +502,65 @@ test("upgrade reactions keep initial values and constructor mutations in callbac
     }
     try{customElements.define('failed-label',FailedLabel)}catch{}
     return reactions;
-  })())`)).toBe(JSON.stringify(['constructor',[null,'1'],['1','2'],['2','3'],'connected']));
+  })())`)).toBe(JSON.stringify(['constructor',[null,'1'],'connected',['2','3'],'after set']));
+});
+
+test("nested reflection drains the upgrade queue before the attribute setter returns", async () => {
+  await load('<reflect-item a="0" b="1"></reflect-item>');
+  expect(await evaluate(`(() => {
+    const log=[];
+    let writes=0;
+    class Item extends HTMLElement {
+      static observedAttributes=['a','b'];
+      attributeChangedCallback(name,old,value) {
+        log.push([name,old,value,!!this.reflecting]);
+        // Bound the failure too: deferring this reaction until the guard
+        // has cleared would otherwise continue writing the same value.
+        if (name==='a' && !this.reflecting && ++writes<=4) {
+          this.reflecting=true;
+          this.setAttribute(name,value);
+          this.reflecting=false;
+          log.push('returned');
+        }
+      }
+      connectedCallback(){log.push('connected')}
+      disconnectedCallback(){log.push('disconnected')}
+    }
+    customElements.define('reflect-item',Item);
+    const first=document.querySelector('reflect-item');
+    first.remove();document.body.append(first);
+    const fragment=document.createDocumentFragment();
+    const part=document.createElement('template');
+    part.innerHTML='<reflect-item a="2"></reflect-item>';
+    fragment.append(document.adoptNode(part.content.firstChild));
+    customElements.upgrade(fragment);
+    log.push('upgraded');
+    document.body.append(fragment);
+    return log;
+  })()`)).toEqual([
+    ['a',null,'0',false],['b',null,'1',true],'connected',['a','0','0',true],'returned',
+    'disconnected','connected',['a',null,'2',false],['a','2','2',true],'returned','upgraded','connected',
+  ]);
+});
+
+test("connection during upgrade is determined before the constructor edits the tree", async () => {
+  await load('<move-on-upgrade id="inside"></move-on-upgrade>');
+  expect(await evaluate(`(() => {
+    const log=[], outside=document.createElement('move-on-upgrade');
+    outside.id='outside';
+    customElements.define('move-on-upgrade',class extends HTMLElement {
+      constructor(){
+        super();
+        if(this.isConnected)this.remove();else document.body.append(this);
+        log.push('construct '+this.id);
+      }
+      connectedCallback(){log.push('connect '+this.id)}
+      disconnectedCallback(){log.push('disconnect '+this.id)}
+    });
+    customElements.upgrade(outside);
+    outside.remove();document.body.append(outside);
+    return log;
+  })()`)).toEqual(['construct inside','connect inside','construct outside','disconnect outside','connect outside']);
 });
 
 test("scrollIntoView aligns nested scrollports and container nearest leaves outer scrolling untouched", async () => {
