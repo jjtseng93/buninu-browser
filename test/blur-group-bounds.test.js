@@ -638,3 +638,11 @@ test('rounded fill blur filters a local bitmap with the original antialiased edg
     kit.Canvas.prototype.getDeviceClipBounds = clip;
   }
 });
+
+test('a nested bitmap blur keeps identical pixels across backdrop and scale changes', async () => {
+  // Host scripting installs globals, so keep the page in its own process.
+  const child = Bun.spawn([process.execPath, new URL('./fixtures/bitmap-blur.js', import.meta.url).pathname],
+    {stdout:'ignore', stderr:'pipe'});
+  const [code, error] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+  expect({code, error}).toEqual({code:0, error:''});
+});

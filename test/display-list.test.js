@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseHTMLDocument } from "../lib/happy-dom/parser.js";
 import { layoutText } from "../lib/layout/text-layout.js";
-import { buildDisplayList, hitTarget, sameVisiblePaint, visibleItems } from "../lib/paint/display-list.js";
+import { buildDisplayList, hitTarget, sameVisiblePaint, snapshotVideoFrames, visibleItems } from "../lib/paint/display-list.js";
 import { RenderTreeBuilder } from "../lib/render-tree/index.js";
 import { StyleEngine } from "../lib/style/computed-style.js";
 
@@ -447,6 +447,20 @@ test('retained paint compares the entire device tile and its visible resources',
   expect(matches([b,img,{op:'drawVideo',bounds:{...rect,y:112}}])).toBe(true);
   const video = {...img,op:'drawVideo'};
   expect(sameVisiblePaint({items:[video]}, {items:[video]}, tile, viewport, true)).toBe(false);
+  const media = {playing:false, image:{}, width:64, height:64};
+  const list = {items:[video], images:[media]};
+  const frames = snapshotVideoFrames(list);
+  const reusable = () => sameVisiblePaint(list, list, tile, viewport, true, frames);
+  expect(reusable()).toBe(true);
+  for (const change of [{playing:true}, {image:{}}, {bitmapWidth:128}, {captions:['cue']}]) {
+    const saved = {...media};
+    Object.assign(media, change);
+    expect(reusable()).toBe(false);
+    for (const key of Object.keys(change)) delete media[key];
+    Object.assign(media, saved);
+  }
+  video.controls = true;
+  expect(reusable()).toBe(false);
   expect(matches([fill({...rect,height:109}),img])).toBe(false);
   expect(matches([fill(rect,{color:'red'}),img])).toBe(false);
   expect(matches([fill(rect,{clipRect:rect}),img])).toBe(false);

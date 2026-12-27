@@ -89,6 +89,13 @@ try {
         assert.deepEqual(pixel(clip, 0), [0,0,255,255]);
         assert.deepEqual(pixel(clip, 2), [255,0,0,255]);
       }
+      renderer.applyCompositorScroll(0,140.5);
+      await Bun.sleep(200);
+      const expanded = frames.at(-1);
+      assert.equal(expanded.height, 91);
+      await renderer.evaluate("document.getElementById('marker').style.background = 'green'");
+      assert.equal(frames.at(-1).height, expanded.height);
+      assert.equal(frames.at(-1).y, expanded.y);
       await renderer.evaluate("document.querySelector('header').style.opacity = '0.5'");
       assert.ok(!frames.at(-1).fixedHeader);
     } else if (scenario === 'measured-frame') {
