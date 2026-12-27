@@ -93,3 +93,38 @@ Rectangle {
   }
  }finally{host.close()}
 },30000);
+
+test('repeated QML properties expose independent lazy notify signals with synchronous bindings',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.start();
+  await host.call('loadDocument',{url:'data:text/x-qml,notify-receivers',contentType:'text/x-qml',source:`import QtQuick
+Item {
+ id:root
+ Item { id:first; property int level:1; property int twice:level*2 }
+ Item { id:second; property int level:1; property int twice:level*2 }
+ Component.onCompleted:{
+   const seen=[]
+   const left=first.twiceChanged
+   const right=second.twiceChanged
+   const onLeft=function(){seen.push(first.twice)}
+   const onRight=function(){seen.push(-second.twice)}
+   left.connect(onLeft)
+   right.connect(onRight)
+   first.level=3
+   second.level=4
+   left.disconnect(onLeft)
+   first.level=5
+   second.level=6
+   globalThis.notificationTest=[
+     left===first.twiceChanged, left!==right, left!==first.levelChanged,
+     Object.hasOwn(first,'twiceChanged'), Object.keys(first).includes('twiceChanged'),
+     Object.getOwnPropertyDescriptor(first,'twiceChanged').get===Object.getOwnPropertyDescriptor(second,'twiceChanged').get,
+     seen.join(',')
+   ]
+ }
+}`});
+  await host.call('whenLoaded');
+  expect(await host.call('evaluate','JSON.stringify(globalThis.notificationTest)')).toBe('[true,true,true,true,false,true,"6,-8,-12"]');
+ }finally{host.close()}
+},30000);
