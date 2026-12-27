@@ -89,6 +89,30 @@ try {
   passes=[];
   assert.equal(await run(`reviewLeft.className='a';${read}`),black);
   assert.ok(passes.every(count=>count<10),'one stale comparison must not permanently invalidate a sibling subtree');
+  // A sibling can respond to hover itself without the cached prefixes that
+  // target its descendants observing hover. A prior class edit leaves those
+  // prefixes stale until the next relevant change.
+  await load('.peer:hover ~ .group { opacity:.5 } .peer:checked ~ .group .target, [data-valid] ~ div .target',
+    '<main><input id="left" type="checkbox" class="peer"><div id="right"><span class="target" id="target">target</span>'+
+    '<i>unrelated</i>'.repeat(200)+'</div></main>');
+  await run("reviewRight.className='group'; reviewRight.offsetWidth");
+  await renderer.screenshot();
+  passes=[];
+  const center=await run('(()=>{const b=reviewLeft.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()');
+  renderer.move(...center);
+  assert.equal(await run('getComputedStyle(reviewRight).opacity'),'0.5');
+  assert.equal(await run(read),black);
+  if(!passes.length || passes.some(count=>count>=10)) throw new Error('unrelated hover refreshed a stale sibling subtree: '+passes);
+  assert.equal(await run('reviewLeft.checked=true;'+read),red);
+  assert.equal(await run('reviewLeft.checked=false;'+read),black);
+  assert.equal(await run('reviewLeft.setAttribute("data-valid","");'+read),red);
+  assert.equal(await run('reviewLeft.removeAttribute("data-valid");'+read),black);
+  await load('.peer:hover ~ .group .target',
+    '<main><input id="left" type="checkbox" class="peer"><div id="right" class="group"><span class="target" id="target">target</span></div></main>');
+  renderer.move(...center);
+  assert.equal(await run(read),red);
+  renderer.move(280,210);
+  assert.equal(await run(read),black);
   // Overlapping forward and backward ranges must each reach their own
   // boundary, including when a sibling moves between parents in the batch.
   await load('i:nth-child(3n), i:nth-last-child(4n)', '<main>' +
