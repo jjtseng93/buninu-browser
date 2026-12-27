@@ -178,6 +178,19 @@ test("the automatic minimum size floors shrinking at min-content (§4.5)", () =>
   rigid.done();
 });
 
+test("row flex automatic minimum follows the computed main-axis overflow", () => {
+  for (const [overflow, min, width] of [
+    ["visible", "auto", 300], ["clip", "auto", 300], ["clip hidden", "auto", 300],
+    ["auto", "auto", 100], ["scroll", "auto", 100], ["hidden", "auto", 100],
+    ["visible hidden", "auto", 100], ["hidden clip", "auto", 100],
+    ["hidden", "140px", 140], ["hidden", "min-content", 300],
+  ]) {
+    const f = flex('<div id="root"><div id="a"><div style="width:300px"></div></div></div>',
+      `${ROOT} #a {flex:1 1 0%;overflow:${overflow};min-width:${min}}`);
+    try { expect(f.rect("#a").width).toBe(width); } finally { f.done(); }
+  }
+});
+
 test("a calc() max-width with a percentage caps a flex item's automatic minimum size", () => {
   // GitHub's README box: a column flex item holding a wide <pre>, capped at calc(100% + 32px)
   const { rect, done } = flex(`<div id="root"><div id="a"><div style="overflow:auto"><pre>${"x".repeat(100)}</pre></div></div></div>`,
