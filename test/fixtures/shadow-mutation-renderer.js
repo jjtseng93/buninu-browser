@@ -233,6 +233,29 @@ try{
     'adding a projected child updates :has-slotted',0),'rgb(255, 0, 0)');
   assert.equal(await scoped(`outer.className='accent';getComputedStyle(indicator).color`,
     'a class change reaches a descendant host-context rule',0),'rgb(128, 0, 128)');
+  await run(`globalThis.panel=document.createElement('aside');
+    panel.innerHTML='<article id="entry"><h3>News</h3><ul><li><a href="/">Title</a></li></ul><div hidden></div></article>';
+    docSheet.textContent+='aside #entry h3{color:teal}';
+    getComputedStyle(a).color`);
+  await renderer.screenshot();
+  assert.deepEqual(await scoped(`outer.append(panel);
+    [getComputedStyle(panel.querySelector('h3')).color,getComputedStyle(rb.querySelector('i')).color]`,
+    'inserting a named content subtree updates document rules and observing hosts',0),
+    ['rgb(0, 128, 128)','rgb(0, 0, 255)']);
+  assert.equal(await scoped(`panel.remove();getComputedStyle(rb.querySelector('i')).color`,
+    'removing the subtree updates host-context without rechecking unrelated content',0),'rgb(0, 0, 0)');
+  await run(`globalThis.owner=document.createElement('form');owner.id='order';
+    globalThis.field=document.createElement('input');field.setAttribute('form','order');field.required=true;
+    document.body.append(owner,field);
+    docSheet.textContent+='form:invalid{color:red}';
+    getComputedStyle(owner).color`);
+  await renderer.screenshot();
+  assert.equal(await run('field.form===owner'),true);
+  assert.deepEqual(await unknown(`globalThis.duplicate=document.createElement('div');duplicate.id='order';
+    document.body.prepend(duplicate);[field.form===null,getComputedStyle(owner).color]`,
+    'an inserted id can steal a form association elsewhere'),[true,'rgb(0, 0, 0)']);
+  assert.deepEqual(await unknown(`duplicate.remove();[field.form===owner,getComputedStyle(owner).color]`,
+    'removing a duplicate id restores external form validity'),[true,'rgb(255, 0, 0)']);
   await run(`globalThis.direction=document.createElement('span');direction.dir='auto';
     direction.textContent='English';outer.append(direction);
     docSheet.textContent+='section span:dir(rtl){margin-left:16px}';
