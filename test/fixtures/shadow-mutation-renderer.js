@@ -255,13 +255,14 @@ try{
       const pending=document.createElement('input');
       pending.style.width='26px';pending.value='unattached';
       const root=this.attachShadow({mode:'open'});
-      root.innerHTML='<button>New</button>';
+      root.innerHTML='<style>:host([ready]) button{opacity:.7}</style><button>New</button>';
       root.querySelector('button').style.cssText='box-sizing:border-box;width:43px;color:green';
     }
+    connectedCallback(){this.setAttribute('ready','')}
   });
   globalThis.control=b.querySelector('x-controls').shadowRoot.querySelector('button');
-  [control.offsetWidth,getComputedStyle(control).color]`,
-    'new component styles and detached inputs cannot change unrelated scopes',0),[43,'rgb(0, 128, 0)']);
+  [control.offsetWidth,getComputedStyle(control).color,getComputedStyle(control).opacity]`,
+    'initial host attributes and detached inputs preserve unrelated scopes',0),[43,'rgb(0, 128, 0)','0.7']);
   await run(`ra.innerHTML='<style>:host-context(section:has(x-other:defined)) i{color:blue}</style><i>Observe</i>';
     b.innerHTML='<x-other></x-other>';getComputedStyle(ra.querySelector('i')).color`);
   await renderer.screenshot();

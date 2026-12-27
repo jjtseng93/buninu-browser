@@ -133,6 +133,21 @@ try{
   assert.equal(await conservative(`photo.removeAttribute('src');getComputedStyle(photo).opacity`,
     'slotted src changes still update matching children'), '1');
 
+  await run(`globalThis.panel=document.createElement('x-player');
+    globalThis.caption=document.createElement('em');outer.append(panel,caption);
+    globalThis.panelRoot=panel.attachShadow({mode:'closed'});
+    panelRoot.innerHTML='<style>span{color:black}:host([fitted]) span{color:green}</style><span>Control</span>';
+    root.querySelector('style').textContent+=':host-context(section:has(x-player[busy])) .inner{opacity:.6}';
+    document.querySelector('style').textContent+='x-player[ready]+em{opacity:.4}';
+    getComputedStyle(panel).color`);
+  await renderer.screenshot();
+  assert.equal(await incremental(`panel.setAttribute('ready','');getComputedStyle(caption).opacity`,
+    'component metadata keeps document sibling checks'),'0.4');
+  assert.equal(await incremental(`panel.setAttribute('fitted','');getComputedStyle(panelRoot.querySelector('span')).color`,
+    'a host-only dependency refreshes its own descendants'),'rgb(0, 128, 0)');
+  assert.equal(await conservative(`panel.setAttribute('busy','');getComputedStyle(inner).opacity`,
+    'external attribute dependencies still reach other roots'),'0.6');
+
   // CSSOM and document editing state have no ordinary attribute provenance.
   await conservative(`document.styleSheets[0].insertRule('section{opacity:.75}',0);getComputedStyle(outer).opacity`,
     'stylesheet CSSOM writes retain their own invalidation');
