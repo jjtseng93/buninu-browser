@@ -85,3 +85,10 @@ test('XML type selectors use the local name, and structural positions use the ex
     })()`)).toEqual(['p',null,3,'one',0,'three','two',true,true,true,true,true]);
   }finally{host.close();}
 },20000);
+
+test('CSS escapes resolve in both namespace bindings and local names',()=>{
+  expect(matching('@namespace n\\:s "urn:example"; n\\3a s|i\\74 em {color:lime}')).toEqual(['first']);
+  expect(matching('@namespace n\\:s "urn:example"; [n\\:s|l\\61 bel] {color:lime}')).toEqual(['first']);
+  expect(matching('@namespace other "urn:example"; #third,[n\\:s|label] {color:lime}')).toEqual([]);
+  expect(matching('@namespace n\\:s "urn:example"; [label="n\\:s|label"],#third {color:lime}')).toEqual(['third']);
+});
