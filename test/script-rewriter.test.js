@@ -196,6 +196,30 @@ test('an external abort cancels a lazy worker before it reports ready', async ()
   rewrite.close();
 });
 
+test('mixed-size module bursts share two preparation workers in either arrival order', async()=>{
+  const workers=[], controller=new AbortController();
+  const rewrite=createDiskRewriter({parallel:true,signal:controller.signal,createWorker(){
+    const worker=new FakeWorker();
+    workers.push(worker);
+    queueMicrotask(()=>worker.emit('message',{data:{type:'ready'}}));
+    return worker;
+  }});
+  const send=(name,kiB)=>rewrite({name,byteLength:kiB*1024},{module:true});
+  const settle=async pending=>{
+    await Bun.sleep(0);
+    const batches=workers.map(worker=>worker.messages.splice(0));
+    for (const [index,batch] of batches.entries()) for (const request of batch)
+      workers[index].emit('message',{data:{id:request.id,result:request.source.name}});
+    expect(await Promise.all(pending)).toEqual(['a','b','c']);
+    return batches.map(batch=>batch.map(request=>request.source.name));
+  };
+  try {
+    expect(await settle([send('a',320),send('b',300),send('c',80)])).toEqual([['a','b','c']]);
+    expect(await settle([send('a',320),send('b',300),send('c',3072)])).toEqual([['a','b'],['c']]);
+    expect(await settle([send('a',3072),send('b',300),send('c',80)])).toEqual([['a','c'],['b']]);
+  } finally {controller.abort();}
+});
+
 for (const parallel of [false,true]) test('disk rewrite overlap bounds worker count and preserves replies, parallel='+parallel, async()=>{
   const workers=[], controller=new AbortController();
   const rewrite=createDiskRewriter({parallel,signal:controller.signal,createWorker(){
