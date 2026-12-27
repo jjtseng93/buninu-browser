@@ -182,8 +182,14 @@ test('scoped global state dependencies follow parsed nested selectors and sheet 
     for (const selector of [':host-context(:hover) .tip', ':host(:has(:focus))', '::slotted(:active)',
       'slot:has-slotted(:hover)', ':host(:hover) ::slotted(span)', '.item::part(label):hover'])
       expect(dependencies(selector).interaction).toBe('external');
-    expect(shadowSelectorDependencies(f.host, undefined)).toEqual({outside:true,defined:true,target:true,interaction:'external'});
-    expect(shadowSelectorDependencies(f.host, {compiled:undefined})).toEqual({outside:true,defined:true,target:true,interaction:'external'});
+    expect(dependencies(':host-context(html:has(head link)) span').documentTree).toBeTrue();
+    expect(dependencies('.inner:has(> link)').documentTree).toBeUndefined();
+    expect(dependencies(':host-context([dir=rtl]) span').documentTree).toBeUndefined();
+    expect(dependencies(':host(:dir(rtl)) span').documentTree).toBeUndefined();
+    expect(dependencies(':host(:nth-child(odd)) span').documentTree).toBeTrue();
+    const conservative={outside:true,defined:true,target:true,interaction:'external',documentTree:true};
+    expect(shadowSelectorDependencies(f.host, undefined)).toEqual(conservative);
+    expect(shadowSelectorDependencies(f.host, {compiled:undefined})).toEqual(conservative);
     expect(shadowSelectorDependencies(f.host, null)).toEqual({outside:false,defined:false,target:false});
     expect(f.engine.shadowObservesState('defined')).toBeFalse();
     expect(f.engine.shadowObservesState('target')).toBeFalse();

@@ -149,6 +149,28 @@ try{
     ['rgb(0, 0, 0)','rgb(0, 0, 0)']);
   await stable('btn.blur();getComputedStyle(flag).backgroundColor','focus leaves the tree');
 
+  await load();
+  await run(`globalThis.ra=a.attachShadow({mode:'closed'});
+    ra.innerHTML='<style>i:last-child{color:green}i+div{color:blue}</style><i>Before</i>';
+    globalThis.rb=b.attachShadow({mode:'closed'});
+    rb.innerHTML='<style>:host-context(html:has(head link[rel=preload])) span{color:purple}</style><span>Observing</span>';
+    document.querySelector('style').textContent+='head:has(link[rel=preload]){color:red}';
+    getComputedStyle(ra.querySelector("i")).color`);
+  await renderer.screenshot();
+  assert.deepEqual(await stable(`history.pushState(null, '', '/next/article/');
+    globalThis.bar=document.createElement('div');
+    bar.hidden=false;bar.style.width='9px';ra.appendChild(bar);
+    [getComputedStyle(ra.querySelector('i')).color,getComputedStyle(bar).color,bar.offsetWidth]`,
+    'same-document navigation with a new shadow leaf updates its siblings locally'),['rgb(0, 0, 0)','rgb(0, 0, 255)',9]);
+  assert.equal(await run('document.baseURI'),'https://scope-mutation.test/next/article/');
+  assert.deepEqual(await stable(`globalThis.hint=document.createElement('link');hint.rel='preload';
+    document.head.appendChild(hint);[getComputedStyle(document.head).color,getComputedStyle(rb.querySelector('span')).color]`,
+    'resource hints still update document selectors and outside shadow dependencies'),
+    ['rgb(255, 0, 0)','rgb(128, 0, 128)']);
+  assert.equal(await run('bar.hidden=true;bar.offsetWidth'),0);
+  assert.equal(await run('bar.hidden=false;bar.offsetWidth'),9);
+  await renderer.screenshot();assert.deepEqual(errors,[]);
+
   // The first scope did not exist when the unknown operation happened.
   await load();
   await unknown(`outer.normalize();globalThis.first=a.attachShadow({mode:'closed'});first.innerHTML='<span>First</span>';

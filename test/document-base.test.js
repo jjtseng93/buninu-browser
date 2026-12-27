@@ -79,6 +79,23 @@ test("base selection ignores target-only entries and unsupported schemes; hyperl
   }
 });
 
+test("new relative backgrounds and links use the current base after a same-document navigation", async () => {
+  requests.length=0;
+  await load('<!doctype html><body><main>Page</main>');
+  expect(await evaluate(`(()=>{
+    history.pushState(null, "", "/assets/index.html");
+    const box=document.createElement("div");
+    box.style.cssText="height:20px;background-image:url(pixel.png?after)";
+    document.body.append(box);
+    const link=document.createElement("a");
+    link.href="other";
+    return [link.href,box.offsetHeight];
+  })()`)).toEqual(["https://base.test/assets/other",20]);
+  await renderer.call("screenshot");
+  await until(()=>requests.includes("https://base.test/assets/pixel.png?after"));
+  expect(requests).not.toContain("https://base.test/page/pixel.png?after");
+});
+
 test("inline modules with a common base execute independently and expose the actual base URL", async () => {
   await load(`<!doctype html><base href="/assets/">
     <script type="module">const local=1;window.modules=[local,import.meta.url,import.meta.resolve('./module.js')]</script>

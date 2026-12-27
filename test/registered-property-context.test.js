@@ -28,6 +28,19 @@ test('relative URL initial values still invalidate after a base URL change',()=>
  for(const el of f.document.querySelectorAll('*'))expect(engine.get(el)).toEqual(fresh.get(el));
  }finally{f.window.happyDOM.abort();}
 });
+for(const type of ['url','image'])test(`a relative <${type}> declaration depends on the base even with a fixed initial`,()=>{
+ const f=parseHTMLDocument('<base href="https://example.test/a/"><div>target</div>');
+ try {
+ const sheets=[`@property --icon{syntax:"<${type}>";inherits:false;initial-value:url(https://example.test/default.png)}
+   div{--icon:url(icon.png)}`];
+ const target=f.document.querySelector('div');
+ const engine=new StyleEngine().compute(f.document,sheets);
+ expect(engine.customPropertiesOf(target).get('--icon')).toBe('url("https://example.test/a/icon.png")');
+ f.document.querySelector('base').href='https://example.test/b/';
+ engine.compute(f.document,sheets,{},new Set(),new Set());
+ expect(engine.customPropertiesOf(target).get('--icon')).toBe('url("https://example.test/b/icon.png")');
+ }finally{f.window.happyDOM.abort();}
+});
 test('viewport-relative initials and later registrations still refresh computed values',()=>{
  const f=parseHTMLDocument('<div>target</div>');
  try {
