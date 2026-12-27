@@ -111,3 +111,33 @@ test('container rules retain queries and nested edits across unrelated styleshee
     JSON.stringify([{name:'',query:'style(--x: a,b)'},{name:'Card',query:''}])]);
  } finally {await host.close();}
 });
+
+test('MediaList edits normalize the same queries as matchMedia and preserve nested rule order',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try{
+  await host.start();
+  await host.call('loadDocument',{url:'https://media.test/',contentType:'text/html',source:
+   '<style>@media ALL and (min-WIDTH:1px) {#box { width:42px }}</style><div id="box"></div>'});
+  await host.call('whenLoaded');
+  const result=await host.call('evaluate',`(()=>{
+    const s=document.styleSheets[0],r=s.cssRules[0],m=r.media;
+    const box=document.querySelector('#box');
+    const out=[r.cssText,matchMedia('ALL and (min-WIDTH:1px)').media,getComputedStyle(box).width];
+    m.mediaText='bad$, PRINT, SCREEN, screen';
+    m.appendMedium('sCrEEN');m.appendMedium('screen, print');
+    out.push(m.mediaText,m.length);
+    m.deleteMedium('SCREEN');
+    m.deleteMedium('screen, print');
+    out.push(m.mediaText,r.conditionText,getComputedStyle(box).width!=='42px');
+    m.mediaText='screen and (min-width:1px)';
+    out.push(getComputedStyle(box).width);
+    const copy=new CSSStyleSheet({media:m});
+    m.deleteMedium("screen and (min-width: 1px)");
+    out.push(copy.media.mediaText,m.length);
+    return out;
+  })()`);
+  expect(result).toEqual(['@media (min-width: 1px) {\n  #box { width: 42px; }\n}',
+   '(min-width: 1px)','42px','not all, print, screen, screen',4,
+   'not all, print','not all, print',true,'42px','screen and (min-width: 1px)',0]);
+ }finally{await host.close();}
+});
