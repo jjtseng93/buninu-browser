@@ -409,3 +409,39 @@ Item {
     for(const sample of [narrow,wide])expect(sample.height).toBeCloseTo(sample.painted,2);
   } finally {b.close();rmSync(dir,{recursive:true,force:true});}
 },30000);
+
+test('local FontMetrics advances match full canvas shaping and leave bounds measurable',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'qml-advances-'));
+  const b=await createBrowser({spareRenderer:false});
+  try {
+    const file=join(dir,'main.qml');
+    await Bun.write(file,`import QtQuick
+Item {
+  id: root
+  property string label: "initial"
+  FontMetrics { id: metrics; font.pixelSize:13; font.family:"sans-serif"; font.bold:true }
+  TextMetrics { id: bounds; font.pixelSize:13; font.family:"sans-serif"; font.bold:true; text:root.label }
+  Button { id:measure; onClicked:{
+    var widths=[]
+    for(var s of globalThis.strings) widths.push(metrics.advanceWidth(s))
+    globalThis.testWidths=widths
+    root.label=globalThis.strings[0]
+  } }
+  Button { id:read; onClicked:globalThis.testBounds=[bounds.advanceWidth,bounds.ascent,bounds.descent] }
+}`);
+    await b.context.navigate(Bun.pathToFileURL(file).href);
+    const result=await b.context.evaluate(`(()=>{
+      globalThis.strings=['fi مرحبا 世界 🤸', '', ' ', 'A', 'x\\t0', 'ffi', 'नमस्ते', 'e\\u0301', 'x\\u0000y'];
+      document.getElementById('measure').click();
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.font='bold 13px sans-serif';
+      const full=strings.map(s=>ctx.measureText(s));
+      return [testWidths,full.map(m=>m.width),[full[0].width,full[0].fontBoundingBoxAscent,full[0].fontBoundingBoxDescent]];
+    })()`);
+    expect(result[0]).toEqual(result[1]);
+    expect(await b.context.evaluate("document.getElementById('read').click();globalThis.testBounds")).toEqual(result[2]);
+  } finally {
+    b.close();
+    rmSync(dir,{recursive:true,force:true});
+  }
+},15000);
