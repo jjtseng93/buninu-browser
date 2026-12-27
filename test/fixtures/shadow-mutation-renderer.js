@@ -47,7 +47,7 @@ async function scoped(script,label,minHosts=1){
 }
 async function stable(script,label){
   passes=[];
-  const result=await run(script);
+  const result=await (typeof script==='function'?script():run(script));
   await renderer.screenshot();
   assert.ok(passes.some(pass=>pass.stable&&pass.restyled>0)&&passes.every(pass=>!pass.full&&pass.restyled<60),
     `${label}: update the affected scope without rebuilding composition ${JSON.stringify(passes)}`);
@@ -119,6 +119,35 @@ try{
   assert.equal(await unknown(`globalThis.detached=document.createElement('article');globalThis.dr=detached.attachShadow({mode:'closed',slotAssignment:'manual'});
     dr.innerHTML='<slot></slot>';dr.querySelector('slot').assign(light);a.title='blue';
     ra.querySelector('.fallback').getBoundingClientRect().height`,'detached receiving slot invalidates the old connected host'),17);
+
+  // A slot in an outer component must not force every other light-DOM
+  // subtree through the cascade as the pointer moves inside a button.
+  await load();
+  await run(`globalThis.wrap=document.body.attachShadow({mode:'open'});
+    wrap.innerHTML='<style>.group:focus-within .item{color:red}</style><slot></slot>';
+    document.querySelector('style').textContent +=
+      '@media (hover:hover) and (pointer:fine){article:hover + article{background:blue}} article::part(mark){font-size:14px}';
+    globalThis.ra=a.attachShadow({mode:'closed'});
+    ra.innerHTML='<style>button{width:82px;height:32px}.flag{color:black}button:hover + .flag{color:red}button:active + .flag{color:green}:host(:focus-within) .flag{background:blue}</style><button>Action</button><span class="flag" part="mark">State</span>';
+    globalThis.btn=ra.querySelector('button');globalThis.flag=ra.querySelector('.flag');
+    globalThis.rb=b.attachShadow({mode:'closed'});
+    rb.innerHTML='<style>:host-context(section:hover) span{color:orange}</style><span>Other</span>';
+    getComputedStyle(flag).color`);
+  await renderer.screenshot();
+  await stable(()=>renderer.move(10,10),'hover on a button across nested shadow boundaries');
+  assert.deepEqual(await run('[getComputedStyle(flag).color,getComputedStyle(rb.querySelector("span")).color]'),
+    ['rgb(255, 0, 0)','rgb(255, 165, 0)']);
+  await stable(()=>renderer.click(10,10,{phase:'down'}),'active button and focus paths');
+  assert.deepEqual(await run('[getComputedStyle(flag).color,getComputedStyle(flag).backgroundColor]'),
+    ['rgb(0, 128, 0)','rgb(0, 0, 255)']);
+  await stable(()=>renderer.click(10,10,{phase:'up'}),'release restores hover');
+  assert.equal(await run('getComputedStyle(flag).color'),'rgb(255, 0, 0)');
+  await stable(`flag.firstChild.data='New';btn.setAttribute('aria-pressed','true');btn.style.color='navy';
+    getComputedStyle(btn).color`,'retained focus during local style and text mutation');
+  await stable(()=>renderer.move(-1,-1),'leaving the viewport clears hover');
+  assert.deepEqual(await run('[getComputedStyle(flag).color,getComputedStyle(rb.querySelector("span")).color]'),
+    ['rgb(0, 0, 0)','rgb(0, 0, 0)']);
+  await stable('btn.blur();getComputedStyle(flag).backgroundColor','focus leaves the tree');
 
   // The first scope did not exist when the unknown operation happened.
   await load();
