@@ -172,6 +172,49 @@ try{
   assert.equal(await run('bar.hidden=false;bar.offsetWidth'),9);
   await renderer.screenshot();assert.deepEqual(errors,[]);
 
+  await run(`rb.innerHTML='<style>:host-context(body:has(>script)) span{color:purple}:host-context(body:has(>div>iframe)) span{color:green}</style><span>Observing</span>';
+    document.querySelector('style').textContent+='body>script:last-child{opacity:.4}body>script+div{width:37px}';
+    getComputedStyle(rb.querySelector("span")).color`);
+  await renderer.screenshot();
+  assert.deepEqual(await stable(`globalThis.loader=document.createElement('script');loader.type='text/plain';
+    loader.src='data:text/plain,test';document.body.append(loader);
+    [getComputedStyle(loader).opacity,getComputedStyle(rb.querySelector("span")).color]`,
+    'appending a script updates matching hosts and structural selectors'),['0.4','rgb(128, 0, 128)']);
+  assert.deepEqual(await stable(`globalThis.wrapper=document.createElement('div');wrapper.style.height='20px';
+    const frame=document.createElement('iframe');frame.src='about:blank';wrapper.append(frame);
+    document.body.append(wrapper);
+    [getComputedStyle(loader).opacity,wrapper.offsetWidth,getComputedStyle(rb.querySelector("span")).color]`,
+    'a new frame container preserves unrelated component styles'),['1',37,'rgb(0, 128, 0)']);
+  assert.deepEqual(await stable(`wrapper.remove();
+    [getComputedStyle(loader).opacity,getComputedStyle(rb.querySelector("span")).color]`,
+    'removing the frame container restores structural matches'),['0.4','rgb(128, 0, 128)']);
+  await run(`rb.innerHTML='<style>:host-context(body:has(>div:empty)) span{color:green}</style><span>Observing</span>';
+    document.querySelector('style').textContent+='body>div:empty{height:3px}';
+    getComputedStyle(rb.querySelector('span')).color`);
+  await renderer.screenshot();
+  assert.deepEqual(await stable(`globalThis.probe=document.createElement('div');document.body.append(probe);
+    outer.append(document.createComment('marker'));
+    [probe.offsetHeight,getComputedStyle(rb.querySelector('span')).color]`,
+    'comment markers do not change slots'),[3,'rgb(0, 128, 0)']);
+  assert.deepEqual(await stable(`probe.style.lineHeight='28px';probe.append('measure');
+    [probe.offsetHeight,getComputedStyle(rb.querySelector('span')).color]`,
+    'text measurement updates :empty and observing hosts'),[28,'rgb(0, 0, 0)']);
+  assert.equal(await stable(`probe.remove();getComputedStyle(loader).opacity`,
+    'removing a text measurement box restores the previous sibling'), '0.4');
+  assert.equal(await stable(`const transient=document.createElement('iframe');document.head.append(transient);
+    transient.remove();getComputedStyle(loader).opacity`,'a temporary frame leaves slot assignments intact'),'0.4');
+  // The body itself can be a shadow host. Its children then participate in
+  // slot assignment, even if the newly appended box looks like a plain div.
+  await load();
+  assert.equal(await run(`globalThis.bodyRoot=document.body.attachShadow({mode:'closed'});
+    bodyRoot.innerHTML='<style>::slotted(div){color:purple}</style><slot name="measure"><i>Fallback</i></slot>';
+    bodyRoot.querySelector('i').offsetHeight>0`),true);
+  assert.deepEqual(await run(`globalThis.projected=document.createElement('div');
+    projected.slot='measure';document.body.append(projected);
+    [bodyRoot.querySelector('i').offsetHeight,getComputedStyle(projected).color]`),[0,'rgb(128, 0, 128)']);
+  assert.equal(await run(`projected.remove();bodyRoot.querySelector('i').offsetHeight>0`),true);
+  await renderer.screenshot();assert.deepEqual(errors,[]);
+
   // A mutation inside a slotted host's closed tree belongs to the outer
   // document host, even while other components are attaching shadow roots.
   await setup();
