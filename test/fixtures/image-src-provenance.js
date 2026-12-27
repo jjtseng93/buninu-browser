@@ -17,7 +17,14 @@ let engine=null,passes=[],pixel=null;
 StyleEngine.prototype.compute=function(...args){
   engine??=this;
   const result=original.apply(this,args);
-  if(this===engine&&args[5]?.size)passes.push({restyled:this.restyled,requested:args[6]?.reuseUnchangedShadowScopes===true});
+  if(this===engine&&args[5]?.size){
+    const host=args[0].getElementById('host'),options=args[6];
+    // An internal attribute can dirty the host directly when slot assignment
+    // is stable. A light DOM write can also request a scoped recomposition.
+    const requested=options?.stableComposition===true && args[3]?.has(host)
+      || options?.reuseUnchangedShadowScopes===true && options.scopedMutationHosts?.has(host);
+    passes.push({restyled:this.restyled,requested});
+  }
   return result;
 };
 const response=(url,color,width,height)=>({ok:true,status:200,url,contentType:'image/svg+xml',
