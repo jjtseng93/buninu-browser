@@ -442,6 +442,11 @@ test('retained paint compares the entire device tile and its visible resources',
   expect(matches([b,img,fill({...rect,y:112})])).toBe(true);
   expect(matches([b,img,fill({...rect,y:109})])).toBe(false);
   expect(matches([b,img],[{}])).toBe(false);
+  expect(matches([b,{...img,image:1}],[{},pixels])).toBe(true);
+  expect(matches([b,{...img,image:1}],[pixels,{}])).toBe(false);
+  expect(matches([b,img,{op:'drawVideo',bounds:{...rect,y:112}}])).toBe(true);
+  const video = {...img,op:'drawVideo'};
+  expect(sameVisiblePaint({items:[video]}, {items:[video]}, tile, viewport, true)).toBe(false);
   expect(matches([fill({...rect,height:109}),img])).toBe(false);
   expect(matches([fill(rect,{color:'red'}),img])).toBe(false);
   expect(matches([fill(rect,{clipRect:rect}),img])).toBe(false);

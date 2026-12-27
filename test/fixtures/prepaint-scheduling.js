@@ -1,6 +1,7 @@
 // Host scripting installs browser globals, so each scenario runs separately.
 import {strict as assert} from 'node:assert';
 import {createPageRenderer} from '../../lib/renderer/page-renderer.js';
+import {captureViewport} from '../../lib/paint/frame.js';
 
 import {createIdleCallbacks, setIdlePriority} from '../../lib/renderer/idle-callbacks.js';
 
@@ -52,6 +53,7 @@ try {
   await renderer.loadDocument({url:'https://prepaint.test/', contentType:'text/html',
     source:'<style>body{margin:0}#marker{height:500px;background:red}video{display:block;width:20px;height:12px}</style>'
       + (media ? '<video id=v src="clip.mp4"></video>' : '') + '<div id=marker></div>'
+      + (scenario === 'fixed' ? '<header style="position:fixed;top:0;left:0;width:100%;height:6px;background:blue"></header>' : '')
       + (loading ? '<script src="slow.js"></script>' : '')});
 
   if (loading) {
@@ -73,7 +75,23 @@ try {
     assert(frames.some(tile => tile.height > 36), 'prepaint resumes after a no-op load settles');
   } else {
     await renderer.whenLoaded();
-    if (scenario === 'measured-frame') {
+    if (scenario === 'fixed') {
+      await Bun.sleep(350);
+      const tile = frames.at(-1);
+      assert.ok(tile.fixedHeader);
+      const pixel = (frame, row) => [...frame.pixels.subarray(row*frame.width*4, row*frame.width*4+4)];
+      for (const y of [12, 24, 0]) {
+        const frame = captureViewport(tile, 0, y, 64, 36);
+        assert.deepEqual(pixel(frame, 0), [0,0,255,255]);
+        assert.deepEqual(pixel(frame, 6), [255,0,0,255]);
+        assert.deepEqual(pixel(tile, y), [255,0,0,255], 'leased tile must remain immutable');
+        const clip = captureViewport(tile, 0, y, 64, 36, {x:3,y:y+5,width:4,height:2,scale:2});
+        assert.deepEqual(pixel(clip, 0), [0,0,255,255]);
+        assert.deepEqual(pixel(clip, 2), [255,0,0,255]);
+      }
+      await renderer.evaluate("document.querySelector('header').style.opacity = '0.5'");
+      assert.ok(!frames.at(-1).fixedHeader);
+    } else if (scenario === 'measured-frame') {
       await Bun.sleep(450);
       frames.length = 0;
       let finish;

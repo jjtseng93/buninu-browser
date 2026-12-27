@@ -17,7 +17,7 @@ async function scrollPage(run) {
         const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(seen.slice())));
       </script>`});
     await call('whenLoaded');
-    await run(call,code=>call('evaluate',code));
+    await run(call,code=>call('evaluate',code),host);
   } finally {await host.close();}
 }
 
@@ -71,5 +71,21 @@ test('the ordered compositor reply cannot replay a wheel delta after a script sc
     expect(await run('scrollY')).toBe(0);
     await call('applyCompositorScroll',0,135,3);
     expect(await run('scrollY')).toBe(135);
+  });
+},30000);
+
+test('successive wheels observe the presented scroll and still honor cancellation',async()=>{
+  await scrollPage(async(call,run,host)=>{
+    await run(`window.offsets=[];
+      document.addEventListener('wheel', e=>{
+        offsets.push(scrollY);
+        if (offsets.length===2) e.preventDefault();
+      },{passive:false})`);
+    for (const delta of [60,20,-30]) {
+      const left=await call('wheel',150,140,0,delta);
+      if (left.y) await host.composite('scroll',0,left.y);
+    }
+    expect(await run('[offsets,scrollY]')).toEqual([[0,60,60],30]);
+    expect((await host.composite('scrollOffset')).y).toBe(30);
   });
 },30000);

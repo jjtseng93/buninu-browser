@@ -78,10 +78,11 @@ try{
   await conservative(`outer.className='known-before-unknown';outer.normalize();getComputedStyle(outer).color`,
     'known then unknown mutation remains conservative');
 
-  // Actual hosts, internal shadow nodes, assigned light children and manual
+  // Unobserved host metadata and internal inline styles now reuse unrelated branches.
+  // Assigned light children and manual
   // slot assignment still cross a scoped boundary and require coherent style.
-  await conservative(`host.setAttribute('data-active','');getComputedStyle(host).color`,'host attributes remain scoped');
-  assert.equal(await conservative(`inner.style.color='purple';getComputedStyle(inner).color`,'shadow internals remain scoped'),'rgb(128, 0, 128)');
+  await incremental(`host.setAttribute('data-active','');getComputedStyle(host).color`,'unobserved host metadata retains unrelated branches');
+  assert.equal(await incremental(`inner.style.color='purple';getComputedStyle(inner).color`,'internal inline style updates the affected scope'),'rgb(128, 0, 128)');
   assert.equal(await conservative(`light.classList.add('chosen');getComputedStyle(light).color`,'assigned light children remain scoped'),'rgb(0, 128, 0)');
   await conservative(`slot.assign();outer.className='another-known';getComputedStyle(host).color`,'manual assignment has independent provenance');
   await run(`slot.assign(light);getComputedStyle(host).color`);await renderer.screenshot();
@@ -98,6 +99,25 @@ try{
   assert.equal(await conservative(`outer.className='night';getComputedStyle(host).color`,'host-context observes ancestor classes'),'rgb(255, 0, 0)');
   assert.equal(await conservative(`host.removeAttribute('data-active');getComputedStyle(host).backgroundColor`,'host metadata still reaches scoped selectors'),
     'rgba(0, 0, 0, 0)');
+
+  await run(`document.querySelector('style').textContent+='section[style] + aside{color:green}';
+    globalThis.ui=document.createElement('x-panel');
+    root.append(ui);
+    root.querySelector('style').textContent+='x-panel[expanded]{opacity:.5}';
+    getComputedStyle(ui).opacity`);
+  await renderer.screenshot();
+  assert.equal(await incremental(`ui.setAttribute('expanded','');getComputedStyle(ui).opacity`,
+    'internal component state stays in its scope'), '0.5');
+  await run(`ui.textContent='0:01';
+    root.querySelector('style').textContent+='x-panel:empty{color:red}';
+    getComputedStyle(ui).color`);
+  await renderer.screenshot();
+  assert.equal(await incremental(`ui.style.width='20px';ui.setAttribute('aria-valuenow','2');
+    ui.firstChild.data='';getComputedStyle(ui).color`,
+    'a progress update rechecks :empty inside its host'), 'rgb(255, 0, 0)');
+  assert.equal(await incremental(`outer.removeAttribute('style');outer.style.color='red';
+    getComputedStyle(document.querySelector('aside')).color`,
+    'document style attribute preserves sibling invalidation'), 'rgb(0, 128, 0)');
 
   // CSSOM and document editing state have no ordinary attribute provenance.
   await conservative(`document.styleSheets[0].insertRule('section{opacity:.75}',0);getComputedStyle(outer).opacity`,

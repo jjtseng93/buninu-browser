@@ -20,3 +20,25 @@ test('document resets discard old finish microtasks and allow new animation fini
   expect(events).toEqual(['new:finish']);
  }finally{engine.dispose();}
 });
+
+test('expensive repeating animation samples leave room for input without slowing their timeline',()=>{
+  let time=0;
+  const timers=new Set(), element={isConnected:true}, samples=[];
+  const engine=createCSSAnimations({now:()=>time, invalidate:()=>samples.push(time), dispatch(){},
+    setTimer(fn){timers.add(fn);return fn;},clearTimer(fn){timers.delete(fn);}});
+  function tick(now) {
+    time=now;
+    for (const fn of [...timers]) {timers.delete(fn);fn();}
+  }
+  try {
+    engine.animate(element,[{opacity:0},{opacity:1}],{duration:1000,iterations:Infinity},{},()=>{});
+    engine.sample(element,{opacity:1});
+    samples.length=0;
+    engine.paceRepeatingSamples(80);
+    tick(16);
+    expect(samples).toEqual([]);
+    tick(170);
+    expect(samples).toEqual([170]);
+    expect(engine.sample(element,{opacity:1}).opacity).toBeCloseTo(0.17,4);
+  } finally {engine.dispose();}
+});
