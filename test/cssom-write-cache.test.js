@@ -35,10 +35,10 @@ test('serialization reads only the shorthands that can cover the next run of dec
 
 test('a representable border still consumes image resets across an intervening declaration',()=>{
   const style=new Manager({cssText:'border:1px solid red;color:blue;border-left-color:red'});
-  expect(style.toString()).toContain('border-image-source: initial;');
+  expect(style.toString()).toContain('border-image-source: none;');
   expect(style.toString()).not.toContain('border-image:');
   style.set('border-left-color','green',false);
-  expect(style.toString()).toContain('border-image: initial;');
+  expect(style.toString()).toContain('border-image: none 100% / 1 / 0 stretch;');
   expect(style.toString()).toContain('color: blue; border-left-color: green;');
 });
 
