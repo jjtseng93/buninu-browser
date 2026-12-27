@@ -51,11 +51,47 @@ test("resolves radial gradient sizes and positions", () => {
 
 test("splits background layers and rejects unsupported values", () => {
   expect(gradientLayers("radial-gradient(red, blue), linear-gradient(180deg, #000 0%, #fff 70%)")).toHaveLength(2);
-  expect(resolveGradient("conic-gradient(red, blue)", RECT)).toBeNull();
+  expect(resolveGradient("conic-gradient(from 10px, red, blue)", RECT)).toBeNull();
   expect(resolveGradient("linear-gradient(90deg, notacolor, blue)", RECT)).toBeNull();
 });
 
 test("mask and background gradient stops distinguish rem from em", () => {
   const gradient = resolveGradient("linear-gradient(to top, transparent 2rem, black 2em)", RECT, 14, 10);
   expect(gradient.stops.map(stop => stop.offset)).toEqual([0.2, 0.28]);
+});
+
+test('conic gradients use angle percentages and preserve the period and seam',()=>{
+  const g=resolveGradient('conic-gradient(from .25turn at 25% 70%,red,blue calc(10% + 54deg),green)',RECT);
+  expect(g).toMatchObject({type:'conic',cx:60,cy:90,start:0,end:360,angle:Math.PI/2});
+  expect(g.stops.map(s=>s.offset)).toEqual([0,.25,1]);
+  const hinted=resolveGradient('conic-gradient(red,25%,blue)',RECT);
+  expect(hinted.stops).toContainEqual({offset:.25,color:'rgba(128, 0, 128, 1)'});
+  const repeated=resolveGradient('repeating-conic-gradient(red -30deg 30deg, blue 30deg 90deg)',RECT);
+  expect(repeated.start).toBeCloseTo(-30);
+  expect(repeated.end).toBeCloseTo(90);
+  expect(repeated.stops.map(s=>s.offset)).toEqual([0,.5,.5,1]);
+  expect(resolveGradient('conic-gradient(red -50%, blue 150%)',RECT)).toMatchObject({start:-180,end:540});
+  for(const value of ['from 2%, red, blue','from 1turn at, red, blue','red 10px, blue','red calc(1deg + 0), blue'])
+    expect(resolveGradient('conic-gradient('+value+')',RECT)).toBeNull();
+});
+
+test('software sweep shaders paint clockwise from the top and repeat within one turn',async()=>{
+  const {createPageRenderer}=await import('../lib/renderer/page-renderer.js');
+  const renderer=await createPageRenderer({});
+  try{
+    renderer.resize(240,80,1);
+    await renderer.loadDocument({url:'https://sweep.test/',contentType:'text/html',source:`<!doctype html>
+      <style>body{margin:0;display:flex}div{width:80px;height:80px}
+      #q{background:conic-gradient(red 0% 25%,lime 25% 50%,blue 50% 75%,yellow 75%)}
+      #r{background:conic-gradient(from 90deg, red 0deg 90deg,blue 90deg)}
+      #s{background:repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)}</style>
+      <div id=q></div><div id=r></div><div id=s></div>`});
+    await renderer.whenLoaded();
+    const {pixels,width}=await renderer.screenshot({format:'rgba'});
+    const rgb=(x,y)=>Array.from(pixels.subarray(4*(y*width+x),4*(y*width+x)+3));
+    const red=[255,0,0],blue=[0,0,255];
+    expect([rgb(60,20),rgb(60,60),rgb(20,60),rgb(20,20)]).toEqual([red,[0,255,0],blue,[255,255,0]]);
+    expect([rgb(140,20),rgb(140,60)]).toEqual([blue,red]);
+    expect([rgb(210,10),rgb(230,30),rgb(230,50),rgb(210,70)]).toEqual([red,blue,red,blue]);
+  }finally{renderer.dispose();}
 });
