@@ -17,7 +17,7 @@ test('DOM unscopables belong to each mixin interface and CSS namespace tag stays
    [['before','after','replaceWith','remove'],true,false,false,true],
    [['before','after','replaceWith','remove'],true,false,false,true],
    [['prepend','append','replaceChildren','moveBefore'],true,false,false,true],
-   [['prepend','append','replaceChildren','moveBefore'],true,false,false,true],
+   [['prepend','append','replaceChildren','moveBefore','fullscreen'],true,false,false,true],
    true,'[object CSS]','[object Other]','[object Object]',true
   ]);
  }finally{await host.close();}

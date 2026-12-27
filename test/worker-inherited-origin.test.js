@@ -34,7 +34,8 @@ test('inherited origins still reject cross-origin constructors and final script 
    expect(await host.call('evaluate',page('https://other-origin.test/worker.js'))).toEqual({phase:'constructor',name:'SecurityError'});
    expect(requests.length).toBe(start);
    const result=await host.call('evaluate',page(origin+'/cross-redirect.js'));
-   expect(result.phase).toBe('error');expect(result.message).toContain('Cross-origin worker script redirect');
+   expect(result.phase).toBe('error');expect(result.message).toContain('mode is same-origin');
+   expect(requests.slice(start)).toEqual([origin+'/cross-redirect.js']);
   }
  });
 },30000);

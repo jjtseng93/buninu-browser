@@ -34,7 +34,7 @@ async function click(x,y){
 }
 
 test('pure HTML opens and closes a modal with real pointer and key input, including with scripts disabled',async()=>{
-  let reference;
+  let reference, keyboardOpened, keyboardClosed;
   for(const sandbox of [null,['allow-same-origin','allow-modals']]){
     await load(fixture,sandbox);
     const closed=await call('screenshot');
@@ -52,15 +52,27 @@ test('pure HTML opens and closes a modal with real pointer and key input, includ
     expect(await call('screenshot')).toBe(closed);
     if(!sandbox)expect(await evaluate('[panel.returnValue,document.activeElement.id]')).toEqual(['yes','launch']);
     await call('press','Enter');
-    expect(await call('screenshot')).toBe(opened);
+    // Keyboard activation paints a focus ring that a pointer click omits.
+    const viaEnter=await call('screenshot');
+    expect(viaEnter).not.toBe(closed);
+    if(sandbox)expect(viaEnter).toBe(keyboardOpened);
+    else {
+      keyboardOpened=viaEnter;
+      expect(await evaluate('[panel.open,document.activeElement.id,save.matches(":focus-visible")]')).toEqual([true,'save',true]);
+    }
     await call('press','Tab');
     await call('press',' ',{eventType:'keydown'});
     await call('press',' ',{eventType:'keyup'});
-    expect(await call('screenshot')).toBe(closed);
-    if(!sandbox)expect(await evaluate('panel.returnValue')).toBe('no');
+    const viaSpace=await call('screenshot');
+    expect(viaSpace).not.toBe(viaEnter);
+    if(sandbox)expect(viaSpace).toBe(keyboardClosed);
+    else {
+      keyboardClosed=viaSpace;
+      expect(await evaluate('[panel.open,panel.returnValue,document.activeElement.id]')).toEqual([false,'no','launch']);
+    }
     await click(54,28);
     await call('press','Escape');
-    expect(await call('screenshot')).toBe(closed);
+    expect(await call('screenshot')).toBe(keyboardClosed);
   }
 },30000);
 

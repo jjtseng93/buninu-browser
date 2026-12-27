@@ -61,8 +61,10 @@ try{
    await ev('v.play()');renderer.videoReport({id:pending.id,prepared:true});assert.equal(outputs.length,1);
    renderer.videoReport({id:opens().at(-1).id,prepared:true});
   }else if(mode==='seek'){
-   await ev('v.currentTime=2');await wait(()=>outputs.length===2);
-   renderer.videoReport({id:pending.id,prepared:true});assert.equal(outputs.length,2);
+   await ev('v.currentTime=2');
+   await wait(()=>opens().at(-1).id!==pending.id);
+   renderer.videoReport({id:pending.id,prepared:true});assert.equal(outputs.length,1);
+   renderer.videoReport({id:opens().at(-1).id,prepared:true});
   }else if(['hidden','removed','rotated'].includes(mode)){
    await ev(mode==='hidden'?'v.style.display="none"':mode==='removed'?'v.remove()':'v.style.transform="rotate(10deg)"');
    renderer.inspect('body');await wait(()=>outputs.length===2);

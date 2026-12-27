@@ -2350,7 +2350,7 @@ test("labels and unchecked checkboxes are clickable; each click toggles once, as
 });
 
 test("media elements share the HTMLMediaElement API: seek, play, pause, end, replay, events", async () => {
-  await load(`<video id="v" src="/video.mp4" width="160" height="120"></video><audio id="a" controls src="/tone.mp3"></audio>
+  await load(`<video id="v" preload="none" src="/video.mp4" width="160" height="120"></video><audio id="a" preload="none" controls src="/tone.mp3"></audio>
     <script>var events = [], v = document.getElementById("v"), a = document.getElementById("a");
       for (const id of ["v", "a"]) for (const type of ["loadedmetadata", "seeked", "play", "pause", "ended"]) {
         document.getElementById(id).addEventListener(type, () => events.push(id + ":" + type));
@@ -2361,6 +2361,10 @@ test("media elements share the HTMLMediaElement API: seek, play, pause, end, rep
   };
   expect(await evaluate("[v.paused, v.ended, v.currentTime, Number.isNaN(v.duration), a.paused]")).toEqual([true, false, 0, true, true]);
 
+  // With preload disabled, a seek before metadata only sets the default
+  // start position. Start resource selection before testing seeked events.
+  await evaluate("v.preload = a.preload = 'metadata'; v.load(); a.load()");
+  expect(await until("v.readyState >= 1 && a.readyState >= 1")).toBeTrue();
   await evaluate("v.currentTime = 0.5; a.currentTime = 0.4");
   expect(await until("events.includes('v:seeked') && events.includes('a:seeked')")).toBeTrue();
   expect(await evaluate("[v.duration, Math.round(v.currentTime * 10), a.duration, Math.round(a.currentTime * 10), v.paused, a.paused]"))
@@ -2813,14 +2817,15 @@ test("iframe messages retain their sender through promises and await", async () 
 test("an inserted iframe has its about:blank window at once and fires load once", async () => {
   await load(`<p>blank</p><script>
     const frame = document.createElement("iframe");
+    window.loads = 0;
+    frame.addEventListener("load", () => { loads++; window.loadedWindow = frame.contentWindow; });
     document.body.appendChild(frame);
     const win = frame.contentWindow;
+    window.sameWindow = loadedWindow === win;
     window.result = [win.JSON.parse('{"a":1}').a, !!win.document.body, frame.contentDocument === win.document];
-    window.loads = 0;
-    frame.addEventListener("load", () => { loads++; window.sameWindow = frame.contentWindow === win; });
   </script>`);
   expect(await evaluate("result")).toEqual([1, true, true]);
-  await waitFor("window.loads > 0");
+  expect(await evaluate("window.loads")).toBe(1);
   await Bun.sleep(100);
   expect(await evaluate("[loads, sameWindow]")).toEqual([1, true]);
 });
@@ -3376,7 +3381,7 @@ test('CanvasRenderingContext2D has a page-local prototype for feature detection 
 });
 
 test('decoded video dimensions invalidate retained intrinsic layout without a DOM mutation',async()=>{
- await load('<video id="intrinsicVideo" src="/video.mp4"></video><div id="afterVideo">after</div>');
+ await load('<video id="intrinsicVideo" preload="none" src="/video.mp4"></video><div id="afterVideo">after</div>');
  const before=await evaluate('intrinsicVideo.getBoundingClientRect().width');
  expect(before).toBe(300);
  await evaluate('intrinsicVideo.play().then(()=>intrinsicVideo.pause())');
