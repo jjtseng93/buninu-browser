@@ -483,7 +483,13 @@ Close the window to remove those directories. See its `--help` for paths/options
   Theme/Glass and Color/Style objects. Reload creates fresh singleton state.
 - `Component`, `Loader`, local `Qt.createComponent`, `Qt.binding`, and `Binding`.
   Factories make ordinary DOM and dispose instance effects, listeners and timers.
-  Imperative assignments detach bindings; aliases forward writes and can rebind.
+  Imperative assignments detach bindings and aliases forward writes and can rebind.
+  `Loader.asynchronous` defers publication of the item. A local file cache miss
+  loads and compiles in one per-host worker shared by pending loads. The worker
+  retires after one idle second. Instantiation runs in one page task, so a very
+  large object tree may still take longer than a frame. Deactivating or replacing
+  the source cancels delivery. Setting `asynchronous` to false during loading
+  completes the active request synchronously.
 
 Limits: 256 KiB per imported source, 4 MiB combined source, import depth 48,
 1,024 local or 128 remote resource requests, 2,000 statically expanded objects.
