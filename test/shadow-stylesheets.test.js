@@ -1,6 +1,7 @@
 import {test, expect} from 'bun:test';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine} from '../lib/style/computed-style.js';
+import SelectorParser from '../vendor/happy-dom/packages/happy-dom/src/query-selector/SelectorParser.ts';
 import {RenderTreeBuilder, renderTreeText} from '../lib/render-tree/index.js';
 import {createResourceElements} from '../lib/renderer/resource-elements.js';
 import {RendererHost} from '../lib/renderer/host.js';
@@ -80,6 +81,36 @@ test('shared stylesheet text keeps independent scope order and layer ranking', (
       expect(styles.get(document.querySelector('p')).color).toBe('rgba(255, 0, 0, 1)');
     }
   } finally {window.happyDOM.close();}
+});
+
+test('shared shadow selectors compile once across different sheet orders and later attachments', () => {
+  const {window, document} = parseHTMLDocument('<div></div><div></div><div></div>');
+  const parse = SelectorParser.prototype.getSelectorGroups;
+  try {
+    const engine = new StyleEngine(), scopes = new Map(), roots = [];
+    const base = '.shared-scope-rule{width:23px}:host([active]) span{color:blue}';
+    const extra = '.shared-scope-rule{width:31px}';
+    let count = 0;
+    SelectorParser.prototype.getSelectorGroups = function(selector) {
+      if (selector === '.shared-scope-rule') count++;
+      return parse.call(this, selector);
+    };
+    for (const host of document.querySelectorAll('div')) {
+      if (roots.length === 0) host.setAttribute('active', '');
+      const root = host.attachShadow({mode:'closed'});
+      root.innerHTML = '<span class="shared-scope-rule">test</span>';
+      scopes.set(root, roots.length === 1 ? [extra, base] : [base, extra]);
+      roots.push(root);
+      engine.compute(document, [], {}, null, null, scopes);
+    }
+    expect(roots.map(root => engine.get(root.firstChild).width)).toEqual([31, 23, 31]);
+    expect(engine.get(roots[0].firstChild).color).toBe('rgba(0, 0, 255, 1)');
+    expect(engine.get(roots[1].firstChild).color).not.toBe('rgba(0, 0, 255, 1)');
+    expect(count).toBe(2); // One compilation for each distinct parsed rule.
+  } finally {
+    SelectorParser.prototype.getSelectorGroups = parse;
+    window.happyDOM.close();
+  }
 });
 
 test('resource discovery scans new subtrees only and releases detached closed shadow scopes', () => {
