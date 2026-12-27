@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {makeRasterSurface,copyRasterSurfacePixels} from '../lib/renderer/raster-surface.js';
+import {makeRasterSurface,copyRasterSurfacePixels,paintedRasterRows} from '../lib/renderer/raster-surface.js';
 
 test('owned raster pixels follow WASM memory growth, crop stride and disposal',()=>{
  const wasm=new WebAssembly.Memory({initial:1,maximum:2});let deleted=0,freed=0;
@@ -10,6 +10,9 @@ test('owned raster pixels follow WASM memory growth, crop stride and disposal',(
    return {getCanvas:()=>({clear:()=>{}}),delete(){deleted++}};
   }};
  const surface=makeRasterSurface(kit,4,3);
+ expect(paintedRasterRows(surface)).toEqual({top:3,bottom:3});
+ kit.HEAPU8[16+7*4+3]=1;
+ expect(paintedRasterRows(surface)).toEqual({top:1,bottom:2});
  const original=kit.HEAPU8;
  for(let i=0;i<12;i++)kit.HEAPU8.set([i,33+i,99+i,255],16+i*4);
  const expected=kit.HEAPU8.slice(16,64);
