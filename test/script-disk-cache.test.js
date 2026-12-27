@@ -3,8 +3,53 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from "nod
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {zstdCompressSync} from "node:zlib";
-import {decompressScriptBytes, encodePreparedScript, unpackPreparedScript} from "../lib/renderer/script-transport.js";
+import {decompressScriptBytes, encodePreparedScript, encodeScriptTransfer, MODULE_SOURCE_LIMIT,
+  unpackModuleTransfer, unpackPreparedScript} from "../lib/renderer/script-transport.js";
 import {prepareDiskCached} from "../lib/renderer/script-disk-cache.js";
+
+test("compressed module IPC keeps requests and independent original bytes across transfer", () => {
+  const requests = [{specifier:"./測試.json",type:"json"},{specifier:"./dep.js",type:null}];
+  const prepared = {code:"\ufeffconst title = '文章';\n".repeat(12000), requests};
+  const source = new Uint8Array(3 * 1024 * 1024).fill(0xf5);
+  source.set([0xef,0xbb,0xbf,0x00,0xff]);
+  const expected = source.slice();
+  const entry = encodeScriptTransfer(prepared, source);
+  expect(entry.packed.length).toBeLessThan(entry.length);
+  expect(entry.source.packed.length).toBeLessThan(source.length);
+  const received = structuredClone(entry, {transfer:[entry.packed.buffer, entry.source.packed.buffer]});
+  expect(source).toEqual(expected);
+  const {body, preparedModule} = unpackModuleTransfer(received);
+  expect(Buffer.compare(body,expected)).toBe(0);
+  expect(body.buffer.byteLength).toBe(expected.length);
+  expect(preparedModule).toEqual(prepared);
+  for (const length of [0, source.length - 1, source.length + 1, MODULE_SOURCE_LIMIT + 1])
+    expect(() => unpackModuleTransfer({...received, source:{...received.source,length}})).toThrow();
+  expect(() => unpackModuleTransfer({...received,length:received.length-1})).toThrow();
+});
+
+test("script IPC skips small, non-roundtrippable and already compressed preparations", () => {
+  const prepared = {code:"let value = 123;\n".repeat(12000), parsed:true, strict:false};
+  const entry = encodeScriptTransfer(prepared);
+  expect(entry.packed.length).toBeLessThan(prepared.code.length);
+  expect(encodeScriptTransfer(entry)).toBe(entry);
+  expect(unpackPreparedScript(entry)).toEqual(prepared);
+  for (const code of ["export default 42",prepared.code+"\ud800"]) {
+    expect(encodeScriptTransfer({...prepared,code})).toEqual({...prepared,code});
+    const module = {code, requests:[]};
+    expect(encodeScriptTransfer(module,new Uint8Array(64*1024))).toEqual(module);
+  }
+  const source = new Uint8Array(192 * 1024);
+  let seed = 1;
+  for (let i = 0; i < source.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    source[i] = seed >>> 24;
+  }
+  const module = {code:prepared.code, requests:[]};
+  const transfer = encodeScriptTransfer(module,source);
+  expect(transfer.source).toBeNull();
+  expect(unpackModuleTransfer(transfer,source).body).toBe(source);
+  expect(unpackModuleTransfer(transfer,source).preparedModule).toEqual(module);
+});
 
 test("variable-size proof tables can span chunks but never exceed the output cap", () => {
   const bytes = Buffer.alloc(3 * 1024 * 1024);
