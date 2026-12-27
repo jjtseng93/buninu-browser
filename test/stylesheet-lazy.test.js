@@ -43,9 +43,13 @@ test('stylesheet enumeration and metadata do not parse declaration blocks', () =
   expect(f.declarationNodes()).toBe(0);
   const rules = sheet.cssRules;
   expect(rules.length).toBe(2);
-  expect(f.declarationNodes()).toBe(2);
+  expect(f.declarationNodes()).toBe(0);
   expect(sheet.cssRules).toBe(rules);
   expect(rules[0]).toBe(rules[0]);
+  expect(rules[0].style.color).toBe('red');
+  expect(rules[0].style).toBe(rules[0].style);
+  expect(f.declarationNodes()).toBe(1);
+  expect(rules[1].cssText).toContain('width: 4px');
   expect(f.declarationNodes()).toBe(2);
 }));
 
@@ -101,13 +105,33 @@ test('constructed replacement and adoption retain the live loaded rule list', ()
   sheet.replaceSync('a{color:red}b{color:blue}');
   expect(sheet.cssRules).toBe(rules);
   expect(rules.length).toBe(2);
+  expect(f.declarationNodes()).toBe(0);
   expect(adoptedSheetTexts(f.document)[0]).toMatch(/color:\s*blue/);
   sheet.replaceSync('c{color:green}');
   expect(rules.length).toBe(1);
   expect(rules[0].selectorText).toBe('c');
+  expect(f.declarationNodes()).toBe(0);
   rules[0].style.color = 'orange';
   expect(rules[0].style.color).toBe('orange');
+  expect(f.declarationNodes()).toBe(1);
   expect(adoptedSheetTexts(f.document)[0]).toContain('orange');
+}));
+
+test('reading or editing a nested declaration leaves unrelated CSSOM declarations lazy', () => fixture('', f => {
+  const sheet = new f.api.CSSStyleSheet();
+  f.api.adoption(f.document).replace([sheet]);
+  sheet.replaceSync('@media screen { .a { color: red } .b { height: 10px } } .c { width: 8px }');
+  const group = sheet.cssRules[0], rule = group.cssRules[1];
+  expect(rule.parentRule).toBe(group);
+  expect(f.declarationNodes()).toBe(0);
+  expect(rule.style.height).toBe('10px');
+  rule.style.height = '11px';
+  const text = String(adoptedSheetTexts(f.document)[0]);
+  expect(text).toMatch(/height:\s*11px/);
+  expect(text).toMatch(/width:\s*8px/);
+  expect(f.declarationNodes()).toBe(1);
+  expect(group.cssText).toContain('color: red');
+  expect(f.declarationNodes()).toBe(2);
 }));
 
 test('pending shorthand edits still publish their source metadata after lazy parse', () => fixture('a{--edge:2px solid red;border:var(--edge);border-left-width:7px}', f => {
