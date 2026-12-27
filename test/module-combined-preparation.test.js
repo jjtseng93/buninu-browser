@@ -1,11 +1,28 @@
 import {test,expect} from 'bun:test';
 import {prepareModuleSource} from '../lib/renderer/module-preparation.js';
 import {transformModule} from '../lib/renderer/module-transform.js';
-import {rewriteModuleSource} from '../lib/renderer/script-rewrite.js';
+import {escapeSesHtmlComments, needsSesSourceEscape, rewriteModuleSource} from '../lib/renderer/script-rewrite.js';
 
 // Retain the separate, public rewrite pipeline as a differential oracle.
 const separate=source=>transformModule(rewriteModuleSource(source));
 const combined=source=>prepareModuleSource(source,'ses');
+
+test('SES modules separate adjacent decrement and greater-than tokens before the final escape pass',()=>{
+  for (const expression of ['n-->0','n-->=1','n-->>1','n-->>>1','n---1','--n>0','n-- >0']) {
+    const source='let n=2; export default ('+expression+');';
+    const original=transformModule(source);
+    const prepared=combined(source);
+    expect(prepared.code).toBe(escapeSesHtmlComments(original.code));
+    expect(needsSesSourceEscape(prepared.code)).toBeFalse();
+    expect(prepareModuleSource(source,'host')).toEqual(original);
+  }
+  // Only operators can be split during the AST walk. Other lexical contexts
+  // still need the existing escape pass, including on a cache miss.
+  const source='let n=2; export default n-->0 ? "n-->0" : `n-->0`;';
+  const prepared=combined(source);
+  expect(prepared.code).toContain('"n-->0"');
+  expect(escapeSesHtmlComments(prepared.code)).toBe(escapeSesHtmlComments(transformModule(source).code));
+});
 
 test('combined module preparation preserves the separate rewrites across overlapping source boundaries',()=>{
   const expressions=[
