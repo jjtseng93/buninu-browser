@@ -64,3 +64,17 @@ test('mixed additive and replacing stops sample the current underlying box witho
    expect(f.style.margin[3]).toBe(40);
  }finally{f.close()}
 });
+
+test('elliptical radii expand before sampling and keep their percentage basis at endpoints',()=>{
+  const f=fixture({borderRadius:['10px 20px / 40px 30px','100% 60px / 80px 90px'],
+    borderTopRightRadius:['15px','35px 55px']});
+  try{
+    const first=f.sample(0),mid=f.sample();
+    expect(first.borderTopLeftRadius[0]).toMatchObject({kind:'calc',px:10,percent:0});
+    expect(mid.borderTopLeftRadius[0]).toMatchObject({kind:'calc',px:5,percent:50});
+    expect(mid.borderTopLeftRadius[1]).toBe(60);
+    expect(mid.borderRadius).toBe(mid.borderTopLeftRadius[0]);
+    expect(mid.borderTopRightRadius).toEqual([25,35]);
+    expect(mid.borderBottomLeftRadius).toEqual([40,60]);
+  }finally{f.close()}
+});
