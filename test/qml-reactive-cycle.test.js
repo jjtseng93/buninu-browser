@@ -20,3 +20,25 @@ describe("QML binding cycle containment", () => {
     expect(currentError?.message).not.toContain("oldKey");
   });
 });
+
+test('repeated reads track once per effect and conditional dependencies are released', () => {
+  const reactive=createReactive();
+  const current=reactive.state({first:true,left:1,right:2});
+  const log=[];
+  const stop=reactive.effect(()=>{
+    const key=current.first?'left':'right';
+    log.push(current[key]+current[key]+reactive.ownValue(current,key));
+  });
+  current.left=4;
+  reactive.flush();
+  current.first=false;
+  reactive.flush();
+  current.left=5;
+  reactive.flush();
+  current.right=8;
+  reactive.flush();
+  stop();
+  current.right=9;
+  reactive.flush();
+  expect(log).toEqual([3,12,6,24]);
+});
