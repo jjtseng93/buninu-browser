@@ -136,6 +136,24 @@ Item {width:200;height:100
   );
 }, 30000);
 
+test('empty Text keeps the font line height and baseline without reserving a glyph advance', async () => {
+  await fixture(
+    `import QtQuick
+Item {width:400;height:160
+ Text {id:blank;font.pixelSize:16;text:""}
+ Text {id:caption;font.pixelSize:16;text:"Caption"}
+ Text {id:status;y:80;text:[blank.implicitWidth,blank.contentWidth,blank.implicitHeight,blank.contentHeight,blank.baselineOffset,caption.implicitHeight,caption.baselineOffset].join(",")}
+}`,
+    async (host) => {
+      const values = await host.call('evaluate', 'document.getElementById("status").textContent');
+      const [width, advance, height, content, baseline, line, ascent] = values.split(',').map(Number);
+      expect(line).toBeGreaterThan(0);
+      expect(ascent).toBeGreaterThan(0);
+      expect([width, advance, height, content, baseline]).toEqual([0, 0, line, line, ascent]);
+    },
+  );
+}, 30000);
+
 test('Text reports laid-out lineCount and keeps wrapped or explicit multiline captions when eliding', async () => {
   await fixture(
     `import QtQuick
