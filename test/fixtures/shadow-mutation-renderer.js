@@ -231,6 +231,23 @@ try{
     'removing the last projected child updates :has-slotted',0),'rgb(0, 0, 0)');
   assert.equal(await scoped(`a.append(light);getComputedStyle(ra.querySelector('slot')).color`,
     'adding a projected child updates :has-slotted',0),'rgb(255, 0, 0)');
+  assert.equal(await scoped(`outer.className='accent';getComputedStyle(indicator).color`,
+    'a class change reaches a descendant host-context rule',0),'rgb(128, 0, 128)');
+  await run(`globalThis.direction=document.createElement('span');direction.dir='auto';
+    direction.textContent='English';outer.append(direction);
+    docSheet.textContent+='section span:dir(rtl){margin-left:16px}';
+    getComputedStyle(direction).marginLeft`);
+  await renderer.screenshot();
+  assert.deepEqual(await scoped(`direction.textContent='مرحبا';
+    [getComputedStyle(direction).direction,getComputedStyle(direction).marginLeft]`,
+    'replacement text recomputes automatic direction and direction selectors',0),['rtl','16px']);
+  await run(`docSheet.textContent+='x-transient:defined{color:blue}';
+    globalThis.transient=document.createElement('x-transient');outer.append(transient);
+    getComputedStyle(transient).color`);
+  await renderer.screenshot();
+  assert.equal(await scoped(`customElements.define('x-transient',class extends HTMLElement{});
+    transient.remove();getComputedStyle(indicator).color`,
+    'a component removed after its upgrade leaves only the document removal to process',0),'rgb(128, 0, 128)');
   await unknown(`a.normalize();indicator.append(document.createElement('b'));
     getComputedStyle(a).color`, 'opaque operations still invalidate the whole tree');
 
