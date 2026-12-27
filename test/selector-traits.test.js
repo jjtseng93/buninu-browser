@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { sheetTraits } from "../lib/style/selector-traits.js";
+import { sheetTraits, observedSheetAttributes } from "../lib/style/selector-traits.js";
 
 test('state dependencies preserve adjacent pseudos, boundaries and nested groups', () => {
   expect(sheetTraits('@media all{input:VALID:disabled:lang(en):dir(ltr){color:red}}')).toMatchObject({
@@ -92,4 +92,15 @@ test('adjacent nested rules retain selector dependencies across empty and nonemp
   expect(result.target).toBeFalse();
   expect(result.controlState).toBeFalse();
   for (const name of ['.a', '.c', '.e']) expect(result.descendantFeatures.has(name)).toBeTrue();
+});
+
+test('only simple host arguments exclude ordinary light DOM attribute dependencies', () => {
+  const {all, nonHost} = observedSheetAttributes(`
+    :host([wide]:not([src])) .content {}
+    :host([src]:not([wide])) {}
+    :host(:has([data-child])) {}
+    :host-context([data-parent]) {}
+    ::slotted([wide]) {}`);
+  expect([...all].sort()).toEqual(['data-child', 'data-parent', 'src', 'wide']);
+  expect([...nonHost].sort()).toEqual(['data-child', 'data-parent', 'wide']);
 });

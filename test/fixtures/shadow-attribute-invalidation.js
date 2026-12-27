@@ -119,6 +119,20 @@ try{
     getComputedStyle(document.querySelector('aside')).color`,
     'document style attribute preserves sibling invalidation'), 'rgb(0, 128, 0)');
 
+  await run(`root.querySelector('style').textContent+=':host([src]:not([wide])){opacity:.75}';
+    globalThis.photo=document.createElement('img');host.append(photo);slot.assign(light,photo);
+    getComputedStyle(photo).color`);
+  await renderer.screenshot();
+  await incremental(`photo.setAttribute('src','');getComputedStyle(photo).color`,
+    'host-only src dependencies do not cross into slotted images');
+  assert.equal(await conservative(`host.setAttribute('src','');getComputedStyle(host).opacity`,
+    'the host still observes its own src attribute'), '0.75');
+  await run(`root.querySelector('style').textContent+='::slotted(img[src]){opacity:.5}';
+    getComputedStyle(photo).opacity`);
+  await renderer.screenshot();
+  assert.equal(await conservative(`photo.removeAttribute('src');getComputedStyle(photo).opacity`,
+    'slotted src changes still update matching children'), '1');
+
   // CSSOM and document editing state have no ordinary attribute provenance.
   await conservative(`document.styleSheets[0].insertRule('section{opacity:.75}',0);getComputedStyle(outer).opacity`,
     'stylesheet CSSOM writes retain their own invalidation');
