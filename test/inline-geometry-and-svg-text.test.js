@@ -202,3 +202,46 @@ test('SVG character geometry, selections and paint follow glyph positions and te
     expect(await host.call('screenshot')).not.toBe(before);
   } finally {host.close();}
 },30000);
+
+test('decorated inline fragments keep their order, sliced corners and bounds after a transform',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.start();
+    await host.call('resize',500,568,1);
+    await host.call('loadDocument',{url:'https://inline.test/',contentType:'text/html',source:`<!doctype html>
+      <style>body{margin:0}div{margin:15px}span{font:36px/90px sans-serif;padding:18px;
+        border-radius:38px;background:blue}#lr{writing-mode:vertical-lr}#rl{writing-mode:vertical-rl}</style>
+      <div><span>AA<br>BB</span></div><div id=lr><span>AA<br>BB</span></div><div id=rl><span>AA<br>BB</span></div>`});
+    await host.call('whenLoaded');
+    const entries=await host.call('evaluate',`[...document.querySelectorAll('span')].map(span=>{
+      const parent=span.parentNode,rects=span.getClientRects(),[a,b]=rects,all=span.getBoundingClientRect();
+      const vertical=!!parent.id;
+      const hit=(x,y)=>document.elementFromPoint(x,y)===span;
+      const corners=[hit(a.left+3,a.top+3),hit(b.right-3,b.bottom-3),
+        hit(a.right-3,a.bottom-3),hit(b.left+3,b.top+3)];
+      parent.style.transform='translateX(5px)';
+      const shifted=span.getClientRects();
+      return [rects.length,vertical?Math.round(b.left-a.left):Math.round(b.top-a.top),
+        all.left===Math.min(a.left,b.left),all.bottom===Math.max(a.bottom,b.bottom),
+        ...corners,Math.round(shifted[0].left-a.left),Math.round(shifted[1].left-b.left)];
+    })`);
+    for(const [i,entry] of entries.entries())expect(entry).toEqual([2,i===2?-90:90,true,true,false,false,true,true,5,5]);
+  }finally{await host.close();}
+});
+
+test('forced breaks keep their own line geometry including RTL vertical columns',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.start();
+    await host.call('loadDocument',{url:'https://inline.test/',contentType:'text/html',source:`<!doctype html>
+      <style>body{margin:0}div{width:200px;height:120px;font:20px/32px sans-serif}#v{direction:rtl;writing-mode:vertical-rl}</style>
+      <div><span>A<br>B<br><br>C</span></div><div id=v><br><br></div><span id=s><section style="height:30px"></section></span>`});
+    await host.call('whenLoaded');
+    const result=await host.call('evaluate',`(()=>{
+      const [a,b,c,d,e]=[...document.querySelectorAll('br')].map(el=>el.getClientRects()[0]);
+      const parts=document.querySelector('#s').getClientRects();
+      return [a.width,b.top-a.top,c.top-b.top,d.height,d.left-e.left,d.top,e.top,parts.length,parts[parts.length-1].top-parts[0].top];
+    })()`);
+    expect(result).toEqual([0,32,32,0,32,240,240,2,30]);
+  }finally{await host.close();}
+});
