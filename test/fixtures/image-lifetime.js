@@ -21,10 +21,12 @@ const instrument = (image) => {
 };
 CanvasKit.MakeImageFromEncoded = bytes => instrument(makeImage(bytes));
 let releaseLate;
+const backgrounds = Promise.withResolvers();
 const renderer = await createPageRenderer({
   onFrame: () => { frames++; },
   fetchResource: async url => {
     fetched++;
+    if (url.includes("batch-")) await backgrounds.promise;
     if (url.includes("late")) await new Promise(resolve => { releaseLate = resolve; });
     return { ok: true, status: 200, url, body: images.get(url.includes("blue") ? "blue" : "red") };
   },
@@ -79,6 +81,19 @@ try {
     await renderer.evaluate("transient.remove(); delete globalThis.transient");
     await until(async () => { Bun.gc(true); await sleep(10); return alive === 0; });
   }
+  await renderer.evaluate(`document.body.innerHTML =
+    '<div style="height:24px;background-image:url(/batch-red.png)"></div>' +
+    '<div style="height:24px;background-image:url(/batch-blue.png)"></div>'`);
+  await sleep(70); // Allow the previous frame's minimum interval to expire.
+  frames = 0;
+  backgrounds.resolve();
+  // Drain the fetch/decode promise chains, keeping the next task (including
+  // timers and potentially long parser scripts) out of this checkpoint.
+  for (let i = 0; i < 32; i++) await Promise.resolve();
+  assert.equal(frames, 1, "two decoded backgrounds reach the compositor together before the next task");
+  assert.deepEqual(await pixel(1, 1), [255, 0, 0, 255]);
+  assert.deepEqual(await pixel(1, 25), [0, 0, 255, 255]);
+  await renderer.evaluate("document.body.replaceChildren()");
   for (let i=0;i<8;i++) {
     await renderer.evaluate(`document.body.style.backgroundImage='url(/red-bg-${i}.png)'`);
     await until(() => alive === 1);
