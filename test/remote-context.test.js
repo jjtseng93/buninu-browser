@@ -312,3 +312,66 @@ test('a popup exposes its child WindowProxy without granting OPFS to insecure de
     })()`)).toEqual([[false,true],true,'message','messageerror']);
   }finally{host.close()}
 },20000);
+
+test('popup callbacks use the current document and history traverses the original window', async () => {
+  const host = hostWith(async url => html(`<script>
+    addEventListener('load', () => opener.postMessage([location.pathname, history.length], '*'));
+  </script>`));
+  try {
+    await host.call('loadDocument', {url:page+'/root',source:'<!doctype html>'});
+    const result = await host.call('evaluate', `(async()=>{
+      const events=[];
+      const next=()=>new Promise(resolve=>addEventListener('message',e=>resolve(e.data),{once:true}));
+      const first=next(),w=open('/a');
+      events.push(await first);
+      const historyA=w.history;
+      const cancelled=w.requestIdleCallback(()=>events.push('cancelled'));
+      cancelIdleCallback.call(w,cancelled);
+      await new Promise(resolve=>requestIdleCallback.call(w,d=>{
+        events.push([d instanceof IdleDeadline, typeof d.didTimeout, d.timeRemaining()>=0]);
+        resolve();
+      },{timeout:100}));
+      const move=async fn=>{
+        const loaded=next();
+        w.addEventListener('pagehide',e=>events.push([e.type,e.persisted,e.target===w,e.isTrusted]),{once:true});
+        fn();
+        events.push(await loaded);
+      };
+      await move(()=>w.location='/b');
+      try { historyA.back() } catch(error) { events.push(error.name) }
+      events.push([w.history===w.history,w.history instanceof History,w.history.length]);
+      await move(()=>w.history.back());
+      await move(()=>w.history.forward());
+      await move(()=>w.location.replace('/c'));
+      await move(()=>w.history.go(-1));
+      w.close();
+      return events;
+    })()`);
+    const hidden = ['pagehide',false,true,true];
+    expect(result).toEqual([['/a',1], [true,'boolean',true], hidden, ['/b',2], 'SecurityError',
+      [true,true,2], hidden, ['/a',2], hidden, ['/b',2], hidden, ['/c',2], hidden, ['/a',2]]);
+  } finally { host.close(); }
+},30000);
+
+test('popup traversal and idle requests lose authority on a cross-origin redirect', async () => {
+  const host = hostWith(async url => url === page+'/away' ? Response.redirect(other+'/private') :
+    html('<script>opener.postMessage(location.origin, "*")</script>'));
+  try {
+    await host.call('loadDocument', {url:page+'/root',source:'<!doctype html>'});
+    expect(await host.call('evaluate', `(async()=>{
+      const next=()=>new Promise(resolve=>addEventListener('message',e=>resolve(e.data),{once:true}));
+      const first=next(),w=open('/a');
+      await first;
+      const history=w.history, request=w.requestIdleCallback;
+      const away=next();
+      w.location='/away';
+      await away;
+      const result=[()=>w.history,()=>history.back(),()=>w.requestIdleCallback,
+        ()=>request.call(w,()=>{}),()=>w.cancelIdleCallback].map(fn=>{
+        try{fn();return 'allowed'}catch(e){return e.name}
+      });
+      w.close();
+      return result;
+    })()`)).toEqual(Array(5).fill('SecurityError'));
+  } finally { host.close(); }
+},25000);

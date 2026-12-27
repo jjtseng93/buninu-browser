@@ -188,3 +188,28 @@ test('remote frames follow tab visibility without becoming tabs and survive swit
     expect(phases).toEqual(['hidden','visible','hidden','visible']);
   }finally{await browser.close()}
 },40000);
+
+test('a same-origin opener can schedule idle work and traverse a background tab', async () => {
+  const {browser,c,run,click,wait}=await fixture();
+  try {
+    await c.navigate(origin+'/one');
+    await run('window.child=open("/two");!!child');
+    await wait('/two');
+    await c.navigate(origin+'/three');
+    await click(20,20);
+    expect(c.url).toBe(origin+'/one');
+    expect(await run(`new Promise(resolve=>{
+      const entry=child.history;
+      const events=[entry.length];
+      child.requestIdleCallback(deadline=>{
+        events.push(deadline instanceof IdleDeadline);
+        child.addEventListener('pagehide',e=>events.push(e.persisted),{once:true});
+        child.addEventListener('load',()=>resolve([...events,child.location.href]),{once:true});
+        entry.back();
+      }, {timeout:200});
+    })`)).toEqual([2,true,false,origin+'/two']);
+    expect(c.url).toBe(origin+'/one');
+    await click(20,20);
+    expect(c.url).toBe(origin+'/two');
+  } finally { await browser.close(); }
+}, 30000);
