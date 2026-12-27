@@ -39,12 +39,22 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS,3);
     const upload=source=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
     expect(()=>upload(tainted)).toThrow('Cross-origin texture');
+    // UNPACK_SKIP_ROWS selects the source rectangle for a DOM upload too.
+    // This one-row source has no fourth row, regardless of its packed pitch.
+    upload(allowed);
+    expect(gl.getError()).toBe(gl.INVALID_OPERATION);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,8);
     upload(allowed);
     pixels.set([90,80,70,255]);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
     const texel=new Uint8Array(4);
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,texel);
     expect([...texel]).toEqual([12,34,56,255]);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS,3);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,allowed);
+    expect(gl.getError()).toBe(gl.INVALID_OPERATION);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,allowed);
     pixels.fill(0);
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,texel);

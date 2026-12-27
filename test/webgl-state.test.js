@@ -86,3 +86,39 @@ test('a std140 block reads its own binding and cannot alias an ordinary uniform'
     return [index,gl.getActiveUniforms(p,ids,gl.UNIFORM_OFFSET),gl.getUniformLocation(p,'tint')===null,[...pixel],gl.getError()];
   })).toEqual([0,[0,16],true,[255,0,255,255],0]);
 },20000);
+
+test('drawing buffers resize independently, upload block textures and retain the source snapshot',async()=>{
+  const rows=await check(()=>['webgl','webgl2'].map(kind=>{
+    const canvas=document.createElement('canvas'),gl=canvas.getContext(kind);
+    gl.drawingBufferStorage(gl.RGBA8,5,4);
+    const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+    const s3tc=gl.getExtension('WEBGL_compressed_texture_s3tc');
+    const data=new Uint8Array([0,248,224,7,0,0,0,0]);
+    gl.compressedTexImage2D(gl.TEXTURE_2D,0,s3tc.COMPRESSED_RGB_S3TC_DXT1_EXT,4,4,0,data);
+    const errors=[gl.getError()];
+    gl.compressedTexSubImage2D(gl.TEXTURE_2D,0,0,0,4,4,s3tc.COMPRESSED_RGB_S3TC_DXT1_EXT,data);
+    errors.push(gl.getError());
+    const image=new ImageData(new Uint8ClampedArray([70,80,90,255]),1,1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    image.data.fill(0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,gl.createFramebuffer());
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    const pixel=new Uint8Array(4);
+    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+    errors.push(gl.getError());
+    return [gl.drawingBufferWidth,gl.drawingBufferHeight,canvas.width,gl.isTexture(tex),tex instanceof WebGLTexture,
+      gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)===tex,[...pixel],errors];
+  }));
+  expect(rows).toEqual(Array(2).fill([5,4,300,true,true,true,[70,80,90,255],[0,0,0]]));
+},20000);
+
+test('S3TC decodes color and alpha selectors on both edges of a tile',async()=>{
+  const {decodeS3TC,s3tc}=await import('../lib/renderer/webgl/s3tc.js');
+  const tile=Uint8Array.of(0,248,224,7,228,228,228,228);
+  const rgb=decodeS3TC(s3tc.COMPRESSED_RGB_S3TC_DXT1_EXT,4,4,tile);
+  expect([...rgb.slice(0,8)]).toEqual([255,0,0,255,0,255,0,255]);
+  expect([...rgb.slice(-4)]).toEqual([85,170,0,255]);
+  const rgba=decodeS3TC(s3tc.COMPRESSED_RGBA_S3TC_DXT5_EXT,4,4,Uint8Array.of(255,0,1,0,0,0,0,0,...tile));
+  expect(rgba[3]).toBe(0);
+  expect(rgba[63]).toBe(255);
+});
