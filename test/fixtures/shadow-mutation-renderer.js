@@ -9,6 +9,7 @@ StyleEngine.prototype.compute=function(...args){
   rendererEngine??=this;
   const result=original.apply(this,args);
   if(this===rendererEngine&&args[5]?.size)passes.push({restyled:this.restyled,full:!this.incremental,
+    stable:args[6]?.stableComposition===true,
     requested:args[6]?.reuseUnchangedShadowScopes===true,hosts:args[6]?.scopedMutationHosts?.size??0});
   return result;
 };
@@ -44,6 +45,15 @@ async function scoped(script,label,minHosts=1){
   assert.deepEqual(errors,[],`${label}: styles match full traversal`);
   return result;
 }
+async function stable(script,label){
+  passes=[];
+  const result=await run(script);
+  await renderer.screenshot();
+  assert.ok(passes.some(pass=>pass.stable&&pass.restyled>0)&&passes.every(pass=>!pass.full&&pass.restyled<60),
+    `${label}: update the affected scope without rebuilding composition ${JSON.stringify(passes)}`);
+  assert.deepEqual(errors,[],`${label}: styles match full traversal`);
+  return result;
+}
 async function unknown(script,label){
   passes=[];
   const result=await run(script);
@@ -57,12 +67,12 @@ try{
   assert.equal(await scoped(`a.title='blue';getComputedStyle(ra.querySelector('.item')).color`,'standard reflected host attribute'),'rgb(0, 0, 255)');
   assert.equal(await scoped(`a.setAttribute('title','black');getComputedStyle(a).color`,'host attribute removal of selector match'),'rgb(0, 0, 0)');
   assert.equal(await scoped(`light.classList.add('green');getComputedStyle(light).color`,'assigned light DOM selector'),'rgb(0, 128, 0)');
-  assert.equal(await scoped(`ra.querySelector('.item').style.backgroundColor='blue';getComputedStyle(ra.querySelector('.item')).backgroundColor`,
+  assert.equal(await stable(`ra.querySelector('.item').style.backgroundColor='blue';getComputedStyle(ra.querySelector('.item')).backgroundColor`,
     'internal inline declaration'),'rgb(0, 0, 255)');
   assert.equal(await scoped(`ra.querySelector('.fallback').textContent='Changed fallback';getComputedStyle(a).color`,'hidden fallback text mutation'),'rgb(0, 0, 0)');
   await scoped(`globalThis.label=document.createElement('strong');label.textContent='One';ra.querySelector('.item').appendChild(label);getComputedStyle(label).color`,
     'internal inserted subtree');
-  await scoped(`label.firstChild.data='Two';getComputedStyle(label).color`,'internal character data');
+  await stable(`label.firstChild.data='Two';getComputedStyle(label).color`,'internal character data');
   await scoped(`label.firstChild.appendData(' more');label.firstChild.splitText(3);getComputedStyle(label).color`,'character data and sibling insertion');
   await scoped(`label.remove();getComputedStyle(a).color`,'internal removed subtree');
 
@@ -78,13 +88,13 @@ try{
   assert.deepEqual(await scoped(`a.title='hot';[getComputedStyle(outer).backgroundColor,getComputedStyle(b).backgroundColor]`,
     'host attributes still run document has and sibling invalidation'),['rgb(255, 0, 0)','rgb(0, 0, 255)']);
 
-  // A nested root plus light-DOM nested host is always covered by the outer
-  // host; partial inner-host metadata must never become the reuse boundary.
+  // Structural changes cover the outermost host. Inline style alone can
+  // reuse that composition and update just the affected nested scope.
   await scoped(`globalThis.nested=document.createElement('article');ra.querySelector('.item').appendChild(nested);
     globalThis.nr=nested.attachShadow({mode:'closed'});nr.innerHTML='<style>span{color:orange}</style><span>Nested</span>';
     getComputedStyle(nr.querySelector('span')).color`,'new nested shadow root');
-  assert.equal(await scoped(`nr.querySelector('span').style.color='purple';getComputedStyle(nr.querySelector('span')).color`,
-    'nested shadow mutation lifts to outermost host'),'rgb(128, 0, 128)');
+  assert.equal(await stable(`nr.querySelector('span').style.color='purple';getComputedStyle(nr.querySelector('span')).color`,
+    'nested inline style preserves composition'),'rgb(128, 0, 128)');
   await scoped(`globalThis.lightHost=document.createElement('article');a.appendChild(lightHost);
     globalThis.lr=lightHost.attachShadow({mode:'closed'});lr.innerHTML='<span>Unslotted nested host</span>';
     getComputedStyle(a).color`,'light-DOM nested root retains outermost boundary');
