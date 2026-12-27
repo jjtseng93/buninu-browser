@@ -19,6 +19,21 @@ for(const environment of ['window','classic','module'])test(`platform objects re
   }finally{host.close();}
 },20000);
 
+test('AbortController rejects cloning before reading expandos and keeps its native signal',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://platform-clone.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(()=>{
+      const controller=new AbortController(), signal=controller.signal;
+      let reads=0, error;
+      Object.defineProperty(controller,'trap',{enumerable:true,get(){reads++}});
+      try {structuredClone({controller})} catch(e){error=e.name}
+      controller.abort('done');
+      return [error,reads,signal.reason];
+    })()`)).toEqual(['DataCloneError',0,'done']);
+  } finally {host.close()}
+});
+
 test('fallback facade receives binding and author private fields without changing property behavior',()=>{
   for(const unsupported of [null,()=>{},()=>{throw new Error('unsupported')}]){
     class Binding extends uncloneableBase(uncloneableFacadeMarker(unsupported)) {
