@@ -30,3 +30,36 @@ test('narrow opacity groups retain the same pixels as full layers at fractional 
   } finally { r.dispose(); }
 },30000);
 
+
+test('fading overlays reuse only unchanged commands and invalidate on background edits', async () => {
+  const messages=[];
+  const r=await createPageRenderer({trace:message=>messages.push(message)});
+  const reference=await createPageRenderer({});
+  const scene=(background,shade,card)=>`<style>
+    body{margin:0;background:#efd}
+    span{position:absolute;width:9px;height:7px;background:${background}}
+    section,aside{position:absolute;inset:0;background:black;opacity:${shade}}
+    aside{inset:8px;background:#61a;border:1px solid #fee;opacity:${card}}
+    </style><div>${Array.from({length:50},(_,i)=>
+      '<span style="left:'+(i%10)*17+'px;top:'+Math.floor(i/10)*16+'px"></span>').join('')}</div>
+    <section></section><aside></aside>`;
+  try {
+    r.setScripting('host');
+    for(const renderer of [r,reference]) renderer.resize(200,120,1.25);
+    await pixels(r,scene('#e62',.8,.9));
+    for(const [background,shade,card,reuse] of [
+      ['#e62',.62,.83,false],['#e62',.47,.72,true],
+      ['#298',.31,.54,false],['#298',.18,.22,true],['#298',0,0,false],
+    ]) {
+      messages.length=0;
+      const edit=background==='#298'&&shade===.31
+        ? 'for(const span of document.querySelectorAll("span"))span.style.background="#298";':'';
+      await r.evaluate(edit+`document.querySelector("section").style.opacity=${shade};
+        document.querySelector("aside").style.opacity=${card};`);
+      const actual=(await r.screenshot({format:'rgba'})).pixels.slice();
+      expect(messages.includes('retained background restored inside paint damage')).toBe(reuse);
+      const fresh=await pixels(reference,scene(background,shade,card));
+      expect(Bun.deepEquals(actual,fresh)).toBe(true);
+    }
+  } finally { reference.dispose(); r.dispose(); }
+},30000);
