@@ -40,6 +40,24 @@ test("focus pseudo-class features retain their complete names", () => {
   expect(traits.descendantStateCompounds.map(entry=>entry.states)).toEqual([[":focus"],[":focus-visible"],[":focus-within"]]);
 });
 
+test("media conditions and hex escape terminators cannot create state-dependent ancestors", () => {
+  const rules = sheetTraits(String.raw`
+    @layer components {
+      @media (hover:hover) and (pointer:fine) {
+        .\[\&\:not\(\:focus-within\)\]\:sr-only:not(:focus-within) { color:green }
+        .\31 23:hover > .icon { color:blue }
+        .parent:focus-within .label { color:red }
+      }
+    }`);
+  expect(rules.descendantStateCompounds).toEqual([
+    {states:[":hover"], required:[".123"], alternatives:[]},
+    {states:[":focus-within"], required:[".parent"], alternatives:[]},
+  ]);
+  expect(sheetTraits('@media (hover:hover) and (pointer:fine) { .box {} }').hover).toBeFalse();
+  // A second space after the hex terminator really is a combinator.
+  expect(sheetTraits(String.raw`.a\62  :hover .icon{}`).descendantFeatures.has(".ab")).toBeTrue();
+});
+
 test("repeated compounds retain each rule's descendant targets and sibling dependencies", () => {
   const traits = sheetTraits(String.raw`
     .menu\:wide:hover > .first {}
