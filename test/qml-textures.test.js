@@ -9,10 +9,23 @@ test('ShaderEffectSource freezes, updates, hides sources and releases Loader ref
   const dir = mkdtempSync(join(tmpdir(), 'qml-textures-'));
   const browser = await createBrowser({ spareRenderer: false });
   const { CanvasKit: kit } = await loadGraphics();
-  async function pixel(x,y) {
-    const image=kit.MakeImageFromEncoded(Buffer.from(await browser.context.screenshot({format:'png'}),'base64'));
-    try { return [...image.readPixels(x,y,{width:1,height:1,colorType:kit.ColorType.RGBA_8888,alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB})]; }
-    finally { image.delete(); }
+  const white=[255,255,255,255], red=[255,0,0,255], blue=[0,0,255,255];
+  // scheduledUpdateCompleted signals a canvas write. The compositor can
+  // still serve the previous frame. Check all samples in one presented frame.
+  async function expectFrame(...expected) {
+    let actual;
+    for(let i=0;i<50;i++){
+      const image=kit.MakeImageFromEncoded(Buffer.from(await browser.context.screenshot({format:'png'}),'base64'));
+      try {
+        actual=expected.map((_,index)=>[...image.readPixels(5+80*index,5,{
+          width:1,height:1,colorType:kit.ColorType.RGBA_8888,
+          alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB
+        })]);
+      } finally { image.delete(); }
+      if(Bun.deepEquals(actual,expected))break;
+      await Bun.sleep(20);
+    }
+    expect(actual).toEqual(expected);
   }
   const run = code => browser.context.evaluate(code);
   async function until(fn) { for(let i=0;i<50;i++){if(await fn())return;await Bun.sleep(20);}throw Error(await run('document.body.innerText+JSON.stringify(errors)')); }
@@ -36,33 +49,34 @@ Rectangle {width:240;height:160;color:"white"
     await browser.context.addInitScript('globalThis.errors=[];addEventListener("error",e=>errors.push(String(e.error?.stack||e.message)))');
     await browser.context.navigate(Bun.pathToFileURL(dir+'/main.qml').href);
     await until(async()=> (await run('document.getElementById("status")?.textContent'))?.startsWith('1:'));
-    expect(await pixel(5,5)).toEqual([255,255,255,255]);
-    expect(await pixel(85,5)).toEqual([255,0,0,255]);
-    await run('document.getElementById("toggle").click()');await Bun.sleep(30);
-    expect(await pixel(5,5)).toEqual([255,0,0,255]);
-    await run('document.getElementById("toggle").click()');await Bun.sleep(30);
-    expect(await pixel(5,5)).toEqual([255,255,255,255]);
-    await run('document.getElementById("blue").click()');await Bun.sleep(50);
-    expect(await pixel(85,5)).toEqual([255,0,0,255]);
+    // Samples are the source, frozen/live layer and mirror respectively.
+    await expectFrame(white,red);
+    await run('document.getElementById("toggle").click()');
+    await expectFrame(red,red);
+    await run('document.getElementById("toggle").click()');
+    await expectFrame(white,red);
+    await run('document.getElementById("blue").click()');
+    // Show the changed source to prove the frozen texture is still red.
+    await run('document.getElementById("toggle").click()');
+    await expectFrame(blue,red);
+    await run('document.getElementById("toggle").click()');
+    await expectFrame(white,red);
     await run('document.getElementById("update").click()');
     await until(async()=> (await run('document.getElementById("status").textContent')).startsWith('2:'));
-    expect(await pixel(85,5)).toEqual([0,0,255,255]);
+    await expectFrame(white,blue);
     await run('document.getElementById("live").click()');
     await until(async()=> (await run('document.getElementById("status").textContent')).startsWith('3:'));
     await run('document.getElementById("blue").click()');
     await until(async()=> (await run('document.getElementById("status").textContent')).startsWith('4:'));
-    expect(await pixel(85,5)).toEqual([255,0,0,255]);
+    await expectFrame(white,red);
     await Bun.sleep(120);
     expect(await run('document.getElementById("status").textContent')).toBe('4:true');
     await run('document.getElementById("mirrorOn").click()');
-    await until(async()=> (await pixel(165,5))[1]===0);
-    await run('document.getElementById("release").click()');await Bun.sleep(30);
-    expect(await pixel(5,5)).toEqual([255,255,255,255]);
-    expect(await pixel(165,5)).toEqual([255,0,0,255]);
-    await run('document.getElementById("clear").click()');await Bun.sleep(30);
-    expect(await pixel(165,5)).toEqual([255,255,255,255]);
-    expect(await pixel(5,5)).toEqual([255,0,0,255]);
-    expect(await pixel(85,5)).toEqual([255,255,255,255]);
+    await expectFrame(white,red,red);
+    await run('document.getElementById("release").click()');
+    await expectFrame(white,white,red);
+    await run('document.getElementById("clear").click()');
+    await expectFrame(red,white,white);
     expect(await run('errors')).toEqual([]);
   } finally { browser.close();rmSync(dir,{recursive:true,force:true}); }
 },30000);
