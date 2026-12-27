@@ -130,3 +130,19 @@ test('overflow restoration cannot mutate cached declaration order or retain stal
     expect(original).toEqual({name:'width',value:'8px',order:1});
   } finally {f.window.happyDOM.close();}
 });
+
+test('equal style attributes share syntax within one document without sharing computed values',()=>{
+  const source='position:absolute;width:2em;height:var(--size);padding:1em 3px;color:inherit';
+  const f=parseHTMLDocument('<div></div><div></div>'),other=parseHTMLDocument('<div></div>');
+  try{
+    const [a,b]=f.document.querySelectorAll('div'),c=other.document.querySelector('div');
+    for(const node of [a,b,c])node.setAttribute('style',source);
+    const calls=counted.declarationParseCalls;
+    for(const node of [a,b,c])expect(counted.computeElementStyle(node)).toEqual(reference.computeElementStyle(node));
+    expect(counted.declarationParseCalls-calls).toBe(2);
+    a.style.width='8px';
+    expect(counted.computeElementStyle(a).width).toBe(8);
+    expect(counted.computeElementStyle(b).width).toBe(32);
+    for(const node of [a,b])expect(counted.computeElementStyle(node)).toEqual(reference.computeElementStyle(node));
+  }finally{f.window.happyDOM.close();other.window.happyDOM.close();}
+});
