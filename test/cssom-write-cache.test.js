@@ -35,11 +35,12 @@ test('serialization reads only the shorthands that can cover the next run of dec
 
 test('a representable border still consumes image resets across an intervening declaration',()=>{
   const style=new Manager({cssText:'border:1px solid red;color:blue;border-left-color:red'});
-  expect(style.toString()).toContain('border-image-source: none;');
-  expect(style.toString()).not.toContain('border-image:');
+  expect(style.toString()).toBe('border: 1px solid red; color: blue;');
   style.set('border-left-color','green',false);
-  expect(style.toString()).toContain('border-image: none 100% / 1 / 0 stretch;');
-  expect(style.toString()).toContain('color: blue; border-left-color: green;');
+  const text='border-width: 1px; border-style: solid; border-color: red red red green; border-image: none; color: blue;';
+  expect(style.toString()).toBe(text);
+  const restored=new Manager({cssText:text});
+  for(const key of Object.keys(style.properties))expect(restored.get(key)?.value).toBe(style.get(key)?.value);
 });
 
 test('repeated style writes reuse serialization without losing real changes or mutation old values',()=>fixture(({window,element})=>{
@@ -227,3 +228,19 @@ test('all applies to supported declarations, preserving custom properties and bi
   expect(s.getPropertyPriority('color')).toBe('important');
   expect(s.cssText).toBe('all: inherit !important;');
 }));
+
+test('physical border serialization keeps priorities, logical edges and independent substitutions',()=>{
+  const serialize=cssText=>new Manager({cssText}).toString();
+  expect(serialize('border:1px; border-top:1px!important')).toBe(
+    'border-right: 1px; border-bottom: 1px; border-left: 1px; border-image: none; border-top: 1px !important;');
+  expect(serialize('border:solid; border-style:dotted')).toBe('border: dotted;');
+  expect(serialize('border:2px; border-top-color:red')).toBe(
+    'border-width: 2px; border-style: none; border-color: red currentcolor currentcolor; border-image: none;');
+  const mixed=serialize('border:1px; border-inline-start:4px; border-left:2px');
+  expect(mixed).not.toContain('border-width:');
+  expect(mixed.indexOf('border-inline-start:')).toBeGreaterThan(0);
+  expect(mixed.indexOf('border-left:')).toBeGreaterThan(mixed.indexOf('border-inline-start:'));
+  const split=serialize('border: 1px; border-left-width: var(--size)');
+  expect(split).toContain('border-left-width: var(--size);');
+  expect(split).not.toContain('border-width:');
+});
