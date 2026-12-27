@@ -201,3 +201,32 @@ test('object-position animates both axes from the initial center and retains mix
  ]);
  expect(style.objectPosition).toBeNull();
 });
+
+test('inline animation expands lists and resets timeline ranges without resetting composition', () => {
+  const {document,window} = parseHTMLDocument('<div></div>');
+  try {
+    const style = document.querySelector('div').style;
+    style.setProperty('animation-composition','add');
+    style.setProperty('animation-timeline','scroll()');
+    style.setProperty('animation-range','10% 80%');
+    style.animation = 'reverse fade, spin 300ms steps(4, end) 2';
+    expect(style.getPropertyValue('animation-duration')).toBe('auto, 300ms');
+    expect(style.getPropertyValue('animation-name')).toBe('fade, spin');
+    expect(style.getPropertyValue('animation-timeline')).toBe('auto');
+    expect(style.getPropertyValue('animation-range-start')).toBe('normal');
+    expect(style.getPropertyValue('animation-range-end')).toBe('normal');
+    expect(style.getPropertyValue('animation-composition')).toBe('add');
+    expect(style.animation).not.toBe('');
+    style.setProperty('animation-range-start','20%');
+    expect(style.animation).toBe('');
+    style.setProperty('animation','var(--motion)','important');
+    expect(style.animation).toBe('var(--motion)');
+    expect(style.getPropertyValue('animation-name')).toBe('');
+    expect(style.getPropertyPriority('animation-name')).toBe('important');
+    style.removeProperty('animation');
+    expect(style.cssText).toBe('animation-composition: add;');
+    style.cssText='animation-duration:4s !important;animation:2s test';
+    expect(style.getPropertyValue('animation-duration')).toBe('4s');
+    expect(style.animation).toBe('');
+  } finally { window.happyDOM.close(); }
+});
