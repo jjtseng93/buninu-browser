@@ -642,7 +642,9 @@ are not supported. `Qt.openUrlExternally` invokes the existing local `xdg-open`.
 - `format.js`: MIME/path recognition only, safe in the controller.
 - `parser.js`: QML grammar with the already vendored MIT Acorn for JavaScript.
 - `loader.js`: bounded shared async/sync import resolver.
-- `document.js`: DOM factories, scope/alias resolution and hygienic JS generation.
+- `document.js` creates the page DOM and shows import or compilation errors.
+- `compiler.js` resolves scopes and aliases and emits hygienic JavaScript.
+- `compile-local.js` loads and compiles local component graphs without creating a Window.
 - `reactive.js`: dependency tracking, lazy dirty reads and batched updates.
 - `runtime.js`: properties, lifecycle, bindings, layout, input and services.
 - `models.js`: list/range/XML models and virtualized views.
