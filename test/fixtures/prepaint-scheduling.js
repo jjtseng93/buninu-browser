@@ -6,11 +6,12 @@ import {captureViewport} from '../../lib/paint/frame.js';
 import {createIdleCallbacks, setIdlePriority} from '../../lib/renderer/idle-callbacks.js';
 
 const scenario = process.argv[2];
-const frames = [], errors = [], videos = [];
+const frames = [], errors = [], videos = [], lifecycle = [];
 let finishScript;
 const pendingScript = new Promise(resolve => { finishScript = resolve; });
 const renderer = await createPageRenderer({
   renderMinInterval: 180,
+  onLifecycle: name => lifecycle.push(name),
   onFrame: ({tile}) => frames.push(tile),
   onVideo: message => videos.push(message),
   reportError: error => errors.push(String(error)),
@@ -50,18 +51,24 @@ try {
   frames.length = 0;
   const loading = scenario.startsWith('loading');
   const media = scenario === 'video';
+  const script = scenario === 'loading-dynamic'
+    ? '<script>const s=document.createElement("script");s.src="slow.js";document.body.appendChild(s)</script>'
+    : scenario === 'loading-async' ? '<script async src="slow.js"></script>'
+    : loading ? '<script src="slow.js"></script>' : '';
   await renderer.loadDocument({url:'https://prepaint.test/', contentType:'text/html',
     source:'<style>body{margin:0}#marker{height:500px;background:red}video{display:block;width:20px;height:12px}</style>'
       + (media ? '<video id=v src="clip.mp4"></video>' : '') + '<div id=marker></div>'
       + (scenario === 'fixed' ? '<header style="position:fixed;top:0;left:0;width:100%;height:6px;background:blue"></header>' : '')
-      + (loading ? '<script src="slow.js"></script>' : '')});
+      + script});
 
   if (loading) {
     await Bun.sleep(400);
+    const interactive = scenario === 'loading-async' || scenario === 'loading-dynamic';
+    if (interactive) assert.deepEqual(lifecycle, ['DOMContentLoaded']);
     assert(frames.length > 0);
     assert(frames.every(tile => tile.height === 36), 'pending scripts must not expand an already visible tile');
-    if (scenario === 'loading-evaluate') await probeEvaluation();
-    if (scenario === 'loading-scroll') {
+    if (scenario === 'loading-evaluate' || scenario === 'loading-async') await probeEvaluation();
+    if (scenario === 'loading-scroll' || scenario === 'loading-dynamic') {
       renderer.applyCompositorScroll(0,140);
       await Bun.sleep(90);
       assert(frames.some(tile => tile.y <= 140 && tile.y+tile.height >= 176),
@@ -69,6 +76,7 @@ try {
     }
     finishScript();
     await renderer.whenLoaded();
+    if (interactive) assert.deepEqual(lifecycle, ['DOMContentLoaded', 'load']);
     // The script has no visual effect: refresh need not call render. The
     // deferred prepaint still needs to wake and expand the unchanged tile.
     await Bun.sleep(550);
