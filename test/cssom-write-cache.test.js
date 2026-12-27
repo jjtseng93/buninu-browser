@@ -173,3 +173,29 @@ test('border image shorthand selection preserves border reset and declaration or
   s.cssText='padding:2px;border-image:initial';
   expect(s.cssText).toBe('padding: 2px; border-image: initial;');
 }));
+
+test('ordinary longhand writes retain their slot while conflicting logical declarations move',()=>fixture(({window,element})=>{
+  const s=element.style;
+  s.cssText='left:18px;top:18px;width:9px;height:18px;line-height:18px;z-index:-5';
+  const o=new window.MutationObserver(()=>{});
+  o.observe(element,{attributes:true,attributeOldValue:true});
+  const original=s.cssText;
+  for(const [name,value] of [['left','27px'],['top','18px'],['width','9px'],['height','18px'],['line-height','18px'],['z-index','-5']])
+    s.setProperty(name,value);
+  expect(o.takeRecords().map(r=>r.oldValue)).toEqual([original]);
+  expect(s.cssText).toBe(original.replace('left: 18px','left: 27px'));
+  expect(s.item(0)).toBe('left');
+  s.cssText='padding-top:2px;padding-bottom:3px;padding-block-start:4px';
+  s.paddingTop='2px';
+  expect(Array.from(s)).toEqual(['padding-bottom','padding-block-start','padding-top']);
+  expect(s.cssText).toBe('padding-bottom: 3px; padding-block-start: 4px; padding-top: 2px;');
+  s.padding='2px 4px 3px';
+  expect(s.item(0)).toBe('padding-block-start');
+  expect(s.cssText).toBe('padding-block-start: 4px; padding: 2px 4px 3px;');
+  s.cssText='width:20px;inline-size:4px;top:5px';
+  s.width='20px';
+  expect(s.item(2)).toBe('width');
+  s.inlineSize='4px';
+  expect(s.item(2)).toBe('inline-size');
+  o.disconnect();
+}));
