@@ -35,3 +35,28 @@ test('DOM snapshot surfaces and images are released on success and exceptions', 
   expect(() => captureQmlDomImage(element, { ...options, paint() { throw Error('paint failed'); } })).toThrow('paint failed');
   expect(disposed).toBe(4);expect(deleted).toBe(3);
 });
+
+import { enableQmlDomImages, filterQmlTextureSources, qmlTextureVisibilityChanged } from '../lib/qml/canvas-dom.js';
+test('a retained QML subtree skips repeated texture marker reads only in a clean main scene', () => {
+  const doc = {};
+  let checks=0, marked=false;
+  const el={hasAttribute(){checks++; return marked}};
+  const leaf=Object.freeze({id:2,domNode:el,children:Object.freeze([])});
+  const scene=(hidden=false)=>({root:Object.freeze({id:1,domNode:{hasAttribute:()=>hidden},children:Object.freeze([leaf])})});
+  const list=Object.freeze({items:[{nodeId:1},{nodeId:2}]});
+  const main = tree=>filterQmlTextureSources(list,tree,null,doc);
+  enableQmlDomImages(doc);
+  expect(main(scene())).toBe(list);
+  expect(main(scene())).toBe(list);
+  expect(checks).toBe(1);
+  expect(main(scene(true)).items).toEqual([]);
+  marked=true;
+  expect(filterQmlTextureSources(list,scene(),{},doc).items).toEqual([{nodeId:1}]);
+  const records=[{type:'attributes',attributeName:'data-qml-source-hidden',target:el}];
+  expect(qmlTextureVisibilityChanged(records,doc)).toBe(true);
+  expect(main(scene()).items).toEqual([{nodeId:1}]);
+  expect(filterQmlTextureSources(list,scene(),el,doc)).toBe(list);
+  marked=false;
+  qmlTextureVisibilityChanged(records,doc);
+  expect(main(scene())).toBe(list);
+});
