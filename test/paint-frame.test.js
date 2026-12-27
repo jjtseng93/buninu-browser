@@ -128,3 +128,35 @@ test('Windows is switched to the built-in image codecs, other platforms are left
   }
   expect(() => preferBuiltInImageCodecs('win32', undefined)).not.toThrow();
 });
+
+test('speed PNG snapshots exact RGBA bytes from offset shared views before yielding',async()=>{
+  const {inflateSync}=await import('node:zlib');
+  const w=137,h=7,stride=4*w;
+  const source=new Uint8Array(new SharedArrayBuffer(stride*h+19),7,stride*h);
+  for(let i=0;i<source.length;i++){
+    const y=Math.floor(i/stride);
+    source[i]=y%2===0?[77,1,214,0][i%4]:(i*37^(i>>2)*3);
+  }
+  const original=source.slice();
+  const options={optimizeForSpeed:true};
+  const pending=[encodeImage(source,w,h,options),encodeImageBase64(source,w,h,options)];
+  source.fill(123);
+  const [bytes,encoded]=await Promise.all(pending);
+  expect(Buffer.from(encoded,'base64')).toEqual(Buffer.from(bytes));
+  const png=Buffer.from(bytes),parts=[];
+  for(let off=8;off<png.length;){
+    const n=png.readUInt32BE(off),end=off+8+n;
+    expect(Bun.hash.crc32(png.subarray(off+4,end))>>>0).toBe(png.readUInt32BE(end));
+    if(png.toString('ascii',off+4,off+8)==='IDAT')parts.push(png.subarray(off+8,end));
+    off=end+4;
+  }
+  const raw=inflateSync(Buffer.concat(parts)),out=new Uint8Array(stride*h);
+  for(let y=0;y<h;y++){
+    const row=y*(stride+1),type=raw[row];
+    expect([0,1]).toContain(type);
+    for(let i=0;i<stride;i++)out[y*stride+i]=raw[row+1+i]+(type===1&&i>=4?out[y*stride+i-4]:0);
+  }
+  expect(out).toEqual(original);
+  expect(source[0]).toBe(123);
+  await expect(encodeImage(source,w,h+1,options)).rejects.toThrow();
+});
