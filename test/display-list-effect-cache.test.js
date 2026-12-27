@@ -175,3 +175,35 @@ test('absolute descendants reuse only a direct containing block with matching sc
     compare(f.build());
   }finally{f.window.happyDOM.close();}
 });
+
+test('sibling boxes share a container content clip even without a direct text run', () => {
+  const children = Array.from({length:16}, (_, i) => `
+    <div style="position:absolute;top:${i * 18}px;left:4px;width:160px;height:16px;
+        background:orange;overflow:${['hidden','clip','visible','auto'][i % 4]};border-radius:3px">
+      <span style="position:absolute;left:7px;width:220px;height:18px;background:blue"></span>
+    </div>`).join('');
+  const f = fixture(`<main style="width:172px;height:55px;overflow:auto;transform:translate(8px,-3px)">
+    <div id="box" style="position:relative;width:140px;height:80px;overflow:hidden;
+        border-radius:8px;background:green">${children}</div></main>`);
+  try {
+    const frame = f.build();
+    const box = f.document.getElementById('box');
+    const measure = build => {
+      let reads = 0;
+      const list = build(frame.layout, frame.tree, null, null, element => {
+        if (element === box) { reads++; return {x:6,y:29}; }
+        return {x:1,y:4};
+      });
+      return {list, reads};
+    };
+    const actual = measure(buildDisplayList), reference = measure(referenceList);
+    expect(actual.list).toEqual(reference.list);
+    expect(actual.list.hits).toEqual(reference.list.hits);
+    expect(actual.list.scrollers).toEqual(reference.list.scrollers);
+    expect(actual.reads).toBeGreaterThan(0);
+    // Each outer sibling should hit the same content cache. Nested clips
+    // may still require individual scroll queries for their own contents.
+    expect(actual.reads).toBeLessThan(reference.reads / 2);
+    compare(frame, element => element === box ? {x:0,y:62} : null);
+  } finally { f.window.happyDOM.close(); }
+});
