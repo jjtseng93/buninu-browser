@@ -223,3 +223,51 @@ test('a 600-child style update prunes unchanged descendants under SES', async ()
   const [exit, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
   expect({exit,stdout,stderr}).toEqual({exit:0,stdout:'',stderr:''});
 }, 15_000);
+
+test('local pointer-events stop propagation, including equal-value overrides and later removals', () => {
+  const f = fixture(`<div id="parent">
+    <div id="branch"><b id="leaf"></b></div><div id="pass"><span id="last"></span></div>
+  </div>`);
+  try {
+    const {engine,get} = f;
+    get('branch').style.pointerEvents = 'auto';
+    self(f,get('branch'));  // No computed change, but this child now overrides its parent.
+    const old = engine.get(get('leaf'));
+    get('parent').style.pointerEvents = 'none';
+    self(f);
+    expect(engine.restyled).toBe(3);
+    expect(engine.get(get('leaf'))).toBe(old);
+    expect(engine.get(get('last')).pointerEvents).toBe('none');
+    fullOracle(f);
+    get('branch').style.pointerEvents = '';
+    self(f,get('branch'));
+    expect(engine.get(get('leaf')).pointerEvents).toBe('none');
+    fullOracle(f);
+    get('parent').style.pointerEvents = 'auto';
+    get('branch').style.pointerEvents = 'none';
+    get('leaf').style.opacity = '.4';
+    engine.compute(f.document,f.sheets,{},new Set(),new Set([get('branch'),get('parent'),get('leaf')]));
+    expect(engine.get(get('leaf')).opacity).toBe(.4);
+    fullOracle(f);
+  } finally { f.window.happyDOM.abort(); }
+});
+
+test('pointer inheritance keeps explicit other dependencies, variables, generated content and reset rules', () => {
+  const f = fixture(`<div id="parent" style="width:50px">
+    <div id="width" style="pointer-events:auto;width:inherit"></div>
+    <div id="reset" style="pointer-events:auto;all:inherit"></div>
+    <div id="variable" style="pointer-events:var(--mouse,inherit)"></div>
+    <span id="content"></span>
+  </div>`,['#content::after{content:"!"}']);
+  try {
+    const {get} = f;
+    get('parent').style.cssText = 'width:77px;pointer-events:none';
+    self(f);
+    expect(f.engine.get(get('width')).width).toBe(77);
+    fullOracle(f);
+    get('parent').style.cssText = 'width:100px;pointer-events:auto;color:red;--mouse:none';
+    self(f);
+    expect(f.engine.get(get('variable')).pointerEvents).toBe('none');
+    fullOracle(f);
+  } finally { f.window.happyDOM.abort(); }
+});
