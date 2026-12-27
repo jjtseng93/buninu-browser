@@ -238,7 +238,7 @@ try{
   await run(`document.querySelector('style').textContent+='x-doc:defined + i{color:red}x-new:defined{color:blue}';
     globalThis.ra=a.attachShadow({mode:'closed'});
     ra.innerHTML='<style>:host-context(.other) i{color:gray}x-inner:defined + i{color:green}</style><x-inner></x-inner><i>Inner</i>';
-    b.innerHTML='<x-doc></x-doc><i>Outer</i><x-new>Upgrade</x-new>';
+    b.innerHTML='<x-doc></x-doc><i>Outer</i><x-new>Upgrade</x-new><x-controls></x-controls>';
     getComputedStyle(ra.querySelector('i')).color`);
   await renderer.screenshot();
   assert.equal(await stable(`customElements.define('x-doc',class extends HTMLElement{});
@@ -249,6 +249,19 @@ try{
     constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<slot></slot>'}
   });[getComputedStyle(b.querySelector('x-new')).color,b.querySelector('x-new').offsetWidth>0]`,
     'a newly attached root preserves unrelated outside selector inputs',0),['rgb(0, 0, 255)',true]);
+  assert.deepEqual(await scoped(`customElements.define('x-controls',class extends HTMLElement{
+    constructor(){
+      super();
+      const pending=document.createElement('input');
+      pending.style.width='26px';pending.value='unattached';
+      const root=this.attachShadow({mode:'open'});
+      root.innerHTML='<button>New</button>';
+      root.querySelector('button').style.cssText='box-sizing:border-box;width:43px;color:green';
+    }
+  });
+  globalThis.control=b.querySelector('x-controls').shadowRoot.querySelector('button');
+  [control.offsetWidth,getComputedStyle(control).color]`,
+    'new component styles and detached inputs cannot change unrelated scopes',0),[43,'rgb(0, 128, 0)']);
   await run(`ra.innerHTML='<style>:host-context(section:has(x-other:defined)) i{color:blue}</style><i>Observe</i>';
     b.innerHTML='<x-other></x-other>';getComputedStyle(ra.querySelector('i')).color`);
   await renderer.screenshot();
