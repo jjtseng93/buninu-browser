@@ -67,6 +67,32 @@ test('repeated style writes reuse serialization without losing real changes or m
   }finally{Manager.prototype.clone=original;observer.disconnect();}
 }));
 
+test('identical inline CSS reuses parsing but never shares declarations or pending state',()=>fixture(({window,element})=>{
+  const other=window.document.createElement('div');
+  const source='position:absolute;width:45px;overflow:var(--flow);border:var(--edge);border-left-width:5px';
+  const a=element.style,b=other.style;
+  a.cssText=source;
+  const original=a.cssText;
+  a.width='9px';a.overflow='hidden';a.removeProperty('border');
+  const set=Manager.prototype.set;
+  let writes=0;
+  Manager.prototype.set=function(...args){writes++;return set.apply(this,args);};
+  try{b.cssText=source;}finally{Manager.prototype.set=set;}
+  expect(writes).toBe(0);
+  expect(b.cssText).toBe(original);
+  expect(b.width).toBe('45px');
+  expect(b.overflow).toBe('var(--flow)');
+  const m=b[S.getPropertyManager]();
+  m.properties.width.value='25px';
+  b.removeProperty('overflow');
+  expect(b.width).toBe('25px');
+  a.cssText=source;
+  expect(a.cssText).toBe(original);
+  expect(a.width).toBe('45px');
+  expect(a.overflow).toBe('var(--flow)');
+  expect(b.overflow).toBe('');
+}));
+
 test('cached serialization observes direct record edits and independent clone mutations',()=>{
   const manager=new Manager({cssText:'left:1px;border:2px solid red;padding:3px;overflow:var(--flow)'});
   const compare=()=>expect(manager.toString()).toBe(manager.clone().toString());
