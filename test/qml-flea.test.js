@@ -17,11 +17,11 @@ test('Flea EscapeHint imports a real singleton and shares reactive theme updates
       browser.context.evaluate(
         "JSON.stringify([...document.querySelectorAll('[data-qml-type=Text]')].filter(e=>e.textContent==='esc').map(e=>e.style.color))",
       );
-    expect(JSON.parse(await colors())).toEqual(['#70e1e8', '#70e1e8']);
+    expect(JSON.parse(await colors())).toEqual(['rgb(112, 225, 232)', 'rgb(112, 225, 232)']);
     await browser.context.evaluate('document.querySelector("button").click()');
-    expect(JSON.parse(await colors())).toEqual(['#ffcc66', '#ffcc66']);
+    expect(JSON.parse(await colors())).toEqual(['rgb(255, 204, 102)', 'rgb(255, 204, 102)']);
     await browser.context.evaluate('document.querySelector("button").click()');
-    expect(JSON.parse(await colors())).toEqual(['#70e1e8', '#70e1e8']);
+    expect(JSON.parse(await colors())).toEqual(['rgb(112, 225, 232)', 'rgb(112, 225, 232)']);
     expect(await browser.context.evaluate('typeof Theme')).toBe('undefined');
     await Bun.write(
       join(tmpdir(), 'browser-flea-import.png'),
