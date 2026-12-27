@@ -288,3 +288,26 @@ test('urgent idle continuations can run before a long frame across the pre-frame
     } finally { frames.dispose(); idle.dispose(); }
   }
 });
+
+test('a paced input paint accepts only the due animation batch', () => {
+  let time = 0, id = 0;
+  const jobs = new Map(), seen = [];
+  const timers = {schedule(fn) {jobs.set(++id,fn);return id}, cancel(id){jobs.delete(id)}, dispose(){jobs.clear()}};
+  const frames = createAnimationFrames({now:()=>time,frameTimers:timers,checkpoint:null,invoke:(fn,t)=>fn(t)});
+  try {
+    frames.request(t=>{seen.push(t);frames.request(t=>seen.push(t))});
+    time=15;
+    frames.flush(true);
+    expect(seen).toEqual([]);
+    expect(jobs.size).toBe(1);
+    time=19;
+    frames.flush(true);
+    frames.flush(true);
+    expect(seen).toEqual([19]);
+    expect(jobs.size).toBe(1);
+    time=35;
+    frames.flush(true);
+    expect(seen).toEqual([19,35]);
+    expect(jobs.size).toBe(0);
+  } finally { frames.dispose() }
+});
