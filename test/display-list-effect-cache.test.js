@@ -156,3 +156,22 @@ test('plain descendants inherit parent content effects across scroll, clip and f
     compare(f.build(), element => element.localName === 'main' ? {x:3,y:11} : null);
   } finally { f.window.happyDOM.close(); }
 });
+
+test('absolute descendants reuse only a direct containing block with matching scroll effects',()=>{
+  const f=fixture(`<main style="position:relative;overflow:auto;width:120px;height:50px;transform:translate(4px,5px)">
+    <section style="position:relative;opacity:.7;background:red;width:190px;height:160px">
+      <div id="owner" style="position:absolute;left:7px;top:30px;background:blue;width:110px;height:80px">
+        <div style="position:absolute;left:20px;top:10px;background:green">child</div>
+      </div>
+      <div style="overflow:clip;background:orange;width:24px;height:16px">
+        <div style="position:absolute;top:38px;width:10px;height:10px;background:purple"></div>
+      </div>
+    </section></main>`);
+  try{
+    const frame=f.build();
+    compare(frame,element=>element.localName==='main'?{x:4,y:12}:null);
+    f.owner.style.positionVisibility='no-overflow';
+    f.owner.style.left='-200px';
+    compare(f.build());
+  }finally{f.window.happyDOM.close();}
+});
