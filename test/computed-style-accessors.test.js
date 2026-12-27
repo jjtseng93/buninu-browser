@@ -26,9 +26,17 @@ test('computed declarations preserve their own property order and accessor descr
     // CSS Fonts 4 §2.3.1 keeps font-stretch as a legacy name for font-width.
     // Both accessors retain their order, only the canonical property is indexed.
     if (!css.includes('font-width')||css.includes('font-stretch')) throw Error('unexpected font width index');
-    const namedCss=css.flatMap(name=>name==='font-width'?['font-stretch',name]:[name]);
-    const idl=namedCss.map(name=>name.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase()));
+    const sorted=css.slice().sort((a,b)=>Number(a.startsWith('-'))-Number(b.startsWith('-'))||(a<b?-1:a>b?1:0));
+    if (css.some((name,i)=>name!==sorted[i])||new Set(css).size!==css.length)throw Error('invalid longhand order');
+    for(const name of ['font','border','border-top','margin','padding','border-image','background','animation','flex','overflow','grid-gap'])
+      if(css.includes(name)||!(name in a))throw Error('unexpected shorthand index '+name);
     const base=['length','item','getPropertyValue','getPropertyPriority','cssText','parentRule','setProperty','removeProperty'];
+    // Named accessors include shorthands and aliases, independently of the
+    // canonical longhands in the sorted indexed list.
+    const own=Reflect.ownKeys(a);
+    const idl=own.slice(indexes.length+base.length,own.indexOf('webkitLineClamp'));
+    const namedCss=idl.map(name=>name.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase()));
+    if (!css.every(name=>namedCss.includes(name))||!namedCss.includes('font-stretch'))throw Error('missing named getter');
     const first=[...base,...idl,'webkitLineClamp','webkitBoxOrient'];
     const canonical=[...first,...namedCss.filter(name=>!first.includes(name))];
     const aliases=Reflect.ownKeys(a).filter(key=>typeof key==='string').slice(indexes.length+canonical.length);
@@ -81,7 +89,7 @@ test('computed named accessors reject receivers without declaration state', asyn
 test('computed setters reject writes while local descriptor overrides and expandos remain independent', async () => {
   expect(await evaluate(`
     const setter=Object.getOwnPropertyDescriptor(a,'color').set;
-    const error=action=>{try {action();return 'accepted'} catch(e) {return e.name}};
+    const error=action=>{try {action();return 'accepted'} catch(e) {return e instanceof DOMException?e.name:'wrong realm'}};
     const writes=[()=>setter.call(a,'blue'),()=>setter.call(b,'blue'),()=>a.color='blue',
       ()=>a['background-color']='green',()=>a.cssText='',()=>a.setProperty('--tone','changed'),()=>a.removeProperty('color')];
     const errors=writes.map(error);

@@ -49,7 +49,7 @@ test('logical shorthands resolve variables before mapping to physical borders, w
   } finally { await host.close(); }
 });
 
-test('logical border aliases keep CSSOM order and follow the snapshot writing mode in both APIs', async () => {
+test('logical border longhands have sorted CSSOM indexes and follow the snapshot writing mode in both APIs', async () => {
   const host = new RendererHost();
   try {
     await host.call('loadDocument', {url:'https://borders.test/', contentType:'text/html',
@@ -57,7 +57,8 @@ test('logical border aliases keep CSSOM order and follow the snapshot writing mo
     await host.call('whenLoaded');
     const result = await host.call('evaluate', `(() => {
       const box = document.querySelector('div'), s = getComputedStyle(box), map = box.computedStyleMap();
-      const names = [...s], aliases = names.slice(names.indexOf('border-left') + 1, names.indexOf('border'));
+      const aliases = [...s].filter(name=>/^border-(block|inline)/.test(name));
+      if(!('borderBlock' in s)||!('border-inline' in s))throw Error('missing shorthand getters');
       const read = () => [s.borderBlockWidth, s.borderInline, s.getPropertyValue('border-inline-start-width'),
         String(map.get('border-inline-start-width')), s.borderInlineStyle];
       const initial = read(), old = map.entries();
@@ -67,8 +68,8 @@ test('logical border aliases keep CSSOM order and follow the snapshot writing mo
       box.remove();
       return [aliases, initial, vertical, previous, s.borderInlineWidth];
     })()`);
-    const names = ['block','inline'].flatMap(axis => ['', '-width', '-style', '-color'].flatMap(part =>
-      ['-start','-end',''].map(edge => 'border-' + axis + edge + part)));
+    const names = ['block','inline'].flatMap(axis => ['-width','-style','-color'].flatMap(part =>
+      ['-start','-end'].map(edge => 'border-' + axis + edge + part))).sort();
     expect(result).toEqual([names, ['1px 3px', '', '4px', '4px', 'solid'],
       ['2px 4px', '', '3px', '3px', 'solid'], '4px', '']);
   } finally { await host.close(); }
