@@ -53,9 +53,23 @@ test('quickshell-headless executes its selected local QML without client navigat
   try{
     await Bun.write(join(dir,'shell.qml'),'import QtQuick\nimport Quickshell\nFloatingWindow { width: 120; height: 80; Rectangle { anchors.fill: parent; color: "red" } Component.onCompleted: globalThis.qmlStartupReady = 42 }');
     app=await launch(['--quickshell-headless','-p',dir,'--']);
-    await until(async()=>await app.cdp.evaluate('globalThis.qmlStartupReady')===42);
+    // CDP may attach before the renderer starts. The first evaluation must
+    // run in the application, without a transient empty web document.
+    expect(await app.cdp.evaluate('globalThis.qmlStartupReady')).toBe(42);
     expect((await app.cdp.send('Target.getTargets')).targetInfos.length).toBe(1);
+    await app.cdp.send('Page.navigate',{url:'data:text/html,<title>web</title>'});
+    expect(await app.cdp.evaluate('[document.title, typeof __qmlHost, typeof Bun]')).toEqual(['web','undefined','undefined']);
   }finally{await app?.close();await rm(dir,{recursive:true,force:true});}
+},30000);
+
+test('an unavailable local QML launch still provides a sandboxed target for recovery',async()=>{
+  const url=Bun.pathToFileURL(join(tmpdir(),crypto.randomUUID()+'.qml')).href;
+  const app=await launch(['--headless',url]);
+  try{
+    expect(await app.cdp.evaluate('[typeof __qmlHost, typeof Bun]')).toEqual(['undefined','undefined']);
+    await app.cdp.send('Page.navigate',{url:'data:text/html,<title>recovered</title>'});
+    expect(await app.cdp.evaluate('document.title')).toBe('recovered');
+  }finally{await app.close();}
 },30000);
 
 test('explicit navigation waits for startup instead of being overwritten by it',async()=>{
