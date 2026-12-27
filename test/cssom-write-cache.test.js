@@ -169,7 +169,10 @@ test('changing inline styles serialize without cloning a whole declaration',()=>
 test('border image shorthand selection preserves border reset and declaration order',()=>fixture(({element})=>{
   const s=element.style;
   s.cssText='border:2px solid red;all:initial;border-image:initial';
-  expect(s.cssText).toBe('border-top: 2px solid red; border-right: 2px solid red; border-bottom: 2px solid red; border-left: 2px solid red; all: initial; border-image-source: initial; border-image-slice: initial; border-image-width: initial; border-image-outset: initial; border-image-repeat: initial;');
+  // The reset supersedes the earlier edges, and the later image longhands
+  // are identical to the reset. Chromium serializes this as just all.
+  expect(s.cssText).toBe('all: initial;');
+  expect(s.getPropertyValue('border-top-width')).toBe('initial');
   s.cssText='padding:2px;border-image:initial';
   expect(s.cssText).toBe('padding: 2px; border-image: initial;');
 }));
@@ -198,4 +201,29 @@ test('ordinary longhand writes retain their slot while conflicting logical decla
   s.inlineSize='4px';
   expect(s.item(2)).toBe('inline-size');
   o.disconnect();
+}));
+
+test('all applies to supported declarations, preserving custom properties and bidi controls',()=>fixture(({element})=>{
+  const s=element.style;
+  s.cssText='--tone: lime; width:10px!important; height:25px; direction:rtl; unicode-bidi:plaintext; all:inherit';
+  expect(s.width).toBe('10px');
+  expect(s.height).toBe('inherit');
+  expect(s.getPropertyValue('all')).toBe('');
+  expect(s.getPropertyValue('made-up-property')).toBe('');
+  expect(s.getPropertyValue('margin')).toBe('inherit');
+  expect(s.getPropertyValue('unicode-bidi')).toBe('plaintext');
+  s.setProperty('all','revert');
+  expect(s.width).toBe('revert');
+  expect(s.getPropertyPriority('width')).toBe('');
+  s.marginTop='9px';
+  expect(s.margin).toBe('');
+  expect(s.marginRight).toBe('revert');
+  s.setProperty('all','not-a-reset');
+  expect(s.marginTop).toBe('9px');
+  s.removeProperty('all');
+  expect(s.cssText).toBe('--tone: lime; direction: rtl; unicode-bidi: plaintext;');
+  s.cssText='all: inherit!important; width:3px; color: blue';
+  expect(s.getPropertyValue('all')).toBe('inherit');
+  expect(s.getPropertyPriority('color')).toBe('important');
+  expect(s.cssText).toBe('all: inherit !important;');
 }));
