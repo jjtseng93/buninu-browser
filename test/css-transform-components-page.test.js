@@ -52,3 +52,36 @@ test('symbolic component percentages follow resize and transform origin without 
   expect(await host.call('screenshot')).toBe(animated);
  });
 },25000);
+
+test('perspective on a containing block projects parallel planes for paint, bounds and hits', async () => {
+  await page(async host => {
+    const result = await host.call('evaluate', `(() => {
+      const box = document.getElementById('box');
+      const scene = document.createElement('div');
+      scene.style.cssText = 'margin:20px 0 0 10px;width:160px;height:100px;perspective:200px;perspective-origin:20px 10px';
+      document.body.appendChild(scene);
+      scene.appendChild(box);
+      box.style.transform = 'scale3d(1, 1, 2) translateZ(50px)';
+      scene.style.perspective = '-2px';
+      scene.style.perspectiveOrigin = 'left center 10px';
+      const r = box.getBoundingClientRect();
+      return {
+        distance:getComputedStyle(scene).perspective, origin:getComputedStyle(scene).perspectiveOrigin,
+        transform:getComputedStyle(box).transform, bounds:[r.x,r.y,r.width,r.height],
+        inside:document.elementFromPoint(80,102)===box, outside:document.elementFromPoint(48,65)===box,
+        invalid: CSS.supports('perspective','20%')
+      };
+    })()`);
+    expect(result).toEqual({distance:'200px',origin:'20px 10px',
+      transform:'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 100, 1)',
+      bounds:[50,90,40,20],inside:true,outside:false,invalid:false});
+    const projected = await host.call('screenshot');
+    await host.call('evaluate', `(() => {
+      const box = document.getElementById('box');
+      box.parentNode.style.perspective = 'none';
+      box.parentNode.style.position = 'relative';
+      box.style.transform = 'translate(10px,30px) scale(2)';
+    })()`);
+    expect(await host.call('screenshot')).toBe(projected);
+  });
+}, 25000);

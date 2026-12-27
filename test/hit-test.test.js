@@ -166,3 +166,21 @@ test("generated text does not replace the originating block in geometry and hit 
     } finally {window.happyDOM.close();}
   }
 });
+
+test('a transparent rounded box excludes only its own corners with overflow visible', () => {
+  const {document,window} = parseHTMLDocument('<div id="under"></div><div id="over"><div id="child"></div></div>');
+  try {
+    const styles = new StyleEngine().compute(document, [`
+      body{margin:0}div{position:absolute;left:0;top:0;width:100px;height:80px}
+      #over{width:50px;opacity:0;transform-origin:0 0;transform:scaleX(2);border-top-left-radius:50% 25%}
+      #child{width:2px;height:4px}
+    `]);
+    const tree = new RenderTreeBuilder().build(document,styles);
+    const frame = buildDisplayList(layoutText(tree,{x:0,y:0,width:200}),tree);
+    const at = (x,y) => elementAtPoint(tree,frame,x,y,{x:0,y:0})?.id;
+    expect(at(10,2)).toBe('under');
+    expect(at(2,2)).toBe('child');
+    expect(at(42,2)).toBe('over');
+    expect(at(99,1)).toBe('over');
+  } finally {window.happyDOM.close();}
+});
