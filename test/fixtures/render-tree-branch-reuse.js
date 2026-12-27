@@ -134,3 +134,43 @@ try {
   await offscreen.evaluate('document.getElementById("far").style.background="red"');
   assert.deepEqual(await read(),[255,0,0,255]);
 } finally {offscreen.dispose();}
+
+async function sampleQml(disabled) {
+  disableReuse=disabled;
+  const renderer=await createPageRenderer({fullStyle:disabled});
+  try {
+    renderer.resize(320,180,1);
+    renderer.setScripting('ses');
+    await renderer.loadDocument({url:'data:text/x-qml,sample',contentType:'text/x-qml',source:`import QtQuick
+Item { width:320; height:180
+  Item { width:130; height:80
+    Rectangle { id:still; width:80; height:50; color:"gold" }
+  }
+  Item { id:panel; x:150; width:150; height:110
+    Rectangle { id:box; width:100; height:60; color:"red" }
+    Text { id:label; y:65; text:"before" }
+  }
+  Component.onCompleted: {
+    globalThis.fixedItem=still; globalThis.moving=box; globalThis.panelItem=panel; globalThis.caption=label;
+  }
+}`});
+    await renderer.whenLoaded();
+    await renderer.evaluate('__qmlRuntime.element(fixedItem).id="deep"');
+    const snap=async()=>Bun.hash((await renderer.screenshot({format:'rgba'})).pixels);
+    const frames=[await snap()];
+    count=0;
+    for(const edit of ['moving.width=60; moving.color="green"','panelItem.opacity=.68','panelItem.opacity=.32',
+      'caption.text="changed"; moving.x=30','panelItem.visible=false','panelItem.visible=true']) {
+      await renderer.evaluate(edit);
+      frames.push(await snap());
+    }
+    const reads=count;
+    await renderer.evaluate('fixedItem.color="purple"');
+    frames.push(await snap());
+    return {frames,reads};
+  } finally { renderer.dispose(); }
+}
+const qml=await sampleQml(false),fullQml=await sampleQml(true);
+assert.deepEqual(qml.frames,fullQml.frames);
+assert.equal(new Set(qml.frames).size,7);
+assert.ok(qml.reads<fullQml.reads,`QML branch reads: ${qml.reads} vs ${fullQml.reads}`);
