@@ -992,7 +992,9 @@ it to `buninu-browser.log` in the working directory, or set
 - renderer crashes and explicitly enabled watchdog kills.
 
 The default SES renderer reuses prepared HTTP(S) classic scripts and ES modules of at least
-64 KiB across browser runs. Modules over 2 MiB use ordinary preparation.
+64 KiB across browser runs. Modules up to 4 MiB qualify for disk reuse.
+Larger modules use ordinary preparation. This leaves the separate 2 MiB
+per-source limit for speculative in-page module preparation unchanged.
 The controller hashes the fetched bytes and the
 rewrite version with SHA-256. Module entries also retain import specifiers and attributes. Each page resolves
 those imports and evaluates the code in its own realm. Large entries use lossless compression within the same disk budget.

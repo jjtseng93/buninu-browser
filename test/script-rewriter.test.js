@@ -1,9 +1,23 @@
 import { expect, test } from "bun:test";
-import { createDiskRewriter, startScriptRewriter } from "../lib/renderer/script-rewriter.js";
+import { cacheableScriptResponse, createDiskRewriter, startScriptRewriter } from "../lib/renderer/script-rewriter.js";
 import { prepareModuleOffThread, prepareModuleSource } from "../lib/renderer/module-preparation.js";
 import { prepareClassicScript } from "../lib/renderer/prepared-script-cache.js";
 import { transformModule } from "../lib/renderer/module-transform.js";
 import { rewriteModuleSource } from "../lib/renderer/script-rewrite.js";
+
+test("disk preparation accepts large module bundles and preserves classic and no-store policy", () => {
+  const eligible = (byteLength, module = true, rawHeaders) =>
+    cacheableScriptResponse({body:{byteLength}, rawHeaders}, module);
+  const MiB = 1024 * 1024;
+  expect(eligible(64 * 1024 - 1)).toBeFalse();
+  expect(eligible(64 * 1024)).toBeTrue();
+  expect(eligible(3 * MiB)).toBeTrue();
+  expect(eligible(4 * MiB)).toBeTrue();
+  expect(eligible(4 * MiB + 1)).toBeFalse();
+  expect(eligible(4 * MiB + 1, false)).toBeTrue();
+  for (const module of [true, false])
+    expect(eligible(3 * MiB, module, [["Cache-Control", "public, NO-STORE"]])).toBeFalse();
+});
 
 class FakeWorker extends EventTarget {
   messages = [];
