@@ -39,3 +39,42 @@ Rectangle { width:400; height:300
   expect(await c.evaluate('fixture.other.activeFocus')).toBe(true);
  }finally{await browser.close();rmSync(dir,{recursive:true,force:true})}
 },30000);
+
+test('showing a panel and requesting focus in one action delivers keys immediately', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qml-focus-open-'));
+  const path = join(dir, 'main.qml');
+  await Bun.write(path, `import QtQuick
+Rectangle { width:400; height:300
+  TextInput { id: editor; focus:true; text:"before" }
+  Item { id: panel
+    property bool opened: false
+    visible: opened
+    enabled: opened
+    Item { id: keys
+      Keys.onPressed: event => {
+        if (event.key === Qt.Key_Escape) {
+          panel.opened=false
+          editor.forceActiveFocus()
+          event.accepted=true
+        }
+      }
+    }
+    function show() { opened=true; keys.forceActiveFocus(); return keys.activeFocus }
+  }
+  Component.onCompleted: {globalThis.fixture={editor:editor,panel:panel,keys:keys}}
+}`);
+  const browser = await createBrowser({ spareRenderer:false });
+  const page = browser.context;
+  try {
+    await page.navigate(Bun.pathToFileURL(path).href);
+    expect(await page.evaluate('fixture.keys.forceActiveFocus();fixture.editor.activeFocus')).toBe(true);
+    expect(await page.evaluate('fixture.panel.show()')).toBe(true);
+    await page.press('Escape', { code:'Escape' });
+    expect(await page.evaluate('!fixture.panel.opened && fixture.editor.activeFocus')).toBe(true);
+    expect(await page.evaluate('fixture.editor.visible=false;fixture.panel.show()')).toBe(true);
+    expect(await page.evaluate('fixture.editor.visible=true;fixture.editor.forceActiveFocus();fixture.editor.activeFocus')).toBe(true);
+  } finally {
+    await browser.close();
+    rmSync(dir, {recursive:true, force:true});
+  }
+}, 30000);

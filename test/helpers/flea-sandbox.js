@@ -1,8 +1,9 @@
 import { mkdtempSync, mkdirSync, symlinkSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 // Application tests own every XDG directory. Backend replies are never replaced.
 export function fleaSandbox(flea, omarchy) {
-  const dir = mkdtempSync('/tmp/qml-flea-'),
+  const dir = mkdtempSync(join(tmpdir(), 'qml-flea-')),
     saved = {};
   const values = {
     HOME: join(dir, 'home'),
