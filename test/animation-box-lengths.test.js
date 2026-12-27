@@ -78,3 +78,31 @@ test('elliptical radii expand before sampling and keep their percentage basis at
     expect(mid.borderBottomLeftRadius).toEqual([40,60]);
   }finally{f.close()}
 });
+
+test('border image quads interpolate whole typed side lists and add compatible bases',()=>{
+  const f=fixture([
+    {borderImageWidth:'10px auto 3 20%',borderImageSlice:'10 30% fill',borderImageOutset:'1 2px',composite:'add'},
+    {borderImageWidth:'30px auto 7 40%',borderImageSlice:'40 50% fill',borderImageOutset:'5 6px',composite:'add'},
+  ]);
+  try{
+    const s=f.sample(500,{...f.style,borderImageWidth:'2',borderImageSlice:'5 10% fill',borderImageOutset:'3 4px'});
+    expect(s.borderImageWidth).toBe('20px auto 5 30%');
+    expect(s.borderImageSlice).toBe('30 50% fill');
+    expect(s.borderImageOutset).toBe('6 8px');
+    const mixed=fixture({borderImageWidth:['10%','20px'],borderImageSlice:['60 fill','80']});
+    try{
+      expect(mixed.sample().borderImageWidth).toBe('calc(5% + 10px)');
+      expect(mixed.sample(499).borderImageSlice).toBe('60 fill');
+      expect(mixed.sample(500).borderImageSlice).toBe('80');
+    }finally{mixed.close()}
+  }finally{f.close()}
+});
+test('border-image keyframes expand without merging incompatible auto or number components',()=>{
+  const f=fixture({borderImage:['url(a) 10 / 1 10px / 2','url(b) 40 / 2 auto / 6']});
+  try{
+    expect(f.sample(250).borderImageWidth).toBe('1 10px');
+    expect(f.sample(500).borderImageWidth).toBe('2 auto');
+    expect(f.sample().borderImageSlice).toBe('25');
+    expect(f.sample().borderImageOutset).toBe('4');
+  }finally{f.close()}
+});
