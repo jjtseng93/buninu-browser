@@ -338,3 +338,31 @@ test.skipIf(process.platform !== 'win32')('Windows QML host disposal terminates 
     if (descendant && alive(descendant)) process.kill(descendant);
   }
 });
+
+test('QML bounds speculative WebView startup and releases failed, expired and unclaimed controllers',async()=>{
+ const host=createQmlHost('file:///tmp/prepare-view.qml'),views=[],messages=[];
+ host.webview=(frame,state)=>{
+  const view={frame,state,closed:0,dispose(){this.closed++;}};
+  views.push(view);return view;
+ };
+ try{
+  const first=host.prepareWebView();
+  expect(host.prepareWebView()).toBeUndefined();
+  views[0].state({error:'failed startup'});
+  expect(first.claim(()=>{},()=>{})).toBeUndefined();
+  expect(views[0].closed).toBe(1);
+  const next=host.prepareWebView(),record=value=>messages.push(value);
+  expect(next.claim(record,record)).toBe(views[1]);
+  expect(next.claim(record,record)).toBeUndefined();
+  views[1].frame('frame');views[1].state('state');next.cancel();
+  expect(messages).toEqual(['frame','state']);
+  expect(views[1].closed).toBe(0);
+  const expired=host.prepareWebView();
+  await Bun.sleep(3050);
+  expect(expired.claim(record,record)).toBeUndefined();
+  expect(views[2].closed).toBe(1);
+  const unused=host.prepareWebView();unused.cancel();unused.cancel();
+  host.prepareWebView();
+ }finally{host.dispose();}
+ expect(views.map(v=>v.closed)).toEqual([1,0,1,1,1]);
+},10000);

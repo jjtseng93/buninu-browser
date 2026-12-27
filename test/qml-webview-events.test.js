@@ -36,3 +36,29 @@ test('late remote nodes own their listeners, transfer focus and release drags ou
  v.url='http://localhost/three';for(const effect of effects)effect();expect(registrations).toBe(1);
  for(const dispose of cleanups)dispose();expect(registrations).toBe(0);
 });
+
+test('an unresolved URL binding prepares one remote view without touching focus or starting a navigation',()=>{
+ const window=new Window(),document=window.document;
+ const owner=document.createElement('div');document.body.append(owner);
+ const v={width:100,height:50,visible:true},elements=new WeakMap([[v,owner]]);
+ const effects=[],cleanups=[],calls=[];
+ const view={dispose:()=>calls.push('dispose'),navigate:url=>calls.push(url),resize(){},visible(){}};
+ const host={
+  prepareWebView(){calls.push('prepare');return {claim(){calls.push('claim');return view;},cancel(){calls.push('cancel');}};},
+  webview(){throw Error('unexpected second controller');},
+ };
+ const media=createQmlMedia({document,elements,host,untrack:fn=>fn(),effect:fn=>{effects.push(fn);fn();},
+  cleanup:fn=>cleanups.push(fn),resolve:(_,url)=>url,emit(){}});
+ media.defaults(v,'WebEngineView');
+ let url='';
+ Object.defineProperty(v,'url',{get(){return url;},set(value){url=value;}});
+ media.start(v,'WebEngineView');
+ expect(calls).toEqual(['prepare']);
+ expect(owner.children.length).toBe(0);
+ expect(document.activeElement).toBe(document.body);
+ url='https://example.test/view';for(const update of effects)update();
+ expect(calls).toEqual(['prepare','claim',url]);
+ for(const cleanup of cleanups)cleanup();
+ expect(calls).toEqual(['prepare','claim',url,'dispose']);
+ window.happyDOM.close();
+});
