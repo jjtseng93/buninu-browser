@@ -74,3 +74,50 @@ test('CSSOM exponent factors affect real flex growth and shrink distribution', (
     expect(widths()).toEqual([75,25]);
   } finally {window.happyDOM.close();}
 });
+
+test('flex accepts a leading basis and keeps its factor pair together',()=>{
+  const {window,document}=parseHTMLDocument('<div></div>');
+  try {
+    const style=document.querySelector('div').style;
+    for(const [input,longhands] of [
+      ['7% 8',['8','1','7%']], ['auto 1 2',['1','2','auto']],
+      ['content',['1','1','content']], ['0 fit-content',['0','1','fit-content']],
+      ['2 3 0',['2','3','0px']], ['0',['0','1','0%']],
+      ['sign(1em - 1px) sibling-index()',['sign(1em - 1px)','sibling-index()','0%']]
+    ]){
+      style.flex=input;
+      expect([style.flexGrow,style.flexShrink,style.flexBasis]).toEqual(longhands);
+      expect(supportsDeclaration('flex',input)).toBeTrue();
+      expect([...parseDeclarations('flex:'+input).values()].map(d=>d.value)).toEqual(longhands);
+      style.removeProperty('flex');
+      expect(style.length).toBe(0);
+    }
+    style.setProperty('flex','1 2 auto','important');
+    for(const invalid of ['7% 7%', '1 10px 2','1 auto 1','-1','2 -1 8px','auto initial','none 0','0 0 0 0','1 0 1']){
+      expect(supportsDeclaration('flex',invalid)).toBeFalse();
+      style.flex=invalid;
+      expect(style.flex).toBe('1 2 auto');
+      expect(style.getPropertyPriority('flex')).toBe('important');
+    }
+    style.flex='var(--parts)';
+    expect([style.flex,style.flexGrow,style.flexShrink,style.flexBasis]).toEqual(['var(--parts)','','','']);
+    style.flexBasis='10px';
+    expect(style.flex).toBe('');
+  } finally { window.happyDOM.close(); }
+});
+
+test('flex shorthand honors per-longhand priorities and resolves deferred factors in the target style',()=>{
+  const {window,document}=parseHTMLDocument('<main><i></i><i></i><i></i></main>');
+  try {
+    const styles=new StyleEngine().compute(document,[`
+      main { --parts: min-content 7 2 }
+      i { flex-grow:3 !important; flex:var(--parts) }
+      i:nth-child(2) { flex: sign(1em - 1px) sibling-index() !important }
+      i:nth-child(3) { --parts: invalid }
+    `]);
+    expect([...document.querySelectorAll('i')].map(node=>{
+      const s=styles.get(node);
+      return [s.flexGrow,s.flexShrink,s.flexBasis];
+    })).toEqual([[3,2,'min-content'],[1,2,{unit:'%',value:0}],[3,1,'auto']]);
+  } finally { window.happyDOM.close(); }
+});
