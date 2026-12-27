@@ -18,6 +18,9 @@ test('HTTP WebView navigates, forwards input, reloads/history, scales and dispos
   view.resize(160,100,2);view.navigate(origin+'/one');
   await until(()=>events.some(e=>e.loaded&&e.url===origin+'/one'));
   await until(()=>frames.some(f=>f.width===320&&f.height===200));
+  expect(events.some(e=>e.url==='about:blank')).toBe(false);
+  expect(frames[0].width).toBe(320);
+  expect([...frames[0].pixels.slice(-4)]).toEqual([255,0,0,255]);
   view.input('key',{key:'x',eventType:'keydown',text:'x'});
   await until(()=>requests.includes('/event'));
   view.input('button',{x:20,y:20,button:'left',phase:'down'});

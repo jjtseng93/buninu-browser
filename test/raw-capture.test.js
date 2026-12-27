@@ -49,6 +49,13 @@ for(const compositor of [true,false])test(`raw screenshots match PNG and stay fr
   for(const format of ['rgba','bgra']){
    const frame=JSON.parse(await host.composite('screenshot',{format}));directory=dirname(frame.path);
    const pixels=readFileSync(frame.path);expect(pixels.length).toBe(32*24*4);
+   const raw=await host.composite('screenshot',{format,inMemory:true});
+   expect([raw.width,raw.height]).toEqual([32,24]);
+   expect([...raw.pixels]).toEqual([...pixels]);
+   // An embedded view transfers these bytes out of its controller worker.
+   // The compositor must retain its current bitmap for the next capture.
+   structuredClone(raw.pixels,{transfer:[raw.pixels.buffer]});
+   expect(raw.pixels.byteLength).toBe(0);
    if(format==='bgra')for(let i=0;i<pixels.length;i+=4){const r=pixels[i];pixels[i]=pixels[i+2];pixels[i+2]=r;}
    expect([...pixels]).toEqual([...reference]);unlinkSync(frame.path);
    const next=JSON.parse(await host.composite('screenshot',{format}));expect(next.path).not.toBe(frame.path);expect(existsSync(next.path)).toBe(true);unlinkSync(next.path);
