@@ -214,3 +214,23 @@ test('visible and clipped overflow expose content sizes without becoming scroll 
       box.innerHTML='<div></div><div></div>';box.scrollWidth`)).toBe(208);
   } finally {host.close();}
 }, 20000);
+
+test('physical overflow shorthand and logical overrides follow the current writing mode', async () => {
+  const host = new RendererHost({timeout:15000});
+  try {
+    await host.call('loadDocument',{url:'https://test.local/',source:'<!doctype html><div></div>'});
+    expect(await host.call('evaluate',`(() => {
+      const el=document.querySelector('div'), s=getComputedStyle(el);
+      const read=()=>[s.overflowX,s.overflowY,s.overflowInline,s.overflowBlock];
+      el.style.cssText='overflow:visible clip;writing-mode:vertical-lr';
+      const first=read();
+      el.style.cssText='overflow-inline:scroll;overflow-block:hidden;writing-mode:sideways-rl';
+      const second=read();
+      el.style.writingMode='horizontal-tb';
+      return [first,second,read()];
+    })()`)).toEqual([
+      ['visible','clip','clip','visible'],['hidden','scroll','scroll','hidden'],
+      ['scroll','hidden','scroll','hidden'],
+    ]);
+  } finally {host.close()}
+},20000);
