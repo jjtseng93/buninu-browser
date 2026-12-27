@@ -15,3 +15,23 @@ test('CSS mutations preserve empty attributes and notify only actual declaration
   })()`)).toEqual(['red',true,'',['color:red'],0,'blue','important',[''],0,'','',1,2,false]);
  }finally{await host.close();}
 });
+
+test('CSSStyleDeclaration converts DOMStrings before mutation and retains pending value tokens',async()=>{
+ const host=new RendererHost({timeout:20000});
+ try {
+  await host.start();await host.call('loadDocument',{url:'https://test.local/',contentType:'text/html',source:'<!doctype html><div></div>'});await host.call('whenLoaded');
+  expect(await host.call('evaluate',`(()=>{
+   const style=document.querySelector('div').style;
+   style.cssText='color: /*before*/ var(--a)  /* keep */ var(--b) /*end*/;';
+   const result=[style.cssText];
+   style.color='var(--a,   fallback   )';result.push(style.color);
+   style.setProperty('color','#202FF2',null);result.push(style.color,style.getPropertyPriority('color'));
+   for(const invoke of [()=>style.opacity=Symbol(),()=>style.setProperty('color','blue',Symbol()),()=>style.getPropertyValue(Symbol())]){
+     try{invoke();result.push(false)}catch(error){result.push(error instanceof TypeError)}
+   }
+   const sentinel={};
+   try{style.color={[Symbol.toPrimitive](){throw sentinel}}}catch(error){result.push(error===sentinel)}
+   result.push(style.color,style.opacity);return result;
+  })()`)).toEqual(['color: var(--a)  /* keep */ var(--b);','var(--a,   fallback   )','rgb(32, 47, 242)','',true,true,true,true,'rgb(32, 47, 242)','']);
+ }finally{await host.close();}
+});
