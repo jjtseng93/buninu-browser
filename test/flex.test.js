@@ -178,6 +178,28 @@ test("the automatic minimum size floors shrinking at min-content (§4.5)", () =>
   rigid.done();
 });
 
+test("percentage fields contribute their fixed minimum to nested flex rows", () => {
+  const width = (element, rule) => {
+    const f = flex(`<div id="root"><div id="field"><div id="wrap">${element}</div></div><div id="action"></div></div>`,
+      `#root{display:flex;width:100px}#field{display:flex;flex:1}#wrap{display:flex;width:100%}
+       #action{flex:0 0 90px}#wrap>*{white-space:pre;box-sizing:content-box;border:1px solid;padding:0 3px;${rule}}`);
+    try { return f.rect('#field').width; }
+    finally { f.done(); }
+  };
+  for (const element of ['<textarea wrap="off" placeholder="long placeholder"></textarea>',
+    '<textarea>long value</textarea>', '<input value="long value">', '<select><option>long option</option></select>']) {
+    expect(width(element, 'width:100%')).toBe(10);
+    expect(width(element, 'width:calc(25% + 30px)')).toBe(38);
+    expect(width(element, 'width:calc(25% + 30px);box-sizing:border-box')).toBe(30);
+    expect(width(element, 'width:100%;min-width:36px')).toBe(44);
+    expect(width(element, 'width:80px')).toBe(88);
+  }
+  expect(width('<textarea>long value</textarea>', 'width:calc(25% + 70px);max-width:50px')).toBe(58);
+  expect(width('<input value="long value">', 'width:100%;min-height:20px;aspect-ratio:2')).toBe(48);
+  expect(width('<input type="button" value="long value">', 'width:100%')).toBe(108);
+  expect(width('<span>long value</span>', 'width:100%')).toBe(108);
+});
+
 test("row flex automatic minimum follows the computed main-axis overflow", () => {
   for (const [overflow, min, width] of [
     ["visible", "auto", 300], ["clip", "auto", 300], ["clip hidden", "auto", 300],
