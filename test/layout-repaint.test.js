@@ -3,7 +3,7 @@ import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine} from '../lib/style/computed-style.js';
 import {RenderTreeBuilder} from '../lib/render-tree/index.js';
 import {LayoutEngine} from '../lib/layout/text-layout.js';
-import {buildDisplayList} from '../lib/paint/display-list.js';
+import {buildDisplayList,refreshGroupOpacity} from '../lib/paint/display-list.js';
 import {repaintLayout} from '../lib/layout/repaint.js';
 
 function fixture(source='<body><div id="a" style="width:100px;height:30px;transform:scaleX(0.3);background-image:linear-gradient(red, blue);background-size:20px 20px">hello <span>world</span></div><p>after</p></body>') {
@@ -322,4 +322,43 @@ test('object-fit and edge offsets repaint a cropped image in its unchanged conte
     const last=buildDisplayList(f.engine.layout(final,f.options),final).items.find(item=>item.op==='drawImage');
     expect(last.pictureRect).toEqual({x:first.rect.x+17,y:first.rect.y+25,width:100,height:50});
   }finally{f.window.happyDOM.abort()}
+});
+
+test('nested fading groups reuse geometry and match every fresh paint and hit',()=>{
+  const f=fixture(`<body><section id="a" style="position:relative;opacity:.8;overflow:hidden;border-radius:5px;background:red;width:123px;height:50px">
+    <article style="opacity:.7;background:blue;width:120px;transform:scale(.8);filter:blur(1px)">
+      <div>inside</div><div style="opacity:.65">another</div>
+    </article></section><aside style="background:green">unaffected</aside></body>`);
+  try {
+    let tree=f.first,layout=f.layout,list=buildDisplayList(layout,tree);
+    const nested=f.document.querySelector('article');
+    for(const [outer,inner] of [[.6,.5],[.25,.65],[.125,.65]]){
+      f.element.style.opacity=String(outer);
+      nested.style.opacity=String(inner);
+      const next=f.builder.build(f.document,new StyleEngine().compute(f.document));
+      const old=JSON.stringify(list);
+      let retained;
+      const repainted=repaintLayout(layout,tree,next,
+        changes=>{retained=refreshGroupOpacity(list,changes,next.generation)});
+      const rebuilt=buildDisplayList(f.engine.layout(next,f.options),next);
+      expect(retained).toBeDefined();
+      expect(retained).toEqual(rebuilt);
+      expect(retained.hits).toBe(list.hits);
+      expect(retained.hits).toEqual(rebuilt.hits);
+      expect(retained.extent).toEqual(rebuilt.extent);
+      expect(retained.scrollers).toEqual(rebuilt.scrollers);
+      expect(retained.items.filter(x=>!x.filters)[0]).toBe(list.items.filter(x=>!x.filters)[0]);
+      expect(Object.isFrozen(retained.items)).toBeTrue();
+      expect(JSON.stringify(list)).toBe(old);
+      tree=next;layout=repainted;list=retained;
+    }
+    for(const [opacity,color] of [[0,'red'],[1,'red'],[.45,'blue']]){
+      f.element.style.opacity=String(opacity);
+      f.element.style.backgroundColor=color;
+      const next=f.builder.build(f.document,new StyleEngine().compute(f.document));
+      let retained;
+      repaintLayout(layout,tree,next,changes=>{retained=refreshGroupOpacity(list,changes,next.generation)});
+      expect(retained).toBeFalsy();
+    }
+  } finally {f.window.happyDOM.close();}
 });
