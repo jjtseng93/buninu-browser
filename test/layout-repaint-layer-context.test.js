@@ -119,7 +119,7 @@ for (const display of ['flex', 'grid']) {
     } finally { f.window.happyDOM.abort(); }
   });
 
-  test(`an inline ${display} item's blockified transform context falls back rather than being removed`, () => {
+  test(`an inline ${display} item's blockified transform context survives an opacity-only repaint`, () => {
     const f = fixture(`<div style="display:${display}">
       <span id="target" style="position:relative;transform:translateX(0px);opacity:.5;background:red">
         transformed <span style="position:absolute;z-index:2;background:blue">child</span>
@@ -129,7 +129,7 @@ for (const display of ['flex', 'grid']) {
       f.target.style.opacity = '1';
       const next = f.build(), full = new LayoutEngine().layout(next, f.options);
       expect(layerFor(full, next, f.target).context).toBe(true);
-      expect(repaintLayout(f.layout, f.first, next)).toBeNull();
+      expectEquivalent(f, next, repaintLayout(f.layout, f.first, next));
     } finally { f.window.happyDOM.abort(); }
   });
 }

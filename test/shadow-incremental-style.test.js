@@ -61,15 +61,19 @@ test('slot changes and shadow nodes retain coherent full traversal', () => {
   } finally {f.window.happyDOM.close();}
 });
 
-test('unchanged ancestor self checks do not restyle unrelated shadow trees', () => {
+test('ancestor focus self checks do not restyle unrelated shadow trees', () => {
   const f = fixture();
   try {
     const branch = f.get('branch');branch.tabIndex = 0;f.compute([branch]);
     const shadowStyle = f.engine.get(f.root.firstElementChild);
+    const unfocused = f.engine.get(branch);
     branch.focus();
     f.compute([], [f.document.documentElement, f.document.body, f.get('ordinary'), branch]);
     expect(f.engine.incremental).toBeTrue();
-    expect(f.engine.restyled).toBe(4);expect(f.engine.changedStyles).toBe(0);
+    expect(f.engine.restyled).toBe(4);
+    // The focused branch acquires its UA focus ring, not the shadow subtree.
+    expect(f.engine.changedStyles).toBe(1);
+    expect(f.engine.get(branch)).not.toEqual(unfocused);
     expect(f.engine.get(f.root.firstElementChild)).toBe(shadowStyle);f.check();
     // The exception is self-only: a dirty ancestor still invalidates its
     // descendants' selector matches and must use a coherent full traversal.

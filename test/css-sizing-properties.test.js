@@ -31,14 +31,8 @@ test('sizing declarations reject invalid dimensions without replacing CSSOM valu
       }
       style.setProperty(name,'40px');expect(style.removeProperty(name)).toBe('40px');
       expect(style.getPropertyValue(name)).toBe('');
-      // Valid specified syntax remains available to CSSOM without claiming
-      // font metrics which layout cannot implement yet.
-      for(const input of ['1cap','1ic','1rch']) {
-        style.setProperty(name,input);expect(style.getPropertyValue(name)).toBe(input);
-        expect(supportsDeclaration(name,input)).toBeFalse();
-      }
       // Sizes supported by layout must also be accepted here.
-      for(const input of ['1ex','1lh','1rlh','min-content','max-content','fit-content','fit-content(20%)','stretch','-webkit-fill-available']) {
+      for(const input of ['1cap','1ic','1rch','1ex','1lh','1rlh','min-content','max-content','fit-content','fit-content(20%)','stretch','-webkit-fill-available']) {
         style.setProperty(name,input);expect(style.getPropertyValue(name)).toBe(input);
         expect(supportsDeclaration(name,input)).toBeTrue();
       }

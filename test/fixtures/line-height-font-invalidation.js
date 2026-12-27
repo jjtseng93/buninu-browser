@@ -3,7 +3,9 @@ import {strict as assert} from 'node:assert';
 import {createPageRenderer} from '../../lib/renderer/page-renderer.js';
 import {StyleEngine} from '../../lib/style/computed-style.js';
 
-const font=await Bun.file(new URL('../../usr/share/fonts/DejaVuSansMono.ttf',import.meta.url)).bytes();
+// The bundled Mono and Serif faces have equal line heights here, allowing
+// the metric cache to skip a recascade. Use a face with different metrics.
+const font=await Bun.file(new URL('../../usr/share/fonts/Roboto-Regular.ttf',import.meta.url)).bytes();
 const originalCompute=StyleEngine.prototype.compute;
 let document,computations=null;
 StyleEngine.prototype.compute=function(...args){
@@ -31,9 +33,10 @@ async function capture(renderer){
 try {
  const live=await open(definition,true);
  try {
-  await capture(live.renderer);computations=[];
+  const before=await capture(live.renderer);computations=[];
   live.finish({status:200,body:font});await live.renderer.whenLoaded();
   const loaded=await capture(live.renderer);
+  assert.notDeepEqual(loaded.geometry,before.geometry,'the fixture must change line metrics');
   assert.ok(computations.some(item=>item.full),'font completion must recompute normal line-height lengths');
   computations=null;
   const fresh=await open(definition);
