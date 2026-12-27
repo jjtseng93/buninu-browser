@@ -33,6 +33,38 @@ test('shadow scopes isolate selectors while host, slot and important cascade fol
   } finally {window.happyDOM.close();}
 });
 
+test('::slotted follows forwarding slots and matches the slot in each receiving tree', () => {
+  const {window, document} = parseHTMLDocument('<div id="host"><span slot="item">LIGHT</span></div>');
+  try {
+    const host = document.getElementById('host'), light = host.firstElementChild;
+    const outer = host.attachShadow({mode:'closed'});
+    outer.innerHTML = '<div class="outer"><slot name="item" slot="forward"></slot></div>';
+    const inner = outer.firstElementChild.attachShadow({mode:'closed'});
+    inner.innerHTML = '<section class="inner"><slot name="forward"></slot></section>';
+    const scopes = new Map([
+      [outer, [`.outer ::slotted(span){color:green;background:red!important}
+        .inner ::slotted(span){font-size:99px!important}`]],
+      [inner, [`.inner > ::slotted(span){color:red;background:blue!important}
+        slot[name="forward"]::slotted([slot="item"]){font-size:21px}
+        ::slotted(slot){font-size:88px}`]],
+    ]);
+    const styles = new StyleEngine().compute(document, [], {}, null, null, scopes);
+    expect(styles.get(light)).toMatchObject({color:'rgba(0, 128, 0, 1)', backgroundColor:'rgba(0, 0, 255, 1)', fontSize:21});
+    expect(styles.get(outer.querySelector('slot')).fontSize).toBe(16);
+    inner.firstElementChild.removeAttribute('class');
+    styles.compute(document, [], {}, null, null, scopes);
+    expect(styles.get(light).backgroundColor).toBe('rgba(255, 0, 0, 1)');
+
+    // A slotted host's own tree follows even the deepest forwarding tree.
+    const own = light.attachShadow({mode:'closed'});
+    own.innerHTML = '<slot></slot>';
+    scopes.set(own, [':host{color:red;background:green!important}']);
+    inner.firstElementChild.className = 'inner';
+    styles.compute(document, [], {}, null, null, scopes);
+    expect(styles.get(light)).toMatchObject({color:'rgba(0, 128, 0, 1)', backgroundColor:'rgba(0, 128, 0, 1)'});
+  } finally {window.happyDOM.close();}
+});
+
 test('shared stylesheet text keeps independent scope order and layer ranking', () => {
   const {window, document} = parseHTMLDocument('<div id="a"></div><div id="b"></div><p class="item">O</p>');
   try {
@@ -87,15 +119,48 @@ test('resource discovery scans new subtrees only and releases detached closed sh
   } finally {cache.dispose();window.happyDOM.close();}
 });
 
-test('adopted shadow sheets change real pixels; closed roots, CSSOM and live removal stay isolated', async () => {
-  const host = new RendererHost({timeout:20000});
+async function pixelReader(host) {
   const {CanvasKit:kit} = await loadGraphics();
-  const evaluate = source => host.call('evaluate', source);
-  const pixel = async (x,y) => {
+  return async (x,y) => {
     const image = kit.MakeImageFromEncoded(Buffer.from(await host.call('screenshot'), 'base64'));
     try {return [...image.readPixels(x,y,{width:1,height:1,colorType:kit.ColorType.RGBA_8888,alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB})];}
     finally {image.delete();}
   };
+}
+
+test('host state hides and restores a forwarded overlay in layout and retained pixels', async () => {
+  const host = new RendererHost({timeout:20000});
+  const pixel = await pixelReader(host);
+  const evaluate = source => host.call('evaluate', source);
+  try {
+    await host.start();await host.call('resize',120,80,1);
+    await host.call('loadDocument',{url:'https://shadow.test/',contentType:'text/html',source:`<!doctype html>
+      <style>body{margin:0}#outer{position:relative;width:100px;height:60px;background:blue}
+        #overlay{display:flex;position:absolute;inset:0;background:red}</style>
+      <div id="outer"><div id="overlay" slot="indicator"></div></div>`});
+    await host.call('whenLoaded');
+    await evaluate(`(()=>{
+      const outer = document.querySelector('#outer').attachShadow({mode:'closed'});
+      outer.innerHTML = '<div busy><slot name="indicator" slot="overlay"></slot></div>';
+      globalThis.panel = outer.firstElementChild;
+      const inner = panel.attachShadow({mode:'closed'});
+      inner.innerHTML = '<slot name="overlay"></slot>';
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(':host(:not([busy])) ::slotted([slot="indicator"]){display:none!important}');
+      inner.adoptedStyleSheets = [sheet];
+    })()`);
+    for (const busy of [true, false, true, false]) {
+      await evaluate(`panel.toggleAttribute('busy', ${busy})`);
+      expect(await pixel(50,30)).toEqual(busy ? [255,0,0,255] : [0,0,255,255]);
+      expect(await evaluate('document.querySelector("#overlay").getBoundingClientRect().width')).toBe(busy ? 100 : 0);
+    }
+  } finally {await host.close();}
+}, 20000);
+
+test('adopted shadow sheets change real pixels; closed roots, CSSOM and live removal stay isolated', async () => {
+  const host = new RendererHost({timeout:20000});
+  const evaluate = source => host.call('evaluate', source);
+  const pixel = await pixelReader(host);
   try {
     await host.start();await host.call('resize',160,100,1);
     await host.call('loadDocument',{url:'https://shadow.test/',contentType:'text/html',source:'<!doctype html><style>body{margin:0;background:white}#host{width:80px;height:60px}.box{background:lime}</style><div id="host"><span slot="main">LIGHT</span></div><div class="box" style="width:20px;height:20px"></div>'});
