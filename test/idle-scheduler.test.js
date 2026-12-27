@@ -718,3 +718,54 @@ test('priority deadlines include the preceding renderer message checkpoint', () 
     expect(seen).toEqual([[true,0]]);
   } finally { idle.dispose(); }
 });
+
+test('keyboard bursts yield idle turns to input while timeouts retain their original deadlines',()=>{
+  const {idle,clock,errors,tasks}=fixture();
+  const events=[];
+  const record=name=>deadline=>events.push([name,clock.now(),deadline.didTimeout,deadline.timeRemaining()]);
+  idle.request(1,record('untimed'));
+  idle.request(2,record('expires'),12);
+  idle.noteInput();
+  clock.setTimer(()=>idle.noteInput(),17);
+  clock.setTimer(()=>idle.request(3,record('later')),20);
+  clock.run();
+  expect(errors).toEqual([]);
+  expect(events).toEqual([['expires',12,true,0],['untimed',49,false,10],['later',50,false,9]]);
+  expect(tasks.size).toBe(0);
+});
+
+test('input does not postpone timed priority work or resurrect a cancelled idle period',()=>{
+  const {idle,clock,errors,tasks}=fixture({priority:true});
+  const events=[];
+  idle.noteInput();
+  idle.request(1,d=>events.push([clock.now(),d.didTimeout]),12);
+  idle.request(2,()=>events.push('cancelled'));
+  idle.cancel(2);
+  clock.run();
+  expect(errors).toEqual([]);
+  expect(events).toEqual([[1,false]]);
+  idle.noteInput();
+  idle.request(3,()=>events.push('disposed'));
+  idle.dispose();
+  expect(tasks.size).toBe(0);
+});
+
+test('busy turns defer an existing period without throttling its timeout or shortening input priority',()=>{
+  const {clock,idle}=fixture();
+  const events=[];
+  idle.request(1,()=>events.push(['idle',clock.now()]));
+  idle.request(2,d=>events.push(['timed',clock.now(),d.didTimeout]),55);
+  idle.noteInput();
+  idle.noteOverrun();
+  clock.setTimer(()=>{
+    events.push(['work',clock.now()]);
+    clock.consume(40);
+    idle.noteOverrun();
+    clock.setTimer(()=>{
+      clock.consume(40);
+      idle.noteOverrun();
+    },4);
+  },20);
+  clock.run();
+  expect(events).toEqual([['work',20],['timed',60,true],['idle',120]]);
+});
