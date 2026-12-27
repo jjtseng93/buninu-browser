@@ -7,7 +7,11 @@ import {createWorkerGL,setWebGLWorkerAssets,glSubmission,waitForGLWrites} from '
 test('WebGL worker preserves readback, handle identity and the newest canvas bitmap',async()=>{
   const {source,wasm}=await webGLWorkerAssets();
   const kit=await CanvasKitInit({wasmBinary:wasm});
-  setWebGLWorkerAssets(()=>({source,wasm:wasm.slice()}));
+  const requests=[];
+  setWebGLWorkerAssets(includeWasm=>{
+    requests.push(includeWasm);
+    return {source,wasm:includeWasm?wasm.slice():null};
+  });
   const raster=makeRasterSurface(kit,2,2),document={},node={ownerDocument:document};
   const state={width:2,height:2,surface:raster,raster,node:new WeakRef(node)};
   let context, asyncFrame;
@@ -24,6 +28,7 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     const allowed={},tainted={};
     const resolveImage=element=>element===allowed?sourceImage:element===tainted?{...sourceImage,originClean:false}:null;
     context=createWorkerGL(kit,state,(_state,presented)=>{asyncFrame=presented;},{canvas:node,depth:false,resolveImage},true);
+    expect(requests).toEqual([false]);
     expect(context.asyncPresentation).toBe(true);
     const gl=context.proxy,framebuffer=gl.createFramebuffer();
     expect(gl.getParameter(0x9246)).toBeNull();
@@ -89,6 +94,16 @@ test('WebGL worker preserves readback, handle identity and the newest canvas bit
     context.dispose();
     await release;
     expect(gl.isContextLost()).toBe(true);
+
+    // The byte path still works on engines that cannot transfer the module.
+    const original=kit.wasmModule;
+    try{
+      kit.wasmModule=null;
+      context=createWorkerGL(kit,state,()=>{},{canvas:node},true);
+      expect(context.asyncPresentation).toBe(true);
+      expect(requests).toEqual([false,true]);
+      expect(context.proxy.getError()).toBe(0);
+    }finally{kit.wasmModule=original;}
   }finally{
     context?.dispose();
     setWebGLWorkerAssets(null);
