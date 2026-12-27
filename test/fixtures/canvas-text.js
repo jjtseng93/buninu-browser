@@ -36,6 +36,8 @@ try {
   await renderer.evaluate("ctx.clearRect(0,0,500,200);ctx.textAlign='left';ctx.fillText('Canvas text',10,50,80)");
   const scaled = await renderer.evaluate("ink()");
   assert.ok(scaled.right <= 90 && scaled.right >= 85);
+  assert.deepEqual(await renderer.evaluate(`[ctx.lang, (ctx.lang='tr',ctx.lang),
+    (ctx.save(),ctx.lang='en-US',ctx.lang), (ctx.restore(),ctx.lang)]`), ["inherit","tr","en-US","tr"]);
   await renderer.evaluate("ctx.save();ctx.font='48px serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.direction='rtl';ctx.restore()");
   assert.deepEqual(await renderer.evaluate("[ctx.font,ctx.textAlign,ctx.textBaseline,ctx.direction]"), ["32px sans-serif", "left", "alphabetic", "inherit"]);
   await renderer.evaluate("ctx.font='not a font';ctx.textAlign='invalid'");
@@ -43,6 +45,7 @@ try {
   await renderer.evaluate("ctx.translate(12,18);ctx.scale(2,3)");
   assert.deepEqual(await renderer.evaluate("const m=ctx.getTransform();[m.a,m.b,m.c,m.d,m.e,m.f]"), [2,0,0,3,12,18]);
   await renderer.evaluate("c.width=500");
+  assert.equal(await renderer.evaluate("ctx.lang"), "inherit");
   assert.deepEqual(await renderer.evaluate("[ctx.font,ctx.textAlign,ctx.textBaseline,ctx.direction]"), ["10px sans-serif", "start", "alphabetic", "inherit"]);
   await renderer.evaluate("ctx.font='32px sans-serif';ctx.fillText('測試 🙂',10,50)");
   assert.ok((await renderer.evaluate("ink()")).right > 60, "Unicode text uses browser fallback fonts");
