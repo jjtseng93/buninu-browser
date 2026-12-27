@@ -79,6 +79,42 @@ test.each([{}, { webkit: true }])("default and explicit WebKit identity is consi
   }
 });
 
+test.each([
+  [{}, WEBKIT_USER_AGENT],
+  [{ mobile: true }, MOBILE_USER_AGENT],
+  [{ webkit: false }, "Example Browser/1.0"],
+])("isolated frames start with the embedding browser's identity and touch profile: %j", async (options, agent) => {
+  const identity = `[navigator.userAgent, navigator.platform, navigator.vendor, 'userAgentData' in navigator,
+    navigator.maxTouchPoints, matchMedia('(pointer: coarse)').matches]`;
+  const html = body => new Response("<!doctype html>" + body, { headers: { "content-type": "text/html" } });
+  let requestAgent;
+  const frame = Bun.serve({ port: 0, fetch(request) {
+    requestAgent = request.headers.get("user-agent");
+    return html(`<script>parent.postMessage([${identity}, typeof window.topOnly], '*')</script>`);
+  } });
+  const site = Bun.serve({ port: 0, fetch: () => html(`
+    <script>window.ready = new Promise(resolve => addEventListener('message', e => {
+      if (e.source === document.getElementById('child').contentWindow) resolve(e.data);
+    }));</script>
+    <iframe hidden id="child" src="http://127.0.0.1:${frame.port}/"></iframe>`) });
+  const browser = await createBrowser({ spareRenderer: false, ...options });
+  try {
+    if (options.webkit === false) await browser.context.setUserAgent(agent);
+    browser.context.addInitScript("window.topOnly = true;");
+    await browser.context.navigate(`http://127.0.0.1:${site.port}/`);
+    const top = await browser.context.evaluate(identity);
+    expect(top[0]).toBe(agent);
+    expect(top.at(-1)).toBe(!!options.mobile);
+    expect(await browser.context.evaluate("window.topOnly")).toBe(true);
+    expect(await browser.context.evaluate("window.ready")).toEqual([top, "undefined"]);
+    expect(requestAgent).toBe(agent);
+  } finally {
+    browser.close();
+    site.stop(true);
+    frame.stop(true);
+  }
+}, 15000);
+
 test("scripts added for new documents run before the page's own scripts, in every later document", async () => {
   const site = Bun.serve({ port: 0, fetch: () => new Response(
     "<!doctype html><script>window.seenByPage = window.early;</script>",
