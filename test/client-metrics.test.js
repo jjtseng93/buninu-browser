@@ -3,7 +3,7 @@ import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine} from '../lib/style/computed-style.js';
 import {RenderTreeBuilder} from '../lib/render-tree/index.js';
 import {layoutText} from '../lib/layout/text-layout.js';
-import {elementBox,elementClientBox,hasFixedImageGeometry} from '../lib/input/hit-test.js';
+import {elementBox,elementClientBox,imageResourceChange} from '../lib/input/hit-test.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
 test('fragment box lookup uses the first real node even when a pseudo box paints first', () => {
@@ -26,7 +26,29 @@ test('image decode retains matching fixed content dimensions and reflows intrins
     const node = {id: 1, type: 'image', domNode: element, widthAttribute: 30, heightAttribute: 20, style: {width, height}};
     const tree = Object.freeze({nodesById: new Map([[1, node]])});
     const layout = {fragments: [{runs: [{type: 'image', nodeId: 1, width: 30, height: 20}]}]};
-    expect(hasFixedImageGeometry(tree, layout, element)).toBe(expected);
+    expect(imageResourceChange(tree, layout, element)).toBe(expected ? 'paint' : 'layout');
+  }
+});
+
+test('pending percentage images retain geometry only when every relevant measurement was definite', () => {
+  const image = id => `<img id="${id}" style="display:block;width:100%;height:100%" src="/${id}">`;
+  const {window, document} = parseHTMLDocument(`<!doctype html>
+    <div style="width:80px;height:36px">${image('definite')}</div>
+    <div style="width:80px">${image('auto')}</div>
+    <div style="display:flex;width:24px;height:24px">${image('flex')}<b>text</b></div>
+    <div style="display:none">${image('hidden')}</div>`);
+  try {
+    const tree = new RenderTreeBuilder().build(document, new StyleEngine().compute(document));
+    const layout = layoutText(tree, {x:0, y:0, width:400, height:300});
+    const change = id => imageResourceChange(tree, layout, document.getElementById(id));
+    expect(change('definite')).toBe('paint');
+    expect(change('auto')).toBe('layout');
+    // The flex item's intrinsic main-size contribution precedes its final size.
+    expect(change('flex')).toBe('layout');
+    expect(change('hidden')).toBe('none');
+    expect(change('definite')).toBe('paint');
+  } finally {
+    window.happyDOM.abort();
   }
 });
 

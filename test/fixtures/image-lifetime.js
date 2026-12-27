@@ -33,9 +33,9 @@ async function until(check) {
   const end = now() + 5000;
   while (!(await check())) { assert.ok(now() < end, "condition timed out"); await sleep(10); }
 }
-async function pixel() {
+async function pixel(x = 1, y = 1) {
   const image = makeImage(Buffer.from(await renderer.screenshot(), "base64"));
-  try { return [...image.readPixels(1, 1, { width: 1, height: 1, colorType: CanvasKit.ColorType.RGBA_8888,
+  try { return [...image.readPixels(x, y, { width: 1, height: 1, colorType: CanvasKit.ColorType.RGBA_8888,
     alphaType: CanvasKit.AlphaType.Unpremul, colorSpace: CanvasKit.ColorSpace.SRGB })]; }
   finally { image.delete(); }
 }
@@ -85,7 +85,25 @@ try {
     await renderer.screenshot();
     assert.equal(alive, 1, "unused CSS background images are released");
   }
-  await renderer.evaluate("document.body.style.backgroundImage='none'; saved[0].src='/late.png'; document.body.appendChild(saved[0])");
+  await renderer.evaluate(`
+    document.body.style.backgroundImage='none';
+    document.body.innerHTML='<div style="width:80px;height:30px"><img style="display:block;width:100%;height:100%" src="/late-red.png"></div><img style="display:none" src="/late-red.png">';
+    window.percent = document.images[0];
+    window.hiddenImage = document.images[1];
+  `);
+  await until(() => Boolean(releaseLate));
+  assert.equal(await renderer.evaluate("percent.offsetHeight"), 30);
+  assert.notDeepEqual(await pixel(70, 22), [255, 0, 0, 255]);
+  releaseLate();
+  releaseLate = null;
+  await until(() => renderer.evaluate("percent.naturalWidth === 4 && hiddenImage.naturalWidth === 4"));
+  assert.deepEqual(await pixel(70, 22), [255, 0, 0, 255], "a retained percentage box paints its decoded resource");
+  await renderer.evaluate("percent.parentNode.style.height='auto'; hiddenImage.style.display='block'");
+  assert.equal(await renderer.evaluate("percent.offsetHeight"), 80, "a now-indefinite height uses the decoded ratio");
+  assert.equal(await renderer.evaluate("hiddenImage.offsetHeight"), 4);
+  assert.deepEqual(await pixel(70, 65), [255, 0, 0, 255]);
+  assert.deepEqual(await pixel(1, 81), [255, 0, 0, 255], "revealing a hidden image uses its decoded pixels");
+  await renderer.evaluate("percent.removeAttribute('src'); hiddenImage.removeAttribute('src'); document.body.replaceChildren(); saved[0].src='/late.png'; document.body.appendChild(saved[0])");
   await until(() => Boolean(releaseLate));
   renderer.dispose();
   const stopped = frames;
