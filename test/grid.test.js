@@ -434,3 +434,40 @@ test("a capped grid item does not inflate its auto minimum or stretch past max-h
     '<i style="height:24px"></i><i style="width:50px;max-width:30px;max-height:12px;margin-inline:auto"></i>'),40);
   expect(item(1)).toEqual({left:10,top:0,width:30,height:12});
 });
+
+test("scrollable items shrink to their grid row before resolving percentage heights", () => {
+  const tall = '<div style="height:200px"></div>';
+  const height = (css, row = "auto", size = "height:100px") =>
+    render(grid(`grid-template-rows:${row};${size}`, `<i style="${css}">${tall}</i>`)).item(0).height;
+  for (const row of ["auto", "1fr"]) {
+    expect(height("overflow:hidden;height:100%", row)).toBe(100);
+    expect(height("overflow:auto", row)).toBe(100);
+    expect(height("overflow:clip", row)).toBe(200);
+    expect(height("overflow:hidden;min-height:130px", row)).toBe(130);
+    expect(height("overflow:hidden;height:150px", row)).toBe(150);
+    expect(height("overflow:hidden", row, "height:auto")).toBe(200);
+  }
+  expect(height("overflow:hidden;padding:4px;border:1px solid;margin:5px")).toBe(90);
+  expect(height("overflow:hidden", "min-content")).toBe(200);
+  expect(height("overflow:visible", "minmax(0, 1fr)")).toBe(100);
+});
+
+test("auto rows distribute space up to each content limit and preserve gaps", () => {
+  const {items} = render(grid("height:100px;row-gap:10px;align-content:start",
+    '<i style="overflow:hidden"><div style="height:20px"></div></i>' +
+    '<i style="overflow:hidden"><div style="height:200px"></div></i>'));
+  expect(items().map(box => [box.top, box.height])).toEqual([[0, 20], [30, 70]]);
+});
+
+test("fixed track maxima clamp automatic minima but preserve specified sizes across spans", () => {
+  const row = (css) => render(grid("grid-auto-rows:minmax(auto,40px);row-gap:10px",
+    `<i style="${css}"><div style="height:200px"></div></i>`)).item(0);
+  expect(row("margin:5px").height).toBe(30);
+  expect(row("min-height:100px").height).toBe(100);
+  expect(row("grid-row:span 2").height).toBe(90);
+  const {item} = render(grid("width:30px;grid-template-columns:auto auto",
+    '<i style="grid-column:2;grid-row:1">1234</i>' +
+    '<i style="grid-column:span 2;min-width:60px">1234567890</i>'));
+  expect(item(0)).toMatchObject({ left:56, width:4 });
+  expect(item(1).width).toBe(60);
+});
