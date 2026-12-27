@@ -215,7 +215,7 @@ test('library scripts first imported by a delegate hoist their non-library depen
   const b = await createBrowser({ spareRenderer: false });
   try {
     await b.context.navigate(Bun.pathToFileURL(dir + '/main.qml').href);
-    expect(await b.context.evaluate('document.body.innerText')).toBe('12');
+    expect(await b.context.evaluate('Array.from(document.querySelectorAll("[data-qml-type=Text]"), e => e.textContent)')).toEqual(['1','2']);
   } finally {
     b.close();
     rmSync(dir, { recursive: true, force: true });
