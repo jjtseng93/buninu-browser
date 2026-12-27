@@ -104,9 +104,18 @@ test('XHR blob object URLs preserve final MIME and binary bytes through page fet
   for (const mime of ['text/html','text/plain;charset=GBK']) {
     expect(await evaluate(`new Promise((resolve,reject)=>{
       const x=new XMLHttpRequest();x.open('GET','/bytes');x.responseType='blob';x.overrideMimeType(${JSON.stringify(mime)});
-      x.onload=async()=>{const url=URL.createObjectURL(x.response);try{const response=await fetch(url);resolve({type:response.headers.get('content-type'),bytes:[...new Uint8Array(await response.arrayBuffer())]})}catch(error){reject(error)}finally{URL.revokeObjectURL(url)}};
+      x.onload=async()=>{
+        let url;
+        try {
+          const blob=x.response, original=blob.type;
+          Object.defineProperty(blob,'type',{get(){throw new Error('author getter')}});
+          url=URL.createObjectURL(blob);
+          const response=await fetch(url);
+          resolve({original,type:response.headers.get('content-type'),bytes:[...new Uint8Array(await response.arrayBuffer())]});
+        } catch(error){reject(error)} finally{if(url)URL.revokeObjectURL(url)}
+      };
       x.onerror=reject;x.send();
-    })`)).toEqual({type:mime,bytes:[255,65]});
+    })`)).toEqual({original:mime,type:mime,bytes:[255,65]});
   }
 });
 
