@@ -366,3 +366,46 @@ test('QML bounds speculative WebView startup and releases failed, expired and un
  }finally{host.dispose();}
  expect(views.map(v=>v.closed)).toEqual([1,0,1,1,1]);
 },10000);
+test('local rich text measures nested, wrapped content without inserting live layout probes',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'qml-rich-'));
+  const url=join(dir,'main.qml');
+  await Bun.write(url,`import QtQuick
+Item {
+  width: 460; height: 300
+  Text { id: rich; textFormat: Text.RichText; font.pixelSize: 15; width: 130; wrapMode: Text.Wrap; text: "initial" }
+  Component.onCompleted: globalThis.rich = rich
+}`);
+  const b=await createBrowser();
+  try{
+    await b.context.navigate(Bun.pathToFileURL(url).href);
+    const read=async(width,fallback=false)=>{
+      await b.context.evaluate(`(()=>{
+        if(${fallback}) document.head.appendChild(document.createElement("style")).textContent="p { background-color: transparent }";
+        globalThis.probes=0;
+        const observer=new MutationObserver(records=>{
+          for (const r of records) for(const n of r.addedNodes)
+            if(n.style?.visibility==='hidden'&&n.style?.position==='absolute')probes++;
+        });
+        observer.observe(document.body,{childList:true});
+        globalThis.stopWatching=()=>observer.disconnect();
+        rich.width=${width};
+        rich.text='<h2>Heading</h2><p>Some <b>bold</b> text, several words to break over lines</p><p>last</p>';
+      })()`);
+      return b.context.evaluate(`(()=>{
+        stopWatching();
+        const el=__qmlRuntime.element(rich);
+        return {probes, width:rich.contentWidth,natural:rich.implicitWidth,height:rich.contentHeight,
+          painted:el.querySelectorAll("p")[1].getBoundingClientRect().bottom-el.getBoundingClientRect().top};
+      })()`);
+    };
+    const narrow=await read(130),wide=await read(300),reference=await read(130,true);
+    expect(narrow.probes).toBe(0);
+    expect(wide.probes).toBe(0);
+    expect(reference.probes).toBeGreaterThan(0);
+    expect(narrow).toEqual({...reference,probes:0});
+    expect(narrow.width).toBe(130);
+    expect(narrow.natural).toBeCloseTo(wide.natural,3);
+    expect(narrow.height).toBeGreaterThan(wide.height);
+    for(const sample of [narrow,wide])expect(sample.height).toBeCloseTo(sample.painted,2);
+  } finally {b.close();rmSync(dir,{recursive:true,force:true});}
+},30000);
