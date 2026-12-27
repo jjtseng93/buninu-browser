@@ -61,3 +61,38 @@ test('computed side and full border shorthands are live and reflect actual resol
     expect(await run(`s.border`)).toBe('3px solid rgb(0, 128, 0)');
   } finally {await host.close();}
 },30000);
+
+test('edits of standalone declarations preserve shorthand runs and shared inline templates', () => {
+  const {window,document}=parseHTMLDocument('<div></div><div></div>');
+  const [a,b]=document.querySelectorAll('div');
+  try {
+    const source='width:40px;border:2px solid blue;opacity:0.75;overflow:hidden;color:red;pointer-events:none';
+    a.style.cssText=b.style.cssText=source;
+    const original=b.style.cssText;
+    const check=()=>{
+      expect(a.getAttribute('style')).toBe(a.style.cssText);
+      expect(b.style.cssText).toBe(original);
+      expect(b.getAttribute('style')).toBe(original);
+    };
+    for(const [key,value] of [['width','190px'],['color','green'],['pointerEvents','auto'],['opacity','0.2']]) {
+      a.style[key]=value;
+      expect(a.style[key]).toBe(value);
+      expect(a.style.border).toBe('2px solid blue');
+      expect(a.style.overflow).toBe('hidden');
+      check();
+    }
+    a.style.setProperty('opacity','0.5','important');
+    a.style.borderRightColor='red';
+    a.style.overflowX='scroll';
+    a.style.color='blue';
+    check();
+    expect(a.style.cssText).toContain('opacity: 0.5 !important;');
+    expect(a.style.border).toBe('');
+    expect(a.style.overflow).toBe('scroll hidden');
+    expect(a.style.cssText).toContain('color: blue;');
+    a.style.cssText=source;
+    expect(a.style.cssText).toBe(original);
+    b.style.width='88px';
+    expect(a.style.cssText).toBe(original);
+  } finally { window.happyDOM.close(); }
+});
