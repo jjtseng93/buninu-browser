@@ -10,7 +10,8 @@ StyleEngine.prototype.compute=function(...args){
   const result=original.apply(this,args);
   if(this===rendererEngine&&args[5]?.size)passes.push({restyled:this.restyled,full:!this.incremental,
     stable:args[6]?.stableComposition===true,
-    requested:args[6]?.reuseUnchangedShadowScopes===true,hosts:args[6]?.scopedMutationHosts?.size??0});
+    requested:args[6]?.reuseUnchangedShadowScopes===true,hosts:args[6]?.scopedMutationHosts?.size??0,
+    hostIds:Array.from(args[6]?.scopedMutationHosts??[],host=>host.id)});
   return result;
 };
 const errors=[];
@@ -170,6 +171,25 @@ try{
   assert.equal(await run('bar.hidden=true;bar.offsetWidth'),0);
   assert.equal(await run('bar.hidden=false;bar.offsetWidth'),9);
   await renderer.screenshot();assert.deepEqual(errors,[]);
+
+  // A mutation inside a slotted host's closed tree belongs to the outer
+  // document host, even while other components are attaching shadow roots.
+  await setup();
+  await run(`globalThis.inner=light.attachShadow({mode:'closed'});
+    inner.innerHTML='<style>span:empty{color:red}</style><span id="label">Before</span>';
+    document.querySelector('style').textContent+='article[data-flag] + article{background:blue}';
+    getComputedStyle(b).backgroundColor`);
+  await renderer.screenshot();
+  assert.deepEqual(await scoped(`inner.getElementById('label').textContent='';
+    for(let i=0;i<6;i++){
+      const x=document.createElement('div');
+      outer.appendChild(x);
+      x.attachShadow({mode:'closed'}).innerHTML='<span>Other</span>';
+    }
+    a.setAttribute('data-flag','');
+    [getComputedStyle(inner.getElementById('label')).color,getComputedStyle(b).backgroundColor]`,
+    'projected and document mutations alongside new scopes'),['rgb(255, 0, 0)','rgb(0, 0, 255)']);
+  assert.ok(passes.some(pass=>pass.hostIds.includes('a')&&!pass.hostIds.includes('light')));
 
   // The first scope did not exist when the unknown operation happened.
   await load();
