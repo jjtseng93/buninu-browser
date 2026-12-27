@@ -71,3 +71,37 @@ test('invalid declarations preserve sizing, positioning and flex layout already 
     expect(rect('absolute')).toEqual([120,10,10,10]);
   } finally {window.happyDOM.close();}
 });
+
+test('CSSOM serializes table display, numeric, clip and generated content values',()=>{
+  const {window,document}=parseHTMLDocument('<div></div>');
+  try {
+    const style=document.querySelector('div').style;
+    for(const display of ['inline-table','table-row-group','table-header-group','table-footer-group',
+      'table-column-group','table-column','table-cell','table-caption']){
+      style.display=display.toUpperCase();
+      expect(style.display).toBe(display);
+      expect(supportsDeclaration('display',display)).toBeTrue();
+    }
+    for(const [name,source,expected] of [
+      ['baseline-shift','.50em','0.5em'],['font-size','.5%','0.5%'],
+      ['line-height','-0','0'],['line-height','.50%','0.5%'],['word-spacing','normal','normal'],
+      ['clip','rect(1em auto .5px -2em)','rect(1em, auto, 0.5px, -2em)'],
+      ['content',"'a\\22 b' counter(chapter, decimal)",'"a\\"b" counter(chapter)'],
+      ['content','counter(chapter, upper-alpha)','counter(chapter, upper-alpha)'],
+      ['content','url(../badge.png)','url("../badge.png")'],
+      ['list-style-image',"url('list item.svg')",'url("list item.svg")'],
+    ]){
+      style.cssText=name+':'+source;
+      expect(style.getPropertyValue(name)).toBe(expected);
+      style.removeProperty(name);
+      style.setProperty(name,source,'important');
+      expect(style.getPropertyValue(name)).toBe(expected);
+      expect(style.getPropertyPriority(name)).toBe('important');
+    }
+    style.clip='rect(0px, auto, 1em, 0px)';
+    for(const invalid of ['rect(1px, 2px, 3px)','rect(10%, auto, 2px, auto)','rect(0px auto, 3px, 0px)']){
+      style.clip=invalid;
+      expect(style.clip).toBe('rect(0px, auto, 1em, 0px)');
+    }
+  }finally{window.happyDOM.close();}
+});
