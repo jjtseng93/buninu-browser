@@ -744,7 +744,8 @@ export default class HTMLParser {
 				this.currentNode = this.nodeStack[this.nodeStack.length - 1] || this.rootNode;
 			} else if (
 				config?.contentModel === HTMLElementConfigContentModelEnum.noSelfDescendants &&
-				this.tagNameStack.includes(tagName)
+				this.tagNameStack.includes(tagName) &&
+				(lowerTagName !== 'a' || !this.hasFormattingMarkerAfter(this.tagNameStack.lastIndexOf(tagName)))
 			) {
 				while (this.currentNode !== this.rootNode) {
 					if ((<Element>this.currentNode)[PropertySymbol.tagName] === tagName) {
@@ -870,6 +871,19 @@ export default class HTMLParser {
 		this.startTagIndex = this.markupRegExp!.lastIndex;
 	}
 
+	// Formatting-list markers isolate anchors in fallback content, cells
+	// and templates from the surrounding active formatting elements.
+	private hasFormattingMarkerAfter(index: number): boolean {
+		for (let i = this.tagNameStack.length - 1; i > index; i--) {
+			switch (this.tagNameStack[i]) {
+				case 'OBJECT': case 'APPLET': case 'MARQUEE': case 'TEMPLATE':
+				case 'TD': case 'TH': case 'CAPTION':
+					return true;
+			}
+		}
+		return false;
+	}
+
 	/** The fragment context is not an open element. */
 	private closeParagraph(): boolean {
 		for (let i = this.nodeStack.length - 1; i > 0; i--) {
@@ -958,6 +972,7 @@ export default class HTMLParser {
 
 		// We close all tags up until the first tag that matches the end tag.
 		if (index !== -1) {
+			if (name === 'A' && this.hasFormattingMarkerAfter(index)) return;
 			this.nodeStack.splice(index, this.nodeStack.length - index);
 			this.tagNameStack.splice(index, this.tagNameStack.length - index);
 			this.currentNode = this.nodeStack[this.nodeStack.length - 1] || this.rootNode;

@@ -172,3 +172,13 @@ test("an unmatched paragraph end tag creates an empty paragraph inside button sc
     expect(document.body.firstElementChild.innerHTML).toBe("text<p></p>after");
   } finally { window.happyDOM.abort(); }
 });
+
+test("links inside object fallback content cannot close the surrounding link or its containers", () => {
+  const {document,window}=parseHTMLDocument('<main><article><a id="outer"><div><p><object><a id="inner">ref</a></object>more</p></div></a></article><article id="next"></article></main><aside></aside>');
+  try {
+    expect(document.querySelector('#inner').closest('object')?.closest('a')?.id).toBe('outer');
+    expect(document.querySelector('#outer').textContent).toBe('refmore');
+    expect(document.querySelector('#next').parentElement.localName).toBe('main');
+    expect(document.querySelector('aside').parentElement).toBe(document.body);
+  } finally {window.happyDOM.abort();}
+});
