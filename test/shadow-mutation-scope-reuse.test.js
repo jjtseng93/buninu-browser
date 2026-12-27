@@ -110,6 +110,24 @@ test('known scope mutations merge other changed scopes and safe document stylesh
   } finally {f.window.happyDOM.close();}
 });
 
+test('added document part rules invalidate matching hosts including nested exportparts', () => {
+  const f = fixture();
+  try {
+    const other = f.attach(f.get('sibling'), '', '<div exportparts="inside: label"></div><i part="icon"></i>');
+    const nested = f.attach(other.firstElementChild, '', '<b part="inside"><span>LABEL</span></b>');
+    f.engine.compute(f.document, f.sheets, {}, null, null, f.scopes);
+    f.scope.querySelector('#inner').style.width = '73px';
+    f.sheets.push('body > #sibling::part(label){color:blue}aside::part(icon){height:42px}' +
+      '#absent::part(other){color:red}#leaf{width:27px}');
+    f.compute();
+    expect(f.engine.get(nested.querySelector('span')).color).toBe('rgba(0, 0, 255, 1)');
+    expect(f.engine.get(other.lastElementChild).height).toBe(42);
+    expect(f.engine.get(f.get('leaf')).width).toBe(27);
+    expect(f.engine.get(f.scope.querySelector('#inner')).width).toBe(73);
+    expect(f.engine.restyled).toBeLessThan(f.check().restyled);
+  } finally {f.window.happyDOM.close();}
+});
+
 test('explicit malformed, detached, non-host and nested mutation scopes fall back to a complete cascade', () => {
   for (const kind of ['null', 'array', 'ordinary', 'detached', 'shadow-root', 'nested', 'light-nested', 'foreign']) {
     const f = fixture();let foreign;
