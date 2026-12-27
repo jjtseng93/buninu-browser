@@ -203,6 +203,37 @@ try{
     'removing a text measurement box restores the previous sibling'), '0.4');
   assert.equal(await stable(`const transient=document.createElement('iframe');document.head.append(transient);
     transient.remove();getComputedStyle(loader).opacity`,'a temporary frame leaves slot assignments intact'),'0.4');
+  // A component upgrade can publish a document sheet and populate several
+  // existing trees in the same microtask. Check against a fresh cascade,
+  // including dependencies outside the newly populated shadow root.
+  await load();
+  await run(`globalThis.ra=a.attachShadow({mode:'closed'});
+    light.removeAttribute('id');
+    ra.innerHTML='<style>:host-context(.accent) .state{color:purple}slot:has-slotted{color:red}::slotted([hidden]){opacity:.5}</style><slot></slot>';
+    globalThis.rb=b.attachShadow({mode:'closed'});
+    rb.innerHTML='<style>:host-context(section:has([hidden])) i{color:blue}</style><i>Other</i>';
+    globalThis.extra=document.createElement('x-badge');outer.append(extra);
+    getComputedStyle(light).color`);
+  await renderer.screenshot();
+  assert.deepEqual(await scoped(`globalThis.docSheet=document.createElement('style');
+    docSheet.textContent='section span{font-size:21px}';document.head.append(docSheet);
+    globalThis.badge=extra.attachShadow({mode:'closed'});badge.innerHTML='<span>badge</span>';
+    globalThis.indicator=document.createElement('span');indicator.className='state';ra.append(indicator);
+    light.hidden=true;
+    [getComputedStyle(light).fontSize,getComputedStyle(light).opacity,getComputedStyle(rb.querySelector('i')).color]`,
+    'a new sheet and component keep unrelated styles but update projected and relational subjects',0),
+    ['21px','0.5','rgb(0, 0, 255)']);
+  assert.deepEqual(await scoped(`light.hidden=false;indicator.append(document.createElement('b'));
+    [getComputedStyle(light).opacity,getComputedStyle(rb.querySelector('i')).color]`,
+    'existing shadow structure and a reflected attribute recheck the other observing host',0),
+    ['1','rgb(0, 0, 0)']);
+  assert.equal(await scoped(`light.remove();getComputedStyle(ra.querySelector('slot')).color`,
+    'removing the last projected child updates :has-slotted',0),'rgb(0, 0, 0)');
+  assert.equal(await scoped(`a.append(light);getComputedStyle(ra.querySelector('slot')).color`,
+    'adding a projected child updates :has-slotted',0),'rgb(255, 0, 0)');
+  await unknown(`a.normalize();indicator.append(document.createElement('b'));
+    getComputedStyle(a).color`, 'opaque operations still invalidate the whole tree');
+
   // The body itself can be a shadow host. Its children then participate in
   // slot assignment, even if the newly appended box looks like a plain div.
   await load();
