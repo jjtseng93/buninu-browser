@@ -81,3 +81,56 @@ for (const focused of [false,true]) {
   assert.ok(candidate.styleReads < reference.styleReads,`style reads: ${candidate.styleReads}, reference ${reference.styleReads}`);
   console.log(`retained branches identical; stable descendant style reads ${reference.styleReads} → ${candidate.styleReads}`);
 }
+
+// Sample a slotted descendant through a shadow host. A DOM-parent-only
+// dirty path would reuse the wrapper and leave the old width on screen.
+async function sampleShadow(disabled) {
+  disableReuse=disabled;
+  const renderer=await createPageRenderer({fullStyle:disabled});
+  try {
+    renderer.resize(320,200,1);
+    renderer.setScripting('ses');
+    await renderer.loadDocument({url:'https://branches.test/',contentType:'text/html',source:`<!doctype html>
+      <div id="host"><div id="target" style="height:40px;width:20px;background:red"></div></div>
+      <section><div id="deep">unchanged</div></section>
+      <script>
+      const host=document.getElementById('host'), target=document.getElementById('target');
+      host.attachShadow({mode:'open'}).innerHTML='<style>:host-context([dir=rtl]) section{color:red}</style><section><slot></slot></section>';
+      const motion=target.animate([{width:'20px'},{width:'120px'}],{duration:1000,fill:'both'});
+      motion.pause();motion.currentTime=0;
+      </script>`});
+    await renderer.screenshot({format:'rgba'});
+    count=0;
+    await renderer.evaluate('motion.currentTime=500');
+    const pixels=(await renderer.screenshot({format:'rgba'})).pixels;
+    const reads=count;
+    const width=await renderer.evaluate('target.getBoundingClientRect().width');
+    return {pixels,width,reads};
+  } finally {renderer.dispose();}
+}
+const sampled=await sampleShadow(false), rebuilt=await sampleShadow(true);
+assert.equal(sampled.width,70);
+assert.equal(sampled.width,rebuilt.width);
+assert.ok(Bun.deepEquals(sampled.pixels,rebuilt.pixels),'slotted animation matches full paint');
+assert.ok(sampled.reads < rebuilt.reads,`shadow branch reads: ${sampled.reads} vs ${rebuilt.reads}`);
+
+const frames=[];
+const offscreen=await createPageRenderer({onFrame:({tile})=>frames.push(tile)});
+try {
+  offscreen.resize(180,100,1);
+  offscreen.setScripting('ses');
+  await offscreen.loadDocument({url:'https://branches.test/',contentType:'text/html',source:`
+    <!doctype html><body style="margin:0"><div style="height:900px"></div>
+    <div id="far" style="height:100px;background:red"></div>`});
+  await offscreen.whenLoaded();
+  await offscreen.screenshot({format:'rgba'});
+  const previous=frames.at(-1);
+  await offscreen.evaluate('document.getElementById("far").style.background="blue"');
+  await offscreen.screenshot({format:'rgba'});
+  assert.equal(frames.at(-1),previous,'a change beyond the tile does not rasterize it');
+  offscreen.scroll(0,900);
+  const read=async()=>[...(await offscreen.screenshot({format:'rgba'})).pixels.slice(0,4)];
+  assert.deepEqual(await read(),[0,0,255,255]);
+  await offscreen.evaluate('document.getElementById("far").style.background="red"');
+  assert.deepEqual(await read(),[255,0,0,255]);
+} finally {offscreen.dispose();}

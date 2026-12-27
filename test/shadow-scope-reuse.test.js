@@ -221,3 +221,29 @@ test('sampled styles are retained or recomputed from base values, never sampled 
     expect(calls.get(ordinary)).toBe(1);expect(f.engine.restyled).toBeGreaterThan(8);
   } finally {f.window.happyDOM.close();}
 });
+
+test('animation-only samples follow assigned slots and propagate inherited changes without restyling unrelated hosts',()=>{
+  let target, color;
+  const sampleStyle=(element,style)=>element===target&&color ? {...style,color} : style;
+  const f=fixture({sampleStyle});
+  try {
+    const root=f.attach(f.get('host'),':host-context([dir=rtl]) section{color:red}slot:dir(rtl){opacity:0.5}');
+    f.compute();
+    const unrelated=f.engine.get(f.get('ordinary'));
+    target=root.querySelector('slot');
+    color='purple';
+    const sample=()=>f.compute([], [target], {samplesOnly:true,sampleStyleDirty:new Set([target])});
+    sample();
+    expect(f.engine.incremental).toBeTrue();
+    expect(f.engine.restyled).toBe(3);
+    expect(f.engine.get(f.get('assigned').firstElementChild).color).toBe(color);
+    expect(f.engine.get(f.get('ordinary'))).toBe(unrelated);
+    target=f.get('assigned');
+    color='green';
+    f.compute([], [target,root.querySelector('slot')], {samplesOnly:true,sampleStyleDirty:new Set([target])});
+    expect(f.engine.get(target.firstElementChild).color).toBe(color);
+    color=null;
+    sample();
+    f.check();
+  } finally {f.window.happyDOM.close();}
+});
