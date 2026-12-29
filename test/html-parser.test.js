@@ -182,3 +182,13 @@ test("links inside object fallback content cannot close the surrounding link or 
     expect(document.querySelector('aside').parentElement).toBe(document.body);
   } finally {window.happyDOM.abort();}
 });
+
+test("metadata before an explicit document head keeps its parser order", () => {
+  const {document,window}=parseHTMLDocument('<!doctype html><meta id=early charset=utf-8>\n<html><head><title>Title</title>'+
+    '<script id=script></script></head><body><meta id=late><p>body</p></body></html>');
+  try {
+    expect([...document.head.children].map(node=>node.localName)).toEqual(['meta','title','script']);
+    expect(document.getElementById('early').parentNode).toBe(document.head);
+    expect(document.getElementById('late').parentNode).toBe(document.body);
+  } finally {window.happyDOM.close();}
+});
