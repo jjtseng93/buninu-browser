@@ -3,7 +3,7 @@ import {RendererHost} from '../lib/renderer/host.js';
 
 async function withHost(virtual,run) {
   const host=new RendererHost({timeout:18000,memoryScope:Symbol('media'),
-    args:virtual?['--buninu-virtual-media']:[]});
+    args:virtual?['--buninu-virtual-media',...(virtual==='auto-accept'?['--buninu-accept-virtual-capture']:[])]:[]});
   try {
     await host.call('loadDocument',{url:'https://capture.test/',source:'<!doctype html><body>'});
     await run(host,code=>host.call('evaluate',code));
@@ -69,4 +69,21 @@ test('virtual microphone constraints and frame access stay within the document p
       t.stop();
       return [denied,hidden,c.channelCount,c.echoCancellation,c.sampleRate,limit,s.active];
     })()`)).toEqual(['NotAllowedError',true,2,'remote-only',48000,'OverconstrainedError',false]);
+  }),30000);
+
+test('automatic prompt answers are scoped to a virtual document and respect explicit denials',()=>
+  withHost('auto-accept',async(host,evaluate)=>{
+    expect(await evaluate(`(async()=>{
+      const status=await navigator.permissions.query({name:'microphone'}),before=status.state;
+      const [track]=(await navigator.mediaDevices.getUserMedia({audio:true})).getAudioTracks();
+      const list=await navigator.mediaDevices.enumerateDevices();
+      const event=new DeviceChangeEvent('devicechange',{devices:list});
+      track.stop();
+      return [before,status.state,event.devices!==list,event.devices[0]===list[0],
+        Object.isFrozen(event.devices),event.devices instanceof Array];
+    })()`)).toEqual(['prompt','granted',true,true,true,true]);
+    await host.call('loadDocument',{url:'https://capture.test/new',source:'<!doctype html><body>'});
+    expect(await evaluate(`navigator.permissions.query({name:'microphone'}).then(p=>p.state)`)).toBe('prompt');
+    host.setPermission({name:'microphone',state:'denied'});
+    expect(await evaluate(`navigator.mediaDevices.getUserMedia({audio:true}).catch(e=>e.name)`)).toBe('NotAllowedError');
   }),30000);

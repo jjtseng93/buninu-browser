@@ -890,8 +890,10 @@ streams only. For automated testing, `createBrowser({virtualMedia:true})`
 provides color bars and a synthetic microphone signal. Each input requires
 an explicit camera or microphone permission grant for the document origin,
 subject to the frame's permissions policy. Revoking that grant ends the
-corresponding live tracks, including clones. These sources never open a
-physical device.
+corresponding live tracks, including clones. The WPT runner uses
+`virtualMedia:'auto-accept'` to answer prompts for these software sources
+within a single document. An explicit denial still takes precedence.
+Neither setting opens physical devices.
 
 `MediaRecorder` can record a canvas, a Web Audio stream or these test inputs
 using VP8 video and Opus audio in WebM or Matroska. Check
