@@ -884,9 +884,33 @@ vendored wasmpeg JavaScript and WebAssembly without native media bindings.
 Audio plays through a PulseAudio server on 127.0.0.1:4713, such as jspulse.
 No npm install is needed for the decoder.
 
-Secure pages have `navigator.mediaDevices`. A regular browser has no
-camera or microphone source. The PulseAudio client currently opens playback
-streams only. For automated testing, `createBrowser({virtualMedia:true})`
+#### Microphone recording
+
+Microphone access is off by default. To pre-authorize one trusted origin
+for this browser session, start a local PulseAudio server such as jspulse
+on `127.0.0.1:4713` and set `BUNINU_MICROPHONE_ORIGIN` when launching the
+browser or casty. On Android, the app running jspulse needs the
+`RECORD_AUDIO` permission.
+
+```sh
+CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_MICROPHONE_ORIGIN=https://example.org \
+  bun ../casty/index.js https://example.org/
+```
+
+Replace the example origin with the one site you trust to record without
+another prompt. Only HTTPS or loopback HTTP origins are accepted. Include
+a non-default port and omit the path. Embedders can pass
+`createBrowser({microphoneOrigin:'https://example.org'})` and optionally
+`microphonePort`. The grant is scoped to that origin as both the top-level
+and requesting origin. Frame permissions policy still applies.
+
+`navigator.mediaDevices.getUserMedia({audio:true})` opens the default input
+as mono 48 kHz PCM. Stopping the last live track, revoking permission or
+navigating away closes it. There is no browser echo cancellation or noise
+suppression. End the browser session and unset the variable to remove the
+startup grant.
+
+For automated testing, `createBrowser({virtualMedia:true})`
 provides color bars and a synthetic microphone signal. Each input requires
 an explicit camera or microphone permission grant for the document origin,
 subject to the frame's permissions policy. Revoking that grant ends the
@@ -895,7 +919,7 @@ corresponding live tracks, including clones. The WPT runner uses
 within a single document. An explicit denial still takes precedence.
 Neither setting opens physical devices.
 
-`MediaRecorder` can record a canvas, a Web Audio stream or these test inputs
+`MediaRecorder` can record microphone audio, a canvas, Web Audio or test inputs
 using VP8 video and Opus audio in WebM or Matroska. Check
 `MediaRecorder.isTypeSupported()` before selecting a container and codec.
 
