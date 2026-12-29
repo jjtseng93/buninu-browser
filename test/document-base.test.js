@@ -48,6 +48,16 @@ test("document base URL consistently resolves scripts, styles, images, backgroun
     .toBe("SecurityError");
 });
 
+test("a later base cannot retarget earlier parser image and script loads", async () => {
+  requests.length=0;
+  await load(`<!doctype html><script src="../assets/classic.js"></script>
+    <img id="early" src="../assets/pixel.png?first">
+    <base href="/new/base/"><img id="late" src="pixel.png">`);
+  expect(await evaluate("[classicRuns,early.naturalWidth,late.naturalWidth]")).toEqual([1,2,0]);
+  expect(requests.sort()).toEqual(["https://base.test/assets/classic.js",
+    "https://base.test/assets/pixel.png?first","https://base.test/new/base/pixel.png"]);
+});
+
 test("link activation and form actions use the base while an empty form action uses the document URL", async () => {
   navigations.length=0;
   await load(`<!doctype html><base href="/assets/"><a id="link" href="next">Next</a>
