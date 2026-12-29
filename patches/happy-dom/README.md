@@ -181,3 +181,8 @@ Covered by `test/document-write-insertion.test.js`.
 `0040-ascii-start-tag-open.patch` requires an ASCII letter after `<` to start a tag.
 This keeps text like `<3` and MathML operators intact and lets a following
 `<` introduce a real start or end tag. Covered by `test/html-parser.test.js`.
+
+`0041-is-value-serialization.patch` checks for an authored `is` attribute
+through the DOM API before serializing a customized built-in's internal
+value. This avoids relying on the backing map's attribute-key encoding.
+Covered by `test/html-sanitizer.test.js`.

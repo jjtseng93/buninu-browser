@@ -127,7 +127,7 @@ test('unsafe HTML APIs preserve inert scripts, parser realms, flags, reactions a
       root.setHTMLUnsafe('<div><template shadowrootmode="closed">nested</template></div>');
       const errors=[];for (const call of [()=>host.setHTMLUnsafe(),()=>host.setHTMLUnsafe(Symbol()),()=>host.setHTMLUnsafe('',1),
         ()=>Element.prototype.setHTMLUnsafe.call({},''),()=>Document.parseHTMLUnsafe(),()=>Document.parseHTMLUnsafe(Symbol()),
-        ()=>host.setHTMLUnsafe('',{sanitizer:'default'}),()=>host.setHTMLUnsafe('',{runScripts:true}),
+        ()=>host.setHTMLUnsafe('',{sanitizer:'unknown'}),()=>host.setHTMLUnsafe('',{sanitizer:{elements:[],removeElements:[]}}),
         ()=>document.createElement('input').attachShadow({mode:'open'})]) {
           try{call();errors.push('no error')}catch(e){errors.push(e.name)}
       }
@@ -136,7 +136,7 @@ test('unsafe HTML APIs preserve inert scripts, parser realms, flags, reactions a
         t.childNodes.length,t.content.firstChild.shadowRoot.textContent,root.clonable,root.serializable,root.firstChild.shadowRoot,
         root.firstChild.attachShadow({mode:'closed'}).textContent,errors,same];
     })()`)).toEqual(['closed','ClOsEd',true,true,'manual',0,'nested',true,true,null,'',
-      ['TypeError','TypeError','TypeError','TypeError','TypeError','TypeError','NotSupportedError','NotSupportedError','NotSupportedError'],true]);
+      ['TypeError','TypeError','TypeError','TypeError','TypeError','TypeError','TypeError','TypeError','NotSupportedError'],true]);
     expect(await renderer.call('evaluate', `(() => {
       const log=[];class ParsedElement extends HTMLElement {
         constructor(){super();log.push('new')}

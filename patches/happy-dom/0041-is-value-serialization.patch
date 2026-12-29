@@ -1,0 +1,13 @@
+diff --git a/packages/happy-dom/src/html-serializer/HTMLSerializer.ts b/packages/happy-dom/src/html-serializer/HTMLSerializer.ts
+index 1852f22c..70e66bb5 100644
+--- a/packages/happy-dom/src/html-serializer/HTMLSerializer.ts
++++ b/packages/happy-dom/src/html-serializer/HTMLSerializer.ts
+@@ -147,7 +147,7 @@ export default class HTMLSerializer {
+ 
+ 		const attributes = (<Element>element)[PropertySymbol.attributes][PropertySymbol.items];
+ 
+-		if (!attributes.has(':is') && element[PropertySymbol.isValue]) {
++		if (element[PropertySymbol.isValue] && !element.hasAttributeNS(null, 'is')) {
+ 			attributeString +=
+ 				' is="' + XMLEncodeUtility.encodeHTMLAttributeValue(element[PropertySymbol.isValue]) + '"';
+ 		}

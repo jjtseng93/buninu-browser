@@ -147,7 +147,7 @@ export default class HTMLSerializer {
 
 		const attributes = (<Element>element)[PropertySymbol.attributes][PropertySymbol.items];
 
-		if (!attributes.has(':is') && element[PropertySymbol.isValue]) {
+		if (element[PropertySymbol.isValue] && !element.hasAttributeNS(null, 'is')) {
 			attributeString +=
 				' is="' + XMLEncodeUtility.encodeHTMLAttributeValue(element[PropertySymbol.isValue]) + '"';
 		}
