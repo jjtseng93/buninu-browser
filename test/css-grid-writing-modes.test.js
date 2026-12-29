@@ -58,3 +58,23 @@ test('orthogonal grid items stretch on the requested physical axis only',()=>{
   const {items}=render('horizontal-tb','ltr',item);
   expect(items[0]).toEqual([0,0,20,10]);
 });
+
+test('empty grid items share a synthesized baseline with the other items on their row',()=>{
+  const children='<i style="height:8px"></i><i style="height:19px"></i>';
+  const first=render('horizontal-tb','ltr',children,'align-items:baseline');
+  expect(first.items).toEqual([[0,11,20,8],[20,0,30,19]]);
+  const last=render('horizontal-tb','ltr',children,'align-items:last baseline');
+  expect(last.items).toEqual([[0,32,20,8],[20,21,30,19]]);
+});
+
+test('baseline alignment uses line positions and leaves separately aligned siblings alone',()=>{
+  const children='<i style="padding-top:6px">x</i><i>y</i><i style="height:6px;align-self:center">z</i>';
+  const result=render('horizontal-tb','ltr',children,'align-items:baseline');
+  expect(result.items.map(item=>item[1])).toEqual([0,6,52]);
+});
+
+test('opposing vertical block flows can share a first and last column baseline',()=>{
+  const children='<i style="writing-mode:vertical-rl;align-self:first baseline">x</i><i style="padding-right:5px">y</i>';
+  const {items}=render('vertical-lr','ltr',children,'align-items:last baseline');
+  expect(items[0][0]).toBe(items[1][0]);
+});
