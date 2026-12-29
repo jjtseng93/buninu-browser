@@ -145,6 +145,23 @@ test("independent elliptical corners share the CSS overlap factor and inset clip
   window.happyDOM.close();
 });
 
+test("single-axis overflow clips leave the other axis visible without rounded corners", () => {
+  for (const axis of ["x", "y"]) {
+    const {window, tree, displayList} = displayListFor('<div><section></section></div>',
+      `div {width:50px;height:40px;border-radius:25px;overflow-${axis}:clip}
+       section {width:150px;height:120px;background:green}`);
+    try {
+      const section = displayList.items.find(item => tree.nodesById.get(item.nodeId)?.tagName === "SECTION");
+      expect(section.bounds).toEqual({x:0,y:0,width:axis === 'x' ? 50 : 150,height:axis === 'y' ? 40 : 120});
+      expect(section.roundedClips).toBeUndefined();
+      const hit = (x,y) => tree.nodesById.get(hitTarget(displayList, x, y, {x:0,y:0}))?.tagName;
+      expect(hit(1,1)).toBe("SECTION");
+      expect(hit(axis === 'x' ? 10 : 100, axis === 'y' ? 10 : 100)).toBe("SECTION");
+      expect(hit(100,100)).not.toBe("SECTION");
+    } finally {window.happyDOM.abort();}
+  }
+});
+
 test("visibility, opacity and overflow/clip clipping apply to descendants", () => {
   const { window, displayList } = displayListFor(`
     <div id="hidden" style="visibility:hidden"><span>gone</span><b style="visibility:visible">shown</b></div>
