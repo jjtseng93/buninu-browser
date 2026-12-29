@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import {parsePropertySyntax} from '../lib/style/property-syntax.js';
-import {interpolateRegisteredProperty} from '../lib/style/registered-property-interpolation.js';
+import {interpolateRegisteredProperty,addRegisteredProperty} from '../lib/style/registered-property-interpolation.js';
 import {createCSSAnimations} from '../lib/renderer/css-animations.js';
 import {StyleEngine} from '../lib/style/computed-style.js';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
@@ -23,6 +23,17 @@ test('registered color animation premultiplies alpha and does not blend hidden t
   expect(mix('<color>','red','blue')).toBe('rgb(128, 0, 128)');
   expect(mix('<color>','rgba(255,0,0,0)','blue')).toBe('rgba(0, 0, 255, 0.5)');
   expect(mix('<color>','rgba(255,0,0,0)','rgba(0,255,0,0)')).toBe('rgba(0, 0, 0, 0)');
+});
+
+test('registered lists combine componentwise only for matching components and lengths',()=>{
+  expect(mix('<number>+','2 4 6','6 8 10')).toBe('4 6 8');
+  expect(mix('<length-percentage>#','1in, 90%','50%, 2px')).toBe('calc(25% + 48px), calc(45% + 1px)');
+  expect(mix('<color>+','rgb(10, 20, 30) red','black blue')).toBe('rgb(5, 10, 15) rgb(128, 0, 128)');
+  expect(mix('<number>+','1 2','4',.49)).toBe('1 2');
+  expect(mix('<number>+','1 2','4',.5)).toBe('4');
+  const syntax=parsePropertySyntax('<angle>+ | <number>+');
+  expect(addRegisteredProperty(syntax,'1turn 0.5turn','1deg 2deg',2)).toBe('721deg 362deg');
+  expect(addRegisteredProperty(syntax,'1turn 0.5turn','1 2')).toBe('1 2');
 });
 
 function scene(css,body='<div id=box><div id=child></div></div>'){

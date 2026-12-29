@@ -1,6 +1,23 @@
 import {test,expect} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('additive custom keyframes use neutral missing endpoints and accumulate completed iterations',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://registered-animation.test/',source:'<div id=box></div>'});
+    expect(await host.call('evaluate',`(()=>{
+      CSS.registerProperty({name:'--track',syntax:'<length-percentage>#',initialValue:'20px, 30%',inherits:false});
+      CSS.registerProperty({name:'--tint',syntax:'<color>',initialValue:'black',inherits:false});
+      const first=box.animate({'--track':'40%, 60px'},{duration:1000,composite:'add'});
+      const second=box.animate({'--tint':['black','rgb(100,80,20)']},{duration:1000,iterations:3,iterationComposite:'accumulate'});
+      first.pause();first.currentTime=500;second.pause();second.currentTime=2500;
+      const cs=getComputedStyle(box),values=[cs.getPropertyValue('--track'),cs.getPropertyValue('--tint')];
+      box.style.setProperty('--track','80%, 10px');
+      return values.concat(cs.getPropertyValue('--track'));
+    })()`)).toEqual(['calc(20% + 20px), calc(30% + 30px)','rgb(250, 200, 50)','100%, 40px']);
+  }finally{await host.close();}
+},30000);
+
 test('script and stylesheet custom animations update real CSSOM, descendants and layout at paused times',async()=>{
   const host=new RendererHost({timeout:20000});
   try{
