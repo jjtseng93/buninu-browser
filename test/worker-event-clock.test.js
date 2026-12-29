@@ -64,7 +64,12 @@ test('Worker timing observer errors stay local and microtasks run before the nex
       const source = \`
         const seen = [];
         for (const invalid of [() => new PerformanceObserverEntryList(), () => new PerformanceObserver(null),
-          () => new PerformanceMark('bad', {startTime: Symbol()})]) {
+          () => new PerformanceMark('bad', {startTime: Symbol()}),
+          () => performance.measure('bad', 'navigationStart'),
+          () => {
+            performance.mark('navigationStart');
+            performance.measure('bad', 'navigationStart');
+          }]) {
           try { invalid(); } catch (error) { seen.push(error instanceof TypeError); }
         }
         self.addEventListener('error', event => { event.preventDefault(); seen.push(event.error.message); });
@@ -85,7 +90,7 @@ test('Worker timing observer errors stay local and microtasks run before the nex
       worker.onmessage = e => { URL.revokeObjectURL(url); resolve([e.data,performance.getEntriesByName('worker').length]); };
       worker.onerror = e => { e.preventDefault(); worker.terminate(); URL.revokeObjectURL(url); resolve(e.message); };
     })`);
-    expect(result).toEqual([[true,true,true,true,'observer failed','microtask','worker'],0]);
+    expect(result).toEqual([[true,true,true,true,true,true,'observer failed','microtask','worker'],0]);
   } finally { host.close(); }
 });
 

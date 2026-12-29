@@ -23,7 +23,23 @@ test('paint timing buffers visible text once, resets on navigation and observes 
   } finally {host.close();}
 });
 
-test('transparent and offscreen text do not produce contentful paint',async()=>{
+test('text with transparent fill counts as content after its visibility changes',async()=>{
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://paint.test/',contentType:'text/html',
+      source:'<!doctype html><div style="visibility:hidden;color:transparent">transparent</div>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',"performance.getEntriesByName('first-contentful-paint').length")).toBe(0);
+    await host.call('evaluate',"document.querySelector('div').style.visibility='visible'");
+    for(let i=0;i<60;i++){
+      if(await host.call('evaluate',"performance.getEntriesByName('first-contentful-paint').length"))break;
+      await Bun.sleep(25);
+    }
+    expect(await host.call('evaluate',"performance.getEntriesByName('first-contentful-paint').length")).toBe(1);
+  } finally {host.close();}
+});
+
+test('opacity zero and offscreen text do not produce contentful paint',async()=>{
   const host=new RendererHost();
   try {
     await host.call('loadDocument',{url:'http://127.0.0.1:18643/',contentType:'text/html',
