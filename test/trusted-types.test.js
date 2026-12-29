@@ -56,6 +56,52 @@ test('HTML and script sinks use internal brands, default callbacks and namespace
     ]]);
 },30000);
 
+test('TrustedHTMLParserOptions snapshot the sanitizer and gate independent markup and script options',async()=>{
+  expect(await check([requireScript],`
+    const policy=trustedTypes.createPolicy('approved',{createHTML:s=>s,createParserOptions:o=>o});
+    const s=new Sanitizer({removeElements:['span']});
+    const options=policy.createParserOptions({sanitizer:s});
+    s.allowElement('span');
+    const html=policy.createHTML('<p>one</p><span>two</span>');
+    const unvetted=attempt(()=>div.setHTMLUnsafe(html,{sanitizer:s}));
+    div.setHTMLUnsafe('<p>one</p><span>two</span>',options);
+    const initial=div.innerHTML;
+    const calls=[];
+    trustedTypes.createPolicy('default',{
+      createHTML(){throw Error('unexpected string conversion')},
+      createParserOptions(o,type,sink){
+        calls.push([type,sink,o.runScripts]);
+        return {sanitizer:{removeElements:['p']}};
+      }
+    });
+    div.innerHTML=html;
+    const getters=Object.getOwnPropertyDescriptor(window,'trustedTypes');
+    return [unvetted,initial,div.innerHTML,options instanceof TrustedHTMLParserOptions,
+      'sanitizer' in options,'runScripts' in options,calls,attempt(()=>getters.get.call({}))];`))
+  .toEqual(['TypeError','<p>one</p>','<span>two</span>',true,false,false,
+    [['TrustedHTMLParserOptions','Element innerHTML',false]],'TypeError']);
+},30000);
+
+test('contextual fragment scripts use their approved original text and run once after insertion',async()=>{
+  expect(await check([requireScript],`
+    const policy=trustedTypes.createPolicy('approved',{createParserOptions:o=>o});
+    const options=policy.createParserOptions({runScripts:true});
+    globalThis.seen=[];
+    const detached=document.createElement('section');
+    detached.setHTMLUnsafe('<script>seen.push("first")</script><script>seen.push("second")</script>',options);
+    const first=detached.firstChild,second=detached.lastChild;
+    second.firstChild.data='seen.push("modified")';
+    div.append(detached);
+    div.append(first);
+    const range=document.createRange();
+    range.selectNodeContents(div);
+    trustedTypes.createPolicy('default',{createParserOptions:o=>o});
+    const frag=range.createContextualFragment('<script>seen.push("range")</script>');
+    const async=frag.firstChild.async;
+    range.insertNode(frag);
+    return [seen,async];`)).toEqual([['first','range'],true]);
+},30000);
+
 test('report-only directs strings through the default policy but permits reported failures',async()=>{
   expect(await check([requireScript],`
     trustedTypes.createPolicy('default',{createHTML:s=>s==='allowed'?'transformed':null});
