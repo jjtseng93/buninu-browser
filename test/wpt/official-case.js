@@ -31,9 +31,16 @@ try {
   if(original.pathname===keyboardActionPath){
    try{
     const command=JSON.parse(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));
-    if(['permission','document-click','delete-cookies','accessibility'].includes(command?.command)){
+    if(['permission','document-click','delete-cookies','accessibility','window'].includes(command?.command)){
       if(typeof command.href!=='string'||new URL(command.href).origin!==original.origin)
         throw new Error('Wrong automation origin');
+      if(command.command==='window'){
+        const {action,href,rect}=command;
+        if(action==='minimize_window')return Response.json({result:await browser.context.minimizeWindow(href)});
+        if(action==='get_window_rect')return Response.json({result:await browser.context.getWindowRect(href)});
+        if(action==='set_window_rect')return Response.json({result:await browser.context.setWindowRect(rect,href)});
+        throw Error('Invalid window command');
+      }
       if(command.command==='accessibility'){
         const result=await browser.context.accessibility(command.target,command.property,command.href);
         return Response.json({result});

@@ -184,7 +184,17 @@ function installInputDriver(path) {
   if(!internal)return;
   const {action_sequence,click,send_keys,set_permission,delete_all_cookies}=internal;
   const send=actions=>fetch(path,{method:'POST',body:JSON.stringify(actions)})
-    .then(response=>response.json()).then(result=>{if(result.error)throw new Error(result.error);});
+    .then(response=>response.json()).then(({result,error})=>{if(error)throw new Error(error);return result;});
+  // Window commands operate on the browser's actual top-level viewport.
+  // An auxiliary document can issue them without scripting its opener.
+  for(const name of ['minimize_window','get_window_rect','set_window_rect']){
+    const unsupported=internal[name];
+    internal[name]=function(...args){
+      const set=name==='set_window_rect',context=args[set?1:0];
+      if(context!=null&&context!==globalThis)return unsupported.apply(this,args);
+      return send({command:'window',action:name,rect:set?args[0]:undefined,href:location.href});
+    };
+  }
   const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
   // Resolve a WebDriver reference without adding observable ids or attributes.
   const elementReference=element=>{

@@ -178,6 +178,9 @@ Actual infrastructure gaps are recorded separately:
   File input `send_keys` accepts public test files from the configured WPT
   root and transfers their bytes through the controller. The standalone
   runner reads `WPT_ROOT` (default `../wpt`).
+  The controller supports `get_window_rect`, `set_window_rect` and
+  `minimize_window` in the requesting window. Minimizing changes the
+  visibility of the real document tree. Setting its rectangle restores it.
   The controller can click in uniquely addressable auxiliary documents and
   grant or revoke `storage-access` and `persistent-storage` for the requesting
   origin and its top-level origin. Cookie deletion uses the document URL.
