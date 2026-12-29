@@ -102,3 +102,40 @@ test('a canceled touch pointerdown suppresses compatibility buttons and preserve
     ]);
   });
 },30000);
+
+test('removing and reattaching the same hit target preserves hover on surviving ancestors',async()=>{
+  await input('<div id="box"><div id="target"></div></div><div id="other"></div>',async(call,evaluate)=>{
+    await evaluate(`window.seen=[];
+      for(const node of [box,target])for(const type of ['pointerenter','pointerleave','pointerover','pointerout']){
+        node.addEventListener(type,e=>{if(e.target===node)seen.push(type+'@'+node.id)});
+      }
+      target.onpointerdown=()=>box.appendChild(target);`);
+    await call('move',18,20);
+    await call('click',18,20,{phase:'down'});
+    await call('click',18,20,{phase:'up'});
+    await call('move',18,98);
+    expect(await evaluate('seen')).toEqual([
+      'pointerover@target','pointerenter@box','pointerenter@target',
+      'pointerover@target','pointerenter@target',
+      'pointerout@target','pointerleave@target','pointerleave@box',
+    ]);
+  });
+},30000);
+
+test('stationary pointer boundaries reflect layout changes and current keyboard modifiers',async()=>{
+  await input('<div id="box" style="height:70px;width:150px"><div id="target"></div></div>',async(call,evaluate)=>{
+    await call('move',18,20);
+    await call('press','Shift',{eventType:'keydown',modifiers:8});
+    await evaluate(`window.seen=[];
+      for(const type of ['pointerover','pointerout','pointermove'])
+        box.addEventListener(type,e=>seen.push([type,e.target.id,e.shiftKey]));
+      window.child=target;child.remove();`);
+    const frame=()=>evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+    await frame();
+    await evaluate('box.appendChild(child);true');
+    await frame();
+    expect(await evaluate('seen')).toEqual([
+      ['pointerover','box',true],['pointerout','box',true],['pointerover','target',true],
+    ]);
+  });
+},30000);
