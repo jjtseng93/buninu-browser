@@ -80,3 +80,25 @@ test('script effects remain above later CSS animations and disappearing effects 
     return [order,width,getComputedStyle(box).width];
   `)).toEqual([true,'12px','30px']);
 },40000);
+
+test('sampled font size controls dependent declarations, with one additive contribution per effect',async()=>{
+  expect(await evaluate(`
+    box.style.cssText='animation:none;font-size:10px;line-height:2;width:3em;min-height:2em';
+    const a=box.animate([{fontSize:'2px'},{fontSize:'6px'}],{duration:1000,composite:'add'});
+    a.pause();a.currentTime=500;
+    const read=()=>{ const s=getComputedStyle(box);return [s.fontSize,s.lineHeight,s.width,s.minHeight] };
+    const during=read();a.cancel();return [during,read()];
+  `)).toEqual([['14px','28px','42px','28px'],['10px','20px','30px','20px']]);
+},40000);
+
+test('keyframe changes respect important declarations while animating other colors',async()=>{
+  expect(await evaluate(`
+    box.style.cssText='animation:none;color:green!important;background-color:red;width:12px!important';
+    const a=box.animate([{backgroundColor:'black'},{backgroundColor:'rgb(100,100,100)'}],1000);
+    a.pause();a.currentTime=500;
+    const read=()=>{const s=getComputedStyle(box);return [s.color,s.backgroundColor,s.width]};
+    const background=read();
+    a.effect.setKeyframes([{color:'white',width:'50px'},{color:'blue',width:'60px'}]);
+    return [background,read()];
+  `)).toEqual([['rgb(0, 128, 0)','rgb(50, 50, 50)','12px'],['rgb(0, 128, 0)','rgb(255, 0, 0)','12px']]);
+},40000);
