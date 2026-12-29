@@ -1,6 +1,32 @@
 import {expect, test} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('text spacing inherits percentages and measures them against the child font',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://spacing.test/',source:`<!doctype html>
+      <style>body{font:20px monospace}span{font-size:40px;white-space:pre}</style>
+      <div><span>AA AA</span></div>
+      <div style="word-spacing:20%"><span>AA AA</span></div>
+      <div style="letter-spacing:calc(10% - 1px)"><span>AA AA</span></div>`});
+    const result=await host.call('evaluate',`(()=>{
+      const spans=[...document.querySelectorAll("span")];
+      const widths=spans.map(s=>s.getBoundingClientRect().width);
+      const first=spans[0],mixed=spans[2];
+      const percentage=spans[1].computedStyleMap().get("word-spacing");
+      first.style.wordSpacing="8px";
+      first.style.letterSpacing="0px";
+      return [widths,percentage.value,percentage.unit,getComputedStyle(mixed).letterSpacing,
+        getComputedStyle(first).letterSpacing,first.getBoundingClientRect().width];
+    })()`);
+    const [[normal,words,letters],value,unit,mixed,zero,updated]=result;
+    expect([value,unit,mixed,zero]).toEqual([20,'percent','calc(10% - 1px)','normal']);
+    expect(words-normal).toBeCloseTo(8,1);
+    expect(letters-normal).toBeCloseTo(15,1);
+    expect(updated).toBeCloseTo(words,1);
+  }finally{await host.close();}
+},30000);
+
 test('letter-spacing changes measured advances and painting, including inherited and cached text', async () => {
   const host = new RendererHost();
   try {
