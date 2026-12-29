@@ -58,3 +58,53 @@ test('aborting an invocation rejects the caller and cancels only its target sign
     `)).toEqual([true,true,'cancelled','AbortError','slow']);
   });
 },30000);
+
+test('declarative tools track their schema and dispatch a single agent-invoked submission',async()=>{
+  await page(async(evaluate,load)=>{
+    await load(undefined,`<form toolname="lookup" tooldescription="Find" toolautosubmit>
+      <input required name="q">
+      <select multiple name="choices"><option>a<option>b<option>c</select>
+      <input name="private" disabled><button>Go</button></form>`);
+    expect(await evaluate(`
+      const ctx=document.modelContext,form=document.querySelector('form'),q=form.querySelector('input');
+      const choices=document.querySelector('select'),submit=document.querySelector('button');
+      const [initial]=await ctx.getTools();
+      const changed=new Promise(r=>ctx.addEventListener('toolchange',r,{once:true}));
+      q.name='query';
+      await changed;
+      const [tool]=await ctx.getTools(),events=[];
+      let saved;
+      for(const type of ['input','change'])choices.addEventListener(type,e=>events.push(e.type));
+      form.onsubmit=e=>{
+        saved=e;
+        e.preventDefault();
+        e.respondWith([e.agentInvoked,form.matches(':tool-form-active'),submit.matches(':tool-submit-active'),q.value]);
+      };
+      const rejected=await ctx.executeTool(tool,{query:'part',private:1}).catch(e=>e.name);
+      const before=q.value;
+      const args={query:'Bun',choices:['a','c']};
+      const result=await ctx.executeTool(tool,args);
+      await ctx.executeTool(tool,args);
+      let late;
+      try{saved.respondWith('late')}catch(e){late=e.name}
+      return [initial.inputSchema.required,tool.inputSchema.required,rejected,before,JSON.parse(result),
+        events,form.matches(':tool-form-active'),late];
+    `)).toEqual([['q'],['query'],'DataError','',[true,true,true,'Bun'],['input','change'],false,'InvalidStateError']);
+  });
+},30000);
+
+test('a manual tool waits for its submitter and cancellation resets form state',async()=>{
+  await page(async(evaluate,load)=>{
+    await load(undefined,'<form toolname="review" tooldescription="Review"><input name="q"><button>Go</button></form>');
+    expect(await evaluate(`
+      const ctx=document.modelContext,form=document.querySelector('form'),button=document.querySelector('button');
+      const [tool]=await ctx.getTools();
+      const selected=new Promise(r=>ctx.ontoolactivated=r);
+      const pending=ctx.executeTool(tool,{q:'hello'}).catch(e=>e.name);
+      await selected;
+      const active=document.activeElement===button&&button.matches(':tool-submit-active');
+      form.reset();
+      return [active,await pending,button.matches(':tool-submit-active'),form.matches(':tool-form-active')];
+    `)).toEqual([true,'AbortError',false,false]);
+  });
+},30000);
