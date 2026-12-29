@@ -31,7 +31,7 @@ test('minimizing preserves the viewport and changes the active document tree exa
     await c.minimizeWindow();
     await c.navigate('https://other.test/destination');
     expect(await c.evaluate("performance.getEntriesByType('visibility-state').map(e=>e.name)")).toEqual(['hidden']);
-    await c.setWindowRect({});
+    expect(await c.setWindowRect(null)).toEqual(rect);
     expect(await c.evaluate('document.visibilityState')).toBe('visible');
   } finally { await browser.close(); }
 },30000);
