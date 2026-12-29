@@ -91,3 +91,24 @@ test('a vertical inline block advances by its physical height and keeps its own 
     expect(atoms).toEqual(mode==='vertical-lr'?boxes:boxes.reverse());
   }
 });
+
+test('grid stretch determines replaced sizes before applying the intrinsic ratio',()=>{
+  for(const [mode,style,rect] of [
+    ['horizontal-tb','',[0,0,12,6]],
+    ['horizontal-tb','justify-self:stretch',[0,0,20,10]],
+    ['horizontal-tb','align-self:stretch;justify-self:center',[-30,0,80,40]],
+    ['horizontal-tb','place-self:stretch',[0,0,20,40]],
+    ['horizontal-tb','place-self:stretch;margin:auto',[4,17,12,6]],
+    ['horizontal-tb','justify-self:stretch;margin:2px;border:2px solid',[2,2,16,10]],
+    ['vertical-lr','justify-self:stretch',[0,0,40,20]],
+    ['vertical-rl','align-self:stretch;height:8px',[30,0,40,8]],
+  ]){
+    const image='<canvas width=12 height=6 style="'+style+'"></canvas>';
+    expect(render(mode,'ltr',image).items[0]).toEqual(rect);
+  }
+});
+
+test('an unstretched auto width honors the minimum content width of an unbreakable word',()=>{
+  const {items}=render('horizontal-tb','ltr','<i>word</i><i style="justify-self:start">word</i>');
+  expect(items.map(box=>box[2])).toEqual([20,40]);
+});
