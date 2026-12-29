@@ -260,28 +260,50 @@ function installInputDriver(path) {
       return set_permission.apply(this,arguments);
     return send({command:'permission',href:location.href,name:descriptor.name,state});
   };
+  let pending=Promise.resolve();
   internal.action_sequence=function(actions,context=null){
     if(globalThis!==globalThis.top || (context!==null && context!==globalThis))
       return action_sequence.apply(this,arguments);
-    const sources=[];
+    // Resolve element origins at the start of their tick. A prior action
+    // may reveal, move or remove a later target. Split every source at the
+    // same tick so pauses, held buttons and modifiers stay synchronized.
+    const ticks=new Set([0]);
     for(const source of actions) {
-      const entries=[];
-      for(const item of source.actions) {
-        const element=item.origin;
-        if(!element || typeof element==='string') {entries.push(item);continue;}
-        const view = element?.ownerDocument?.defaultView;
-        if (!view) return action_sequence.apply(this,arguments);
-        const rect=element.getClientRects()[0];
-        if(!rect||!element.isConnected)return Promise.reject(new Error('element not interactable'));
-        const x=Math.floor((Math.max(0,rect.left)+Math.min(view.innerWidth,rect.right))/2);
-        const y=Math.floor((Math.max(0,rect.top)+Math.min(view.innerHeight,rect.bottom))/2);
-        const point=toTopPoint(element,x+item.x,y+item.y);
-        if(!point)return action_sequence.apply(this,arguments);
-        entries.push({...item,origin:'viewport',...point});
+      for(let i=0;i<source.actions.length;i++) {
+        const element=source.actions[i].origin;
+        if(!element || typeof element==='string')continue;
+        if (!element.ownerDocument?.defaultView) return action_sequence.apply(this,arguments);
+        ticks.add(i);
       }
-      sources.push({...source,actions:entries});
     }
-    return send(sources);
+    const offsets=[...ticks].sort((a,b)=>a-b);
+    const run=async()=>{
+      for(let i=0;i<offsets.length;i++){
+        const sources=[];
+        for(const source of actions) {
+          const entries=source.actions.slice(offsets[i],offsets[i+1]);
+          const item=entries[0],element=item?.origin;
+          if(element && typeof element!=='string'){
+            const view=element.ownerDocument?.defaultView;
+            const rect=element.getClientRects()[0];
+            if(!view||!rect||!element.isConnected)throw new Error('element not interactable');
+            const x=Math.floor((Math.max(0,rect.left)+Math.min(view.innerWidth,rect.right))/2);
+            const y=Math.floor((Math.max(0,rect.top)+Math.min(view.innerHeight,rect.bottom))/2);
+            const point=toTopPoint(element,x+item.x,y+item.y);
+            if(!point) {
+              if(i===0)return action_sequence.apply(this,arguments);
+              throw new Error('element not interactable');
+            }
+            entries[0]={...item,origin:'viewport',...point};
+          }
+          sources.push({...source,actions:entries});
+        }
+        await send(sources);
+      }
+    };
+    const result=pending.then(run);
+    pending=result.catch(()=>{});
+    return result;
   };
   internal.click=function(element,point) {
     if(element?.ownerDocument===document && (globalThis!==globalThis.top || globalThis.opener))

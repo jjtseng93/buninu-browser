@@ -165,7 +165,19 @@ test('WPT click and send_keys use trusted events, default actions and element co
       const subfield=frame.contentDocument.createElement('input');
       frame.contentDocument.body.appendChild(subfield);
       await api.send_keys(subfield,'XY\\uE003');
-      window.done=[box.checked,field.value,events,keys,focused,first,inner.checked,subfield.value];
+      const reveal=document.createElement('button'),target=document.createElement('button');
+      reveal.textContent='Reveal';
+      target.textContent='Target';
+      target.hidden=true;
+      document.body.append(reveal,target);
+      const drag=[];
+      reveal.onmousedown=()=>{target.hidden=false;drag.push('down');};
+      target.onmouseup=()=>drag.push('up');
+      await api.action_sequence([{id:'drag',type:'pointer',actions:[
+        {type:'pointerMove',x:0,y:0,origin:reveal},{type:'pointerDown',button:0},
+        {type:'pointerMove',x:0,y:0,origin:target},{type:'pointerUp',button:0},
+      ]}]);
+      window.done=[box.checked,field.value,events,keys,focused,first,inner.checked,subfield.value,drag];
     };
     </script>`;
   const network=new NetworkService({fetch:async(url,init)=>{
@@ -181,7 +193,7 @@ test('WPT click and send_keys use trusted events, default actions and element co
     const deadline=Date.now()+8000;
     while(!await browser.context.evaluate('!!window.done') && Date.now()<deadline)await Bun.sleep(15);
     expect(JSON.parse(await browser.context.evaluate('JSON.stringify(window.done??null)'))).toEqual([
-      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],[['d','BODY'],['e','BODY'],['Tab','BODY']],'after',true,false,'X',
+      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],[['d','BODY'],['e','BODY'],['Tab','BODY']],'after',true,false,'X',['down','up'],
     ]);
   }finally{await browser?.close()}
 },20000);
