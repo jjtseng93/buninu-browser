@@ -137,7 +137,8 @@ test('document transfer borrowed methods use defining-realm errors and receiver 
     const copy=prototype.importNode.call(target,element,true);
     expect(nodeOf(copy)!==nodeOf(element) && nodeOf(copy).ownerDocument===second.document).toBe(true);
     expect(nodeOf(copy).attributes[0].ownerDocument===second.document).toBe(true);
-    expect(prototype.adoptNode.call(target,element)===b.wrap(nodeOf(element))).toBe(true);
+    expect(prototype.adoptNode.call(target,element)===element).toBe(true);
+    expect(b.wrap(nodeOf(element))===element).toBe(true);
     expect([touched.length,touched[0]===first.document.body]).toEqual([1,true]);
     expect(nodeOf(element).ownerDocument===second.document).toBe(true);
   } finally {first.window.happyDOM.close();second.window.happyDOM.close();}
