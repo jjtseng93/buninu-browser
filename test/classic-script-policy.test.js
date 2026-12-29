@@ -95,3 +95,23 @@ test('markup swallowed by script attributes cannot authorize a script nonce',asy
   expect(result.ran).toEqual([4]);
   expect(result.violations.map(row=>row[0])).toEqual(['a','b','c']);
 },30000);
+
+test('scripted links and Location apply CSP to the javascript URL after the current task',async()=>{
+  const code="ran.push('link');";
+  const digest=new Bun.CryptoHasher('sha256').update('javascript:'+code).digest('base64');
+  const result=await checkPage(listener+`
+    <a id="go" href="javascript:${code}"></a>
+    <a id="cancel" href="javascript:ran.push('cancel')"></a>
+    <script nonce="ok">
+      const canceled=document.getElementById('cancel');
+      canceled.onclick=e=>e.preventDefault();
+      canceled.click();
+      document.getElementById('go').click();
+      location.href="javascript:ran.push('location');";
+      ran.push('sync');
+    </script>`,["script-src 'nonce-ok' 'unsafe-hashes' 'sha256-"+digest+"'"]);
+  expect(result.requests).toEqual([]);
+  expect(result.ran).toEqual(['sync','link']);
+  expect(result.violations).toHaveLength(1);
+  expect(result.violations[0].slice(1,6)).toEqual(['script-src-elem','inline','enforce',true,true]);
+},30000);
