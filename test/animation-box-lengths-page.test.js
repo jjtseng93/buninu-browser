@@ -32,3 +32,65 @@ test('shape values, text sizing and integer stacking interpolate at a shared exa
  c.pause();c.currentTime=500;
  return [...mid,absolute,getComputedStyle(box).fontWeight];`)).toEqual(['20px','0.5','350','140%','9','889.75','480']);
 });
+
+test('keyframes interpolate sparse numeric slots without replacing unrelated style properties',async()=>{
+  expect(await page(`
+    const target=document.getElementById('box');
+    target.style.cssText='column-wrap:nowrap;column-rule-style:solid;row-rule-color:green;contain:size;width:max-content';
+    const animation=target.animate([
+      {columnCount:2,columnWidth:'10px',columnRuleWidth:'4px',columnRuleColor:'red',rowRuleInsetCapStart:'-20px',
+       containIntrinsicSize:'auto 10px 20px',fontSizeAdjust:'cap-height 0.2'},
+      {columnCount:5,columnWidth:'30px',columnRuleWidth:'8px',columnRuleColor:'blue',rowRuleInsetCapStart:'10px',
+       containIntrinsicSize:'auto 30px 60px',fontSizeAdjust:'cap-height 0.8'}
+    ],{duration:1000});
+    animation.pause();
+    animation.currentTime=500;
+    const style=getComputedStyle(target);
+    return [style.columnCount,style.columnWidth,style.columnRuleWidth,style.columnRuleColor,
+      style.rowRuleInsetCapStart,style.containIntrinsicSize,style.fontSizeAdjust,style.columnWrap,
+      style.columnRuleStyle,style.rowRuleColor,target.clientWidth];
+  `)).toEqual(['4','20px','6px','rgb(128, 0, 128)','-5px','auto 20px 40px','cap-height 0.5','nowrap','solid','rgb(0, 128, 0)',20]);
+},30000);
+
+test('repeatable rule colors use a shared list length and rule widths snap to pixels',async()=>{
+  expect(await page(`
+    const box=document.getElementById('box');
+    box.style.cssText='row-rule:1.25px solid red;column-rule:0.25px dotted black';
+    const style=getComputedStyle(box);
+    const result=[style.rowRuleWidth,style.columnRuleWidth];
+    const a=box.animate({rowRuleColor:['red, blue','blue, red, red'],rowRuleWidth:['1px','6px'],
+      columnRuleInsetCapEnd:['0px','50%']},{duration:1000});
+    a.pause();
+    a.currentTime=0;
+    result.push(style.columnRuleInsetCapEnd);
+    a.currentTime=500;
+    result.push(style.rowRuleColor,style.rowRuleWidth,style.columnRuleInsetCapEnd);
+    return result;
+  `)).toEqual(['1px','1px','0%',
+    'rgb(128, 0, 128), rgb(128, 0, 128), rgb(255, 0, 0), rgb(0, 0, 255), rgb(255, 0, 0), rgb(128, 0, 128)',
+    '3px','25%']);
+},30000);
+
+test('content visibility transitions defer hiding and resume rendering immediately',async()=>{
+  expect(await page(`
+    const target=document.getElementById('box');
+    target.style.transition='content-visibility 100s linear allow-discrete';
+    const css=getComputedStyle(target);
+    const result=[css.contentVisibility];
+    target.style.contentVisibility='hidden';
+    result.push(css.contentVisibility);
+    const a=target.getAnimations()[0];
+    a.pause();
+    a.currentTime=90000;
+    result.push(css.contentVisibility);
+    a.finish();
+    result.push(css.contentVisibility);
+    target.style.contentVisibility='visible';
+    css.contentVisibility;
+    const b=target.getAnimations()[0];
+    b.pause();
+    b.currentTime=10000;
+    result.push(css.contentVisibility);
+    return result;
+  `)).toEqual(['visible','visible','visible','hidden','visible']);
+},30000);
