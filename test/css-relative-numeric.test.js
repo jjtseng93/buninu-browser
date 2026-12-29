@@ -162,3 +162,19 @@ test('counter math retains its expression until query and font units can resolve
     expect(engine.get(outside).counterIncrement).toBe('step 1');
   }finally{window.happyDOM.close();}
 });
+
+test('container arithmetic validates independent of layout and resolves against each grid item',()=>{
+  const expression='calc(10 + (sign(2cqw - 10px) * 5))';
+  expect(supportsDeclaration('grid-row-start',expression+' start')).toBe(true);
+  expect(supportsDeclaration('line-height',expression)).toBe(true);
+  expect(supportsDeclaration('line-height','calc(1cqw + 1s)')).toBe(false);
+  const {document,window}=parseHTMLDocument('<main style="container-type:inline-size;width:200px"><div></div></main><div></div>');
+  try{
+    const engine=new StyleEngine().compute(document,['div{font-size:12px;line-height:'+expression+';grid-row-start:'+expression+' start}'],{width:800,height:600});
+    const [inside,outside]=document.querySelectorAll('div');
+    expect(engine.get(inside).gridRowStart).toEqual({line:5,name:'start'});
+    expect(engine.get(inside).lineHeight).toBe(60);
+    expect(engine.get(outside).gridRowStart).toEqual({line:15,name:'start'});
+    expect(engine.get(outside).lineHeight).toBe(180);
+  }finally{window.happyDOM.close();}
+});
