@@ -6,6 +6,8 @@ import {createWebMRecording} from '../lib/media/webm-recording.js';
 
 test('WebM chunks preserve independent VP8 keyframes and trim encoder padding from stereo PCM',async()=>{
   await wasmpeg.load();
+  const highRate=encodeOpus(Float32Array.from({length:9600},(_,i)=>Math.sin(i*.05)),2,500000);
+  expect(highRate.packets.some(packet=>packet.data.length>0)).toBeTrue();
   const chunks = [], muxer = createWebMRecording({width:32,height:24});
   expect(muxer.take().length).toBe(0);
   for(let i=0;i<2;i++){
