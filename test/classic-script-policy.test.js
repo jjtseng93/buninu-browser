@@ -115,3 +115,27 @@ test('scripted links and Location apply CSP to the javascript URL after the curr
   expect(result.violations).toHaveLength(1);
   expect(result.violations[0].slice(1,6)).toEqual(['script-src-elem','inline','enforce',true,true]);
 },30000);
+
+test('both HTML parsers reject duplicate script attributes and report the source line of each inline violation',async()=>{
+  const host=new RendererHost({timeout:30000,fetch:async ()=>{throw new Error('Unexpected external script request')}});
+  try {
+    for (const prefix of ['<body>', '<body><table></table>']) {
+      const source=prefix+'\r\n'+`<script nonce="ok">
+          window.failures=[];
+          window.started=0;
+          addEventListener('securitypolicyviolation',e=>failures.push([e.target.id,e.blockedURI,e.lineNumber]));
+        </script>
+        <script id="one" class="first" CLASS="second" nonce=" ok ">started++;</script>
+        <script id="two" src="/two.js" x x nonce="ok"></script>
+        <script id="three" nonce="wrong">started++;</script>
+        <script nonce=" ok ">started++;</script>`;
+      await host.call('loadDocument',{url:'https://script.test/',source,contentPolicies:["script-src 'nonce-ok'"]});
+      await host.call('whenLoaded');
+      const result=await host.call('evaluate',`(async()=>{
+        await new Promise(resolve=>setTimeout(resolve,30));
+        return [started,failures];
+      })()`);
+      expect(result).toEqual([1,[['one','inline',7],['two','https://script.test/two.js',0],['three','inline',9]]]);
+    }
+  } finally {await host.close();}
+},30000);

@@ -1,4 +1,5 @@
 import {registryForNode, registryForDocument, creationOptionsForRegistry, hasRegistryAssignment} from '../../../../../../lib/happy-dom/custom-element-registry-state.js';
+import {duplicateScriptAttributes} from '../../../../../../lib/happy-dom/script-start-tags.js';
 import type Document from '../nodes/document/Document.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import NamespaceURI from '../config/NamespaceURI.js';
@@ -590,11 +591,15 @@ export default class HTMLParser {
 							attribute[PropertySymbol.value] = value;
 
 							attributes[PropertySymbol.setNamedItem](attribute);
+						} else if (this.nextElement![PropertySymbol.localName] === 'script') {
+							duplicateScriptAttributes.add(this.nextElement);
 						}
 					} else if (!attributes.getNamedItem(name)) {
 						const attributeItem = this.rootDocument!.createAttribute(name);
 						attributeItem[PropertySymbol.value] = value;
 						attributes[PropertySymbol.setNamedItem](attributeItem);
+					} else if (this.nextElement![PropertySymbol.localName] === 'script') {
+						duplicateScriptAttributes.add(this.nextElement);
 					}
 
 					this.startTagIndex += attributeMatch[0].length;
