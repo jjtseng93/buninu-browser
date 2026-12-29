@@ -18,10 +18,12 @@ function render(mode,direction,items,extra=''){
       fontMetrics:()=>({ascent:8,height:10})});
     const find=element=>layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode===element);
     const element=document.querySelector('#box'),container=find(element);
-    return {container,items:[...element.children].map(node=>{
+    const relativeRect=node=>{
       const {x,y,width,height}=find(node);
       return [x-container.x,y-container.y,width,height];
-    })};
+    };
+    return {container,items:[...element.children].map(relativeRect),
+      atoms:[...element.querySelectorAll('span')].map(relativeRect)};
   }finally{window.happyDOM.abort();}
 }
 
@@ -77,4 +79,15 @@ test('opposing vertical block flows can share a first and last column baseline',
   const children='<i style="writing-mode:vertical-rl;align-self:first baseline">x</i><i style="padding-right:5px">y</i>';
   const {items}=render('vertical-lr','ltr',children,'align-items:last baseline');
   expect(items[0][0]).toBe(items[1][0]);
+});
+
+test('a vertical inline block advances by its physical height and keeps its own dimensions',()=>{
+  const atom='<span style="display:inline-block;width:12px;height:7px;margin-top:2px"></span>';
+  for(const mode of ['vertical-lr','vertical-rl']){
+    const html='<i style="writing-mode:'+mode+';line-height:0">'+atom+'<br>'+atom+'</i>';
+    const {items,atoms}=render('horizontal-tb','ltr',html,'align-items:last baseline;justify-items:start');
+    expect(items).toEqual([[0,31,24,9]]);
+    const boxes=[[0,33,12,7],[12,33,12,7]];
+    expect(atoms).toEqual(mode==='vertical-lr'?boxes:boxes.reverse());
+  }
 });
