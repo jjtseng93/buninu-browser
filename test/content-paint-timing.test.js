@@ -92,3 +92,29 @@ test('visible image area drives container and element entries, LCP discounts ups
       'gallery',true,'gallery','new',true,null,null]);
   } finally { host.close(); }
 }, 25000);
+
+test('recreating a previously painted layout box associates its cached pixels with a fresh image entry',async()=>{
+  const host=new RendererHost({timeout:25000});
+  const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>');
+  try {
+    await host.call('loadDocument',{url,source:`<!doctype html><img id="tile" elementtiming="tile" src="${image}">`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      const entries=[];
+      const observer=new PerformanceObserver(list=>entries.push(...list.getEntries()));
+      observer.observe({type:'element',buffered:true});
+      const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      await nextFrame();
+      tile.style.display='none';
+      await nextFrame();
+      const before=performance.now();
+      tile.style.display='block';
+      await nextFrame();
+      await nextFrame();
+      entries.push(...observer.takeRecords());
+      observer.disconnect();
+      return [entries.length,entries[0].element===tile,entries[1].loadTime>=before,
+        entries[1].loadTime<=entries[1].renderTime,entries[1].loadTime>entries[0].loadTime];
+    })()`)).toEqual([2,true,true,true,true]);
+  } finally {await host.close();}
+},30000);

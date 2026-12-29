@@ -48,3 +48,16 @@ test('opacity zero and offscreen text do not produce contentful paint',async()=>
     expect(await host.call('evaluate',"performance.getEntriesByName('first-contentful-paint').length")).toBe(0);
   } finally {host.close();}
 });
+
+test('only the child document reports content for frame pixels and empty video controls do not qualify',async()=>{
+  const host=new RendererHost({timeout:25000});
+  try {
+    await host.call('loadDocument',{url:'https://paint.test/',source:`<!doctype html>
+      <iframe srcdoc="<p>inside</p>"></iframe><video controls width="120" height="80"></video>`});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const count=p=>p.getEntriesByName('first-contentful-paint').length;
+      resolve([count(performance),count(document.querySelector('iframe').contentWindow.performance)]);
+    })))`)).toEqual([0,1]);
+  } finally {await host.close();}
+},30000);

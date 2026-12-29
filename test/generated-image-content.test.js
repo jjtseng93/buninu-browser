@@ -23,6 +23,12 @@ test('CSS replacement and pseudo images share decoded pixels and suppress replac
     const {pixels,width}=await renderer.screenshot({format:'rgba'});
     const pixel=x=>Array.from(pixels.subarray(4*(width*20+x),4*(width*20+x)+3));
     expect(requests).toEqual(['/tile.png']);
-    expect([pixel(20),pixel(60),pixel(100)]).toEqual([[255,0,0],[255,0,0],[0,255,0]]);
+    expect([pixel(20),pixel(60),pixel(100)]).toEqual([[255,0,0],[255,255,255],[0,255,0]]);
+    const red=[];
+    for(let y=0;y<40;y++)for(let x=40;x<80;x++){
+      const i=4*(y*width+x);
+      if(pixels[i]===255&&!pixels[i+1]&&!pixels[i+2])red.push(x);
+    }
+    expect(red).toEqual([40,41,40,41,40,41]);
   } finally { renderer.dispose(); }
 });
