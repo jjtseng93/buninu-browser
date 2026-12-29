@@ -84,6 +84,27 @@ following components distributed under their MIT terms.
 [The build notes](vendor/wasmparser/VENDORING.md) include the adapter,
 source archives, checksums and build commands.
 
+## PDFium and EmbedPDF
+
+- [@embedpdf/pdfium 2.15.1](https://www.npmjs.com/package/@embedpdf/pdfium/v/2.15.1)
+  is copyright (c) 2024 CloudPDF, Ji Chang. See [MIT](LICENSES/embedpdf.txt).
+- [PDFium](https://github.com/embedpdf/runtime/tree/73a041a5c1aaffa09ebb64f1981ff501cb91a41c)
+  is copyright 2014 The PDFium Authors, including original code copyright
+  2014 Foxit Software Inc. See the package's [PDFium BSD and Apache terms](LICENSES/pdfium.txt).
+- The [vendoring record](vendor/pdfium/VENDORING.md) identifies the
+  distribution files, their verification procedure and source revisions.
+
+The CPU build uses third-party code. [Additional notices](LICENSES/pdfium-third-party.txt)
+include Anti-Grain Geometry 2.3, Little CMS, OpenJPEG, fast_float,
+dragonbox, FP16 and libc++. See also the upstream [dependency manifest](https://github.com/embedpdf/runtime/blob/73a041a5c1aaffa09ebb64f1981ff501cb91a41c/DEPS),
+[Apache 2.0](LICENSES/Apache-2.0.txt) for Abseil and Highway, and the
+[ICU](LICENSES/icu.txt), [libpng](LICENSES/libpng.txt), [zlib](LICENSES/zlib.txt),
+[libjpeg-turbo](LICENSES/libjpeg-turbo.txt), [IJG](LICENSES/libjpeg-ijg.txt)
+and [Emscripten 3.1.70](LICENSES/emscripten.txt) notices.
+This software is based in part on the work of the Independent JPEG Group.
+Portions of this software are copyright © The FreeType Project
+(www.freetype.org). All rights reserved. See [FreeType](LICENSES/freetype.txt).
+
 ## wasmpeg / FFmpeg
 
 - Project: wasmpeg CPU build, incorporating FFmpeg

@@ -1,0 +1,5 @@
+# Preserve the published npm bytes, including whitespace in generated glue.
+vendor/pdfium/dist/index.js -text -whitespace
+vendor/pdfium/dist/pdfium.wasm binary
+LICENSES/embedpdf.txt -text
+LICENSES/pdfium.txt -text

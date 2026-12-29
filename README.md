@@ -1087,6 +1087,7 @@ The integration form is intentionally different for each upstream:
 | **SES (Hardened JavaScript)** | First sandbox layer for page scripts: `lockdown()` and one compartment per document | Vendored at an exact npm release in [`vendor/ses/`](vendor/ses/), with local changes recorded in [`patches/ses/`](patches/ses/); page globals are project-owned bindings, never Happy DOM objects |
 | **Acorn** | JavaScript parser used to give classic scripts browser-style shared globals under SES | Vendored unmodified at an exact npm release in [`vendor/acorn/`](vendor/acorn/) |
 | **wasmparser** | Supplemental WebAssembly validation | An import-free Wasm build of wasmparser 0.264.0 with [reproduction instructions](vendor/wasmparser/VENDORING.md) |
+| **PDFium** | CPU PDF rendering and editing | [@embedpdf/pdfium 2.15.1](vendor/pdfium/VENDORING.md), delivered as JS and WebAssembly. See [third-party notices](THIRD_PARTY_NOTICES.md). |
 | **wasmpeg / FFmpeg** | CPU WebAssembly video decoding | Vendored `@wasmpeg/cpu` 1.0.1 under [`vendor/wasmpeg/`](vendor/wasmpeg/), licensed LGPL-2.1-or-later; the WASM remains a separate, replaceable file. See its [`VENDORING.md`](vendor/wasmpeg/VENDORING.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | **Web Platform Tests** | Conformance testing | Use a pinned external checkout or sparse test snapshot; do not place the complete WPT repository in the runtime vendor tree |
 
