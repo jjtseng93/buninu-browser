@@ -9,7 +9,7 @@ import { fleaSandbox } from './helpers/flea-sandbox.js';
 const flea = process.env.BUNINU_FLEA_ROOT,
   omarchy = process.env.BUNINU_OMARCHY_ROOT;
 test.skipIf(!flea || !omarchy)(
-  'Flea source inventory parses every QML file and reports known unsupported modules',
+  'Flea source inventory parses every QML file and compiles all top-level components',
   () => {
     const sandbox = fleaSandbox(flea, omarchy);
     try {
@@ -56,16 +56,9 @@ test.skipIf(!flea || !omarchy)(
           blocked.push([name, error.message]);
         }
       }
-      const expected = {
-        PdfViewer: 'QtQuick.Pdf',
-        PreviewPdf: 'QtQuick.Pdf',
-      };
-      for (const [file, message] of blocked) {
-        expect(expected[file.slice(0, -4)]).toBeDefined();
-        expect(message).toContain(expected[file.slice(0, -4)]);
-      }
+      expect(blocked).toEqual([]);
       expect(parsed).toBeGreaterThanOrEqual(239);
-      expect(compiled).toBeGreaterThanOrEqual(231);
+      expect(compiled).toBeGreaterThanOrEqual(233);
       console.log(
         `Flea: ${parsed} QML parsed; ${compiled} top-level components compiled; ${blocked.length} explicitly blocked. This is not full runtime coverage.`,
       );

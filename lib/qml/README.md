@@ -10,6 +10,47 @@ This is an experimental subset, not a QtQuick/Quickshell replacement. Unknown
 imports, types and properties produce diagnostics. Recognized APIs also have
 limits documented below; successful compilation is not complete compatibility.
 
+## PDF preview
+
+Local QML applications can import `QtQuick.Pdf`. Each `PdfDocument` opens a
+local file in a dedicated [PDFium worker](../../vendor/pdfium/VENDORING.md).
+Nearby `PdfPageImage` items share it. Changing the source or unloading the
+component releases the old session. Remote documents do not get local file
+access. This subset supports preview. For editing, [open the PDF directly](../../README.md#pdf-documents).
+
+```qml
+import QtQuick
+import QtQuick.Pdf
+
+Item {
+    width: 640
+    height: 480
+    PdfDocument { id: book; source: "example.pdf" }
+    PdfPageImage {
+        anchors.fill: parent
+        document: book
+        currentFrame: 0
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), 0)
+        fillMode: Image.PreserveAspectFit
+        retainWhileLoading: true
+    }
+}
+```
+
+Read `status`, `pageCount` and `pagePointSize(index)` on the document.
+Frames and pages use zero-based indices. Set `password` if the document
+emits `passwordRequired`. A new request replaces pending work for that image.
+The local viewer uses the browser's [file and rendering limits](../../README.md#pdf-documents).
+The Qt PDF plug-in and Qt WebEngine are unnecessary.
+
+With sibling checkouts, the following exercises the file manager's own
+backend, continuous PDF preview, page keys and resize behavior in a temporary profile.
+
+```sh
+bun test test/qml-pdf.test.js
+bun ../flea-qml/test/manual-pdf-preview.mjs
+```
+
 ## Try it
 
 Run these commands from the buninu-browser repository:
@@ -265,7 +306,7 @@ bun test test/qml-flea-backend.test.js test/qml-flea-launcher.test.js
 
 - **可省略：`jq` JSON 美化**：它不是文字列表或播放器的啟動依賴。不裝時不要假裝回傳有效 JSON；需要完整 JSON 預覽時安裝 jq。本文的 jsmdcui 適配器負責上色，不是 jq 查詢語言替代品。
 
-- **可省略：圖片外掛、PDF、Office 與 Markdown 圖表**：一般 PNG／JPEG 等走瀏覽器現有解碼，不需要 Qt 的 kimageformats／libheif；HEIC 等未支援格式不能靠 stub 得到真實圖片。QtQuick.Pdf／qt6-webengine 仍不能由安裝套件直接接到我們的 DOM runtime，缺少 QML 相容功能時保留未支援。LibreOffice 用於 Office 預覽，QuickJS-NG（`qjs`）用於數學／圖表 helper；不需要這些功能就不裝。不能只把 qjs 連到 bun，旗標與執行環境尚未適配。
+- **可省略：圖片外掛、PDF、Office 與 Markdown 圖表**：一般 PNG／JPEG 等走瀏覽器現有解碼，不需要 Qt 的 kimageformats／libheif；HEIC 等未支援格式不能靠 stub 得到真實圖片。本機 QML 的 PDF 預覽透過內附的 PDFium WASM 提供 `PdfDocument` 和 `PdfPageImage`，無須另裝 Qt PDF 或 Qt WebEngine。LibreOffice 用於 Office 預覽，QuickJS-NG（`qjs`）用於數學／圖表 helper；不需要這些功能就不裝。不能只把 qjs 連到 bun，旗標與執行環境尚未適配。
 
 - **可省略：垃圾桶、裝置、網路與桌面服務**：GLib/GIO、GVfs（含 AFC／MTP／gphoto2／NFS／SMB／DNSSD）、udisks2、usbmuxd、D-Bus，以及 Python／PyGObject、expect 等是相應桌面 helper 的依賴，不是本地檔案列表的前置服務。`gio trash`、掛載、卸載、解鎖不能用 `exit 0` 騙成功，否則會把未完成的操作呈現成完成；最小方案保留不可用，真的需要時安裝服務。原生 Flea 的 portal、FileManager1 與 MPRIS helper 不等於我們已提供完整 D-Bus 桌面。
 
@@ -422,16 +463,17 @@ Verified against those sources:
 - A separate real Wayland socket test opens Settings, closes it with Escape, and
   closes the native window with Land's Super-W. It owns a separate compositor.
 
-The source inventory parses 239 QML files and compiles 231 of 235 top-level UI
-components. The four remaining compile blockers are QtQuick.Pdf (PdfViewer,
-PreviewPdf) and AnimatedImage (PreviewAnimation).
-Dynamic loaders defer some of these until the associated feature is opened.
+The source inventory parsed 240 QML files and compiled all 236 top-level UI
+components in the tested Flea checkout. The separate flea-qml 0.3.7 checkout
+parsed 294 files and compiled all 239 top-level components, including
+PdfViewer, PreviewPdf and PreviewAnimation. Dynamic loaders defer some of
+these until the associated feature opens.
 
 **Full Flea file management is not yet supported or validated.** The original
 73-test run used no backend; the later official-binary tests above cover real
 listing/navigation and directory updates. Without `FLEA_BIN`, the main app still
 displays its own unavailable state. Copying/moving/deleting, mounts, clipboard
-integration and PDF/media remain outside this result.
+integration and media remain outside that earlier run. PDF preview in flea-qml has a separate test above.
 A compile inventory is not an end-to-end application test.
 
 ```sh
@@ -770,8 +812,9 @@ afterSynchronizing 在待處理快照完成後發出，但屬頁面事件迴圈�
 Markdown 用原版 worker，圖片可測縮放與還原；Wayland 實測可用 Super-W 關窗。
 所有應用程式測試都使用獨立 HOME／XDG，不寫個人設定，也沒有偽造後端回覆。
 
-已解析 239 個 QML 檔案，235 個頂層 UI 元件中 231 個能編譯；這不是完整功能覆蓋。
-剩餘三個編譯阻礙為 PDF 與 AnimatedImage 相關元件。
+Flea 實測解析 240 個 QML 檔案，236 個頂層元件全部編譯通過。
+另在 flea-qml 0.3.7 解析 294 個檔案，239 個頂層元件都能編譯。
+PDF 預覽有獨立實測，編譯數字本身不代表完整功能覆蓋。
 最初 73 項測試沒有 Flea 後端；後續已用 Omarchy 官方 0.3.12-1 aarch64 套件，
 驗證官方 binary 直接呼叫我們的 `lib/qml/qs` wrapper，經標準 Wayland 顯示。
 真實列檔、目錄新增通知、Ctrl-L／Enter 切換目錄及 Super-W 關閉已測過。
