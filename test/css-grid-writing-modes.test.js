@@ -129,3 +129,25 @@ test('a cyclic percentage contributes an automatic height before grid row sizing
     expect(render('horizontal-tb','ltr',html('stretch'),sizing).items[0]).toEqual([0,0,30,60]);
   }
 });
+
+test('an automatic row reserves both sides of its shared baseline',()=>{
+  const html='<i style="padding-top:15px">a</i><i style="padding-bottom:20px">b</i>';
+  for(const alignment of ['baseline','last baseline']){
+    const {items,container}=render('horizontal-tb','ltr',html,
+      'grid-template-rows:auto;align-items:'+alignment);
+    expect(items).toEqual([[0,0,20,25],[20,15,30,30]]);
+    expect(container.height).toBe(45);
+  }
+});
+
+test('a scroll container does not expose a baseline past its border edge',()=>{
+  const html='<i>a</i><i style="height:20px;overflow:hidden"><div style="margin-top:100px">b</div></i>';
+  const {items}=render('horizontal-tb','ltr',html,'align-items:baseline');
+  expect(items).toEqual([[0,12,20,10],[20,0,30,20]]);
+});
+
+test('orthogonal items break lines using the grid area height',()=>{
+  const html='<i style="writing-mode:vertical-lr;justify-self:start">a a a</i>';
+  const {items}=render('horizontal-tb','ltr',html,'grid-template-rows:30px');
+  expect(items[0]).toEqual([0,0,20,30]);
+});
