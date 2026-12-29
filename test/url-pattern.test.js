@@ -111,3 +111,43 @@ test.skipIf(!supported)('pages and workers reuse URLPattern without exposing or 
     expect(await run(`new URLPattern({pathname:'/books/:id'}).test('https://example.test/books/42')`)).toBeTrue();
   } finally {await host.close();}
 },30000);
+
+test.skipIf(!supported)('URLPattern compares canonical parts and generates named components in the calling realm',()=>{
+  class LocalTypeError extends TypeError {}
+  const Pattern=urlPatternInterface(()=>({TypeError:LocalTypeError,Array,Object}));
+  const Other=urlPatternInterface();
+  const pattern=pathname=>new Pattern({pathname});
+  const compare=Pattern.compareComponent;
+  expect(compare.length).toBe(3);
+  expect(Pattern.prototype.generate.length).toBe(2);
+  for(const [left,right] of [['/p','/:x'],['/(a|b)','/:n'],['/:name','/*'],
+    ['/a/{b}+','/a/{b}?'],['/a/{b}?','/a/{b}*'],['/p/','/p/*'],['/a','/a/:param?']]){
+    expect(compare('pathname',pattern(left),pattern(right))).toBe(1);
+    expect(compare('pathname',pattern(right),pattern(left))).toBe(-1);
+  }
+  const foreign=new Other({pathname:'/:a/:b'});
+  expect(compare('pathname',pattern('/:x/:y'),foreign)).toBe(0);
+  const generate=Pattern.prototype.generate;
+  expect(generate.call(foreign,'pathname',{a:'é',b:'x y'})).toBe('/%C3%A9/x%20y');
+  expect(pattern('/q{:n.json}').generate('pathname',{n:12})).toBe('/q12.json');
+  expect(new Pattern({hostname:':x.test'}).generate('hostname',{x:'bücher'})).toBe('xn--bcher-kva.test');
+  expect(new Pattern('opaque://site/:part').generate('pathname',{part:' '})).toBe('/ ');
+  expect(()=>compare('unsupported',foreign,foreign)).toThrow(LocalTypeError);
+  expect(()=>compare('pathname',Object.create(Pattern.prototype),foreign)).toThrow(LocalTypeError);
+  expect(()=>generate.call(foreign,'pathname',{a:'x',b:'y/z'})).toThrow(LocalTypeError);
+  expect(()=>pattern('/(x)').generate('pathname',{0:'x'})).toThrow(LocalTypeError);
+  expect(()=>pattern('/:x').generate('pathname',Object.create({x:1}))).toThrow(LocalTypeError);
+  const sentinel=new Error('group conversion');
+  expect(()=>pattern('/:x').generate('pathname',{get x(){throw sentinel}})).toThrow(sentinel);
+});
+
+test.skipIf(!supported)('URLPattern reserves component names for outer groups and rejects empty regular expressions',()=>{
+  const Pattern=urlPatternInterface();
+  expect(()=>new Pattern({pathname:'/:x()'})).toThrow(TypeError);
+  expect(new Pattern({pathname:'/\\(\\)'}).test({pathname:'/()'})).toBeTrue();
+  for(const [pathname,path] of [['/:x((?<inner>a))/:y/:z','/a/b/c'],
+    ['/:x((?<inner>a)\\k<inner>)/:y/:z','/aa/b/c']]){
+    const match=new Pattern({pathname}).exec({pathname:path});
+    expect(match.pathname.groups).toEqual({x:path.split('/')[1],y:'b',z:'c'});
+  }
+});
