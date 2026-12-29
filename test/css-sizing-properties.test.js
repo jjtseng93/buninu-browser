@@ -116,7 +116,9 @@ test('intrinsic constraints measure the contents, and stretch fills the availabl
       const layout=engine.layout(tree,{x:0,y:0,width,measureText:text=>text.length*10,fontMetrics:()=>({ascent:8,height:10})});
       const box=id=>layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id===id);
       expect(['min','max','fit','limit','cap'].map(id=>box(id).width)).toEqual([55,100,Math.max(55,Math.min(100,width*.3+10)),100,55]);
-      expect([box('fill').width,box('fill').height]).toEqual([width-10,140]);
+      // Main has no block-axis border, padding, or independent formatting
+      // context. Only the inline-axis margins reduce the stretch size.
+      expect([box('fill').width,box('fill').height]).toEqual([width-10,150]);
       expect(box('c').width).toBe(width-5);
     }
   } finally {window.happyDOM.close();}
@@ -144,7 +146,7 @@ test('positioned stretch uses the inset-modified containing block and the static
     expect(bounds('max')).toEqual([25,95,110,6]);
     expect(bounds('percent')).toEqual([19,39,88,56]);
     expect(bounds('image')).toEqual([15,15,110,70]);
-    expect(tree.nodesById.get(layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id==='auto').nodeId).style.width).toBe('stretch');
+    expect([...tree.nodesById.values()].find(node=>node.domNode?.id==='auto').style.width).toBe('stretch');
   } finally {window.happyDOM.close();}
 });
 
@@ -167,5 +169,28 @@ test('stretch sizing constrains both flex main axes and follows the final cross 
     expect(box('row').width).toBe(90);
     expect(box('col').height).toBe(70);
     expect(box('cross').height).toBe(110);
+  } finally {window.happyDOM.close();}
+});
+
+test('stretch excludes potentially collapsing block margins regardless of sibling placement',()=>{
+  const {window,document}=parseHTMLDocument(`<!doctype html><style>
+    main{height:90px;width:120px}div{height:stretch;margin:4px 6px 8px 10px}
+    .vertical{writing-mode:vertical-rl;border-right:1px solid}
+    .vertical div{width:stretch;height:20px}
+  </style>
+  <main><aside style="height:2px"></aside><div id=plain></div></main>
+  <main style="border-bottom:1px solid"><div id=bottom></div></main>
+  <main style="padding-top:1px"><div id=top></div></main>
+  <main style="display:flow-root"><div id=bfc></div></main>
+  <main class=vertical><div id=orthogonal style="writing-mode:horizontal-tb"></div></main>
+  <main style="display:flex;flex-direction:column;height:auto;min-height:70px">
+    <section id=indefinite style="min-height:stretch;flex-basis:0">text</section>
+  </main>`);
+  try {
+    const tree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document,[document.querySelector('style').textContent]));
+    const layout=new LayoutEngine().layout(tree,{x:0,y:0,width:320,measureText:text=>text.length*8});
+    const box=id=>layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id===id);
+    expect(['plain','bottom','top','bfc','indefinite'].map(id=>box(id).height)).toEqual([90,82,86,78,0]);
+    expect(box('orthogonal').width).toBe(114);
   } finally {window.happyDOM.close();}
 });
