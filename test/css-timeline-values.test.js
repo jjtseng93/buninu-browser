@@ -17,7 +17,7 @@ test('timeline lists validate as a whole and serialize axes, offsets and names',
       ['animation-trigger','--go play reset','--go play reset','--go play --go reset'],
       ['timeline-scope','--a, --B','--a, --B','all, --B'],
     ]) {
-      expect(supportsDeclaration(name,input)).toBe(!['animation-timeline','scroll-timeline','view-timeline'].includes(name));
+      expect(supportsDeclaration(name,input)).toBe(true);
       expect(supportsDeclaration(name,bad)).toBe(false);
       style.setProperty(name,input);
       style.setProperty(name,bad);
@@ -44,7 +44,7 @@ test('deferred timeline shorthands resolve per element and only inherit on reque
   } finally {window.happyDOM.close();}
 });
 
-test('page CSSOM keeps unrendered timelines out of feature queries and computed maps',async()=>{
+test('page CSSOM exposes timeline declarations, feature queries and computed maps',async()=>{
   const host=new RendererHost({timeout:15000,indexedDBDirectory:null});
   try {
     await host.start();
@@ -57,7 +57,7 @@ test('page CSSOM keeps unrendered timelines out of feature queries and computed 
       const style=getComputedStyle(el);
       const keys=[...el.computedStyleMap().keys()];
       return [s.getPropertyValue('view-timeline'),keys.includes('view-timeline-inset'),CSS.supports('view-timeline-inset','1em'),
-        'viewTimelineInset' in s,style.animationRange,style.animationRangeStart];
-    })()`)).toEqual(['--main inline 2em',false,false,false,'entry exit 25%','entry']);
+        'viewTimelineInset' in s,style.animationRange,style.animationRangeStart,style.viewTimelineInset];
+    })()`)).toEqual(['--main inline 2em',true,true,true,'entry exit 25%','entry','24px']);
   } finally {host.close();}
 });
