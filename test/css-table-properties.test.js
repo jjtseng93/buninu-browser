@@ -86,6 +86,23 @@ test('table lengths resolve real relative units then clamp math, and pending inv
   } finally {window.happyDOM.close();}
 });
 
+test('table cells clamp specified inline sizes independently of the block-size hint',()=>{
+  const {window,document}=parseHTMLDocument('<!doctype html><div id="table"><div id="cell"></div></div>');
+  try {
+    const table=document.getElementById('table');
+    for (const [mode,dimensions] of [['horizontal-tb',[40,10]],['vertical-lr',[10,40]]]) {
+      table.style.cssText='display:table;writing-mode:'+mode;
+      const styles=new StyleEngine().compute(document,[
+        '#cell{display:table-cell;inline-size:50px;max-inline-size:40px;block-size:10px;min-block-size:20px}'
+      ]);
+      const tree=new RenderTreeBuilder().build(document,styles);
+      const layout=layoutText(tree,{x:0,y:0,width:300});
+      const cell=layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id==='cell');
+      expect([cell.width,cell.height]).toEqual(dimensions);
+    }
+  } finally {window.happyDOM.close();}
+});
+
 test('computed spacing and fixed layout affect real table cell placement',()=>{
   const {window,document}=parseHTMLDocument('<body style="margin:0"><table><tr><td id=a style="width:40px;padding:0">A</td><td id=b style="padding:0">a very long text</td></tr></table></body>');
   try {
