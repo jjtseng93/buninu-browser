@@ -2,6 +2,23 @@ import {test,expect} from 'bun:test';
 import {createCSSAnimations} from '../lib/renderer/css-animations.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('transition enumeration uses generation order and samples transforms through the exposed clock',async()=>{
+  const host=new RendererHost({timeout:20000,indexedDBDirectory:null});
+  try{
+    await host.call('loadDocument',{url:'https://transition.test/',source:'<div id="box" style="transform:translate(0px);opacity:0;left:0"></div>'});
+    expect(await host.call('evaluate',`(()=>{
+      const cs=getComputedStyle(box),before=cs.transform;
+      box.style.transition='all 100s linear';
+      box.style.transform='translate(200px)';
+      const movement=box.getAnimations()[0];
+      movement.pause();movement.currentTime=25000;
+      box.style.opacity='1';box.style.left='10px';
+      const list=box.getAnimations();
+      return [before,cs.transform,list[0]===movement,list.map(a=>a.transitionProperty),movement.effect.getKeyframes().length];
+    })()`)).toEqual(['matrix(1, 0, 0, 1, 0, 0)','matrix(1, 0, 0, 1, 50, 0)',true,['transform','left','opacity'],2]);
+  }finally{await host.close();}
+},30000);
+
 test('getAnimations exposes one controllable CSS transition for a registered value and updates its consumers',async()=>{
   const host=new RendererHost({timeout:20000,indexedDBDirectory:null});
   try{
