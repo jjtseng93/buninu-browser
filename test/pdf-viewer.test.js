@@ -43,7 +43,10 @@ test("PDF viewer scrolls, searches, edits and saves a copy while Download uses t
     if (path === "/paper.pdf") hits++;
     return new Response(bytes,{headers});
   }});
-  const browser = await createBrowser({spareRenderer:false});
+  const copied = [];
+  const browser = await createBrowser({spareRenderer:false,clipboard:{
+    read:() => "", write:text => copied.push(text),
+  }});
   const c = browser.context;
   const run = code => c.evaluate(code);
   const el = id => `document.getElementById(${JSON.stringify(id)})`;
@@ -114,9 +117,18 @@ test("PDF viewer scrolls, searches, edits and saves a copy while Download uses t
       const img = await session.request({type:"render",index:1,width:240});
       expect(img.pixels.slice(55*240*4,140*240*4).filter(n=>n<180).length).toBeGreaterThan(90);
     } finally { session.close(); }
+    await c.navigate(Bun.pathToFileURL(join(dir,"paper.pdf")).href);
+    await wait(()=>run('document.getElementById("pages")?.dataset.ready'),"local viewer");
+    await click("text");
+    await wait(()=>run(el("extracted")+'.value === "Page 1"'),"local page text");
+    await run(el("copy")+".click()");
+    await click("copy");
+    await wait(()=>copied.length>0,"local file copy");
+    expect(copied).toEqual(["Page 1"]);
     await c.navigate(server.url.href+"bad");
     await wait(()=>run('document.getElementById("sample")?.hidden === false'),"text fallback");
     expect(await run(el("sample")+".textContent")).toContain("<script>bad()");
+    expect(await run(el("edit")+".hidden && "+el("navigation")+".hidden")).toBeTrue();
     expect(await run("document.scripts.length")).toBe(0);
     await c.navigate(server.url.href+"plain");
     expect(await run("document.body.textContent")).toBe("ordinary");
