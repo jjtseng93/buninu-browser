@@ -13,6 +13,9 @@ test("prefixes constrain both header and document cookies, even for root default
     "__Host-Http-c=v; Secure; HttpOnly", "=__Secure-b=v", "__Host-a", "x=v; SameSite=None"];
   for (const fromScript of [true,false]) expect(jar.store(root, invalid, {fromScript})).toBe(0);
   expect(jar.store(root, ["__Host-a=v; Secure; Path=/", "__Host-Http-c=v; Secure; Path=/; HttpOnly"])).toBe(2);
+  const records = jar.recordsFor(url);
+  expect(records.map(c=>c.httpOnly)).toEqual([false,true]);
+  records[1].httpOnly = false;
   expect(jar.documentCookie(url)).toBe("__Host-a=v");
   expect(jar.header(url)).toBe("__Host-a=v; __Host-Http-c=v");
   expect(jar.store(http, ["__Host-a=; Path=/; Secure; Max-Age=0", "__Secure-b=v; Secure"])).toBe(0);

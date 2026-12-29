@@ -240,6 +240,15 @@ function installInputDriver(path) {
     }
     return owner === document ? {x,y} : null;
   }
+  for(const name of ['get_all_cookies','get_named_cookie']){
+    const unsupported=internal[name];
+    const named=name==='get_named_cookie';
+    internal[name]=function(...args){
+      const context=args[named?1:0];
+      if(context!=null&&context!==globalThis)return unsupported.apply(this,args);
+      return send({command:'get-cookies',href:location.href,name:named?String(args[0]):undefined});
+    };
+  }
   internal.delete_all_cookies=function(context=null){
     if(context!==null&&context!==globalThis)return delete_all_cookies.apply(this,arguments);
     return send({command:'delete-cookies',href:location.href});

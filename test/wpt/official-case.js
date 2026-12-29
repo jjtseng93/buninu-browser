@@ -31,7 +31,7 @@ try {
   if(original.pathname===keyboardActionPath){
    try{
     const command=JSON.parse(typeof init.body==='string'?init.body:new TextDecoder().decode(init.body));
-    if(['permission','document-click','delete-cookies','accessibility','window'].includes(command?.command)){
+    if(['permission','document-click','delete-cookies','get-cookies','accessibility','window'].includes(command?.command)){
       if(typeof command.href!=='string'||new URL(command.href).origin!==original.origin)
         throw new Error('Wrong automation origin');
       if(command.command==='window'){
@@ -44,6 +44,15 @@ try {
       if(command.command==='accessibility'){
         const result=await browser.context.accessibility(command.target,command.property,command.href);
         return Response.json({result});
+      }
+      if(command.command==='get-cookies'){
+        const rows=network.cookies.recordsFor(command.href).map(c=>({
+          name:c.name,value:c.value,domain:c.hostOnly?c.domain:'.'+c.domain,
+          path:c.path,secure:c.secure,httpOnly:c.httpOnly,
+          expiry:Number.isFinite(c.expires)?Math.floor(c.expires/1000):undefined,
+          sameSite:c.sameSite[0].toUpperCase()+c.sameSite.slice(1),
+        }));
+        return Response.json({result:command.name===undefined?rows:rows.find(c=>c.name===command.name)??null});
       }
       if(command.command==='delete-cookies')network.deleteCookiesFor(command.href);
       else if(command.command==='permission')browser.context.setPermission({name:command.name,state:command.state},command.href);
