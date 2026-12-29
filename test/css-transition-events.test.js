@@ -2,6 +2,54 @@ import {test,expect} from 'bun:test';
 import {createCSSAnimations} from '../lib/renderer/css-animations.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('getAnimations exposes one controllable CSS transition for a registered value and updates its consumers',async()=>{
+  const host=new RendererHost({timeout:20000,indexedDBDirectory:null});
+  try{
+    await host.call('loadDocument',{url:'https://transition.test/',source:`
+      <style>#box{margin-left:var(--Step)}#box div{width:var(--Step)}</style>
+      <div id="box"><div id="child"></div></div>`});
+    const result=await host.call('evaluate',`(()=>{
+      CSS.registerProperty({name:'--Step',syntax:'<length>',initialValue:'20px',inherits:true});
+      const cs=getComputedStyle(box),before=cs.getPropertyValue('--Step');
+      box.style.transition='--Step 100s -25s linear';
+      box.style.setProperty('--Step','100px');
+      const list=box.getAnimations(),transition=list[0];
+      transition.pause();
+      const first=[transition instanceof Animation,transition instanceof CSSTransition,transition.transitionProperty,
+        transition.effect.target===box,transition.effect.getTiming().duration,
+        transition===document.getAnimations()[0],transition===document.body.getAnimations({subtree:true})[0],
+        transition.playState,cs.getPropertyValue('--Step'),cs.marginLeft,getComputedStyle(child).width];
+      transition.currentTime=50000;
+      const next=[cs.marginLeft,getComputedStyle(child).width,box.getAnimations().length];
+      transition.cancel();
+      return [before,list.length,first,next,cs.marginLeft,box.getAnimations().length];
+    })()`);
+    expect(result).toEqual(['20px',1,[true,true,'--Step',true,100000,true,true,'paused','40px','40px','40px'],
+      ['80px','80px',1],'100px',0]);
+  }finally{await host.close();}
+},30000);
+
+test('ordinary motion and discrete custom tracks share the animation clock and finish without replaying',async()=>{
+  const host=new RendererHost({timeout:20000,indexedDBDirectory:null});
+  try{
+    await host.call('loadDocument',{url:'https://transition.test/',source:'<div id="box" style="width:10px;--token:start"></div>'});
+    expect(await host.call('evaluate',`(()=>{
+      const cs=getComputedStyle(box),first=cs.width;
+      box.style.transition='all 100s linear allow-discrete';
+      box.style.width='110px';
+      box.style.setProperty('--token','end');
+      const animations=box.getAnimations();
+      for(const animation of animations){animation.pause();animation.currentTime=25000;}
+      const at=()=>[cs.width,cs.getPropertyValue('--token')];
+      const a=at();
+      for(const animation of animations)animation.currentTime=75000;
+      const b=at();
+      for(const animation of animations)animation.finish();
+      return [first,animations.map(item=>item.transitionProperty),a,b,at(),box.getAnimations().length];
+    })()`)).toEqual(['10px',['--token','width'],['35px','start'],['85px','end'],['110px','end'],0]);
+  }finally{await host.close();}
+},30000);
+
 function timeline(){
   let time=0,id=0;
   const tasks=new Map(),events=[],element={isConnected:true};
