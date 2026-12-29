@@ -151,3 +151,11 @@ test('orthogonal items break lines using the grid area height',()=>{
   const {items}=render('horizontal-tb','ltr',html,'grid-template-rows:30px');
   expect(items[0]).toEqual([0,0,20,30]);
 });
+
+test('an intrinsic column includes the offsets for an orthogonal baseline group',()=>{
+  const html='<i style="width:30px"></i><i style="writing-mode:vertical-lr;padding-left:6px">a</i>';
+  const {items,container}=render('horizontal-tb','ltr',html,
+    'grid-template-columns:auto;grid-template-rows:20px 20px;justify-items:baseline');
+  expect(items).toEqual([[11,0,30,20],[0,20,16,20]]);
+  expect(container.width).toBe(41);
+});
