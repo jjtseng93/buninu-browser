@@ -18,11 +18,21 @@ test('WPT key actions retain held modifiers across sends and distinguish repeate
   ]);
 });
 
+test('right-hand modifier actions preserve physical codes and independent held masks',async()=>{
+  const calls=[],driver=createKeyboardActionDriver(async(name,event)=>calls.push([name,event.code,event.modifiers]));
+  const keys=['\uE050','\uE051','\uE052','\uE053'];
+  await driver([key(...keys.map(down),...keys.map(up))]);
+  expect(calls).toEqual([
+    ['Shift','ShiftRight',8],['Control','ControlRight',10],['Alt','AltRight',11],['Meta','MetaRight',15],
+    ['Shift','ShiftRight',7],['Control','ControlRight',5],['Alt','AltRight',4],['Meta','MetaRight',0],
+  ]);
+});
+
 test('WPT key actions reject unsupported sequences before any partial input or state change',async()=>{
   const calls=[],driver=createKeyboardActionDriver(async(...args)=>calls.push(args));
   for(const actions of [null,[key(down('a')),{id:'mouse',type:'pointer',actions:[]}],
     [key(down('a'),down('ab'))],[key(down('a'),{type:'pause',duration:-1})],
-    [key(down('a'),down('\uE050'))],[key(down('a')),key(up('a'))]])
+    [key(down('a'),down('\uE100'))],[key(down('a')),key(up('a'))]])
     await expect(driver(actions)).rejects.toThrow('action_sequence');
   expect(calls).toEqual([]);
   await driver([key(up('a'))]);

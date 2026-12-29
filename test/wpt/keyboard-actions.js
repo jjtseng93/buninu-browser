@@ -12,6 +12,8 @@ const specials = new Map([
   ['\uE014',['ArrowRight','ArrowRight']], ['\uE015',['ArrowDown','ArrowDown']],
   ['\uE016',['Insert','Insert']], ['\uE017',['Delete','Delete']],
   ['\uE03D',['Meta','MetaLeft',4]],
+  ['\uE050',['Shift','ShiftRight',8]], ['\uE051',['Control','ControlRight',2]],
+  ['\uE052',['Alt','AltRight',1]], ['\uE053',['Meta','MetaRight',4]],
 ]);
 const asciiCodes = new Map([
   [' ','Space'], ['`','Backquote'], ['~','Backquote'], ['-','Minus'], ['_','Minus'],
