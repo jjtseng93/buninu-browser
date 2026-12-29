@@ -110,6 +110,23 @@ test('scroll container queries sample layout, sticky offsets and relative direct
   expect(await sample('pin.nextElementSibling.remove()')).toEqual(['','yes','']);
 });
 
+test('reversed scroll axes expose signed positions, clamping after reflow and independent body scrolling',async()=>{
+  await load(`html{overflow:scroll}body{height:250px;overflow:auto}body::after{display:block;content:"";height:1200px}
+    #box{direction:rtl}#target{display:none}`);
+  expect(await run(`(()=>{
+    box.scrollTo(-900,1000);
+    const values=[box.scrollLeft,box.scrollTop,box.scrollWidth,box.scrollHeight];
+    box.style.writingMode='vertical-rl';
+    box.scrollTo(-900,-1000);
+    values.push(box.scrollLeft,box.scrollTop);
+    space.style.width='240px';
+    space.style.height='210px';
+    values.push(box.scrollLeft,box.scrollTop);
+    document.body.scrollTop=100;
+    return values.concat(document.body.scrollTop,scrollY);
+  })()`)).toEqual([-700,720,900,900,-700,-720,-40,-30,100,0]);
+});
+
 test('diagonal touch pans track both axes and snap on release, respecting the touch-action axis lock',async()=>{
   await load('#box{scroll-snap-type:both mandatory}#start,#target{position:absolute;top:0;left:0;width:60px;height:60px;scroll-snap-align:start}#target{top:100px;left:100px}',
     '<div id=start></div><div id=target></div>');
