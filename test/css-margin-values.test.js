@@ -16,6 +16,21 @@ function fixture(source,width=400) {
   return {...f,e,box,render,style:id=>styles.get(e(id)),close:()=>f.window.happyDOM.close()};
 }
 
+test('independent pending edge values never serialize as a shorthand',()=>{
+  const f=fixture('<div id="box"></div>');
+  try {
+    const style=f.e('box').style;
+    for (const name of ['margin-inline','padding-block','inset-inline']) {
+      style.cssText=name+'-start:var(--a);'+name+'-end:var(--b)';
+      expect(style.getPropertyValue(name)).toBe('');
+      expect(style.getPropertyValue(name+'-end')).toBe('var(--b)');
+      style.setProperty(name,'var(--a) var(--b)');
+      expect(style.getPropertyValue(name)).toBe('var(--a) var(--b)');
+      expect(style.getPropertyValue(name+'-end')).toBe('');
+    }
+  } finally {f.close();}
+});
+
 test('margin CSSOM and stylesheet share signed typed grammar, logical expansion and pending sources',()=>{
   const f=fixture('<main id=parent style="font-size:20px"><div id=box></div></main>'),s=f.e('box').style;
   try {
