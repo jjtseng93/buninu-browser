@@ -152,7 +152,10 @@ test('WPT click and send_keys use trusted events, default actions and element co
       await api.action_sequence([{id:'child',type:'pointer',actions:[
         {type:'pointerMove',x:0,y:0,origin:inner},{type:'pointerDown',button:0},{type:'pointerUp',button:0},
       ]}]);
-      window.done=[box.checked,field.value,events,keys,focused,first,inner.checked];
+      const subfield=frame.contentDocument.createElement('input');
+      frame.contentDocument.body.appendChild(subfield);
+      await api.send_keys(subfield,'XY\\uE003');
+      window.done=[box.checked,field.value,events,keys,focused,first,inner.checked,subfield.value];
     };
     </script>`;
   const network=new NetworkService({fetch:async(url,init)=>{
@@ -168,7 +171,7 @@ test('WPT click and send_keys use trusted events, default actions and element co
     const deadline=Date.now()+8000;
     while(!await browser.context.evaluate('!!window.done') && Date.now()<deadline)await Bun.sleep(15);
     expect(JSON.parse(await browser.context.evaluate('JSON.stringify(window.done??null)'))).toEqual([
-      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],[['d','BODY'],['e','BODY'],['Tab','BODY']],'after',true,false,
+      true,'hiac',[['pointerdown',true],['pointerup',true],['click',true],['input',true]],[['d','BODY'],['e','BODY'],['Tab','BODY']],'after',true,false,'X',
     ]);
   }finally{await browser?.close()}
 },20000);

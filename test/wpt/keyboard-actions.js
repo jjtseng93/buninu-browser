@@ -195,7 +195,6 @@ function installInputDriver(path) {
       return send({command:'window',action:name,rect:set?args[0]:undefined,href:location.href});
     };
   }
-  const local=element=>globalThis===globalThis.top && element?.ownerDocument===document;
   // Resolve a WebDriver reference without adding observable ids or attributes.
   const elementReference=element=>{
     if(!element?.isConnected||element.ownerDocument!==document)throw Error('Stale element reference');
@@ -292,8 +291,17 @@ function installInputDriver(path) {
     ]}]);
   };
   internal.send_keys=function(element,keys) {
-    if(!local(element))return send_keys.apply(this,arguments);
+    const owner=element?.ownerDocument;
+    if(!owner?.defaultView||!element.isConnected)return send_keys.apply(this,arguments);
+    // Key events enter through the focused frame. Walk the same-origin
+    // embedding chain, refusing stale documents and unrelated windows.
+    for(let doc=owner;doc.defaultView!==globalThis.top;){
+      const frame=doc.defaultView?.frameElement;
+      if(!frame?.isConnected||frame.contentDocument!==doc)return send_keys.apply(this,arguments);
+      doc=frame.ownerDocument;
+    }
     if(element.localName==='input' && element.type==='file'){
+      if(owner.defaultView!==globalThis.top)return send_keys.apply(this,arguments);
       const index=Array.from(document.querySelectorAll('input')).indexOf(element);
       const paths=String(keys).split('\n');
       if(index<0 || !element.multiple && paths.length>1)return Promise.reject(new Error('Invalid file selection'));
@@ -302,13 +310,14 @@ function installInputDriver(path) {
     // Element Send Keys targets the requested element, unlike key actions.
     // ChromeDriver blurs the previous active element even when the root or
     // body accepts keys on behalf of the viewport without itself taking focus.
-    if(element===document.documentElement || element===document.body) {
-      const previous=document.activeElement;
+    if(owner.defaultView!==globalThis.top)owner.defaultView.focus();
+    if(element===owner.documentElement || element===owner.body) {
+      const previous=owner.activeElement;
       if(previous!==element)previous?.blur();
       if(element.hasAttribute('tabindex')||element.isContentEditable)element.focus({preventScroll:true});
-    } else if(document.activeElement!==element) {
+    } else if(owner.activeElement!==element) {
       element.focus({preventScroll:true});
-      if(document.activeElement!==element && !element.isContentEditable)
+      if(owner.activeElement!==element && !element.isContentEditable)
         return Promise.reject(new Error('element not keyboard-interactable'));
       if(typeof element.selectionStart==='number' && element.selectionStart===element.selectionEnd)
         element.setSelectionRange(element.value.length,element.value.length);
