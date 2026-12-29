@@ -109,3 +109,41 @@ test('scroll-state preserves size containment and selects a single eligible ance
     expect(engine.scrollStates.snapshot(read,()=>{throw Error('unchanged geometry')})).toBe(false);
   });
 });
+
+test('style queries compare computed typed properties and preserve the token text of unregistered properties',()=>{
+  fixture('<main id=box data-label=title><p id=target></p></main>',`
+    @property --gap { syntax:"<length>"; initial-value:10px; inherits:false }
+    @property --ink { syntax:"<color>"; initial-value:red; inherits:false }
+    #box{font-size:16px;--gap:20px;--spaces:a   b;--label:"title";--ink:light-dark(white,black);color-scheme:dark}
+    p{margin:0}
+    @container style(--gap:calc(1em + 4px)) {p{margin-top:1px}}
+    @container style(--spaces:a   b) {p{margin-right:2px}}
+    @container style(--spaces:a b) {p{margin-right:9px}}
+    @container style(--label:attr(data-label)) {p{margin-bottom:3px}}
+    @container style(--ink:black) {p{margin-left:4px}}
+  `,({style,byId,refresh})=>{
+    expect(style('target').margin).toEqual([1,2,3,4]);
+    byId('box').style.fontSize='10px';
+    byId('box').setAttribute('data-label','other');
+    refresh('box');
+    expect(style('target').margin).toEqual([0,2,0,4]);
+  });
+});
+
+test('style ranges compare compatible dimensions in the container, independent of unknown size',()=>{
+  fixture('<main id=box data-limit="3px"><p id=target></p></main>',`
+    #box{display:contents;container-type:inline-size;--n:2;--limit:1em;font-size:20px}
+    p{margin:0}
+    @container (width > 0px) or style(mod(var(--n),2) = 0) {p{margin-top:1px}}
+    @container style(19px < --limit <= 20px) {p{margin-right:2px}}
+    @container style(0 < attr(data-limit type(<length>)) < 5px) {p{margin-bottom:3px}}
+    @container style(0.5turn = 180deg) and style(1000ms >= 1s) {p{margin-left:4px}}
+    @container style(1deg = 1px) {p{margin-left:9px}}
+    @container not style(1px < 3px > 4px) {p{margin-left:8px}}
+  `,({style,byId,refresh})=>{
+    expect(style('target').margin).toEqual([1,2,3,4]);
+    byId('box').style.setProperty('--n','3');
+    refresh('box');
+    expect(style('target').margin).toEqual([0,2,3,4]);
+  });
+});
