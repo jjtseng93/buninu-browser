@@ -114,9 +114,9 @@ test('CSP rejects disallowed module requests before prefetch and reports script-
     return new Response(wasm,{headers:{'content-type':'application/wasm','access-control-allow-origin':'https://binary.test'}});
   }});
   try{
-    await host.call('loadDocument',{url:'https://binary.test/',contentPolicies:["default-src 'self' https://cdn.test"],
+    await host.call('loadDocument',{url:'https://binary.test/',contentPolicies:["default-src 'self' https://cdn.test 'nonce-reports'"],
       source:`<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; script-src-elem 'self' 'unsafe-inline' https://cdn.test/ok/">
-        <script>window.reports=[];
+        <script nonce="reports">window.reports=[];
           document.addEventListener('securitypolicyviolation',event=>reports.push([
             event instanceof SecurityPolicyViolationEvent,event.isTrusted,event.effectiveDirective,
             event.violatedDirective,event.blockedURI,event.disposition]));</script>

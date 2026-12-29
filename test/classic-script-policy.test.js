@@ -1,0 +1,97 @@
+import {test,expect} from 'bun:test';
+import {RendererHost} from '../lib/renderer/host.js';
+
+async function checkPage(source,contentPolicies=[],reportPolicies=[]) {
+  const requests=[];
+  const host=new RendererHost({timeout:30000,fetch:async url=>{
+    const path=new URL(url).pathname;
+    requests.push(path);
+    return new Response('ran.push('+JSON.stringify(path)+');',{headers:{'content-type':'text/javascript'}});
+  }});
+  try {
+    await host.call('loadDocument',{url:'https://script.test/',source:'<!doctype html>'+source,contentPolicies,reportPolicies,hideNonces:true});
+    await host.call('whenLoaded');
+    const result=await host.call('evaluate',`(async()=>{
+      await new Promise(resolve=>setTimeout(resolve,30));
+      return {ran,violations:violations.sort((a,b)=>a[0].localeCompare(b[0]))};
+    })()`);
+    return {...result,requests:requests.sort()};
+  } finally {await host.close();}
+}
+
+const listener=`<script nonce="ok">
+  window.ran=[];
+  window.violations=[];
+  addEventListener('securitypolicyviolation',e=>{
+    violations.push([e.target.id,e.effectiveDirective,e.blockedURI,e.disposition,e.isTrusted,e.bubbles,e.sample]);
+  });
+</script>`;
+
+test('strict-dynamic blocks parser scripts before fetching, allowing nonced and dynamically loaded scripts',async()=>{
+  const result=await checkPage(listener+`
+    <script id="a">ran.push('inline');</script>
+    <script id="b" src="/rejected.js"></script>
+    <script id="c" type="module">ran.push('module');</script>
+    <script nonce="ok" src="/accepted.js"></script>
+    <script nonce="ok">
+      const child=document.createElement('script');
+      child.src='/child.js';
+      document.head.append(child);
+      const inline=document.createElement('script');
+      inline.id='d';
+      inline.text="ran.push('child');";
+      document.head.append(inline);
+    </script>`,["script-src 'nonce-ok' 'strict-dynamic' 'self' 'unsafe-inline' 'report-sample'"]);
+  expect(result.requests).toEqual(['/accepted.js','/child.js']);
+  expect(result.ran).toEqual(['/accepted.js','/child.js']);
+  expect(result.violations).toEqual([
+    ['a','script-src-elem','inline','enforce',true,true,"ran.push('inline');"],
+    ['b','script-src-elem','https://script.test/rejected.js','enforce',true,true,''],
+    ['c','script-src-elem','inline','enforce',true,true,"ran.push('module');"],
+    ['d','script-src-elem','inline','enforce',true,true,"ran.push('child');"],
+  ]);
+},30000);
+
+test('CSP hashes match source text, require unsafe-hashes for handlers and honor report-only policies',async()=>{
+  const code="ran.push('✓');";
+  const digest=new Bun.CryptoHasher('sha256').update(code).digest('base64url');
+  const result=await checkPage(listener+`
+    <script>${code}</script>
+    <script id="a">${code} </script>
+    <button id="b" nonce="ok" onclick="${code}"></button>
+    <button id="c" nonce="ok" onclick="ran.push('wrong')"></button>
+    <script nonce="ok">
+      for(const button of document.querySelectorAll('button'))button.click();
+    </script>`,["script-src 'nonce-ok' 'sha256-"+digest+"' 'unsafe-hashes'"],["script-src-attr 'sha256-"+digest+"'"]);
+  expect(result.ran).toEqual(['✓','✓']);
+  expect(result.violations).toContainEqual(['a','script-src-elem','inline','enforce',true,true,'']);
+  expect(result.violations).toContainEqual(['b','script-src-attr','inline','report',true,true,'']);
+  expect(result.violations).toContainEqual(['c','script-src-attr','inline','enforce',true,true,'']);
+  expect(result.violations).toContainEqual(['c','script-src-attr','inline','report',true,true,'']);
+  expect(result.violations).toHaveLength(4);
+},30000);
+
+test('a parsed meta policy only governs scripts after it and applies to document.write',async()=>{
+  const result=await checkPage(listener+`
+    <script>ran.push('before');</script>
+    <script src="/early.js"></script>
+    <meta http-equiv="Content-Security-Policy" content="script-src 'strict-dynamic' 'nonce-ok'">
+    <script nonce="ok">document.write('<script id="w" src="/written.js"><\\/script>');</script>
+    <script id="x">ran.push('after');</script>`);
+  expect(result.requests).toEqual(['/early.js']);
+  expect(result.ran).toEqual(['before','/early.js']);
+  expect(result.violations).toEqual([
+    ['w','script-src-elem','https://script.test/written.js','enforce',true,true,''],
+    ['x','script-src-elem','inline','enforce',true,true,''],
+  ]);
+},30000);
+
+test('markup swallowed by script attributes cannot authorize a script nonce',async()=>{
+  const result=await checkPage(listener+`
+    <script id="a" data-x="<LinK" nonce="ok">ran.push(1);</script>
+    <script id="b" data-x="x<sCript" nonce="ok">ran.push(2);</script>
+    <script id="c" data-x="x<sTyLe" nonce="ok">ran.push(3);</script>
+    <script nonce="ok">ran.push(4);</script>`,["script-src 'nonce-ok'"]);
+  expect(result.ran).toEqual([4]);
+  expect(result.violations.map(row=>row[0])).toEqual(['a','b','c']);
+},30000);
