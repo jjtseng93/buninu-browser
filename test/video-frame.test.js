@@ -69,3 +69,41 @@ test('WebGL1 accepts a single indexed fragment output and rejects mixing the two
     });
   })).toEqual([true,false,false]);
 },20000);
+
+test('planar VideoFrame crops chroma, preserves padding and rejects overlapping planes',async()=>{
+  expect(await check(async()=>{
+    const bytes=Uint8Array.from({length:24},(_,i)=>i);
+    const init={format:'I420',codedWidth:4,codedHeight:4,timestamp:17};
+    const frame=new VideoFrame(bytes,{...init,visibleRect:{x:2,y:2,width:2,height:2}});
+    const copy=structuredClone(frame);
+    bytes.fill(0);
+    frame.close();
+    const layout=[{offset:1,stride:3},{offset:0,stride:1},{offset:8,stride:1}];
+    const out=new Uint8Array(copy.allocationSize({layout})).fill(77);
+    const result=await copy.copyTo(out,{layout});
+    const errors=[];
+    for(const options of [{layout:[layout[0],layout[0],layout[2]]},{rect:{x:1,width:1,height:1}}]){
+      try{copy.allocationSize(options);}catch(e){errors.push(e instanceof TypeError);}
+    }
+    return [copy.format,copy.colorSpace.matrix,copy.allocationSize(),[...out],result[1].offset,errors];
+  })).toEqual(['I420','bt709',6,[19,10,11,77,14,15,77,77,23],0,[true,true]]);
+},20000);
+
+test('VideoFrame converts interleaved and high depth samples and respects the display area',async()=>{
+  expect(await check(async()=>{
+    const base={codedWidth:2,codedHeight:1,timestamp:0};
+    const nv=new VideoFrame(Uint8Array.of(16,235,128,128),{...base,format:'NV12'});
+    const yuv=new VideoFrame(Uint16Array.of(64,940,512,512,0,1023),{...base,format:'I420AP10'});
+    const rgba=new Uint8Array(8),alpha=new Uint8Array(8);
+    await nv.copyTo(rgba,{format:'RGBA'});
+    await yuv.copyTo(alpha,{format:'BGRA'});
+    const wide=new VideoFrame(yuv,{alpha:'discard',displayWidth:4,displayHeight:1});
+    const bmp=await createImageBitmap(wide);
+    const canvas=new OffscreenCanvas(5,1),ctx=canvas.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(wide,0,0);
+    ctx.drawImage(wide,2,0,2,1,0,0,1,1);
+    return [[...rgba],[...alpha],wide.format,wide.allocationSize(),bmp.width,
+      [...ctx.getImageData(0,0,5,1).data].filter((_,i)=>i%4===0)];
+  })).toEqual([[0,0,0,255,255,255,255,255],[0,0,0,0,255,255,255,255],'I420P10',8,4,[255,0,255,255,0]]);
+},20000);
