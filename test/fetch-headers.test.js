@@ -102,3 +102,24 @@ test('Response clone copies stream chunks and form parsing preserves the stream 
       await bad.formData().then(()=>false,e=>e===reason)];
   `)).toEqual([201,true,true,true,4,42,true]);
 });
+
+test('Blob, Request and Response byte streams support BYOB without losing the cloned bytes',async()=>{
+  expect(await evaluate(`
+    const bytes=Uint8Array.of(1,2,3);
+    const blob=new Blob([bytes]);
+    const request=new Request('/api',{method:'POST',body:bytes});
+    const response=new Response(bytes);
+    bytes.fill(9);
+    const copy=response.clone();
+    const values=[];
+    for(const stream of [blob.stream(),request.body,response.body,copy.body]){
+      const reader=stream.getReader({mode:'byob'});
+      const first=await reader.read(new Uint8Array(2));
+      const second=await reader.read(new Uint8Array(4));
+      values.push([...first.value,...second.value,(await reader.read(new Uint8Array(1))).done]);
+    }
+    const empty=new Response('');
+    const reader=empty.body.getReader({mode:'byob'});
+    return [values,request.bodyUsed,response.bodyUsed,copy.bodyUsed,(await reader.read(new Uint8Array(1))).done];
+  `)).toEqual([Array.from({length:4},()=>[1,2,3,true]),true,true,true,true]);
+});
