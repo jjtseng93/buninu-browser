@@ -2,29 +2,35 @@
 
 ## Targeted progress on 2026-12-29
 
-At the second checkpoint near `e0fefeae`, the estimate reached **63.98%**
-(about 25,514 of 39,877 URLs, approximate 95% sampling interval
-**62.24–65.73%**). This round covered 2,117 distinct URLs, with 1,585 complete
-passes. Of the URLs tested more than once this round, 281 went from failing to
-passing and none went from passing to failing. Including prior targeted runs,
-16,193 of 19,887 passed. The other 19,990 URLs use 442 non-overlapping
-observations from the earlier sample. This estimate includes local changes
-under test, including SVG motion. Recompute it with
-`SNAPSHOT=second-checkpoint bun estimate.js` in the directory below.
+The estimate at the third checkpoint is **65.60%** of the original 39,877
+testharness URLs. These are targeted reruns on native Termux and a weighted
+estimate for the remaining URLs. No full suite was rerun.
 
-At the first checkpoint near `07238e85`, the estimate was **62.93%** (about
-25,093 of 39,877 testharness URLs, approximate 95% sampling interval
-**61.14–64.71%**). This round covered 1,073 distinct URLs with 897 complete
-passes. Earlier failures that passed before new changes also count.
+| Local snapshot | Near commit | Passing this round | All targeted passes | Remaining sample | Estimated passes | Estimate | 95% sampling interval |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| first-checkpoint | `07238e85` | 897 / 1,073 | 15,538 / 19,200 | 461 | 25,093 | 62.93% | 61.14–64.71% |
+| second-checkpoint | `e0fefeae` | 1,585 / 2,117 | 16,193 / 19,887 | 442 | 25,514 | 63.98% | 62.24–65.73% |
+| third-checkpoint | `8ced519e` | 2,631 / 3,388 | 17,222 / 20,915 | 422 | 26,160 | 65.60% | 63.92–67.28% |
 
-With the latest targeted result per URL, 15,538 of 19,200 passed. The
-remaining 20,677 were estimated from 461 non-overlapping observations in
-the previous stratified sample. The denominator includes timeouts and
-missing automation. These are mixed-revision results. The interval covers
-sampling uncertainty only. No full suite was rerun.
+Each URL contributes once, using its latest targeted run. Only complete
+harness runs with status OK and zero failing subtests count as passes.
+Timeouts and missing automation remain in the denominator. For the other
+18,962 URLs we apply the previous stratified sample after removing overlap
+with the expanded targeted set. The interval only covers sampling error.
+The runs span multiple revisions and pending changes, so later regressions
+can be missed.
 
-Reproduce this local checkpoint with `SNAPSHOT=first-checkpoint bun estimate.js`
-under `../wpt-run/high-impact-20261222/toward80/`.
+Among URLs run more than once this round, 490 went from failing to passing
+and zero went from passing to failing at the third checkpoint (281 and zero
+at the second). Some historical failures passed on the first rerun. WPT
+also allows conditional checks. In particular, 78 of the 89 passing
+MediaRecorder URLs at checkpoint three tested or skipped unsupported
+formats. Real VP8 and Opus recordings are separately decoded and checked
+in `test/media-recorder.test.js`.
+
+Reproduce the local estimate with `SNAPSHOT=third-checkpoint bun estimate.js`
+under `../wpt-run/high-impact-20261222/toward80/`. Substitute any snapshot
+name in the table to reproduce earlier checkpoints.
 
 ## Estimated testharness pass rate on 2026-12-26
 
