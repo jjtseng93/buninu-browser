@@ -48,11 +48,18 @@ test("an empty successful response fails before decoding for ordinary and CORS i
   await expect(load({}, url, "include")).rejects.toThrow("Empty image response (HTTP 200)");
 });
 
+test("an HTTP error page containing a valid image still decodes", async () => {
+  const load = createImageResourceLoader(CanvasKit, async url => ({ok:false,status:404,url,body:PNG}));
+  const resource = await load({}, "https://image.test/missing");
+  try { expect([resource.width,resource.height]).toEqual([2,3]); }
+  finally { resource.image.delete(); }
+});
+
 test("image failures retry and requests from different documents do not coalesce", async () => {
   let fetched = 0;
   const load = createImageResourceLoader(CanvasKit, async url => {
     fetched++;
-    return { ok: fetched > 1, status: fetched > 1 ? 200 : 404, url, body: PNG };
+    return { ok: fetched > 1, status: fetched > 1 ? 200 : 404, url, body: fetched > 1 ? PNG : Buffer.from("missing") };
   });
   const document = {};
   const failures = await Promise.allSettled([load(document, "https://image.test/a.png"), load(document, "https://image.test/a.png")]);
