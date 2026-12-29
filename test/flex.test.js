@@ -404,3 +404,25 @@ test("a single flex line uses max-height before centering an oversized item", ()
     expect(f.rect("#child").top).toBe(-10);
   } finally { f.done(); }
 });
+
+test("flex baseline groups share ascents and reserve space for descents", () => {
+  const {rect, done} = flex(
+    '<div id="row"><div id="a">x</div><div id="b">y</div></div>',
+    '#row {display:flex;align-items:baseline;font:10px/10px monospace} #a {padding-top:8px} #b {padding-bottom:14px}');
+  try {
+    expect(rect("#a").top).toBe(0);
+    expect(rect("#b").top).toBe(8);
+    expect(rect("#row").height).toBe(32);
+  } finally { done(); }
+});
+
+test("vertical rows align column baselines and advance along the inline axis", () => {
+  const {rect, done} = flex(
+    '<div id="row"><div id="a">x</div><div id="b">y</div></div>',
+    '#row {display:flex;writing-mode:vertical-lr;align-items:baseline;width:100px;font:10px/10px monospace;gap:4px 8px} #a {padding-left:12px}');
+  try {
+    expect(rect("#a").left).toBe(0);
+    expect(rect("#b").left).toBe(12);
+    expect(rect("#b").top).toBe(rect("#a").height+8);
+  } finally { done(); }
+});
