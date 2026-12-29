@@ -1,6 +1,7 @@
 import {test, expect, spyOn} from 'bun:test';
 import NodeUtility from '../vendor/happy-dom/packages/happy-dom/src/nodes/node/NodeUtility.ts';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
+import {replaceNode} from '../lib/happy-dom/node-replacement.js';
 import {createDetachedDocument} from '../lib/renderer/document-constructor.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
@@ -209,7 +210,11 @@ test('boundary order follows sibling moves, nested branches and exact parent off
   root.insertBefore(b, a);
   expect(gap.previousSibling).toBe(a);
   expect(b.nextSibling).toBe(a);
-  expect(x.compareBoundaryPoints(0, y)).toBe(1);
+  // The removed subtree's live endpoint stays at its old parent, then
+  // advances because the sibling is reinserted before it.
+  expect(points(y)).toEqual([root,3,root,3]);
+  expect(x.compareBoundaryPoints(0, y)).toBe(-1);
+  expect(x.compareBoundaryPoints(0, point(b.firstChild.firstChild, 1))).toBe(1);
 });
 
 test('live ranges follow UTF-16 edits, replacements, split and normalized text nodes',async()=>{
@@ -251,3 +256,62 @@ test('text splits outside a tree clamp endpoints and attached splits advance par
     expect(points(range)).toEqual([parent,0,parent,2]);
   } finally {await window.happyDOM.close();}
 });
+
+test('inserting, reparenting, replacing and removing children keep live range boundaries in tree order',async()=>{
+  const {document,window}=fixture();
+  try {
+    const parent=document.createElement('div'), root=document.createElement('section');
+    parent.innerHTML='<p>A</p><b>BB</b><i>CCC</i>';
+    const [a,b,c]=parent.children;
+    const outer=document.createRange(), inner=document.createRange();
+    outer.setStart(parent,1);outer.setEnd(parent,2);
+    inner.setStart(b.firstChild,1);inner.setEnd(c.firstChild,2);
+    parent.insertBefore(document.createComment('x'),b);
+    expect(points(outer)).toEqual([parent,1,parent,3]);
+    root.appendChild(b);
+    expect(points(inner)).toEqual([parent,2,c.firstChild,2]);
+    expect(points(outer)).toEqual([parent,1,parent,2]);
+    replaceNode(parent,document.createTextNode('x'),a);
+    expect(points(outer)).toEqual([parent,0,parent,2]);
+    root.appendChild(parent);
+    parent.remove();
+    expect(points(inner)).toEqual([root,1,root,1]);
+    expect(points(outer)).toEqual(points(inner));
+  } finally {await window.happyDOM.close();}
+});
+
+test('splitText adjusts parent points at and after the insertion exactly once',async()=>{
+  const {document,window}=fixture();
+  try {
+    const parent=document.querySelector('div'),range=document.createRange();
+    parent.appendChild(document.createElement('hr'));
+    range.setStart(parent,1);range.setEnd(parent,2);
+    parent.firstChild.splitText(1);
+    expect(points(range)).toEqual([parent,2,parent,3]);
+  } finally {await window.happyDOM.close();}
+});
+
+test('node insertion validates the final document and argument types before moving children',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://ranges.test/',source:'<!doctype html><body><p>x</p>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(()=>{
+      const parent=document.body, child=parent.firstChild,doctype=document.doctype;
+      const foreign=document.implementation.createHTMLDocument();
+      const range=foreign.createRange();
+      const startsInDocument=range.startContainer===foreign&&range.endContainer===foreign;
+      range.selectNodeContents(foreign);
+      const before=range.endOffset;
+      foreign.insertBefore(foreign.createComment('ok'),foreign.documentElement);
+      const errors=[];
+      for(const operation of [()=>parent.appendChild(doctype),()=>child.firstChild.appendChild(child),
+        ()=>document.appendChild(child),()=>parent.insertBefore(child,doctype),()=>parent.removeChild(doctype),
+        ()=>parent.appendChild(null),()=>parent.replaceChild({},child),()=>parent.insertBefore(child)]){
+        try{operation()}catch(e){errors.push(e instanceof TypeError?'TypeError':e instanceof DOMException?e.name:'wrong realm')}
+      }
+      return [errors,document.doctype===doctype,child.parentNode===parent,startsInDocument,range.endOffset-before];
+    })()`)).toEqual([['HierarchyRequestError','HierarchyRequestError','HierarchyRequestError',
+      'NotFoundError','NotFoundError','TypeError','TypeError','TypeError'],true,true,true,1]);
+  } finally {await host.close();}
+},30000);
