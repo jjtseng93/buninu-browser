@@ -74,3 +74,48 @@ test('virtual sessions gate presentation and sample both eyes once per frame',as
   `)).toEqual(['SecurityError','InvalidStateError','NotSupportedError',null,
     true,true,3.5,4.5,16,16,12,7,true,true,false,'InvalidStateError',true,'InvalidStateError']);
 },25000);
+
+test('input snapshots keep their list identity and release removed controllers',async()=>{
+  expect(await run(setup+`
+    const sourceList=session.inputSources;
+    const events=[];
+    session.oninputsourceschange=e=>events.push([e.added.length,e.removed.length,
+      Object.isFrozen(e.added),e instanceof XRInputSourcesChangeEvent]);
+    for(const type of ['selectstart','select','selectend']){
+      session.addEventListener(type,e=>events.push([type,e.frame.session===session,
+        e.inputSource===sourceList[0],e.frame.getPose(e.inputSource.targetRaySpace,local).transform.position.x]));
+    }
+    const controller=device.simulateInputSourceConnection({handedness:'left',targetRayMode:'tracked-pointer',
+      pointerOrigin:{position:[3,2,1]},supportedButtons:[{buttonType:'grip'}],selectionClicked:true});
+    const next=()=>new Promise(done=>session.requestAnimationFrame(done));
+    await next();
+    const [source]=sourceList;
+    controller.updateButtonState({buttonType:'grip',pressed:true});
+    await next();
+    const pressed=source.gamepad.buttons[1].pressed;
+    controller.disconnect();
+    await next();
+    const stable=session.inputSources===sourceList;
+    await session.end();
+    return [stable,pressed,source.gamepad.connected,sourceList.length,events];
+  `)).toEqual([true,true,false,0,[[1,0,true,true],['selectstart',true,true,3],['select',true,true,3],
+    ['selectend',true,true,3],[0,1,true,true]]]);
+},25000);
+
+test('opaque XR framebuffers are writable only during presentation and keep their bindings',async()=>{
+  expect(await run(setup+`
+    const target=gl.FRAMEBUFFER;
+    const fbo=layer.framebuffer;
+    gl.bindFramebuffer(target,fbo);
+    gl.deleteFramebuffer(fbo);
+    const unchanged=gl.getError()===gl.INVALID_OPERATION&&gl.getParameter(gl.FRAMEBUFFER_BINDING)===fbo;
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const blocked=gl.getError()===gl.INVALID_FRAMEBUFFER_OPERATION;
+    const valid=await new Promise(done=>session.requestAnimationFrame(()=>{
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      done(gl.getError()===gl.NO_ERROR&&gl.checkFramebufferStatus(target)===gl.FRAMEBUFFER_COMPLETE);
+    }));
+    await session.end();
+    return [unchanged,blocked,valid,gl.checkFramebufferStatus(target)===gl.FRAMEBUFFER_UNSUPPORTED];
+  `)).toEqual([true,true,true,true]);
+},25000);
