@@ -296,7 +296,8 @@ The viewer runs the [bundled PDFium WASM](vendor/pdfium/VENDORING.md) in a
 dedicated Worker and renders nearby pages on the CPU. It uses the existing
 CJK font for missing glyphs. It does not run scripts embedded in a PDF.
 
-- Scroll, use the page field, or press Left/Right, Page Up/Down, Home or End.
+- Pages scroll continuously with a horizontal divider between sheets.
+  Use the page field or press Left/Right, Page Up/Down, Home or End to jump.
   A URL ending in `#page=3` opens on page 3. Use +/− to zoom or **Fit** to
   return to automatic sizing.
 - Drag across text to select it and press Ctrl+C, or use **Text** for a

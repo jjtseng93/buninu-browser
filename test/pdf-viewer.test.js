@@ -63,6 +63,17 @@ test("PDF viewer scrolls, searches, edits and saves a copy while Download uses t
     await wait(()=>run('document.getElementById("pages")?.dataset.ready'),"first PDF frame");
     expect(await run('document.querySelector("canvas").getContext("2d").getImageData(60,400,1,1).data[2]')).toBeLessThan(90);
     expect(await run('document.querySelectorAll("canvas").length')).toBeLessThan(12);
+    await wait(()=>run('!!document.querySelector(".paper[data-page=\'2\']")'),"next sheet");
+    const divider = `document.querySelector(".paper[data-page='1'] .page-divider")`;
+    expect(await run(`((line, next) => {
+      const d = line.getBoundingClientRect();
+      return d.height >= 1 && d.top > line.parentNode.getBoundingClientRect().bottom &&
+        d.bottom < next.getBoundingClientRect().top;
+    })(${divider}, document.querySelector(".paper[data-page='2']"))`)).toBeTrue();
+    for (const [key,number] of [["ArrowRight","2"],["PageDown","3"],["PageUp","2"],["ArrowLeft","1"]]) {
+      await c.press(key,{code:key});
+      expect(await run(el("page")+".value")).toBe(number);
+    }
     await click("find");
     await c.type("Page 16");
     await c.press("Enter");
@@ -71,6 +82,7 @@ test("PDF viewer scrolls, searches, edits and saves a copy while Download uses t
     await c.press("End");
     await wait(()=>run('!!document.querySelector(".paper[data-page=\'16\']")'),"last page");
     expect(await run(el("page")+".value")).toBe("16");
+    expect(await run(`document.querySelector(".paper[data-page='16'] .page-divider").hidden`)).toBeTrue();
     await c.press("Home");
     await wait(()=>run('!!document.querySelector(".paper[data-page=\'1\']")'),"return to page 1");
     await click("text");
