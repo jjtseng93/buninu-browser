@@ -142,3 +142,29 @@ test('window attribution follows frame ancestry and releases a detached window',
   expect(descendant.window()).toBeNull();
   expect(data.attribution(sibling).windowAttribution).toBe('other');
 });
+
+test('module bodies are timed after linking and exclude suspended top-level await', async () => {
+  const host = new RendererHost({timeout:16000});
+  try {
+    await host.call('loadDocument',{url:'https://timing.test/',source:`<!doctype html><body>
+      <script type="module">
+        const start = performance.now();
+        while (performance.now() < start + 65) {}
+        await new Promise(resolve => setTimeout(resolve, 150));
+        window.resumed = performance.now();
+      </script>`});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate',`(async () => {
+      const script = await new Promise(resolve => {
+        const observer = new PerformanceObserver(list => {
+          const script = list.getEntries().flatMap(frame => frame.scripts).find(s=>s.invokerType === "module-script");
+          if (script) { observer.disconnect(); resolve(script); }
+        });
+        observer.observe({type:'long-animation-frame', buffered:true});
+      });
+      return [script.sourceURL, script.sourceCharPosition, script.duration >= 60,
+        script.startTime + script.duration < window.resumed];
+    })()`);
+    expect(result).toEqual(['https://timing.test/',0,true,true]);
+  } finally { host.close(); }
+},20000);
