@@ -4,13 +4,14 @@ import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine, parseDeclarations, supportsDeclaration} from '../lib/style/computed-style.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
-const names=['animation-direction','animation-fill-mode','animation-play-state'];
+const names=['animation-direction','animation-fill-mode','animation-play-state','animation-composition'];
 test('animation enum parsing accepts CSS identifiers and lists, rejects invalid grammar',()=>{
  for(const [name,source,expected] of [
   [names[0], ' NORMAL/**/, REVERSE ,alternate-reverse ', 'normal, reverse, alternate-reverse'],
   [names[0], String.raw`\72 everse, \00006e ormal`, 'reverse, normal'],
   [names[1], 'none, backwards, BOTH', 'none, backwards, both'],
   [names[2], 'RUNNING,paused', 'running, paused'],
+  [names[3], 'REPLACE, Add,accumulate','replace, add, accumulate'],
   [names[0], 'INHERIT', 'inherit'],
  ]) expect(normalizeAnimationEnum(name,source)).toBe(expected);
  for(const name of names) {
@@ -27,7 +28,7 @@ test('CSSOM and declaration cascade preserve valid values before invalid overrid
  const {window,document}=parseHTMLDocument('<div></div>');
  try {
   const style=document.querySelector('div').style;
-  for(const [name,value] of [[names[0],'reverse'],[names[1],'both'],[names[2],'paused']]) {
+  for(const [name,value] of [[names[0],'reverse'],[names[1],'both'],[names[2],'paused'],[names[3],'add']]) {
    style.setProperty(name,value);style.setProperty(name,'garbage');expect(style.getPropertyValue(name)).toBe(value);
    expect(parseDeclarations(`${name}:${value};${name}:garbage`).get(name).value).toBe(value);
    expect(supportsDeclaration(name,value)).toBe(true);expect(supportsDeclaration(name,'garbage')).toBe(false);
@@ -39,13 +40,13 @@ test('CSSOM and declaration cascade preserve valid values before invalid overrid
 });
 
 test('style engine applies normalized animation enums and CSS-wide resets',()=>{
- const {window,document}=parseHTMLDocument(`<div id="parent" style="animation:move 1s reverse both paused"><div id="child" style="animation-direction:inherit;animation-fill-mode:inherit;animation-play-state:inherit"></div></div><div id="reset" style="animation:move 1s reverse both paused;animation-direction:INITIAL;animation-fill-mode:unset;animation-play-state:var(--bad);--bad:invalid"></div><div id="valid" style="animation-direction:reverse;animation-direction:invalid;animation-fill-mode:var(--mode);--mode:both"></div>`);
+ const {window,document}=parseHTMLDocument(`<div id="parent" style="animation-composition:add;animation:move 1s reverse both paused"><div id="child" style="animation-direction:inherit;animation-fill-mode:inherit;animation-play-state:inherit;animation-composition:inherit"></div></div><div id="reset" style="animation:move 1s reverse both paused;animation-direction:INITIAL;animation-fill-mode:unset;animation-play-state:var(--bad);--bad:invalid"></div><div id="valid" style="animation-direction:reverse;animation-direction:invalid;animation-fill-mode:var(--mode);--mode:both"></div>`);
  try {
   const engine=new StyleEngine().compute(document);
   const values=id=>names.map(name=>animationEnumValue(engine.get(document.getElementById(id)),name));
-  expect(values('child')).toEqual(['reverse','both','paused']);
-  expect(values('reset')).toEqual(['normal','none','running']);
-  expect(values('valid')).toEqual(['reverse','both','running']);
+  expect(values('child')).toEqual(['reverse','both','paused','add']);
+  expect(values('reset')).toEqual(['normal','none','running','replace']);
+  expect(values('valid')).toEqual(['reverse','both','running','replace']);
  } finally {window.happyDOM.close();}
 });
 
