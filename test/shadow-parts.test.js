@@ -19,6 +19,24 @@ function fixture() {
     compute:sheets=>engine.compute(document,sheets,{},null,null,scopes),close:()=>window.happyDOM.close()};
 }
 
+test('part declarations resolve attribute functions on each exposing host, including nested exports',()=>{
+  const f=fixture();try{
+    f.outer.setAttribute('data-size','17px');
+    f.other.host.setAttribute('data-size','41px');
+    f.leaf.setAttribute('data-size','1px');
+    const sheets=['div::part(target),div::part(alias){--len:attr(data-size type(<length>));width:var(--len);height:attr(data-size type(<length>))}'];
+    f.compute(sheets);
+    expect(f.engine.get(f.leaf).width).toBe(17);
+    expect(f.engine.get(f.direct).height).toBe(17);
+    expect(f.engine.get(f.other.firstElementChild).width).toBe(41);
+    f.outer.setAttribute('data-size','23px');
+    f.engine.compute(f.document,sheets,{},new Set([f.outer]),null,f.scopes);
+    expect(f.engine.get(f.leaf).height).toBe(23);
+    expect(f.engine.get(f.direct).width).toBe(23);
+    expect(f.engine.get(f.other.firstElementChild).height).toBe(41);
+  }finally{f.close()}
+});
+
 test('part syntax validates names and hidden-tree boundaries and serializes identifier escapes',()=>{
   const f=fixture();try{
     for(const selector of ['::part(target)','*::part(target other):state(on)','div > ::part(target)::before',String.raw`#outer::p\61rt(\74 arget)`])

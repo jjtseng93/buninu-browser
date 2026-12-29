@@ -35,6 +35,18 @@ test('typed attributes retain specified units, use only null-namespace attribute
   });
 });
 
+test('form control text pseudo-elements update with their originating control attributes',()=>{
+  fixture('<input placeholder="label" data-size="19"><input type="file" data-size="25">',
+    'input::placeholder,input::file-selector-button{font-size:attr(data-size px)}',({document,engine,update})=>{
+      const [text,file]=document.querySelectorAll('input');
+      expect(engine.getPseudo(text,'placeholder').fontSize).toBe(19);
+      expect(engine.getPseudo(file,'file-selector-button').fontSize).toBe(25);
+      file.setAttribute('data-size','31');
+      update(file);
+      expect(engine.getPseudo(file,'file-selector-button').fontSize).toBe(31);
+    });
+});
+
 test('unknown units fall back, and rollback values restore user agent declarations',()=>{
   fixture('<em data-slant="revert" data-width="12"></em><h1 data-weight="revert"></h1>',`
     em{font-style:attr(data-slant type(*));width:attr(data-width unknown,3px)}
