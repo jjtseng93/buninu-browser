@@ -1,6 +1,23 @@
 import {expect,test} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
+import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {normalizeKeywordProperty} from '../lib/style/keyword-properties.js';
+
+test('a flow shorthand serializes even when its longhands are the only declarations',()=>{
+  const {window,document}=parseHTMLDocument('');
+  try{
+    for(const [name,value] of [['white-space','pre'],['white-space','normal'],['text-wrap','nowrap'],
+      ['font-synthesis','none'],['flex-flow','column wrap'],['text-box','normal']]){
+      const element=document.createElement('span');
+      element.style.setProperty(name,value);
+      expect(element.style.cssText).toBe(name+': '+value+';');
+      expect(element.getAttribute('style')).toBe(element.style.cssText);
+    }
+    const style=document.createElement('span').style;
+    style.cssText='white-space-collapse:preserve; text-wrap-mode:nowrap !important; white-space-trim:none';
+    expect(style.cssText).toBe('white-space-collapse: preserve; text-wrap-mode: nowrap !important; white-space-trim: none;');
+  }finally{window.happyDOM.abort();}
+});
 
 test('keyword grammars enforce complete tokens and canonicalize unordered pairs',()=>{
   for(const [name,value,expected] of [
