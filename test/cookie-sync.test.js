@@ -82,7 +82,7 @@ test("credential-free responses retain the mirror and navigation uses the new do
 });
 
 test("Cookie Store reads share the document jar and restrict reads to the document URL", async () => {
-  const {renderer, evaluate, load} = await fixture(() => new Response("ok", {headers:[
+  const {renderer, network, evaluate, load} = await fixture(() => new Response("ok", {headers:[
     ["set-cookie","server=yes; Secure; Path=/"], ["set-cookie","private=secret; HttpOnly; Path=/"]
   ]}));
   try {
@@ -91,11 +91,29 @@ test("Cookie Store reads share the document jar and restrict reads to the docume
       document.cookie='key=root; Path=/'; document.cookie='key=app; Path=/main';
       const all=await cookieStore.getAll('key'), first=await cookieStore.get({name:'key',url:'#fragment'});
       let denied;try{await cookieStore.getAll({url:'/other'})}catch(e){denied=e instanceof TypeError}
-      return [cookieStore instanceof CookieStore,all.map(c=>[c.value,c.path,c.domain]),first.value,
-        (await cookieStore.get('server')).secure,await cookieStore.get('private'),denied];
-    })()`)).toEqual([true,[["app","/main",null],["root","/",null]],"app",true,null,true]);
+      return [cookieStore instanceof CookieStore,all.map(c=>[c.value,Object.keys(c)]),first.value,
+        (await cookieStore.get('server')).value,await cookieStore.get('private'),denied];
+    })()`)).toEqual([true,[["app",["name","value"]],["root",["name","value"]]],"app","yes",null,true]);
+    const records=network.cookies.recordsFor(origin+"/main/page.html");
+    expect(records.filter(c=>c.name==="key").map(c=>[c.path,c.hostOnly])).toEqual([["/main",true],["/",true]]);
+    expect(records.find(c=>c.name==="server").secure).toBe(true);
     await load("http://cookie.test/");
     expect(await evaluate("'cookieStore' in window")).toBe(false);
+  } finally { await renderer.close(); }
+});
+
+test("Cookie Store uses the creation URL and the exact path while document.cookie follows history", async () => {
+  const {renderer, network, evaluate}=await fixture(()=>new Response("ok"));
+  try {
+    expect(await evaluate(`(async()=>{
+      await cookieStore.set({name:'s',value:'scoped',path:''});
+      await cookieStore.set('', 'nameless');
+      history.pushState(null,'','/other/');
+      const result=[document.cookie,(await cookieStore.get(' s ')).value,await cookieStore.get('')];
+      await cookieStore.delete('');
+      return result.concat(await cookieStore.get(''));
+    })()`)).toEqual(["nameless","scoped",{name:"",value:"nameless"},null]);
+    expect(network.cookies.recordsFor(origin+"/main").map(c=>c.path)).toEqual(["/main"]);
   } finally { await renderer.close(); }
 });
 
@@ -110,8 +128,8 @@ test("Cookie Store writes and scoped deletions wait for the network jar", async 
       await cookieStore.set({name:'key',value:'app',path:'/main'});
       const all=await cookieStore.getAll('key');
       await cookieStore.delete({name:'key',path:'/main'});
-      return [results.map(x=>x.status),all.map(c=>[c.value,c.path]),document.cookie];
-    })()`)).toEqual([["fulfilled","rejected"],[["app","/main/"],["root","/"]],"key=root"]);
+      return [results.map(x=>x.status),all.map(c=>[c.value,Object.keys(c)]),document.cookie];
+    })()`)).toEqual([["fulfilled","rejected"],[["app",["name","value"]],["root",["name","value"]]],"key=root"]);
     expect(network.documentCookie(origin + "/main/page.html")).toBe("key=root");
   } finally { await renderer.close(); }
 });

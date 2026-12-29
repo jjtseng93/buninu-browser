@@ -47,7 +47,7 @@ try {
       }
       if(command.command==='get-cookies'){
         const rows=network.cookies.recordsFor(command.href).map(c=>({
-          name:c.name,value:c.value,domain:c.hostOnly?c.domain:'.'+c.domain,
+          name:c.name,value:c.value,domain:c.domain,
           path:c.path,secure:c.secure,httpOnly:c.httpOnly,
           expiry:Number.isFinite(c.expires)?Math.floor(c.expires/1000):undefined,
           sameSite:c.sameSite[0].toUpperCase()+c.sameSite.slice(1),

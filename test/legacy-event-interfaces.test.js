@@ -408,7 +408,7 @@ test('CookieChangeEvent copies cookie dictionaries and keeps each frozen list ac
     const event = new f.CookieChangeEvent('change', {changed:new Set([source])});
     source.name = 'later';
     const changed = event.changed;
-    expect(changed).toEqual([{name:'a', value:'\ufffd', secure:true, domain:null}]);
+    expect(changed).toEqual([{name:'a', value:'\ufffd'}]);
     expect(Object.isFrozen(changed)).toBe(true);
     expect(event.deleted).toEqual([]);
     const target = new f.EventTarget();
@@ -416,7 +416,8 @@ test('CookieChangeEvent copies cookie dictionaries and keeps each frozen list ac
     target.addEventListener('change', e => { observed = e.changed; });
     target.dispatchEvent(event);
     expect(observed).toBe(changed);
-    expect(() => new f.CookieChangeEvent('change', {deleted:[{sameSite:'other'}]})).toThrow(f.PageTypeError);
+    expect(new f.CookieChangeEvent('change', {deleted:[{get sameSite(){throw Error('not a member')}}]}).deleted).toEqual([{}]);
+    expect(() => new f.CookieChangeEvent('change', {deleted:[{name:Symbol()}]})).toThrow(f.PageTypeError);
     expect(insecure.CookieChangeEvent).toBeUndefined();
   } finally { f.close(); insecure.close(); }
 });
