@@ -2,6 +2,41 @@ import {test,expect} from 'bun:test';
 import {createInertWindow} from '../lib/happy-dom/parser.js';
 import {documentStream} from '../lib/happy-dom/document-stream.js';
 
+test('foster parenting skips children a script-modified document cannot accept',()=>{
+  const window=createInertWindow();
+  try {
+    const document=window.document;
+    for(const token of ['<b>','text']){
+      document.open();
+      const stream=documentStream(window,document,()=>{
+        const table=document.querySelector('table');
+        document.documentElement.remove();
+        document.appendChild(table);
+      });
+      stream.write('<table><tr><script></script>'+token);
+      stream.close();
+      expect(document.childNodes.length).toBe(1);
+      expect(document.documentElement.outerHTML).toBe('<table><tbody><tr><script></script></tr></tbody></table>');
+    }
+  }finally {window.happyDOM.close();}
+});
+
+test('streaming foreign text and customizable select options survives split tokens and EOF',()=>{
+  const window=createInertWindow();
+  try {
+    const document=window.document;
+    document.open();
+    const stream=documentStream(window,document,()=>{});
+    const markup='<svg><title><![CDATA[<&]]></title></svg><select><button><selectedcontent></button><option><b>one</b></select>'
+      +'<select><button><selectedcontent></button><option>t&amp;wo';
+    for(const character of markup)stream.write(character);
+    expect(document.querySelector('selectedcontent').innerHTML).toBe('<b>one</b>');
+    stream.close();
+    expect(document.querySelector('title').textContent).toBe('<&');
+    expect(document.querySelectorAll('selectedcontent')[1].textContent).toBe('t&wo');
+  }finally {window.happyDOM.close();}
+});
+
 test('document.open does not synthesize a doctype for markup with no declaration',()=>{
   const window=createInertWindow();
   try {

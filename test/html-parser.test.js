@@ -164,8 +164,8 @@ test("tables respect paragraph scope and the document mode at the start tag", ()
   }
 });
 
-test("an unmatched paragraph end tag creates an empty paragraph inside button scope", () => {
-  const {document, window} = parseHTMLDocument("<!doctype html></p><p>start<button></p></button>tail</p>");
+test("an unmatched paragraph end tag is ignored before html and creates an empty paragraph in body and button scope", () => {
+  const {document, window} = parseHTMLDocument("<!doctype html></p><body></p><p>start<button></p></button>tail</p>");
   try {
     expect(document.body.innerHTML).toBe("<p></p><p>start<button><p></p></button>tail</p>");
     document.body.firstElementChild.innerHTML = "text</p>after";

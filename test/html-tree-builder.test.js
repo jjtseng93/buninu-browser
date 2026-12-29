@@ -14,7 +14,47 @@ function parse(source, run) {
 
 test('ordinary markup stays on the lightweight parser', () => {
   expect(needsHTMLTreeBuilder('<!doctype html><html><head><title>A &amp; B</title></head><body><p>Hello</p></body></html>')).toBeFalse();
+  expect(needsHTMLTreeBuilder('<ul><li><button>one</button></li><li>two</li></ul>')).toBeFalse();
+  expect(needsHTMLTreeBuilder('<form><input></form>')).toBeFalse();
   expect(needsHTMLTreeBuilder('a'.repeat(120000))).toBeFalse();
+});
+
+test('implied list and button closes respect intervening special elements',()=>{
+  parse('<li><div><p><li>',document=>{
+    expect(document.body.innerHTML).toBe('<li><div><p></p></div></li><li></li>');
+  });
+  parse('<li>outer<search><li>inner',document=>{
+    expect(document.querySelector('search').parentNode).toBe(document.body.firstChild);
+    expect(document.querySelector('search > li').textContent).toBe('inner');
+  });
+  parse('<button>a<span>b<button>c',document=>{
+    expect(document.body.innerHTML).toBe('<button>a<span>b</span></button><button>c</button>');
+  });
+});
+
+test('CDATA follows the adjusted namespace at foreign integration points',()=>{
+  parse('<svg xml:lang="en"><title><![CDATA[<&]]></title><foreignObject><![CDATA[hello]]></foreignObject></svg><math><mtext><![CDATA[world]]></mtext></math>',document=>{
+    expect(document.querySelector('svg').getAttributeNS('http://www.w3.org/XML/1998/namespace','lang')).toBe('en');
+    expect(document.querySelector('title').textContent).toBe('<&');
+    expect(document.body.firstElementChild.lastElementChild.textContent).toBe('hello');
+    expect(document.querySelector('mtext').textContent).toBe('world');
+  });
+  parse('<div>before</div ignored>after',document=>{
+    expect(document.body.innerHTML).toBe('<div>before</div>after');
+  });
+});
+
+test('select boundaries constrain adoption and ignore nested controls in fragments',()=>{
+  parse('<font><select><option>a</option></font><option>b</select>',document=>{
+    const select=document.querySelector('select');
+    expect(select.options.length).toBe(2);
+    expect(select.parentNode.localName).toBe('font');
+    select.innerHTML='<input><option>a</option><select><option>b';
+    expect(select.innerHTML).toBe('<option>a</option><option>b</option>');
+  });
+  parse('<select><input>tail',document=>{
+    expect(document.body.innerHTML).toBe('<select></select><input>tail');
+  });
 });
 
 test('formatting recovery and foster parenting keep the correct sibling order', () => {
@@ -79,5 +119,9 @@ test('raw-text fragments stay in their tokenizer mode through serialization', ()
     const svgScript=window.document.createElementNS('http://www.w3.org/2000/svg','script');
     svgScript.textContent='<&>';
     expect(svgScript.innerHTML).toBe('&lt;&amp;&gt;');
+    const title=window.document.createElement('title');
+    title.innerHTML='\0hello &amp;<b>';
+    expect(title.textContent).toBe('\uFFFDhello &<b>');
+    expect(title.firstElementChild).toBeNull();
   } finally {window.happyDOM.abort();}
 });
