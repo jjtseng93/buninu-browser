@@ -99,7 +99,7 @@ test('same-site renderer messages retain the compiled slice and aliases across c
   </script>`,{headers:{'content-type':'text/html',...(String(url).endsWith('/keyed')?{'Origin-Agent-Cluster':'?1'}:{})}})});
   try{
     await host.call('loadDocument',{url:'https://a.clone.test/',source:'<!doctype html><body>'});
-    expect(await host.call('evaluate',`(async()=>{
+    let result=await host.call('evaluate',`globalThis.moduleRoundTrip=(async()=>{
       const data=new Uint8Array([9,0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,10,1,6,97,110,115,119,101,114,0,0,10,6,1,4,0,65,42,11,9]);
       const bytes=data.subarray(1,-1);
       const response=()=>new Response(bytes,{headers:{'Content-Type':'application/wasm'}});
@@ -120,6 +120,10 @@ test('same-site renderer messages retain the compiled slice and aliases across c
         f.remove();
       }
       return results;
-    })()`)).toEqual([true,true,...Array(4).fill([true,true,true,42]),'messageerror','messageerror']);
+    })()`);
+    // Three remote renderer starts can span more than one five-second
+    // evaluation. Observe the same promise under the original test deadline.
+    for(let i=0;i<4&&result===undefined;i++)result=await host.call('evaluate','moduleRoundTrip');
+    expect(result).toEqual([true,true,...Array(4).fill([true,true,true,42]),'messageerror','messageerror']);
   }finally{host.close()}
 },30000);
