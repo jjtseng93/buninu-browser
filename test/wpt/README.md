@@ -2,7 +2,7 @@
 
 ## Targeted progress on 2026-12-29
 
-The estimate at the third checkpoint is **65.60%** of the original 39,877
+The estimate at the fourth checkpoint is **66.33%** of the original 39,877
 testharness URLs. These are targeted reruns on native Termux and a weighted
 estimate for the remaining URLs. No full suite was rerun.
 
@@ -11,24 +11,35 @@ estimate for the remaining URLs. No full suite was rerun.
 | first-checkpoint | `07238e85` | 897 / 1,073 | 15,538 / 19,200 | 461 | 25,093 | 62.93% | 61.14–64.71% |
 | second-checkpoint | `e0fefeae` | 1,585 / 2,117 | 16,193 / 19,887 | 442 | 25,514 | 63.98% | 62.24–65.73% |
 | third-checkpoint | `8ced519e` | 2,631 / 3,388 | 17,222 / 20,915 | 422 | 26,160 | 65.60% | 63.92–67.28% |
+| fourth-checkpoint | `38b4a8fd` | 2,931 / 3,811 | 17,508 / 21,199 | 415 | 26,449 | 66.33% | 64.65–68.00% |
 
 Each URL contributes once, using its latest targeted run. Only complete
 harness runs with status OK and zero failing subtests count as passes.
 Timeouts and missing automation remain in the denominator. For the other
-18,962 URLs we apply the previous stratified sample after removing overlap
+18,678 URLs we apply the previous stratified sample after removing overlap
 with the expanded targeted set. The interval only covers sampling error.
 The runs span multiple revisions and pending changes, so later regressions
 can be missed.
 
-Among URLs run more than once this round, 490 went from failing to passing
-and zero went from passing to failing at the third checkpoint (281 and zero
-at the second). Some historical failures passed on the first rerun. WPT
+Comparing the first and last results within this round, 620 URLs went from
+failing to passing and zero went from passing to failing. This comparison
+can hide intermediate changes. For example, `menuitem-activate.html` passed
+6/6 checks in one run and 5/6 on the final rerun. It counts as failing.
+Some historical failures passed on the first rerun. WPT
 also allows conditional checks. In particular, 78 of the 89 passing
 MediaRecorder URLs at checkpoint three tested or skipped unsupported
 formats. Real VP8 and Opus recordings are separately decoded and checked
 in `test/media-recorder.test.js`.
 
-Reproduce the local estimate with `SNAPSHOT=third-checkpoint bun estimate.js`
+The fourth checkpoint adds media capture, menu and interest interactions,
+scroll and view timelines, and flex baseline alignment. The runner provides
+virtual camera and microphone inputs and automatically answers their
+permission prompts, subject to explicit denials and permissions policy.
+`test/microphone.test.js` separately verifies the PulseAudio capture path
+and the decoded 900 Hz tone with a local protocol server. These results do
+not establish whether a physical microphone works on any particular host.
+
+Reproduce the local estimate with `SNAPSHOT=fourth-checkpoint bun estimate.js`
 under `../wpt-run/high-impact-20261222/toward80/`. Substitute any snapshot
 name in the table to reproduce earlier checkpoints.
 
