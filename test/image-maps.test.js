@@ -45,9 +45,10 @@ test('an area accepts focus through the image and follows its transform during h
       <img width=90 height=50 usemap="#m" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E">
       <map id=m><area href="#link" coords="0,0,20,20"></map>`});
     await host.call('whenLoaded');
-    expect(await host.call('evaluate', `(()=>{
+    expect(await host.call('evaluate', `(async()=>{
       const image=document.querySelector('img'),area=document.querySelector('area');
       area.focus();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const result=[document.activeElement===area,getComputedStyle(area).display,
         document.elementFromPoint(110,50)===area,document.elementFromPoint(130,50)===image];
       area.blur(); image.removeAttribute('usemap'); area.focus();
