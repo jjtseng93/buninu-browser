@@ -130,3 +130,31 @@ test.skipIf(!supportsFrameCheckpoint())('PerformanceObserver delivery reports on
     expect(result).toEqual([[0,'m0',1,'m1'],1,true,true]);
   } finally { host.close(); }
 },15000);
+
+test('a same-origin child task carries its embedding element into the parent timeline', async () => {
+  const host = new RendererHost({timeout:15000});
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html><body>'});
+    await host.call('whenLoaded');
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      const frame = document.createElement('iframe');
+      frame.id = 'work';
+      frame.name = 'child';
+      const start = performance.now();
+      const observer = new PerformanceObserver(list => {
+        const task = list.getEntriesByName('same-origin-descendant')[0];
+        if (!task) return;
+        observer.disconnect();
+        const [item] = task.attribution;
+        frame.id = 'changed';
+        frame.remove();
+        resolve([task.startTime >= start, task.duration >= 50, item instanceof TaskAttributionTiming,
+          item.containerType, item.toJSON().containerId, item.containerName, item.containerSrc]);
+      });
+      observer.observe({type:'longtask'});
+      frame.srcdoc = '<!doctype html><script>const start = performance.now(); while (performance.now() < start + 65) {}</script>';
+      document.body.appendChild(frame);
+    })`);
+    expect(result).toEqual([true,true,true,'iframe','work','child','']);
+  } finally { host.close(); }
+}, 25000);
