@@ -18,6 +18,29 @@ async function page(svg,run){
   }finally{await browser.close();}
 }
 
+test('SVG transform animations keep held matrices live and read-only across seeks and base edits',async()=>{
+  await page('<rect width="10" height="10" transform="translate(5 0)" fill="red">'+
+    '<animateTransform attributeName="transform" type="translate" from="10" to="70" '+
+    'additive="sum" dur="4s"/></rect>',async(evaluate,pixel)=>{
+    expect(await evaluate(`(()=>{
+      const r=document.querySelector('rect'),s=document.querySelector('svg');
+      s.pauseAnimations();s.setCurrentTime(1);
+      const {baseVal:b,animVal:a}=r.transform,m=a[1].matrix;
+      let error;try{m.e=7}catch(e){error=e.name}
+      const out=[a.length,b.length,m.e,error];
+      b[0].setTranslate(10,0);
+      s.setCurrentTime(2);
+      return out.concat(r.getAttribute('transform'),a[0].matrix.e,a[1].matrix===m,m.e,r.getCTM().e);
+    })()`)).toEqual([2,1,25,'NoModificationAllowedError','translate(10 0)',10,true,40,50]);
+    expect(await pixel(55,5)).toEqual([255,0,0,255]);
+    expect(await evaluate(`(()=>{
+      const r=document.querySelector('rect');
+      document.querySelector('svg').setCurrentTime(5);
+      return [r.transform.animVal.length,r.getCTM().e];
+    })()`)).toEqual([1,10]);
+  });
+},30000);
+
 test('SVG motion follows a referenced shape, separate from transform lists and local geometry',async()=>{
   await page('<line id="route" x2="80" display="none"/>'+
     '<rect width="10" height="10" transform="translate(5 5)" fill="red">'+
