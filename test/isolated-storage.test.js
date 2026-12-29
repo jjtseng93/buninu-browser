@@ -65,18 +65,21 @@ test('credentialless strips opaque credentials and Set-Cookie even upon redirect
 test('isolated navigation exposes shared memory to inherited frames and compatible workers only',async()=>{
   const network=new NetworkService({fetch:async url=>{
     const path=new URL(url).pathname;
-    if(path.endsWith('.js'))return new Response('postMessage([crossOriginIsolated,typeof SharedArrayBuffer])',{
+    if(path.endsWith('.js'))return new Response('postMessage([crossOriginIsolated,typeof SharedArrayBuffer,crossOriginEmbedderPolicy])',{
       headers:{'content-type':'text/javascript',...(path==='/ok.js'?{[coep]:'require-corp'}:{})}});
     return new Response('<!doctype html><body>',{headers:{'content-type':'text/html',...(path==='/'?isolated:{})}});
   }});
   const browser=await createBrowser({network,spareRenderer:false,rendererTimeout:15000});
   try{
     await browser.context.navigate(page);
-    const actual=await browser.context.evaluate(`(async()=>{
+    // Each evaluate call can await a promise for five seconds. Four cold
+    // thread starts can outlast that on a busy machine. Keep awaiting the
+    // same operation, without re-running any worker or extending the test.
+    let actual=await browser.context.evaluate(`globalThis.checks=(async()=>{
       const frame=document.createElement('iframe');
       await new Promise(resolve=>{frame.onload=resolve;frame.srcdoc='<!doctype html>';document.body.appendChild(frame)});
       const child=frame.contentWindow,sab=new SharedArrayBuffer(5);
-      const result=[crossOriginIsolated,sab.byteLength,child.crossOriginIsolated,typeof child.SharedArrayBuffer,
+      const result=[crossOriginIsolated,crossOriginEmbedderPolicy,sab.byteLength,child.crossOriginIsolated,child.crossOriginEmbedderPolicy,typeof child.SharedArrayBuffer,
         structuredClone(sab) instanceof SharedArrayBuffer];
       for(const type of ['classic','module']){
         for(const file of ['ok.js','blocked.js']){
@@ -90,7 +93,9 @@ test('isolated navigation exposes shared memory to inherited frames and compatib
       }
       return result;
     })()`);
-    expect(actual).toEqual([true,5,true,'function',true,[true,'function'],'blocked',[true,'function'],'blocked']);
+    for(let i=0;i<3&&actual===undefined;i++)actual=await browser.context.evaluate('globalThis.checks');
+    expect(actual).toEqual([true,'require-corp',5,true,'require-corp','function',true,
+      [true,'function','require-corp'],'blocked',[true,'function','require-corp'],'blocked']);
     await browser.context.navigate(page+'plain');
     expect(await browser.context.evaluate('[crossOriginIsolated,typeof SharedArrayBuffer]')).toEqual([false,'undefined']);
   }finally{await browser.close()}
