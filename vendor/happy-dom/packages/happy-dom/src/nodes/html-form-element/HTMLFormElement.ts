@@ -420,7 +420,8 @@ export default class HTMLFormElement extends HTMLElement {
 			const event = new SubmitEvent('submit', {
 				bubbles: true,
 				cancelable: true,
-				submitter: submitter || this[PropertySymbol.proxy]
+				composed: Boolean(submitter),
+				submitter: submitter ?? null
 			});
 
 			this.dispatchEvent(event);

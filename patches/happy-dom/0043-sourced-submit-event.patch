@@ -1,0 +1,14 @@
+diff --git a/packages/happy-dom/src/nodes/html-form-element/HTMLFormElement.ts b/packages/happy-dom/src/nodes/html-form-element/HTMLFormElement.ts
+index cad012ee..d1637f9e 100644
+--- a/packages/happy-dom/src/nodes/html-form-element/HTMLFormElement.ts
++++ b/packages/happy-dom/src/nodes/html-form-element/HTMLFormElement.ts
+@@ -420,7 +420,8 @@ export default class HTMLFormElement extends HTMLElement {
+ 			const event = new SubmitEvent('submit', {
+ 				bubbles: true,
+ 				cancelable: true,
+-				submitter: submitter || this[PropertySymbol.proxy]
++				composed: Boolean(submitter),
++				submitter: submitter ?? null
+ 			});
+ 
+ 			this.dispatchEvent(event);

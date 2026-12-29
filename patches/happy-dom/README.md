@@ -190,3 +190,8 @@ Covered by `test/html-sanitizer.test.js`.
 `0042-shadow-template-references.patch` serializes a shadow root's reference
 target and non-global custom element registry after the existing flags.
 Covered by `test/shadow-reference-target.test.js`.
+
+`0043-sourced-submit-event.patch` composes the native submit event when
+a submitter exists, allowing the event path to reach the submitter's tree
+scope. A submission without a submitter exposes null.
+Covered by `test/shadow-reference-target.test.js`.

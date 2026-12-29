@@ -84,3 +84,38 @@ test('IDL reflects the host while commands and form controls use the internal ta
     })()`)).toEqual(['a&b','<template shadowrootmode="open" shadowrootclonable="" shadowrootreferencetarget="a&amp;b"></template>','MIXED',false,null]);
   }finally{await host.close();}
 },30000);
+
+test('a sourced event crosses shadow boundaries only as far as the invoking tree',async()=>{
+  const host=new RendererHost({timeout:20000});
+  try{
+    await host.call('loadDocument',{url:'https://reference.test/',contentType:'text/html',source:'<!doctype html><div></div>'});
+    await host.call('whenLoaded');
+    expect(await host.call('evaluate',`(async()=>{
+      const root=document.querySelector('div').attachShadow({mode:'open'}),log=[];
+      root.innerHTML='<button id=a popovertarget=p>A</button><button id=b form=f>B</button><div id=p></div><div id=f></div>';
+      const panel=root.getElementById('p'),formHost=root.getElementById('f');
+      const popoverRoot=panel.attachShadow({mode:'open',referenceTarget:'hint'});
+      popoverRoot.innerHTML='<div id=hint popover></div>';
+      const formRoot=formHost.attachShadow({mode:'open',referenceTarget:'form'});
+      formRoot.innerHTML='<form id=form></form>';
+      const sender=root.getElementById('a'),submitter=root.getElementById('b');
+      for(const type of ['beforetoggle','toggle','submit']){
+        document.addEventListener(type,()=>log.push('outside'),true);
+        root.addEventListener(type,e=>{
+          e.preventDefault();
+          log.push([type,e.composed,e.target===formHost,e.submitter===submitter]);
+        },type==='submit');
+      }
+      panel.addEventListener('beforetoggle',e=>log.push([e.type,e.composed,e.target===panel,e.source===sender]));
+      const toggled=new Promise(resolve=>panel.addEventListener('toggle',e=>{
+        log.push([e.type,e.composed,e.target===panel,e.source===sender]);resolve();
+      }));
+      sender.click();
+      await Promise.race([toggled,new Promise(resolve=>setTimeout(resolve,100))]);
+      submitter.click();
+      formRoot.firstChild.requestSubmit(submitter);
+      return log;
+    })()`)).toEqual([['beforetoggle',true,true,true],['toggle',true,true,true],
+      ['submit',true,true,true],['submit',true,true,true]]);
+  }finally{await host.close();}
+},30000);
