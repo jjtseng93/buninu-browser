@@ -1,0 +1,20 @@
+diff --git a/packages/happy-dom/src/html-serializer/HTMLSerializer.ts b/packages/happy-dom/src/html-serializer/HTMLSerializer.ts
+index 70e66bb5..8956fbee 100644
+--- a/packages/happy-dom/src/html-serializer/HTMLSerializer.ts
++++ b/packages/happy-dom/src/html-serializer/HTMLSerializer.ts
+@@ -10,6 +10,7 @@ import type ShadowRoot from '../nodes/shadow-root/ShadowRoot.js';
+ import HTMLElementConfig from '../config/HTMLElementConfig.js';
+ import HTMLElementConfigContentModelEnum from '../config/HTMLElementConfigContentModelEnum.js';
+ import XMLEncodeUtility from '../utilities/XMLEncodeUtility.js';
++import {shadowTemplateAttributes} from '../../../../../../lib/happy-dom/shadow-reference-target.js';
+ 
+ /**
+  * Serializes a node into HTML.
+@@ -76,6 +77,7 @@ export default class HTMLSerializer {
+ 				if (shadow.delegatesFocus) html += ' shadowrootdelegatesfocus=""';
+ 				if (shadow.serializable) html += ' shadowrootserializable=""';
+ 				if (shadow.clonable) html += ' shadowrootclonable=""';
++				html += shadowTemplateAttributes(shadow, XMLEncodeUtility.encodeHTMLAttributeValue);
+ 				html += '>' + this.serializeContents(shadow) + '</template>';
+ 			}
+ 			if (element.namespaceURI === 'http://www.w3.org/1999/xhtml' && element.localName === 'template')

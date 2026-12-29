@@ -186,3 +186,7 @@ This keeps text like `<3` and MathML operators intact and lets a following
 through the DOM API before serializing a customized built-in's internal
 value. This avoids relying on the backing map's attribute-key encoding.
 Covered by `test/html-sanitizer.test.js`.
+
+`0042-shadow-template-references.patch` serializes a shadow root's reference
+target and non-global custom element registry after the existing flags.
+Covered by `test/shadow-reference-target.test.js`.
