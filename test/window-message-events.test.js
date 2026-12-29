@@ -62,3 +62,39 @@ test('Window messages take one queued turn alongside MessagePort deliveries', as
     expect(result).toEqual(['sync','a','micro:a','p','micro:p','b','micro:b','q','micro:q']);
   } finally { await host.close(); }
 }, 20000);
+
+test('Window messaging converts overloads and preserves undefined as a posted value',async()=>{
+  const host=new RendererHost();
+  try{
+    await host.call('loadDocument',{url:'https://message.test/',source:'<!doctype html>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const order=[],errors=[];
+      for(const send of [()=>postMessage(),()=>postMessage('','*',null),()=>postMessage('','*',{}),
+        ()=>postMessage('',{transfer:null}),()=>postMessage('','*',[1]),()=>postMessage('',Symbol())]){
+        try{send();errors.push(false)}catch(e){errors.push(e instanceof TypeError)}
+      }
+      const value=new Promise(resolve=>addEventListener('message',e=>resolve(e.data===undefined),{once:true}));
+      const bytes=new ArrayBuffer(2);
+      postMessage(undefined,{get targetOrigin(){order.push(1);return {toString(){order.push(2);return '*'}}},
+        get transfer(){order.push(3);return new Set([bytes])}});
+      return [errors,order,bytes.byteLength,await value,new MessageEvent('message').data];
+    })()`)).toEqual([[true,true,true,true,true,true],[1,2,3],0,true,null]);
+  }finally{host.close();}
+},20000);
+
+test('a data frame and its embedder can exchange wildcard messages with the original sender origins',async()=>{
+  const host=new RendererHost({timeout:15000});
+  try{
+    await host.call('loadDocument',{url:'https://message.test/',source:`<!doctype html><body>
+      <script>globalThis.got=[];onmessage=e=>{
+        got.push([e.origin,e.data]);
+        if(e.data==='loaded') window[0].postMessage('request','*');
+      }</script>
+      <iframe src="data:text/html,<script>onmessage=e=>parent.postMessage(e.origin,'*');parent.postMessage('loaded','*');</script>"></iframe>`});
+    for(let end=Date.now()+3000;Date.now()<end;){
+      if(await host.call('evaluate','got.length===2'))break;
+      await Bun.sleep(30);
+    }
+    expect(await host.call('evaluate','got')).toEqual([['null','loaded'],['null','https://message.test']]);
+  }finally{host.close();}
+},20000);
