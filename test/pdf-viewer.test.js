@@ -125,6 +125,11 @@ test("PDF viewer scrolls, searches, edits and saves a copy while Download uses t
     await click("copy");
     await wait(()=>copied.length>0,"local file copy");
     expect(copied).toEqual(["Page 1"]);
+    await click("close-text");
+    // At minimum zoom all 16 sheets fit in this viewport.
+    for (let i=0; i<14; i++) await c.press("-",{code:"Minus"});
+    await wait(()=>run("document.querySelectorAll('.paper').length === 16"),"all visible small pages");
+    expect(await run(`document.querySelector(".paper[data-page='16']").getBoundingClientRect().bottom`)).toBeLessThanOrEqual(730);
     await c.navigate(server.url.href+"bad");
     await wait(()=>run('document.getElementById("sample")?.hidden === false'),"text fallback");
     expect(await run(el("sample")+".textContent")).toContain("<script>bad()");
