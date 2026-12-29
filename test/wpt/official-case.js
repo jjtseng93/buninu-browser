@@ -114,7 +114,7 @@ try {
   return http2.connect(target.origin,{...options,servername:original.hostname,rejectUnauthorized:false});
  }});
  // Provide the WebXR Test API with no devices until a test connects one.
- browser=await createBrowser({network,virtualXR:true,spareRenderer:false,rendererTimeout:Number(timeout)});
+ browser=await createBrowser({network,virtualXR:true,virtualMedia:true,spareRenderer:false,rendererTimeout:Number(timeout)});
  await browser.context.navigate(url);
  while(performance.now()-started<Number(timeout)){
   const state=await browser.context.evaluate('globalThis.__buninuWpt ? JSON.stringify(globalThis.__buninuWpt) : null');

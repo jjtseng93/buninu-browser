@@ -884,6 +884,19 @@ vendored wasmpeg JavaScript and WebAssembly without native media bindings.
 Audio plays through a PulseAudio server on 127.0.0.1:4713, such as jspulse.
 No npm install is needed for the decoder.
 
+Secure pages have `navigator.mediaDevices`. A regular browser has no
+camera or microphone source. The PulseAudio client currently opens playback
+streams only. For automated testing, `createBrowser({virtualMedia:true})`
+provides color bars and a synthetic microphone signal. Each input requires
+an explicit camera or microphone permission grant for the document origin,
+subject to the frame's permissions policy. Revoking that grant ends the
+corresponding live tracks, including clones. These sources never open a
+physical device.
+
+`MediaRecorder` can record a canvas, a Web Audio stream or these test inputs
+using VP8 video and Opus audio in WebM or Matroska. Check
+`MediaRecorder.isTypeSupported()` before selecting a container and codec.
+
 The default desktop WebKit/Safari compatibility identity (also selectable with
 `--webkit`) matches Bun's JavaScriptCore more closely than the optional
 `--chromium` identity. It presents macOS Safari 27.0 even on other operating systems, sets the
