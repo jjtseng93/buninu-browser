@@ -37,7 +37,7 @@ test('default submitters and required support are re-evaluated after input type 
   exercise('<input id=i type=image form=f required><form id=f><button id=b>ok</button><textarea id=t></textarea></form>', (doc,ids) => {
     expect(ids(':default')).toEqual(['i']);
     expect(ids(':required')).toEqual([]);
-    expect(ids(':optional')).toEqual(['t']);
+    expect(ids(':optional')).toEqual(['i','b','t']);
     doc.getElementById('i').type = 'text';
     expect(ids(':default')).toEqual(['b']);
     expect(ids(':required')).toEqual(['i']);

@@ -136,3 +136,47 @@ test('assigning an option to its own index retains native replacement mutations'
     return [s.options[0]===option,s.options.length,result];
   })()`)).toEqual([true,2,[[0,1],[1,0]]]);
 });
+
+test('wrapped options share ownership, form, disabledness, indices and collection membership', async () => {
+  expect(await evaluate(`(() => {
+    const f=document.createElement('form'), s=document.createElement('select');
+    f.append(s); s.disabled=true;
+    const list=s.options, selected=s.selectedOptions, wrapper=document.createElement('div');
+    wrapper.innerHTML='<optgroup><span><option>A</option></span></optgroup><option>B</option>';
+    s.append(wrapper);
+    const [a,b]=list, group=wrapper.firstChild;
+    const blocked=['hr','datalist','option','select','optgroup','selectedcontent'].map(tag=>{
+      const parent=document.createElement(tag), option=new Option('blocked');
+      group.append(parent); parent.append(option); option.selected=true;
+      const valid=option.form===(tag==='select'?f:null) && !option.matches(':disabled');
+      parent.remove();return valid;
+    });
+    const result=[list.length,s.length,a.form===f,b.form===f,b.index,a.matches(':disabled'),blocked.every(Boolean),s.value,selected.length];
+    const child=document.createElement('div');child.innerHTML='<option selected>C</option><option selected>D</option>';
+    s.prepend(child);result.push(s.value,s.selectedIndex,list.length,b.index);
+    child.remove();result.push(list.length,b.index,s.value);
+    return result;
+  })()`)).toEqual([2,2,true,true,1,true,true,'A',1,'D',1,4,3,2,1,'A']);
+});
+
+test('value picks the first matching option, while cloning restores defaults and enabling can select a fallback', async () => {
+  expect(await evaluate(`(() => {
+    const s=document.createElement('select');
+    s.innerHTML='<option selected value=aa>A</option><div><option selected value=aa>B</option></div>';
+    s.value='aa';
+    const clone=s.cloneNode(true), res=[s.selectedIndex,s.selectedOptions.length,clone.selectedIndex,clone.selectedOptions.length];
+    s.innerHTML='<optgroup disabled><option>C</option></optgroup>';
+    res.push(s.selectedIndex); s.firstChild.disabled=false;res.push(s.value);
+    s.innerHTML='<option disabled>D</option>';res.push(s.selectedIndex);s.options[0].disabled=false;res.push(s.value);
+    return res;
+  })()`)).toEqual([0,1,1,1,-1,'C',-1,'D']);
+});
+
+test('a detached input resolves its list in its own tree', async () => {
+  expect(await evaluate(`(() => {
+    const root=document.createElement('div'),input=document.createElement('input'),data=document.createElement('datalist');
+    data.id='suggest';input.setAttribute('list','suggest');
+    root.append(input,data);const found=input.list===data;
+    root.id='suggest';return [found,input.list===null];
+  })()`)).toEqual([true,true]);
+});
