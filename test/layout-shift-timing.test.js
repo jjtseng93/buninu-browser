@@ -83,3 +83,35 @@ test('layout shift sources keep immutable rectangles, hide removed nodes, and re
     expect(data).toEqual([true,true,true,true,true,true,true,true,true,0,50,false,0,true,'',0,false,true]);
   } finally { host.close(); }
 }, 20000);
+
+test('a transform change with a resized child has no score but following layout movement includes overflow', async () => {
+  const host = new RendererHost({timeout:15000});
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:`<!doctype html>
+      <style>
+        body {margin:0}
+        #outer {position:relative; transform:translateX(20px); background:green; width:100px; height:100px}
+        #inner {width:400px; height:400px}
+      </style><div id="outer"><div id="inner"></div></div>`});
+    await host.call('whenLoaded');
+    const data = await host.call('evaluate', `(async () => {
+      const outer = document.querySelector('#outer'), inner = document.querySelector('#inner');
+      const entries = [];
+      const observer = new PerformanceObserver(list => entries.push(...list.getEntries()));
+      observer.observe({type:'layout-shift'});
+      const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await frame();
+      outer.style = 'transform:translateY(100px)';
+      inner.style = 'width:300px';
+      await frame();
+      const count = entries.length;
+      outer.style.top = '25px';
+      await frame();
+      entries.push(...observer.takeRecords());
+      observer.disconnect();
+      return [count, entries.map(e => e.sources.map(s => [s.node.id, s.previousRect.x, s.previousRect.y,
+          s.currentRect.x, s.currentRect.y, s.currentRect.width, s.currentRect.height]))];
+    })()`);
+    expect(data).toEqual([0, [[['outer',0,100,0,125,300,400]]]]);
+  } finally { host.close(); }
+}, 20000);
