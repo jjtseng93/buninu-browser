@@ -75,3 +75,24 @@ test('processing instruction attribute mutations update CharacterData and reflec
     expect(values).toEqual([['one',null,['a','b']],'a="x&lt;&gt;" x=""','x<>',Array(3).fill('characterData'),false,['new']]);
   } finally {await host.close();}
 },30000);
+
+test('DOMParser preserves processing instructions in a rootless XML prolog and patches inert HTML',async()=>{
+  const host=new RendererHost({timeout:30000});
+  try {
+    await host.call('loadDocument',{url:'https://example.test/',source:'<!doctype html><body>'});
+    const result=await host.call('evaluate',`(()=>{
+      const parser=new DOMParser();
+      const xml=parser.parseFromString('<?t a="x"?>','application/xml');
+      const p=xml.firstChild;
+      let rejected=false;
+      try {p.setAttribute('a=', 'b');} catch(error) {
+        rejected=error.name==='InvalidCharacterError'&&Object.getPrototypeOf(error)===DOMException.prototype;
+      }
+      const html=parser.parseFromString('<div><?marker name="z">after</div><template for=z>before</template>'+
+        '<div><template shadowrootmode="open">inert</template></div>','text/html');
+      return [xml.documentElement.localName,p.nodeType,p.getAttribute('a'),rejected,html.body.firstChild.textContent,
+        html.body.lastChild.shadowRoot,html.body.lastChild.firstChild.localName];
+    })()`);
+    expect(result).toEqual(['parsererror',7,'x',true,'beforeafter',null,'template']);
+  } finally {await host.close();}
+},30000);
