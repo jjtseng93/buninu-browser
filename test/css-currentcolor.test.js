@@ -3,6 +3,23 @@ import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine, supportsDeclaration, supportsCSS} from '../lib/style/computed-style.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('contrast-color resolves solid luminance and retains currentcolor through explicit inheritance',()=>{
+  const {document,window}=parseHTMLDocument('<div id=outer><div id=inner><div id=child></div></div></div>');
+  try{
+    const engine=new StyleEngine().compute(document,[`
+      #outer {color:#444;background-color:contrast-color(currentcolor)}
+      #inner {background-color:inherit;color:#aaa}
+      #child {color:contrast-color(contrast-color(#fff));background-color:contrast-color(rgba(0,0,0,.1))}
+    `]);
+    const style=id=>engine.get(document.getElementById(id));
+    expect(style('outer').backgroundColor).toBe('rgba(255, 255, 255, 1)');
+    expect(style('inner').backgroundColor).toBe('rgba(0, 0, 0, 1)');
+    expect(style('child').color).toBe('rgba(255, 255, 255, 1)');
+    expect(style('child').backgroundColor).toBe('rgba(255, 255, 255, 1)');
+    expect(supportsDeclaration('color','contrast-color(red,blue)')).toBeFalse();
+  }finally{window.happyDOM.close();}
+});
+
 test('currentcolor is a supported color in declaration and conditional feature queries', () => {
   for (const value of ['currentcolor', 'currentColor', 'CURRENTCOLOR', ' currentcolor ']) {
     expect(supportsDeclaration('color', value)).toBeTrue();
