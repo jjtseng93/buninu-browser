@@ -66,13 +66,16 @@ test('registration checks transport security, origin, MIME, redirects, allowed s
   },async(open,requests)=>{
     const page=await open(),insecure=await open('http://worker.test/');
     expect(await insecure.call('evaluate',"[typeof navigator.serviceWorker,typeof ServiceWorker]")).toEqual(['undefined','undefined']);
-    const result=await page.call('evaluate',`(async()=>{
+    let result=await page.call('evaluate',`globalThis.registrations=(async()=>{
       const sw=navigator.serviceWorker,results=[];
       for(const url of ['https://other.test/a.js','/non%2fpath.js','/wrong.js','/redirect.js','/sub/worker.js','/missing.js','/bad.js','/sub/allowed.js']){
         try{results.push((await sw.register(url,{scope:'/'})).scope)}catch(e){results.push(e.name)}
       }
       return results;
     })()`);
+    // Multiple isolated worker starts can outlast one evaluation. Continue
+    // waiting on the original registrations without issuing new requests.
+    for(let i=0;i<4&&result===undefined;i++)result=await page.call('evaluate','registrations');
     expect(result).toEqual(['SecurityError','TypeError','TypeError','TypeError','SecurityError','TypeError','TypeError',base]);
     expect(requests.map(r=>r[0])).toEqual(['/wrong.js','/redirect.js','/sub/worker.js','/missing.js','/bad.js','/sub/allowed.js']);
   });
@@ -164,3 +167,50 @@ test('Trusted Types protect registration URLs and the service worker has its own
     expect(requests.map(([path])=>path)).toEqual(['/worker.js']);
   });
 });
+
+test('active fetch events handle a scoped frame and its requests without intercepting the registering client',async()=>{
+  await fixture({
+    '/route.js':`
+      self.onfetch=event=>{
+        const {request}=event;
+        if(new URL(request.url).pathname==='/app/'){
+          event.respondWith(new Response('<!doctype html><script>globalThis.controlled=!!navigator.serviceWorker.controller</script><body>intercepted', {headers:{'Content-Type':'text/html'}}));
+          return;
+        }
+        if(request.url.endsWith('/fallback'))return;
+        if(request.url.endsWith('/error')){event.respondWith(null);return;}
+        if(request.url.endsWith('/forward')){event.respondWith(fetch(request));return;}
+        event.respondWith((async()=>new Response(JSON.stringify([
+          event instanceof FetchEvent, event instanceof ExtendableEvent,request instanceof Request,
+          request.method,request.mode,request.destination,request.headers.get('x-test'),
+          await request.text(),!!event.clientId,!!(await clients.get(event.clientId))
+        ]),{status:201,headers:{'Content-Type':'application/json','set-cookie':'ignored=1'}}))());
+      };
+    `,
+    '/app/':new Response('<body>original',{headers:{'content-type':'text/html'}}),
+    '/fallback':'network','/forward':'forwarded','/request':'outside'
+  },async(open,requests)=>{
+    const host=await open();
+    let answer=await host.call('evaluate',`globalThis.checks=(async()=>{
+      const sw=navigator.serviceWorker;
+      const reg=await sw.register('/route.js',{scope:'/app/'});
+      const worker=reg.installing||reg.active||reg.waiting;
+      if(worker.state!=='activated')await new Promise(resolve=>{
+        worker.onstatechange=()=>{if(worker.state==='activated')resolve()};
+      });
+      const outside=await (await fetch('/request')).text();
+      const f=document.createElement('iframe');
+      await new Promise(resolve=>{f.onload=resolve;f.src='/app/';document.body.append(f);});
+      const w=f.contentWindow;
+      const r=await w.fetch('/request',{method:'POST',headers:{'X-Test':'seen'},body:'payload'});
+      const failure=await w.fetch('/error').then(()=>false,e=>e.name);
+      return [outside,w.document.body.textContent,w.controlled,w.navigator.serviceWorker.controller?.state,
+        r.status,await r.json(),r.headers.has('set-cookie'),document.cookie,
+        await (await w.fetch('/fallback')).text(),await (await w.fetch('/forward')).text(),failure];
+    })()`);
+    for(let i=0;i<3&&answer===undefined;i++)answer=await host.call('evaluate','checks');
+    expect(answer).toEqual(['outside','intercepted',true,'activated',201,
+      [true,true,true,'POST','cors','','seen','payload',true,true],false,'','network','forwarded','TypeError']);
+    expect(requests.map(([path])=>path)).toEqual(['/route.js','/request','/fallback','/forward']);
+  });
+},40000);
