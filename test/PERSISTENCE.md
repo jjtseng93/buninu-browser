@@ -105,7 +105,7 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 
 | 檔案 | 資料模型 |
 | --- | --- |
-| `cookies.sqlite` | `cookies(name, value, domain, path, host_only, secure, http_only, same_site, expires, creation_time, session_id)`。沿用 CookieJar 的唯一鍵 `(name, domain, path)`，時間使用 Unix 毫秒，保留建立順序與同時間的穩定排序 |
+| `cookies.sqlite` | 第 2 版的唯一鍵為 `(name, domain, host_only, path, partition_key)`。其餘欄位為 `value, secure, http_only, same_site, expires, creation_time, session_id`。時間使用 Unix 毫秒，保留建立順序與同時間的穩定排序 |
 | `local-storage.sqlite` | `local_storage(partition, origin, key, value, position)`。唯一鍵為 `(partition, origin, key)`。key、value 用 UTF-16LE BLOB，保留空字串、NUL 和未配對代理碼元。依 position 還原列舉順序 |
 | `indexeddb/<sha256>.sqlite` | 沿用現有分區、origin、資料庫名稱組成的身分編碼及雜湊檔名。內部格式 6 支援 RTCCertificate 與 OPFS 檔案和目錄控制代碼，開啟格式 1 到 5 的資料庫時會更新格式標記，保留網站版本、記錄和索引。升級前應關閉舊版瀏覽器並備份設定檔，舊版無法讀取更新後的資料庫。 |
 | `indexeddb/rtc-wrapping-key` | 產生 RTCCertificate 時按需建立的 32 位元組金鑰，供主程序封裝憑證私鑰。POSIX 權限為 0600。備份時需連同資料庫妥善保護，遺失後無法復原對應私鑰。這無法防止取得整個設定檔的人讀取金鑰。未開啟持久化時只用記憶體。 |
@@ -129,6 +129,8 @@ CASTY_BROWSER="$PWD/buninu-browser.js" BUNINU_PERSISTENT=1 bun ../casty/index.js
 ### 讀取
 
 - 由主程序管理資料目錄與授權。renderer 不接收檔案路徑或任意 SQL。關閉持久化時，不建立新儲存 worker、資料庫或定時器。
+- 第一次以持久模式開啟舊版 `cookies.sqlite` 時，以單一交易將舊資料保留在未分區的範圍。第 1 版只記錄一般 Cookie，無法從舊資料推回分區。升級後只支援第 1 版的舊程式會拒絕開啟此資料庫。其他資料庫維持原版本。
+- 未分區的 Cookie 使用空白鍵。`Partitioned` 需要 `Secure`，分區鍵包含頂層網站的協定及可註冊網域，並區分祖先鏈是否跨站。伺服器收到的名稱與值不含分區鍵。
 - CookieJar 在第一次網路請求前完成非過期持久 Cookie 的載入，包含 HttpOnly。若還原有效，須在同一時點恢復符合瀏覽階段的 Session Cookie。後續建立 HTTP 標頭和讀取 document.cookie 走既有記憶體路徑。保留現有 Secure、HttpOnly、SameSite、Domain、Path 和有效期判斷，renderer 只取得允許腳本讀取的資料。
 - localStorage 以主程序確認的分區及 origin 為單位載入。第一版保持現有 origin 隔離，尚無額外分區時用固定預設分區。首段頁面腳本執行前備妥該範圍的快照，不載入無關網站。相同範圍有未提交修改時先合併，避免重新導覽讀回舊值。
 - 還原分頁時，在首段腳本執行前備妥對應的 sessionStorage。不得只用 origin 查找，或讓 renderer 自行選擇其他分頁的 ID。
