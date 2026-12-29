@@ -87,6 +87,29 @@ test('snap targets are exposed as page Nodes before scrollend without duplicate 
   })()`)).toEqual([320,300,[['scrollsnapchanging',true,true,false,true],'scroll',['scrollsnapchange',true,true,false,true],'scrollend']]);
 });
 
+test('scroll container queries sample layout, sticky offsets and relative directions between frames',async()=>{
+  await load(`
+    #box{container:port / scroll-state}
+    #space{container:pin / scroll-state;position:sticky;top:0;width:100px;height:40px}
+    @container port scroll-state(scrollable: bottom){span{--below:yes}}
+    @container port scroll-state(scrolled: block-end){span{--down:yes}}
+    @container pin scroll-state(stuck: top){span{--pinned:yes}}
+  `,'<div style="height:500px"></div>');
+  const sample=action=>run(`(async()=>{
+    const pin=document.getElementById('space');
+    if(!pin.firstChild)pin.append(document.createElement('span'));
+    ${action}
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const style=getComputedStyle(pin.firstChild);
+    return ['--below','--down','--pinned'].map(name=>style.getPropertyValue(name));
+  })()`);
+  expect(await sample('')).toEqual(['yes','','']);
+  expect(await sample('box.scrollTop=20')).toEqual(['yes','','yes']);
+  expect(await sample('box.scrollBy(0,20)')).toEqual(['yes','yes','yes']);
+  expect(await sample('box.scrollTop=0')).toEqual(['yes','yes','']);
+  expect(await sample('pin.nextElementSibling.remove()')).toEqual(['','yes','']);
+});
+
 test('diagonal touch pans track both axes and snap on release, respecting the touch-action axis lock',async()=>{
   await load('#box{scroll-snap-type:both mandatory}#start,#target{position:absolute;top:0;left:0;width:60px;height:60px;scroll-snap-align:start}#target{top:100px;left:100px}',
     '<div id=start></div><div id=target></div>');

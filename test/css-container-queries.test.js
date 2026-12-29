@@ -82,3 +82,30 @@ test('logical container units use the subject writing mode and physical containm
     expect(style('target').padding).toEqual([20,50,50,20]);
   });
 });
+
+test('scroll-state preserves size containment and selects a single eligible ancestor for mixed queries',()=>{
+  for(const value of ['normal scroll-state','scroll-state scroll-state','size inline-size scroll-state','size / scroll-state'])
+    expect(supportsDeclaration('container-type',value)).toBe(false);
+  expect(containerConditions('card scroll-STATE( (SCROLLED: LEFT) OR (snapped: both) )',true)).toEqual([
+    {name:'card',query:'scroll-state((scrolled: left) or (snapped: both))'}]);
+  expect(containerConditions('scroll-STATE(stuck:  )',true)[0].query).toBe('scroll-STATE(stuck:  )');
+  fixture('<main id=outer><div id=inner><p id=target></p></div></main>',`
+    #outer{container:card / scroll-state size;width:300px;height:100px;--edge:right}
+    #inner{container:card / scroll-state;width:50px}
+    p{width:10cqw;margin:0}
+    @container card (width > 200px) and scroll-state(scrollable: var(--edge)) {p{margin-left:1px}}
+    @container card scroll-state(scrollable: none) {p{margin-top:2px}}
+    @container card not scroll-state(stuck: unknown) {p{margin-bottom:3px}}
+  `,({style,engine,byId,refresh})=>{
+    expect(style('outer').containerType).toBe('size scroll-state');
+    expect(style('target').width).toBe(30);
+    expect(style('target').margin).toEqual([2,0,0,0]);
+    const read=node=>node===byId('outer')?{geometry:{x:0,y:0,maxX:20,maxY:0,user:{x:true}}}:{};
+    const changed=[];
+    expect(engine.scrollStates.snapshot(read,node=>changed.push(node.id))).toBe(true);
+    expect(changed).toEqual(['outer']);
+    refresh('target');
+    expect(style('target').margin).toEqual([2,0,0,1]);
+    expect(engine.scrollStates.snapshot(read,()=>{throw Error('unchanged geometry')})).toBe(false);
+  });
+});
