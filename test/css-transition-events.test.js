@@ -103,6 +103,30 @@ test('transition sampling schedules a single run/start/end sequence even when a 
   expect(t.events.slice(-2)).toEqual([['transitionstart','width',0,''],['transitionend','width',0,'']]);
 });
 
+test('reversals shorten an interrupted transition by its eased distance and keep endpoint continuity',()=>{
+  const t=timeline(),start={display:'block',width:0,transitionProperty:'width',transitionDuration:'100ms',transitionTimingFunction:'linear'};
+  const end={...start,width:100};
+  t.sample(0,start);t.sample(0,end);
+  expect(t.sample(40,start).width).toBe(40);
+  expect(t.sample(55,start).width).toBe(25);
+  expect(t.sample(65,end).width).toBeCloseTo(15);
+  expect(t.sample(100,end).width).toBeCloseTo(50);
+  expect(t.sample(150,end).width).toBe(100);
+  t.flush();
+  expect(t.events.at(-1)[0]).toBe('transitionend');
+  expect(t.events.at(-1)[2]).toBeCloseTo(.085);
+});
+
+test('display allow-discrete retains running transitions until the box disappears',()=>{
+  const t=timeline(),start={display:'block',width:0,transitionProperty:'width, display',
+    transitionDuration:'100ms, 50ms',transitionBehavior:'normal, allow-discrete',transitionTimingFunction:'linear'};
+  const end={...start,width:100},hidden={...end,display:'none'};
+  t.sample(0,start);t.sample(0,end);
+  expect(t.sample(10,hidden).display).toBe('block');
+  expect(t.sample(30,hidden).width).toBe(30);
+  expect(t.sample(60,hidden).display).toBe('none');
+});
+
 test('retargeting uses the visible color, cancels once and honors display and property removal',()=>{
   const t=timeline(),style={display:'block',transitionProperty:'background',transitionDuration:'1s',
     transitionTimingFunction:'linear',backgroundColor:'rgba(255, 0, 0, 0)'};
