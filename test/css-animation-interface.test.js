@@ -102,3 +102,17 @@ test('keyframe changes respect important declarations while animating other colo
     return [background,read()];
   `)).toEqual([['rgb(0, 128, 0)','rgb(50, 50, 50)','12px'],['rgb(0, 128, 0)','rgb(255, 0, 0)','12px']]);
 },40000);
+
+test('replacing a CSS effect retains CSS timeline and pause controls but detaches duration updates',async()=>{
+  expect(await evaluate(`
+    box.style.animation='expand 20s';
+    const [animation]=box.getAnimations();
+    animation.effect=new KeyframeEffect(box,{width:'120px'},3000);
+    box.style.animationDuration='12s';
+    box.style.animationPlayState='paused';
+    box.style.animationTimeline='none';
+    const idle=[animation.effect.getTiming().duration,animation.playState,animation.timeline];
+    box.style.animationTimeline='auto';
+    return [...idle,animation.timeline===document.timeline];
+  `)).toEqual([3000,'paused',null,true]);
+},40000);

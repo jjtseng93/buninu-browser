@@ -185,3 +185,12 @@ test('transition events reach the page as trusted, bubbling TransitionEvent inst
       [type,'padding-left',i===2 ? .03 : 0,'',true,true,true,true,false]));
   } finally {host.close();}
 });
+
+test('a display exit follows eased progress when a step reaches one early',()=>{
+  const clock=timeline(),start={display:'block',transitionProperty:'display',
+    transitionDuration:'1s',transitionBehavior:'allow-discrete',transitionTimingFunction:'steps(2, jump-start)'};
+  const end={...start,display:'none'};
+  clock.sample(0,start);
+  expect(clock.sample(0,end).display).toBe('block');
+  expect(clock.sample(600,end).display).toBe('none');
+});
