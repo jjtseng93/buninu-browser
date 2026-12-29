@@ -43,3 +43,15 @@ test('CSS animation list changes reuse the last matching occurrence and cancel o
     return [updated.length,updated[0]===last,updated[1]===fade,updated[0].currentTime,first.playState];
   `)).toEqual([2,true,true,900,'idle']);
 },40000);
+
+test('escaped and quoted CSS names match keyframe rules by decoded name',async()=>{
+  expect(await evaluate(String.raw`
+    const sheet=document.styleSheets[0];
+    sheet.insertRule('@keyframes "two words" {to{opacity:0}}',0);
+    box.style.animation='two\\ words 1s paused, e\\78 pand 1s paused';
+    const names=box.getAnimations().map(animation=>animation.animationName);
+    box.style.animationName='"none", "my name"';
+    box.style.animationName='""';
+    return [names,sheet.cssRules[0].name,box.style.animationName,CSS.supports('animation-name','""')];
+  `)).toEqual([['two words','expand'],'two words','"none", my\\ name',false]);
+},40000);

@@ -39,6 +39,12 @@ test('CSSOM and declaration cascade preserve valid values before invalid overrid
  } finally {window.happyDOM.close();}
 });
 
+test('escaped delimiters in animation identifiers do not swallow later declarations',()=>{
+ const declarations=parseDeclarations(String.raw`animation-name:a\"b\,c\;d;animation-play-state:paused`);
+ expect(declarations.get('animation-name').value).toBe(String.raw`a\"b\,c\;d`);
+ expect(declarations.get('animation-play-state').value).toBe('paused');
+});
+
 test('style engine applies normalized animation enums and CSS-wide resets',()=>{
  const {window,document}=parseHTMLDocument(`<div id="parent" style="animation-composition:add;animation:move 1s reverse both paused"><div id="child" style="animation-direction:inherit;animation-fill-mode:inherit;animation-play-state:inherit;animation-composition:inherit"></div></div><div id="reset" style="animation:move 1s reverse both paused;animation-direction:INITIAL;animation-fill-mode:unset;animation-play-state:var(--bad);--bad:invalid"></div><div id="valid" style="animation-direction:reverse;animation-direction:invalid;animation-fill-mode:var(--mode);--mode:both"></div>`);
  try {
