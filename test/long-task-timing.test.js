@@ -40,7 +40,7 @@ test('long tasks include microtasks and support buffered observer delivery outsi
       ];
     })()`);
     expect(result).toEqual([true,true,true,true,true,true,true,true,true,true,true,true,{
-      name:'unknown', entryType:'taskattribution', startTime:0, duration:0, navigationId:expect.any(Number),
+      id:expect.any(Number), name:'unknown', entryType:'taskattribution', startTime:0, duration:0, navigationId:expect.any(Number),
       containerType:'window', containerSrc:'', containerId:'', containerName:'',
     },0,false]);
   } finally { host.close(); }

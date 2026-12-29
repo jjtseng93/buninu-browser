@@ -315,6 +315,6 @@ test('navigationId follows the entry across borrowed getters, serialization and 
         Object.keys(PerformanceEntry.prototype)];
     })()`);
     expect(result).toEqual([true,true,true,true,true,true,true,
-      ['name','entryType','startTime','duration','navigationId','toJSON']]);
+      ['id','name','entryType','startTime','duration','navigationId','toJSON']]);
   } finally { host.close(); }
 });
