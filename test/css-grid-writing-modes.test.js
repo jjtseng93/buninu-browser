@@ -159,3 +159,17 @@ test('an intrinsic column includes the offsets for an orthogonal baseline group'
   expect(items).toEqual([[11,0,30,20],[0,20,16,20]]);
   expect(container.width).toBe(41);
 });
+
+test('a nested grid exports the baseline participant on its outer row',()=>{
+  const grid='<div style="display:grid;grid-template-columns:10px 10px;align-items:baseline">'+
+    '<b style="align-self:start">a</b><b style="padding-top:5px">b</b></div>';
+  const {items}=render('horizontal-tb','ltr','<i>x</i>'+grid,'align-items:baseline');
+  expect(items[0][1]-items[1][1]).toBe(5);
+});
+
+test('a nested grid falls back to grid order when the row has no shared baseline',()=>{
+  const grid='<div style="display:grid;grid-template-columns:10px 10px;align-items:start">'+
+    '<b style="grid-column:2;grid-row:1">a</b><b style="grid-column:1;grid-row:1;padding-top:7px">b</b></div>';
+  const {items}=render('horizontal-tb','ltr','<i>x</i>'+grid,'align-items:baseline');
+  expect(items[0][1]-items[1][1]).toBe(7);
+});
