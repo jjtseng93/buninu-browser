@@ -6,7 +6,8 @@ async function checkPage(source,contentPolicies=[],reportPolicies=[]) {
   const host=new RendererHost({timeout:30000,fetch:async url=>{
     const path=new URL(url).pathname;
     requests.push(path);
-    return new Response('ran.push('+JSON.stringify(path)+');',{headers:{'content-type':'text/javascript'}});
+    const code='ran.push('+JSON.stringify(path)+');';
+    return new Response(path==='/bundle.js'?code.padEnd(65536):code,{headers:{'content-type':'text/javascript'}});
   }});
   try {
     await host.call('loadDocument',{url:'https://script.test/',source:'<!doctype html>'+source,contentPolicies,reportPolicies,hideNonces:true});
@@ -26,6 +27,12 @@ const listener=`<script nonce="ok">
     violations.push([e.target.id,e.effectiveDirective,e.blockedURI,e.disposition,e.isTrusted,e.bubbles,e.sample]);
   });
 </script>`;
+
+test('CSP accepts precompiled classic scripts transferred without original source',async()=>{
+  const result=await checkPage(listener+'<script nonce="ok" src="/bundle.js"></script>',["script-src 'nonce-ok'"]);
+  expect(result.ran).toEqual(['/bundle.js']);
+  expect(result.violations).toEqual([]);
+},30000);
 
 test('strict-dynamic blocks parser scripts before fetching, allowing nonced and dynamically loaded scripts',async()=>{
   const result=await checkPage(listener+`
@@ -138,4 +145,31 @@ test('both HTML parsers reject duplicate script attributes and report the source
       expect(result).toEqual([1,[['one','inline',7],['two','https://script.test/two.js',0],['three','inline',9]]]);
     }
   } finally {await host.close();}
+},30000);
+
+test('CSP reports handlers on assignment and attributes script-triggered violations to their source',async()=>{
+  const result=await checkPage(`<script nonce="ok">
+    window.ran=[];
+    window.violations=[];
+    document.addEventListener('securitypolicyviolation',e=>ran.push([e.target===document?'document':e.target.id,e.sourceFile,e.lineNumber,e.columnNumber,e.effectiveDirective]));
+  </script>
+  <button id="parsed" onclick="void(0)"></button>
+  <script nonce="ok">
+    const d=document.createElement('div');
+    d.id='assigned';
+    d.setAttribute('onchange','void(0)');
+    document.body.appendChild(d);
+    const i=new Image();
+    i.src='/blocked.png';
+    try {
+      eval('void(0)');
+    } catch {}
+  </script>`,["script-src 'nonce-ok'; img-src 'none'"]);
+  expect(result.requests).toEqual([]);
+  expect(result.ran.sort()).toEqual([
+    ['assigned','https://script.test/',10,7,'script-src-attr'],
+    ['document','https://script.test/',13,5,'img-src'],
+    ['document','https://script.test/',15,7,'script-src'],
+    ['parsed','https://script.test/',0,0,'script-src-attr'],
+  ]);
 },30000);
