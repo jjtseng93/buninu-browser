@@ -21,6 +21,55 @@ async function fixture(routes,run) {
   try{await run(open,requests)}finally{for(const host of hosts)host.close()}
 }
 
+test('service worker cookie subscriptions use registration identity and send only visible, deduplicated changes',async()=>{
+  await fixture({'/worker.js':`
+    self.oncookiechange=event=>event.waitUntil((async()=>{
+      const recipients=await self.clients.matchAll({includeUncontrolled:true});
+      for(const client of recipients)client.postMessage(['change',event.isTrusted,event instanceof ExtendableCookieChangeEvent,
+        Object.isFrozen(event.changed),event.changed,event.deleted]);
+    })());
+    self.onmessage=event=>event.waitUntil((async()=>{
+      const subscriptions=await self.registration.cookies.getSubscriptions();
+      let denied;
+      try{await self.cookieStore.getAll({url:'https://other.test/'})}catch(e){denied=e.name}
+      await cookieStore.set('fromworker','ok');
+      event.source.postMessage(['result',subscriptions,denied,await cookieStore.get('token')]);
+    })());
+  `},async open=>{
+    const host=await open();
+    const evaluate=code=>host.call('evaluate',code);
+    expect(await evaluate(`(async()=>{
+      const sw=navigator.serviceWorker;
+      await sw.register('/worker.js');
+      const r=await sw.ready,c=r.cookies;
+      await c.subscribe([{name:'token'},{name:'token'},{name:'token',url:'/page'}]);
+      let error;
+      try{await c.subscribe([{name:'rejected'},{url:'https://other.test/'}])}catch(e){error=e.name}
+      const event=new Promise(resolve=>sw.onmessage=e=>resolve(e.data));
+      await cookieStore.set('token','secret');
+      const result=await event;
+      const reply=new Promise(resolve=>sw.onmessage=e=>resolve(e.data));
+      r.active.postMessage('go');
+      return [c===r.cookies,c instanceof CookieStoreManager,error,result,await reply,await cookieStore.get('fromworker')];
+    })()`)).toEqual([true,true,'TypeError',['change',true,true,true,[{name:'token',value:'secret'}],[]],
+      ['result',[{name:'token',url:base},{name:'token',url:base+'page'}],'TypeError',{name:'token',value:'secret'}],
+      {name:'fromworker',value:'ok'}]);
+    expect(await evaluate(`(async()=>{
+      const sw=navigator.serviceWorker;
+      const old=await sw.getRegistration();
+      await old.unregister();
+      const next=await sw.register('/worker.js');
+      if(!next.active)await new Promise(resolve=>next.installing.addEventListener('statechange',()=>{
+        if(next.active)resolve();
+      }));
+      const list=await next.cookies.getSubscriptions();
+      await next.cookies.subscribe([{name:'token'}]);
+      await old.cookies.unsubscribe([{name:'token'}]);
+      return [list,await next.cookies.getSubscriptions(),await old.cookies.getSubscriptions()];
+    })()`)).toEqual([[],[{name:'token',url:base}],[]]);
+  });
+},45000);
+
 test('an installing service worker communicates with a real WindowClient and shares origin IndexedDB',async()=>{
   await fixture({'/db.js':`
     const open=indexedDB.open('shared-db');
