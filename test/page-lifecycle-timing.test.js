@@ -68,3 +68,27 @@ test('detaching a frame dispatches a last visibilitychange on the hidden documen
     expect(result).toEqual(['pagehide',[true,'hidden']]);
   } finally { host.close(); }
 }, 20000);
+
+test('a script-closing auxiliary window can report final visibility to its opener', async () => {
+  const host = new RendererHost({timeout:15000, fetch:async () => new Response(`<!doctype html><script>
+    const seen = [];
+    onbeforeunload = () => { seen.push("beforeunload"); };
+    onpagehide = () => seen.push("pagehide");
+    addEventListener("visibilitychange", e => {
+      seen.push(e.target === document, e.bubbles, document.visibilityState);
+      opener.postMessage(seen, "*");
+    });
+    onload = () => opener.postMessage("loaded", "*");
+  </script>`, {headers:{'content-type':'text/html'}})});
+  try {
+    await host.call('loadDocument', {url:'https://timing.test/', source:'<!doctype html>'});
+    const result = await host.call('evaluate', `new Promise(resolve => {
+      const popup = open("https://other.test/child");
+      onmessage = event => {
+        if (event.data === "loaded") popup.close();
+        else resolve([event.source === popup, popup.closed, ...event.data]);
+      };
+    })`);
+    expect(result).toEqual([true,true,'beforeunload','pagehide',true,true,'hidden']);
+  } finally { host.close(); }
+}, 25000);
