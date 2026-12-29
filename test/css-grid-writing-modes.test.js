@@ -112,3 +112,20 @@ test('an unstretched auto width honors the minimum content width of an unbreakab
   const {items}=render('horizontal-tb','ltr','<i>word</i><i style="justify-self:start">word</i>');
   expect(items.map(box=>box[2])).toEqual([20,40]);
 });
+
+test('percentages transfer through an aspect ratio using only the spanned rows and internal gaps',()=>{
+  const item='<i style="height:50%;aspect-ratio:2;grid-row:2 / span 2"></i>';
+  const {container,items}=render('horizontal-tb','ltr',item,
+    'grid-template-columns:auto;grid-template-rows:25px 8px 10px;row-gap:2px');
+  expect(container.width).toBe(20);
+  expect(items[0]).toEqual([0,27,20,10]);
+});
+
+test('a cyclic percentage contributes an automatic height before grid row sizing',()=>{
+  for(const display of ['block','table']){
+    const sizing='width:30px;height:40px;grid-template-rows:auto;grid-template-columns:auto';
+    const html=alignment=>'<div style="display:'+display+';height:100%;aspect-ratio:1/2;justify-self:'+alignment+'"></div>';
+    expect(render('horizontal-tb','ltr',html('start'),sizing).items[0]).toEqual([0,0,20,40]);
+    expect(render('horizontal-tb','ltr',html('stretch'),sizing).items[0]).toEqual([0,0,30,60]);
+  }
+});
