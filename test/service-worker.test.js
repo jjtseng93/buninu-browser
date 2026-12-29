@@ -34,7 +34,7 @@ test('an installing service worker communicates with a real WindowClient and sha
       typeof Bun,typeof process,registration.scope,serviceWorker.scriptURL])));
   `},async(open,requests)=>{
     const host=await open();
-    const result=await host.call('evaluate',`(async()=>{
+    let result=await host.call('evaluate',`globalThis.exchange=(async()=>{
       const sw=navigator.serviceWorker;
       const reg=await sw.register('/db.js'),w=reg.installing;
       const response=new Promise(resolve=>sw.onmessage=e=>resolve([e.source===w,e.origin,...e.data]));
@@ -50,6 +50,8 @@ test('an installing service worker communicates with a real WindowClient and sha
       return [w instanceof ServiceWorker,reg instanceof ServiceWorkerRegistration,sw instanceof ServiceWorkerContainer,
         await ready===reg,await claim,reg.active===w,value,...message];
     })()`);
+    // Worker startup and two IDB opens can span more than one evaluation.
+    for(let i=0;i<3&&result===undefined;i++)result=await host.call('evaluate','exchange');
     expect(result).toEqual([true,true,true,true,true,true,'from-worker',true,'https://worker.test',
       42,true,true,true,'https://worker.test','undefined','undefined','undefined','undefined',base,base+'db.js']);
     expect(requests).toEqual([['/db.js','script']]);
