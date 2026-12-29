@@ -306,7 +306,9 @@ CJK font for missing glyphs. It does not run scripts embedded in a PDF.
   handwritten signatures. Choose **Add text**, type and click the paper.
   **Image** accepts PNG, JPEG or WebP up to 16 MiB. Drag to set the width.
   **Pages** rotates, reorders or deletes sheets. Undo and Redo work until
-  you leave the document.
+  you leave the document. A draft accepts up to 2,000 marks, 100,000
+  points and 32 MiB of decoded stamps. The viewer warns before adding a
+  mark that would exceed a limit.
 - **Save copy** downloads a new `-edited.pdf` through the normal download
   policy. Save before navigating away. Unsaved changes live only in the
   viewer. Text stamps store Unicode in the annotation and use a bitmap for

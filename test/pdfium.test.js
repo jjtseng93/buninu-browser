@@ -86,6 +86,10 @@ test("invalid PDFs, bad edits and stale IPC cannot corrupt an open session", asy
   await withPdf(pdfBytes(),async request=>{
     for (const pages of [[],[sheet(0),sheet(0)],[sheet(9)],[sheet(0,4)],[sheet(0,0,[mark("pen",NaN)])]])
       await expect(request({type:"save",pages})).rejects.toThrow();
+    const many = Array(2001).fill(mark("rect",.2));
+    await expect(request({type:"save",pages:[sheet(0,0,many)]})).rejects.toThrow("Too many annotations");
+    const image = {...stamp(),stamp:{width:1024,height:1024,pixels:new Uint8Array(4*1024*1024)}};
+    await expect(request({type:"save",pages:[sheet(0,0,Array(9).fill(image))]})).rejects.toThrow("32 MiB");
     await expect(request({type:"render",index:-1,width:200})).rejects.toThrow();
     expect((await request({type:"text",index:0})).text).toContain("Page one");
   });
