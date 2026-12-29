@@ -123,12 +123,14 @@ test('unregistered custom animations stay discrete and ordinary animations alloc
 });
 
 
-test('CSS native endpoints keep the lower script animation result alongside custom tracks',()=>{
-  const s=scene(registration+'#box{width:20px;animation:upper 1s -500ms linear paused both}@keyframes upper{to{width:200px}}');
+test('script endpoints keep the lower CSS animation result alongside custom tracks',()=>{
+  const s=scene(registration+'#box{width:20px;animation:lower 1s -500ms linear paused both}@keyframes lower{to{width:100px}}');
   try{
-    const effect=s.animation.animate(s.box,[{width:'20px','--Size':'0px'},{width:'100px','--Size':'10px'}],{duration:1000,fill:'both'},{},()=>{});
+    const effect=s.animation.animate(s.box,[{'--Size':'0px'},{width:'200px','--Size':'10px'}],{duration:1000,fill:'both'},{},()=>{});
     effect.pause();effect.currentTime=500;s.update();
     expect(s.engine.customPropertiesOf(s.box).get('--Size')).toBe('5px');
     expect(s.engine.get(s.box).width).toBe(130);
+    effect.cancel();s.update();
+    expect(s.engine.get(s.box).width).toBe(60);
   }finally{s.close();}
 });

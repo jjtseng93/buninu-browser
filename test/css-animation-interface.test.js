@@ -55,3 +55,28 @@ test('escaped and quoted CSS names match keyframe rules by decoded name',async()
     return [names,sheet.cssRules[0].name,box.style.animationName,CSS.supports('animation-name','""')];
   `)).toEqual([['two words','expand'],'two words','"none", my\\ name',false]);
 },40000);
+
+test('script changes override specific CSS animation timing fields and explicitly controlled play state',async()=>{
+  expect(await evaluate(`
+    const animation=box.getAnimations()[0];
+    animation.effect.updateTiming({duration:3000,endDelay:700});
+    animation.pause();
+    box.style.animationDuration='10s';
+    box.style.animationDelay='1s';
+    box.style.animationPlayState='running';
+    const timing=animation.effect.getTiming();
+    return [timing.duration,timing.endDelay,timing.delay,animation.playState];
+  `)).toEqual([3000,700,1000,'paused']);
+},40000);
+
+test('script effects remain above later CSS animations and disappearing effects restore the lower stack',async()=>{
+  expect(await evaluate(`
+    box.style.animation='none';
+    const script=box.animate([{width:'12px'},{width:'12px'}],50000);
+    box.style.animation='expand 2s linear paused both';
+    const width=getComputedStyle(box).width;
+    const order=box.getAnimations()[1]===script;
+    script.cancel();
+    return [order,width,getComputedStyle(box).width];
+  `)).toEqual([true,'12px','30px']);
+},40000);
