@@ -138,3 +138,22 @@ test('detaching a remembered subtree for a rendering opportunity discards its pr
     expect(widths).toEqual([70,70,70,6]);
   } finally {await host.close();}
 },40000);
+
+test('multicol intrinsic contributions include gaps unless an explicit fallback supplies the whole size',()=>{
+  fixture(`<style>
+    section{width:max-content;column-count:3;column-gap:12px}
+    div{width:40px}
+    #empty{contain:size;column-width:30px}
+    #override{contain:size;column-width:30px;contain-intrinsic-width:60px}
+    #unmeasured{content-visibility:hidden;contain-intrinsic-size:auto none}
+    #minimum{width:min-content;column-width:30px}
+  </style>
+  <section id=natural><div></div></section>
+  <section id=empty><div></div></section>
+  <section id=override><div></div></section>
+  <section id=unmeasured><div></div></section>
+  <section id=minimum><div></div></section>`,({size})=>{
+    expect(['natural','empty','override','unmeasured','minimum'].map(id=>size(id)[0]))
+      .toEqual([144,114,60,24,30]);
+  });
+});
