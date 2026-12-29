@@ -16,6 +16,29 @@ async function until(check) {
   throw Error('cookie update did not arrive');
 }
 
+test('UTF-8 cookie bytes survive network, document and Cookie Store round trips',async()=>{
+  const wire=value=>Buffer.from(value).toString("latin1");
+  const headers=[];
+  const {renderer,evaluate}=await fixture((url,init)=>{
+    headers.push(new Headers(init.headers).get('cookie'));
+    return new Response('ok',{headers:new URL(url).pathname==='/first'?
+      [['Set-Cookie',wire('\ufeff🍪=\ufeff茶; Secure; Path=/')],['Set-Cookie','opaque=\xff; Path=/']]:[]});
+  });
+  try {
+    const result=await evaluate(`(async()=>{
+      await fetch('/first');
+      const cookie=await cookieStore.get('\ufeff🍪');
+      document.cookie='語言=中文';
+      await cookieStore.set('colour','🔵');
+      await fetch('/again');
+      return [cookie,document.cookie];
+    })()`);
+    expect(result[0]).toEqual({name:'\ufeff🍪',value:'\ufeff茶'});
+    expect(result[1]).toBe('\ufeff🍪=\ufeff茶; opaque=�; 語言=中文; colour=🔵');
+    expect(headers[1]).toBe(wire('\ufeff🍪=\ufeff茶; opaque=')+'\xff'+wire('; 語言=中文; colour=🔵'));
+  }finally{await renderer.close();}
+});
+
 test('a redirect cookie reaches document.cookie even when the next hop rejects', async () => {
   const {network, renderer, evaluate} = await fixture(url => {
     if (url.endsWith('/redirect')) return new Response(null, {status: 302, headers: {

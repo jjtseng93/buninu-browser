@@ -36,8 +36,8 @@ test("cookie parsing preserves nameless values and enforces byte limits on separ
     "a=3;\x7F", "n=v; Domain=invalid.test; Domain=example.com", "n=q; Path=/"+"x".repeat(1024)])).toBe(5);
   expect(jar.documentCookie(url)).toBe("a=x; b=c; n=v; n=q");
   expect(jar.store(url, ["\u00a0a=two\u00a0"])).toBe(1);
-  expect(jar.header(url)).toContain("\u00a0a=two\u00a0");
+  expect(jar.documentCookie(url)).toContain("\u00a0a=two\u00a0");
   const full = "é".repeat(2047)+"z";
   expect(jar.store(url, ["k="+full+"; Secure; Path=/", "k="+full+"z; Path=/"])).toBe(1);
-  expect(jar.header(url)).toContain("k="+full);
+  expect(jar.documentCookie(url)).toContain("k="+full);
 });
