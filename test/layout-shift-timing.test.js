@@ -1,6 +1,7 @@
 import {expect, test} from 'bun:test';
 import {RendererHost} from '../lib/renderer/host.js';
-import {createLayoutShiftTiming, rectUnionArea} from '../lib/renderer/layout-shift-timing.js';
+import {createLayoutShiftTiming} from '../lib/renderer/layout-shift-timing.js';
+import {rectUnionArea} from '../lib/renderer/timing-geometry.js';
 
 test('layout shift union counts each point once with nested and disjoint rectangles', () => {
   const rects = [
