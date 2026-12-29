@@ -14,6 +14,7 @@ test('2D decomposition takes the shortest matrix rotation in both directions',()
  close(interpolateMatrix2D(a,b,.5),m(-1,0,0,-1));
  close(interpolateMatrix2D(b,a,.5),m(-1,0,0,-1));
  close(interpolateMatrix2D(m(),m(0,1,-1,0),.5),m(Math.SQRT1_2,Math.SQRT1_2,-Math.SQRT1_2,Math.SQRT1_2));
+ close(interpolateMatrix2D(m(),m(-1,0,0,-1),.5),m(0,-1,1,0));
 });
 test('2D decomposition separates shear from scale and rotation',()=>{
  close(interpolateMatrix2D(m(),m(1,0,2,1),.5),m(1,0,1,1));

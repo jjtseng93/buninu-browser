@@ -2,7 +2,8 @@ import {test,expect} from 'bun:test';
 import {parsePropertySyntax} from '../lib/style/property-syntax.js';
 import {interpolateRegisteredProperty,addRegisteredProperty} from '../lib/style/registered-property-interpolation.js';
 import {createCSSAnimations} from '../lib/renderer/css-animations.js';
-import {StyleEngine} from '../lib/style/computed-style.js';
+import {StyleEngine,parseTransform} from '../lib/style/computed-style.js';
+import {resolveAffine} from '../lib/style/transform.js';
 import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 
 const mix=(syntax,a,b,t=.5)=>interpolateRegisteredProperty(parsePropertySyntax(syntax),a,b,t);
@@ -34,6 +35,26 @@ test('registered lists combine componentwise only for matching components and le
   const syntax=parsePropertySyntax('<angle>+ | <number>+');
   expect(addRegisteredProperty(syntax,'1turn 0.5turn','1deg 2deg',2)).toBe('721deg 362deg');
   expect(addRegisteredProperty(syntax,'1turn 0.5turn','1 2')).toBe('1 2');
+});
+
+test('transform functions interpolate in their primitive space and lists pad with identity',()=>{
+  expect(mix('<transform-function>','translateX(1in)','translateX(20%)')).toBe('translateX(calc(10% + 48px))');
+  expect(mix('<transform-function>#','translateX(20px), scale(2)','translateX(80px), scale(4)')).toBe('translateX(50px), scale(3)');
+  expect(mix('<transform-list>','translateY(10px)','translateX(20px) scale(3)')).toBe('translate(10px, 5px) scale(2)');
+  expect(mix('<transform-list>','translateZ(10px)','scale(3)')).toBe('matrix3d(2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1)');
+  const list=parsePropertySyntax('<transform-list>');
+  expect(addRegisteredProperty(list,'scale(2)','scale(4)',1,true)).toBe('scale(2) scale(4)');
+  expect(addRegisteredProperty(list,'scale(2)','scale(4)',2)).toBe('scale(6)');
+  expect(mix('<transform-function> | <transform-list>','scale(2)','scale(4) rotate(1deg)')).toBe('scale(4) rotate(1deg)');
+});
+
+test('a reference-dependent transform matrix remains live when substituted into a different box',()=>{
+  const result=mix('<transform-list>','translateX(40%)','scale(3)');
+  expect(result).toBe('mix(50%; translateX(40%); scale(3))');
+  const transform=parseTransform(result,16);
+  expect(resolveAffine(transform.affine,100,20)).toEqual({a:2,b:0,c:0,d:2,e:20,f:0});
+  expect(resolveAffine(transform.affine,600,20).e).toBe(120);
+  expect(parseTransform('mix(50%; translateX(40%);)',16)).toBeUndefined();
 });
 
 function scene(css,body='<div id=box><div id=child></div></div>'){
