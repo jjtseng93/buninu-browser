@@ -32,3 +32,19 @@ test('flow-root on an inline element establishes a block formatting context',asy
     })()`)).toEqual(['flow-root',60,25,5]);
   }finally{await host.close();}
 },40000);
+
+test('a live grid read observes renamed line boundaries with identical track sizes',async()=>{
+  const host=new RendererHost({timeout:30000});
+  try{
+    await host.call('loadDocument',{url:'https://grid.test/',source:`<!doctype html><div id=grid style="display:grid"></div>`});
+    expect(await host.call('evaluate',`(()=>{
+      const grid=document.querySelector('#grid'),style=getComputedStyle(grid);
+      return ['8px','8px [end]','[start] 8px [end]','[start] 8px [last]',
+        'repeat(2, 4px [old])','repeat(2, 4px [new])'].map(value=>{
+        grid.style.gridTemplateColumns=value;
+        return style.gridTemplateColumns;
+      });
+    })()`)).toEqual(['8px','8px [end]','[start] 8px [end]','[start] 8px [last]',
+      '4px [old] 4px [old]','4px [new] 4px [new]']);
+  }finally{await host.close();}
+},40000);
