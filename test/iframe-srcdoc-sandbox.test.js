@@ -249,3 +249,23 @@ test('sandboxed documents without scripts finish loading and stay inert for thei
     })`)).toEqual(['complete','loaded',true]);
   }finally{await host.close()}
 },20000);
+
+test('a same-origin inert initial blank exposes its DOM immediately and suppresses inserted scripts',async()=>{
+  const host=new RendererHost({timeout:15000});
+  try{
+    await host.call('loadDocument',{url:'https://example.test/',source:'<!doctype html><body>'});
+    expect(await host.call('evaluate',`(async()=>{
+      const frame=document.createElement('iframe');
+      frame.sandbox='allow-same-origin';
+      document.body.append(frame);
+      const doc=frame.contentDocument;
+      const before=doc.readyState;
+      doc.body.id='inert';
+      const script=doc.createElement('script');
+      script.textContent='document.body.id="ran"';
+      doc.body.append(script);
+      await new Promise(r=>setTimeout(r,10));
+      return [before,doc===frame.contentDocument,doc.body.id];
+    })()`)).toEqual(['complete',true,'inert']);
+  }finally{host.close();}
+},20000);
