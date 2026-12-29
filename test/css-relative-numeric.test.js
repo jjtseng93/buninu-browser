@@ -76,9 +76,9 @@ test('the cascade computes numeric math with final font size, root size and view
     expect(engine.get(x).fontWeight).toBe(30);
     // Without font measurement ex is 0.5em, as ch is (CSS Values 4 §6.1.1): 15 at the root's 30px.
     x.style.fontWeight='calc(1ex / 1px)';expect(compute().fontWeight).toBe(15);
-    x.style.fontWeight='calc(sign(2cqw - 10px) * 500)';expect(compute().fontWeight).toBe(400);
+    x.style.fontWeight='calc(sign(2cqw - 10px) * 500)';expect(compute().fontWeight).toBe(500);
     x.style.cssText='font:700 24px serif;font-weight:calc(1cqw / 1px)';
-    expect(compute().fontWeight).toBe(400);
+    expect(compute().fontWeight).toBe(10);
   }finally{window.happyDOM.close();}
 });
 
@@ -90,10 +90,18 @@ test('animation math resolves available relative units, including inherited comp
     x.style.cssText='font-size:12px;animation-duration:inherit;animation-delay:inherit;animation-iteration-count:inherit';
     engine.compute(document,[],{width:800,height:600});
     for(const node of [p,x])expect(['animation-duration','animation-delay','animation-iteration-count'].map(name=>animationEnumValue(engine.get(node),name))).toEqual(['24s','-2s','80']);
-    // Missing query-container geometry must remain unresolved, not use the
-    // viewport and silently choose the opposite sign of this expression.
+    // With no eligible container, cqw uses the small viewport width. A
+    // narrower inline-size container reverses the sign and affects timing.
     x.style.animationDelay='calc(sign(2cqw - 10px) * 5s)';engine.compute(document);
-    expect(animationEnumValue(engine.get(x),'animation-delay')).toBe('calc(sign(2cqw - 10px) * 5s)');
+    expect(animationEnumValue(engine.get(x),'animation-delay')).toBe('5s');
+    p.style.cssText='container-type:inline-size;width:100px';
+    engine.compute(document);
+    expect(animationEnumValue(engine.get(x),'animation-delay')).toBe('-5s');
+    x.style.cssText='animation-duration:auto;animation-timeline:--scroller';
+    engine.compute(document);
+    expect(animationEnumValue(engine.get(x),'animation-duration')).toBe('auto');
+    x.style.animationTimeline='auto';engine.compute(document);
+    expect(animationEnumValue(engine.get(x),'animation-duration')).toBe('0s');
   }finally{window.happyDOM.close();}
 });
 
@@ -139,5 +147,18 @@ test('negative-zero font math survives CSSOM, the stylesheet cascade and canvas 
       expect(engine.get(x).fontWeight).toBe(expected);
       expect(parseCanvasFont(`${value} 24px serif`).fontWeight).toBe(expected);
     }
+  }finally{window.happyDOM.close();}
+});
+
+test('counter math retains its expression until query and font units can resolve per element',()=>{
+  const {document,window}=parseHTMLDocument('<main style="container-type:inline-size;width:200px"><div></div></main><div></div>');
+  try{
+    const sheet=['div{font-size:20px;counter-set:list calc(1cqw / 1px) title calc(1em / 1px);counter-increment:step calc(sign(2cqw - 10px))}'];
+    const engine=new StyleEngine().compute(document,sheet,{width:800,height:600});
+    const [inside,outside]=document.querySelectorAll('div');
+    expect(engine.get(inside).counterSet).toBe('list 2 title 20');
+    expect(engine.get(inside).counterIncrement).toBe('step -1');
+    expect(engine.get(outside).counterSet).toBe('list 8 title 20');
+    expect(engine.get(outside).counterIncrement).toBe('step 1');
   }finally{window.happyDOM.close();}
 });
