@@ -18,6 +18,7 @@ directly as JavaScript and WebAssembly.
   - [Frontends](#frontends-and-command-routing)
   - [Clipboard and text editing](#clipboard-and-text-editing)
   - [Downloads](#downloads)
+  - [PDF documents](#pdf-documents)
   - [Sound](#sound)
   - [Local QML compilation cache](#local-qml-compilation-cache)
   - [Screenshots and viewport size](#screenshots-and-viewport-size)
@@ -63,8 +64,8 @@ for the complete keyboard and mouse controls. Native Win32 uses the same Casty
 controls; Wayland has its own [address bar](frontends/wayland/README.md).
 
 The first terminal/Win32 run downloads this package
-(about 50 MB: fonts, CanvasKit and
-the video decoder), then the terminal
+(about 53 MB including fonts, CanvasKit,
+PDFium and the video decoder), then the terminal
 frontend
 [`@drxiaozhi/casty`](https://www.npmjs.com/package/@drxiaozhi/casty)
 ([source on GitHub](https://github.com/jjtseng93/casty)).
@@ -286,6 +287,37 @@ client can set the directory with `Browser.setDownloadBehavior` and receive
 text and structured-document previews have a Download button at the top right
 that saves the original response bytes. As in Chromium, `allowAndName` saves
 the file under its download GUID; `allow` keeps the suggested filename.
+
+### PDF documents
+
+Open a local or remote PDF like any other URL. **Download** and Casty's
+`download` keep the original response. Attachments still download directly.
+The viewer runs the [bundled PDFium WASM](vendor/pdfium/VENDORING.md) in a
+dedicated Worker and renders nearby pages on the CPU. It uses the existing
+CJK font for missing glyphs. It does not run scripts embedded in a PDF.
+
+- Scroll, use the page field, or press Left/Right, Page Up/Down, Home or End.
+  A URL ending in `#page=3` opens on page 3. Use +/− to zoom or **Fit** to
+  return to automatic sizing.
+- Drag across text to select it and press Ctrl+C, or use **Text** for a
+  selectable copy of the current page. **Find** searches in both directions.
+- **Edit** adds text, pen strokes, lines, boxes, highlights, images and
+  handwritten signatures. Choose **Add text**, type and click the paper.
+  **Image** accepts PNG, JPEG or WebP up to 16 MiB. Drag to set the width.
+  **Pages** rotates, reorders or deletes sheets. Undo and Redo work until
+  you leave the document.
+- **Save copy** downloads a new `-edited.pdf` through the normal download
+  policy. Save before navigating away. Unsaved changes live only in the
+  viewer. Text stamps store Unicode in the annotation and use a bitmap for
+  the visible glyphs, including emoji. Original page text stays intact.
+  Handwriting adds ink only. It does not digitally sign a file. Drawing over
+  information leaves the underlying content readable.
+
+Password-protected and digitally signed PDFs open read-only. Selection depends
+on PDF text mappings and copy permissions. Scans have no OCR. The viewer
+accepts up to 64 MiB and 10,000 pages, with a text preview for oversized or
+unreadable files. A saved copy is limited to 64 MiB. Individual page rasters
+are capped at 4096 pixels per side and about four megapixels.
 
 ### Sound
 
@@ -1071,6 +1103,11 @@ compatibility. For input checks, open `test/manual-pointer-scroll.html` through
 either frontend.
 
 ## Open-source components
+
+Thank you to the contributors and maintainers of the projects below.
+In particular, we thank the [PDFium developers](https://pdfium.googlesource.com/pdfium/)
+for the PDF engine and the [EmbedPDF team](https://github.com/embedpdf/embed-pdf-viewer/tree/v2/packages/pdfium)
+for making it available to JavaScript through WebAssembly.
 
 The integration form is intentionally different for each upstream:
 
