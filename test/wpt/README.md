@@ -2,6 +2,16 @@
 
 ## Targeted progress on 2026-12-29
 
+At the second checkpoint near `e0fefeae`, the estimate reached **63.98%**
+(about 25,514 of 39,877 URLs, approximate 95% sampling interval
+**62.24–65.73%**). This round covered 2,117 distinct URLs, with 1,585 complete
+passes. Of the URLs tested more than once this round, 281 went from failing to
+passing and none went from passing to failing. Including prior targeted runs,
+16,193 of 19,887 passed. The other 19,990 URLs use 442 non-overlapping
+observations from the earlier sample. This estimate includes local changes
+under test, including SVG motion. Recompute it with
+`SNAPSHOT=second-checkpoint bun estimate.js` in the directory below.
+
 At the first checkpoint near `07238e85`, the estimate was **62.93%** (about
 25,093 of 39,877 testharness URLs, approximate 95% sampling interval
 **61.14–64.71%**). This round covered 1,073 distinct URLs with 897 complete
