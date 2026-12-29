@@ -86,6 +86,34 @@ test('joining lines moves only the first line and preserves the source white-spa
   });
 },20000);
 
+test('paragraph joins carry authored preformatted styles without copying the UA default',async()=>{
+  await edit('',async(run,press)=>{
+    for(const styled of [false,true]){
+      if(styled)await run("document.head.appendChild(document.createElement('style')).textContent='pre{white-space:pre}'");
+      await run("ed.innerHTML='<div>left</div><pre>right</pre>';sel.collapse(ed.lastChild.firstChild,0)");
+      await press('Backspace');
+      expect(await run('ed.innerHTML')).toBe(styled?'<div>left<span style="white-space: pre;">right</span></div>':'<div>leftright</div>');
+    }
+  });
+},20000);
+
+test('designMode edits outside the body preserve the HTML text model',async()=>{
+  await edit('',async(run,press)=>{
+    await run(`document.designMode='on';document.documentElement.focus();
+      document.head.style.display='block';
+      window.titleElement=document.head.appendChild(document.createElement('title'));
+      titleElement.style.cssText='display:block;white-space:pre';
+      sel.collapse(titleElement,0)`);
+    await press('Enter');
+    expect(await run('[titleElement.textContent,titleElement.childElementCount,document.querySelectorAll("title").length]'))
+      .toEqual(['\n\n',0,1]);
+    await run(`window.paragraph=document.documentElement.appendChild(document.createElement('div'));
+      paragraph.textContent='ab';sel.collapse(paragraph.firstChild,1)`);
+    await press('Enter');
+    expect(await run('[paragraph.textContent,paragraph.nextSibling.outerHTML]')).toEqual(['a','<div>b</div>']);
+  });
+},20000);
+
 test('new lines retain pending formats and preserve the structure of inline-styled paragraphs', async () => {
   await edit('ab',async (run,press,type)=>{
     await run("sel.collapse(ed.firstChild,2);document.execCommand('italic')");
