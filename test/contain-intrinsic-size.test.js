@@ -3,6 +3,7 @@ import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine,supportsDeclaration} from '../lib/style/computed-style.js';
 import {RenderTreeBuilder} from '../lib/render-tree/index.js';
 import {LayoutEngine} from '../lib/layout/text-layout.js';
+import {RendererHost} from '../lib/renderer/host.js';
 
 function fixture(html, run) {
   const {window,document}=parseHTMLDocument('<!doctype html>'+html);
@@ -63,3 +64,77 @@ test('size containment replaces intrinsic dimensions independently while preserv
     expect(size('image')).toEqual([35,20]);
   });
 });
+
+test('last remembered dimensions follow resize delivery and survive synchronous reads and a temporary inline box',async()=>{
+  const host=new RendererHost({timeout:30000});
+  try {
+    await host.call('loadDocument',{url:'https://intrinsic.test/',source:`<!doctype html>
+      <main style="width:max-content;height:max-content;padding:2px;border:3px solid">
+        <div style="width:80px;height:30px"></div>
+      </main>`});
+    await host.call('whenLoaded');
+    const sizes=await host.call('evaluate',`(async()=>{
+      const target=document.querySelector('main'), child=target.firstElementChild;
+      const size=()=>[target.clientWidth,target.clientHeight];
+      const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      target.style.containIntrinsicSize='auto 1px auto 2px';
+      target.style.contentVisibility='hidden';
+      const values=[size()];
+      target.style.contentVisibility='visible';
+      await new Promise(done=>{
+        const observer=new ResizeObserver(()=>{
+          observer.disconnect();
+          target.style.contentVisibility='hidden';
+          values.push(size());
+          done();
+        });
+        observer.observe(target);
+      });
+      target.style.contentVisibility='visible';
+      child.style.width='90px';
+      values.push(size());
+      target.style.contentVisibility='hidden';
+      values.push(size());
+      target.style.display='inline';
+      values.push(size());
+      await frame();
+      target.style.display='block';
+      target.style.writingMode='vertical-lr';
+      values.push(size());
+      target.style.containIntrinsicSize='none';
+      values.push(size());
+      target.style.containIntrinsicSize='auto 1px auto 2px';
+      values.push(size());
+      return values;
+    })()`);
+    expect(sizes).toEqual([[5,6],[84,34],[94,34],[84,34],[0,0],[34,84],[4,4],[5,6]]);
+  } finally {await host.close();}
+},40000);
+
+test('detaching a remembered subtree for a rendering opportunity discards its previous fallback',async()=>{
+  const host=new RendererHost({timeout:30000});
+  try {
+    await host.call('loadDocument',{url:'https://intrinsic.test/',source:`<!doctype html>
+      <section><main style="width:max-content;contain-intrinsic-size:auto 6px">
+        <div style="width:70px;height:24px"></div>
+      </main></section>`});
+    await host.call('whenLoaded');
+    const widths=await host.call('evaluate',`(async()=>{
+      const section=document.querySelector('section'), target=section.firstElementChild;
+      const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      const widths=[target.clientWidth];
+      await frame();
+      target.style.contentVisibility='hidden';
+      widths.push(target.clientWidth);
+      section.remove();
+      document.body.append(section);
+      widths.push(target.clientWidth);
+      section.remove();
+      await frame();
+      document.body.append(section);
+      widths.push(target.clientWidth);
+      return widths;
+    })()`);
+    expect(widths).toEqual([70,70,70,6]);
+  } finally {await host.close();}
+},40000);
