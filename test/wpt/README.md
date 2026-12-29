@@ -1,5 +1,21 @@
 # WPT testing
 
+## Targeted progress on 2026-12-29
+
+At the first checkpoint near `07238e85`, the estimate was **62.93%** (about
+25,093 of 39,877 testharness URLs, approximate 95% sampling interval
+**61.14–64.71%**). This round covered 1,073 distinct URLs with 897 complete
+passes. Earlier failures that passed before new changes also count.
+
+With the latest targeted result per URL, 15,538 of 19,200 passed. The
+remaining 20,677 were estimated from 461 non-overlapping observations in
+the previous stratified sample. The denominator includes timeouts and
+missing automation. These are mixed-revision results. The interval covers
+sampling uncertainty only. No full suite was rerun.
+
+Reproduce this local checkpoint with `SNAPSHOT=first-checkpoint bun estimate.js`
+under `../wpt-run/high-impact-20261222/toward80/`.
+
 ## Estimated testharness pass rate on 2026-12-26
 
 At `a21af86b`, the estimated pass rate was **60.75%** (about 24,223 of the
