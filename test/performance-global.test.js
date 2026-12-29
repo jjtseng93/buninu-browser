@@ -17,7 +17,10 @@ test('Performance uses branded globals, realm-local cloning and distinct entry i
         catch (e) { uncloneable = e instanceof DOMException && e.name === 'DataCloneError'; }
         const fields = [Object.getPrototypeOf(Performance) === EventTarget, get.call(self) === original,
           wrong, uncloneable, first.id > 0, second.id > first.id, first.toJSON().id === first.id,
-          Object.prototype.toString.call(new PerformanceObserver(() => {}))];
+          Object.prototype.toString.call(new PerformanceObserver(() => {})),
+          !Object.getOwnPropertyDescriptor(PerformanceObserver, 'prototype').writable,
+          [PerformanceObserver, PerformanceEntry, PerformanceObserverEntryList].every(C =>
+            Object.getPrototypeOf(C) === Function.prototype && Object.getPrototypeOf(C.prototype) === Object.prototype)];
         set.call(self, 'own');
         fields.push(self.performance === 'own', get.call(self) === original);
         return fields;
@@ -35,7 +38,7 @@ test('Performance uses branded globals, realm-local cloning and distinct entry i
       URL.revokeObjectURL(url);
       return [borrowed, answer, describe()];
     })()`);
-    const expected = [true,true,true,true,true,true,true,'[object PerformanceObserver]',true,true];
+    const expected = [true,true,true,true,true,true,true,'[object PerformanceObserver]',true,true,true,true];
     expect(result).toEqual([true,expected,expected]);
   } finally { host.close(); }
 }, 25000);
