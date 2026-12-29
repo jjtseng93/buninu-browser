@@ -211,3 +211,43 @@ test('boundary order follows sibling moves, nested branches and exact parent off
   expect(b.nextSibling).toBe(a);
   expect(x.compareBoundaryPoints(0, y)).toBe(1);
 });
+
+test('live ranges follow UTF-16 edits, replacements, split and normalized text nodes',async()=>{
+  const {document,window}=fixture();
+  try {
+    const parent=document.querySelector('div'), text=parent.firstChild;
+    text.data='aabbcc';
+    const range=document.createRange();
+    range.setStart(text,1);range.setEnd(text,5);
+    const clone=range.cloneRange();
+    text.insertData(1,'aa');
+    expect(points(range)).toEqual([text,1,text,7]);
+    text.replaceData(2,2,'Z');
+    expect(points(clone)).toEqual([text,1,text,6]);
+    text.deleteData(5,2);
+    expect(points(range)).toEqual([text,1,text,5]);
+    const next=text.splitText(2);
+    expect(points(range)).toEqual([text,1,next,3]);
+    next.insertData(1,'😀');
+    expect(points(clone)).toEqual([text,1,next,5]);
+    parent.normalize();
+    expect(points(range)).toEqual([text,1,text,7]);
+    text.data=text.data;
+    expect(points(clone)).toEqual([text,0,text,0]);
+    expect(points(range)).toEqual(points(clone));
+  } finally {await window.happyDOM.close();}
+});
+
+test('text splits outside a tree clamp endpoints and attached splits advance parent offsets',async()=>{
+  const {document,window}=fixture();
+  try {
+    const text=document.createTextNode('abc'), detached=document.createRange();
+    detached.setStart(text,1);detached.setEnd(text,3);
+    text.splitText(2);
+    expect(points(detached)).toEqual([text,1,text,2]);
+    const parent=document.querySelector('div'), range=document.createRange();
+    range.selectNodeContents(parent);
+    parent.firstChild.splitText(1);
+    expect(points(range)).toEqual([parent,0,parent,2]);
+  } finally {await window.happyDOM.close();}
+});
