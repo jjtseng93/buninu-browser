@@ -18,6 +18,46 @@ async function page(svg,run){
   }finally{await browser.close();}
 }
 
+test('SVG motion follows a referenced shape, separate from transform lists and local geometry',async()=>{
+  await page('<line id="route" x2="80" display="none"/>'+
+    '<rect width="10" height="10" transform="translate(5 5)" fill="red">'+
+    '<animateMotion dur="4s" fill="freeze"><mpath href="#route"/></animateMotion></rect>',
+    async(evaluate,pixel,click)=>{
+      expect(await evaluate(`(()=>{
+        const s=document.querySelector('svg'),r=document.querySelector('rect');
+        window.hits=0;r.onclick=()=>window.hits++;
+        s.pauseAnimations();s.setCurrentTime(2);
+        return [r.getCTM().e,s.getBBox().x,r.getBBox().x,r.getAttribute('transform'),
+          r.transform.animVal.numberOfItems,r.transform.animVal.getItem(0).matrix.e];
+      })()`)).toEqual([45,45,0,'translate(5 5)',1,5]);
+      expect(await pixel(49,9)).toEqual([255,0,0,255]);
+      expect(await pixel(9,9)).toEqual([255,255,255,255]);
+      await click(9,9);await click(49,9);
+      expect(await evaluate('window.hits')).toBe(1);
+      expect(await evaluate(`(()=>{
+        document.querySelector('line').setAttribute('x2','40');
+        document.querySelector('svg').setCurrentTime(2);
+        return document.querySelector('rect').getCTM().e;
+      })()`)).toBe(25);
+    });
+},30000);
+
+test('SVG motion samples key points and rotates along the tangent even at a frozen endpoint',async()=>{
+  await page('<rect width="8" height="10"><animateMotion path="M10 0 V40" rotate="auto" '+
+    'keyPoints="0;0.75;1" keyTimes="0;0.5;1" calcMode="linear" dur="4s" fill="freeze"/></rect>',
+    async evaluate=>{
+      expect(await evaluate(`(()=>{
+        const s=document.querySelector('svg'),r=document.querySelector('rect');
+        s.pauseAnimations();
+        return [2,5].map(t=>{
+          s.setCurrentTime(t);
+          const m=r.getCTM();
+          return [m.a,m.b,m.e,m.f].map(v=>Math.round(v));
+        });
+      })()`)).toEqual([[0,1,10,30],[0,1,10,40]]);
+    });
+},30000);
+
 test('SVG seeking updates painted geometry and held read-only animVal without mutating the base',async()=>{
   await page('<rect id="box" width="10" height="40" fill="red"><animate id="anim" attributeName="width" from="10" to="110" dur="4s" fill="freeze"/></rect>',async (evaluate,pixel)=>{
     await evaluate(`window.s=document.querySelector('svg');window.b=document.querySelector('rect');
