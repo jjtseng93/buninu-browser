@@ -1117,8 +1117,8 @@ The integration form is intentionally different for each upstream:
 | Component | Role | Source policy |
 |---|---|---|
 | **Happy DOM** | DOM, HTML elements, events, Web APIs, and selector matching | Vendored at an exact tag; accessed through project-owned adapters, with local changes recorded in [`patches/happy-dom/`](patches/happy-dom/) |
-| **Happy DOM HTMLParser** | Initial HTML parsing and tree construction | Use through the project parser adapter; keep scripts and subresource loading disabled until the renderer scheduler owns their lifecycle |
-| **parse5 and entities** | Tokenization and tree construction for replacement documents opened by `document.open()` and `document.write()` | Pinned JavaScript bundle with [rebuild instructions](vendor/parse5/VENDORING.md). The adapter creates Happy DOM nodes and hands scripts to the renderer scheduler. |
+| **Happy DOM HTMLParser** | Fast path for ordinary HTML documents and fragments | Use through the project parser adapter. Keep scripts and subresource loading disabled until the renderer scheduler owns their lifecycle. |
+| **parse5 and entities** | Tree construction for HTML with context-sensitive insertion modes, formatting recovery or complex character references, and streams from `document.open()` and `document.write()` | Pinned JavaScript bundle with [rebuild instructions](vendor/parse5/VENDORING.md). The adapter creates Happy DOM nodes and hands scripts to the renderer scheduler. |
 | **Dropflow** | Structural reference for block formatting, anonymous boxes, and margin collapsing | Reference only: the layout is a clean reimplementation and no Dropflow source is copied; vendor an exact commit first if code is ever ported |
 | **TermDOM** | Flex, grid, table, and invalidation references; hand-derived test cases | Port selected tests with per-file attribution (flex and grid so far); algorithms are written from the CSS specifications |
 | **Chromium** | Behavioural reference; Linux syscall tables and the renderer seccomp policy structure | Use only BSD-3-Clause files, with attribution; Blink files under other licenses (such as the LGPL `html.css`) are not used |
