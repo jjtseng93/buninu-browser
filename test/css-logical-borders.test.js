@@ -3,6 +3,42 @@ import {parseHTMLDocument} from '../lib/happy-dom/parser.js';
 import {StyleEngine, supportsDeclaration} from '../lib/style/computed-style.js';
 import {RendererHost} from '../lib/renderer/host.js';
 
+test('logical insets, padding and margins share the physical axes of borders', () => {
+  const {window,document}=parseHTMLDocument('<div></div>');
+  try {
+    const element=document.querySelector('div');
+    for (const [mode,dir,edges] of [
+      ['horizontal-tb','rtl',[3,1,4,2]],
+      ['vertical-rl','ltr',[1,3,2,4]],
+      ['vertical-lr','rtl',[2,4,1,3]],
+      ['sideways-rl','rtl',[2,3,1,4]],
+      ['sideways-lr','ltr',[2,4,1,3]],
+    ]) {
+      element.style.cssText = 'margin-inline:1px 2px;margin-block:3px 4px;'+
+        'padding-inline:1px 2px;padding-block-start:3px;padding-block-end:4px;'+
+        'inset-inline-start:1px;inset-inline-end:2px;inset-block:3px 4px;'+
+        'writing-mode:'+mode+';direction:'+dir;
+      const style=new StyleEngine().compute(document).get(element);
+      for (const name of ['inset','padding','margin']) expect(style[name]).toEqual(edges);
+    }
+  } finally {window.happyDOM.close();}
+});
+
+test('live computed logical edges follow changes of writing mode and direction', async () => {
+  const host=new RendererHost();
+  try {
+    await host.call('loadDocument',{url:'https://axes.test/',contentType:'text/html',
+      source:'<!doctype html><div style="padding:1px 2px 3px 4px;margin:5px 6px 7px 8px;inset:9px 10px 11px 12px"></div>'});
+    await host.call('whenLoaded');
+    const run=code=>host.call('evaluate',code);
+    await run("window.box=document.querySelector('div');window.s=getComputedStyle(box)");
+    const values='[s.marginInline,s.paddingBlock,s.insetBlockStart,s.insetInlineEnd]';
+    expect(await run(values)).toEqual(['8px 6px','1px 3px','9px','10px']);
+    await run("box.style.writingMode='vertical-rl';box.style.direction='rtl'");
+    expect(await run(values)).toEqual(['7px 5px','2px 4px','10px','9px']);
+  } finally {await host.close();}
+});
+
 test('logical widths and styles honor direction and writing mode regardless of declaration order', () => {
   const {window, document} = parseHTMLDocument('<div></div>');
   try {
