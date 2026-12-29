@@ -55,9 +55,10 @@ the browser's production `createBrowser` controller. This is our browser
 adapter, not an official wptrunner/WebDriver implementation.
 
 The adapter opts into the virtual WebXR Test API. It starts without a device.
-A test can connect an emulated display to exercise WebGL adapter compatibility,
-context loss and restoration. This mode does not present immersive sessions.
-Normal browser launches leave the provider disabled.
+A test can attach a virtual display, request inline and immersive sessions,
+supply viewer poses and render through the CPU WebGL backend. Spatial tracking
+respects Permissions Policy. Presentation is confined to virtual framebuffers,
+with no headset or sensor access. Normal launches leave the provider disabled.
 
 Install upstream's Python dependencies outside this project:
 
