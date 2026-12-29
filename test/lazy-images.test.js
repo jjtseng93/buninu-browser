@@ -68,3 +68,25 @@ test('replacing a slow parser request releases only that image load delay',async
       .toEqual(['https://images.test/replacement',true,3]);
   } finally {delayed.resolve();await host.close();}
 },30000);
+
+test('auto sizes uses the last rendered content width and preserves intrinsic size under absolute positioning',async()=>{
+  await page(`<img loading="lazy" sizes="auto, 500px" id="photo" style="width:20px;height:10px"
+    srcset="a.png 50w,b.png 500w">
+    <img loading="lazy" sizes="auto" id="positioned" style="position:absolute;left:35%;right:60%;top:0"
+    srcset="c.png 50w,d.png 500w">`,async(evaluate,requests)=>{
+    expect(await evaluate(`(async()=>{
+      await Promise.all([photo.decode(),positioned.decode()]);
+      return [photo.currentSrc,positioned.currentSrc,positioned.width];
+    })()`)).toEqual(['https://images.test/a.png','https://images.test/d.png',300]);
+    expect(await evaluate(`(async()=>{
+      photo.style.display='none';
+      photo.getBoundingClientRect();
+      photo.srcset='e.png 50w,f.png 500w';
+      await new Promise(resolve=>setTimeout(resolve,0));
+      photo.loading='eager';
+      await photo.decode();
+      return photo.currentSrc;
+    })()`)).toBe('https://images.test/e.png');
+    expect(requests.sort()).toEqual(['/a.png','/d.png','/e.png']);
+  });
+},30000);
