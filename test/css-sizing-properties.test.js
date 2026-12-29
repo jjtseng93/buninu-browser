@@ -121,3 +121,51 @@ test('intrinsic constraints measure the contents, and stretch fills the availabl
     }
   } finally {window.happyDOM.close();}
 });
+
+test('positioned stretch uses the inset-modified containing block and the static position',()=>{
+  const {window,document}=parseHTMLDocument(`<!doctype html><style>
+    body{margin:0}main{position:relative;width:120px;height:80px;padding:10px}
+    main>*{position:absolute;padding:2px;border:1px solid;margin:5px}
+    #auto{width:stretch;height:stretch}
+    #edges{right:15px;bottom:20px;width:0;height:0;min-width:stretch;min-height:stretch;box-sizing:border-box}
+    #max{left:20px;top:90px;width:200px;height:200px;max-inline-size:stretch;max-block-size:-webkit-fill-available}
+    #percent{left:10%;right:20%;width:stretch;bottom:0;height:50%;padding-inline:5%}
+    canvas{inset:10px;width:stretch;height:stretch}
+  </style><main><div id=auto></div><div id=edges></div><div id=max></div><div id=percent></div><canvas id=image></canvas></main>`);
+  try {
+    const tree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document,[document.querySelector('style').textContent]));
+    const layout=new LayoutEngine().layout(tree,{x:0,y:0,width:320});
+    const bounds=id=>{
+      const {x,y,width,height}=layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id===id);
+      return [x,y,width,height];
+    };
+    expect(bounds('auto')).toEqual([15,15,120,80]);
+    expect(bounds('edges')).toEqual([5,5,115,70]);
+    expect(bounds('max')).toEqual([25,95,110,6]);
+    expect(bounds('percent')).toEqual([19,39,88,56]);
+    expect(bounds('image')).toEqual([15,15,110,70]);
+    expect(tree.nodesById.get(layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id==='auto').nodeId).style.width).toBe('stretch');
+  } finally {window.happyDOM.close();}
+});
+
+test('stretch sizing constrains both flex main axes and follows the final cross size of wrapped lines',()=>{
+  const {window,document}=parseHTMLDocument(`<!doctype html><style>
+    main{display:flex;width:100px;height:80px;flex-wrap:wrap}
+    .column{flex-direction:column}
+    main>div{padding:4px;border:1px solid;margin:5px}
+    #row{width:0;min-width:stretch}
+    #col{height:130px;max-height:stretch;box-sizing:border-box}
+    #cross{height:200px;max-height:stretch}
+  </style>
+  <main><div id=row></div></main>
+  <main class=column><div id=col></div></main>
+  <main><div id=cross></div><aside style="height:120px"></aside></main>`);
+  try {
+    const tree=new RenderTreeBuilder().build(document,new StyleEngine().compute(document,[document.querySelector('style').textContent]));
+    const layout=new LayoutEngine().layout(tree,{x:0,y:0,width:320});
+    const box=id=>layout.boxes.find(box=>tree.nodesById.get(box.nodeId)?.domNode?.id===id);
+    expect(box('row').width).toBe(90);
+    expect(box('col').height).toBe(70);
+    expect(box('cross').height).toBe(110);
+  } finally {window.happyDOM.close();}
+});
