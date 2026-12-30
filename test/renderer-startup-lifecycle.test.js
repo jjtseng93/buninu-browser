@@ -10,7 +10,7 @@ async function launch(mode, target = 'graphics') {
   const preload=join(dir,'preload.js');
   const filter = target === 'graphics' ? /[\\/]page-renderer\.js$/ : /[\\/]wasmpeg[\\/]src[\\/]js[\\/]index\.js$/;
   const load = `function load(){process.send({type:'test-loader-started'});return new Promise((resolve,reject)=>{${mode==='fail' ? "setTimeout(()=>reject(Error('injected startup failure')),10)" : ''}})}`;
-  const contents = target === 'graphics' ? `${load};export {load as loadGraphics};export function createPageRenderer(){throw Error('must not build before graphics')}` : `${load};export default {load};`;
+  const contents = target === 'graphics' ? `${load};export {load as loadGraphics};export function createPageRenderer(){throw Error('must not build before graphics')}` : `${load};export const gpu={};export default {load};`;
   await Bun.write(preload, `import {plugin} from 'bun';
 plugin({name:'startup-test',setup(build){build.onLoad({filter:${filter}},()=>({loader:'js',contents:${JSON.stringify(contents)}}));}});`);
   const started=Promise.withResolvers();
