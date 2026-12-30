@@ -4,12 +4,17 @@ import {createWebView} from '../lib/qml/webview-host.js';
 const until=async fn=>{for(let i=0;i<300;i++){if(fn())return;await Bun.sleep(20);}throw Error('WebView timed out');};
 
 test('HTTP WebView navigates, forwards input, reloads/history, scales and disposes',async()=>{
- const events=[],frames=[],requests=[];
+ const events=[],frames=[],requests=[],received=[];
  const server=Bun.serve({port:0,hostname:'127.0.0.1',fetch(req){
   const u=new URL(req.url);requests.push(u.pathname);
-  if(u.pathname==='/event')return new Response('ok');
+  if(u.pathname==='/event'){received.push(u.searchParams.get('keys'));return new Response('ok');}
   return new Response(`<style>body{margin:0;background:red}a{display:block;width:100px;height:50px}</style><a href="/two">next</a><script>
-  document.addEventListener('keydown',e=>fetch('/event?key='+e.key));
+  let keys='';
+  document.addEventListener('keydown',e=>{keys+=e.key;});
+  document.addEventListener('keyup',e=>{
+    keys+=e.key.toUpperCase();
+    if(e.key==='z')fetch('/event?keys='+keys);
+  });
   </script>`,{headers:{'Content-Type':'text/html'}});
  }});
  const view=createWebView({onFrame:f=>frames.push(f),onState:s=>events.push(s),clipboard:{read:async()=>'',write:async()=>{}}});
@@ -21,8 +26,13 @@ test('HTTP WebView navigates, forwards input, reloads/history, scales and dispos
   expect(events.some(e=>e.url==='about:blank')).toBe(false);
   expect(frames[0].width).toBe(320);
   expect([...frames[0].pixels.slice(-4)]).toEqual([255,0,0,255]);
-  view.input('key',{key:'x',eventType:'keydown',text:'x'});
+  const burst='abcdefghijxyz';
+  for(const key of burst){
+    view.input('key',{key,eventType:'keydown',text:key});
+    view.input('key',{key,eventType:'keyup',text:''});
+  }
   await until(()=>requests.includes('/event'));
+  expect(received).toEqual([[...burst].map(key=>key+key.toUpperCase()).join('')]);
   view.input('button',{x:20,y:20,button:'left',phase:'down'});
   view.input('button',{x:20,y:20,button:'left',phase:'up'});
   await until(()=>events.some(e=>e.url===origin+'/two'));
