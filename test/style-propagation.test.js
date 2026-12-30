@@ -271,3 +271,27 @@ test('pointer inheritance keeps explicit other dependencies, variables, generate
     fullOracle(f);
   } finally { f.window.happyDOM.abort(); }
 });
+
+test('cursor changes cross local pointer-events overrides without recascading plain descendants', () => {
+  const f = fixture(`<div id="parent">
+    <div id="branch" style="pointer-events:none"><span id="leaf"></span>
+      <div id="own" style="cursor:auto"></div>
+      <span id="pseudo"></span>
+    </div><div id="other"></div>
+  </div>`, ['#pseudo::before { content:"x" }']);
+  try {
+    const {engine, get} = f;
+    const old = engine.get(get('leaf'));
+    get('parent').style.cssText = 'cursor:pointer;pointer-events:none';
+    self(f);
+    expect(engine.restyled).toBeLessThan(6);
+    expect(engine.get(get('leaf')).cursor).toBe('pointer');
+    expect(old.cursor).toBe('auto');
+    expect(engine.get(get('own')).cursor).toBe('auto');
+    fullOracle(f);
+    get('parent').style.cssText = 'cursor:crosshair';
+    get('leaf').style.cursor = 'wait';
+    engine.compute(f.document, f.sheets, {}, new Set(), new Set([get('parent'), get('leaf')]));
+    fullOracle(f);
+  } finally { f.window.happyDOM.abort(); }
+});
