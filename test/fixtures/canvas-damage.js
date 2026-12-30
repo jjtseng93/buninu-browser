@@ -21,6 +21,7 @@ try{
   await r.evaluate(command);
   const partial=await pixels();
   assert.ok(traces.some(s=>s.includes('paint damage')),'exercise the partial paint path');
+  assert.ok(!traces.includes('building display list'),'bitmap-only updates retain geometry and hit data');
   r.resize(401,300,1);r.resize(400,300,1);
   assert.deepEqual(await pixels(),partial,'partial pixels must match a full repaint, including transparency, clipping and occlusion');
  }
