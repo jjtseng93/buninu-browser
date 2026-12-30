@@ -66,3 +66,23 @@ test('property observers drop constant jobs and preserve lazy invalidation and d
   reactive.flush();
   expect(log).toEqual([1,5,'dirty',8,'dirty',1,'dirty']);
 });
+
+test('shared subscriptions survive cleanup and re-registration of individual readers', () => {
+  const reactive = createReactive();
+  const state = reactive.state({ value: 1 });
+  const log = [];
+  const watch = name => reactive.effect(() => log.push(name + state.value));
+  const first = watch('a');
+  const second = watch('b');
+  first();
+  state.value++;
+  reactive.flush();
+  second();
+  state.value++;
+  reactive.flush();
+  const third = watch('c');
+  state.value++;
+  reactive.flush();
+  third();
+  expect(log).toEqual(['a1', 'b1', 'b2', 'c3', 'c4']);
+});

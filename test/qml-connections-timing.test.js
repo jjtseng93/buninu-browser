@@ -105,6 +105,12 @@ Item {
  Item { id:second; property int level:1; property int twice:level*2 }
  Component.onCompleted:{
    const seen=[]
+   const widths=[]
+   first.widthChanged.connect(function(){widths.push(first.width)})
+   second.widthChanged.connect(function(){widths.push(-second.width)})
+   first.width=11
+   second.width=12
+   globalThis.widthChanges=widths
    const left=first.twiceChanged
    const right=second.twiceChanged
    const onLeft=function(){seen.push(first.twice)}
@@ -125,6 +131,7 @@ Item {
  }
 }`});
   await host.call('whenLoaded');
+  expect(await host.call('evaluate','JSON.stringify(globalThis.widthChanges)')).toBe('[11,-12]');
   expect(await host.call('evaluate','JSON.stringify(globalThis.notificationTest)')).toBe('[true,true,true,true,false,true,"6,-8,-12"]');
  }finally{host.close()}
 },30000);
