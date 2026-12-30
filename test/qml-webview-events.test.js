@@ -12,12 +12,16 @@ test('late remote nodes own their listeners, transfer focus and release drags ou
   cleanup:fn=>cleanups.push(fn),listen:()=>{throw Error('Late listener used global scope');},resolve:(_,url)=>url,
   emit:(_,name,value)=>states.push([name,value]),
   registerFocusInput:()=>{registrations++;return ()=>registrations--;},
-  host:{webview(frame,state){const view={state,dispose:()=>calls.push(['dispose']),navigate:()=>{},resize:()=>{},visible:()=>{},input:(...args)=>calls.push(args)};views.push(view);return view;}},
+  host:{presentWebViewFrame:()=>calls.push(['present']),webview(frame,state){const view={frame,state,dispose:()=>calls.push(['dispose']),navigate:()=>{},resize:()=>{},visible:()=>{},input:(...args)=>calls.push(args)};views.push(view);return view;}},
  });
  media.defaults(v,'WebEngineView');media.start(v,'WebEngineView');
  // Remote content is created only on a later URL binding run, outside setup scope.
  v.url='http://localhost/one';for(const effect of effects)effect();
  const canvas=owner.querySelector('canvas'),input=owner.querySelector('textarea');
+ const bitmap={width:1,height:1,pixels:new Uint8Array([18,52,86,255])};
+ canvas.getContext=()=>({putImageData:image=>calls.push(['pixels',...image.data])});
+ views[0].frame(bitmap);
+ expect(calls.slice(-2)).toEqual([['pixels',18,52,86,255],['present']]);
  canvas.getBoundingClientRect=()=>({left:0,top:0,width:200,height:100});
  canvas.focus();expect(document.activeElement).toBe(input);
  canvas.dispatchEvent(new window.MouseEvent('mousedown',{bubbles:true,clientX:10,clientY:10,button:0,buttons:1}));
@@ -29,6 +33,7 @@ test('late remote nodes own their listeners, transfer focus and release drags ou
  views[0].state({error:'network failed'});expect(v.loadProgress).toBe(0);
  v.loadHtml('<p>local</p>');expect(registrations).toBe(0);
  const count=calls.length;
+ views[0].frame(bitmap);
  input.dispatchEvent(new window.KeyboardEvent('keydown',{key:'x'}));
  canvas.dispatchEvent(new window.MouseEvent('mousedown',{bubbles:true}));
  expect(calls.length).toBe(count);
