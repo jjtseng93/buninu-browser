@@ -82,4 +82,19 @@ try{
  assert.ok(traces.some(s=>s.includes('paint damage')),'a fixed box at the origin repaints its old and new bounds');
  r.resize(401,300,1);r.resize(400,300,1);
  assert.deepEqual(await pixels(),fixed);
+ // Scaling 40 bitmap rows to 100 CSS pixels places samples exactly on
+ // boundaries. Two simultaneous draws give the damage clip a new origin.
+ await r.evaluate(`globalThis.b=document.createElement('canvas');b.width=40;b.height=40;
+   b.style='position:absolute;left:210px;top:80px';document.body.append(b);
+   globalThis.other=b.getContext('2d');other.fillRect(0,0,40,40)`);
+ for(const change of [
+   "ctx.fillRect(0,0,80,80);other.clearRect(0,0,40,40);other.fillRect(20,5,10,10)",
+   "b.width=80;other.fillStyle='red';other.fillRect(0,0,50,30)",
+   "ctx.clearRect(0,0,120,100);b.remove()",
+ ]){
+   await r.evaluate(change);
+   const updated=await pixels();
+   r.resize(401,300,1);r.resize(400,300,1);
+   assert.deepEqual(await pixels(),updated,change+' must match a fresh paint');
+ }
 }finally{r.dispose()}
