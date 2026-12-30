@@ -1,5 +1,6 @@
 import {test, expect} from 'bun:test';
 import {createPageRenderer} from '../lib/renderer/page-renderer.js';
+import {encodeImage} from '../lib/paint/frame.js';
 
 async function pixels(renderer, source) {
   await renderer.loadDocument({url:'https://opacity.test/',contentType:'text/html',source});
@@ -62,4 +63,60 @@ test('fading overlays reuse only unchanged commands and invalidate on background
       expect(Bun.deepEquals(actual,fresh)).toBe(true);
     }
   } finally { reference.dispose(); r.dispose(); }
+},30000);
+
+test('an opacity animation only reuses the same static image with matching scale and sampling', async () => {
+  const photo=value=>{
+    const data=new Uint8Array(448*422*4);
+    const pixels=new Uint32Array(data.buffer);
+    pixels.fill(value);
+    for(let x=0;x<448;x+=29) for (let y=0;y<110;y++) {
+      const offset=(Math.floor(x/3)+y)*448+x;
+      pixels.fill(0xff00ffff,offset,offset+11);
+    }
+    return encodeImage(data,448,422,{format:'jpeg',quality:92});
+  };
+  const first='https://opacity.test/a.jpg',second='https://opacity.test/b.jpg';
+  const red=await photo(0xff0000ff),blue=await photo(0xffff0000);
+  const fetchResource=async url=>({ok:true,status:200,url,body:url===first?red:blue});
+  const log=[], r=await createPageRenderer({fetchResource,trace:m=>log.push(m)});
+  const reference=await createPageRenderer({fetchResource});
+  const scene=(url,alpha,y,width,mode)=>`<style>
+     body{margin:0;background:#daf}
+     aside{position:absolute;left:15px;top:${y}px;opacity:${alpha}}
+     img{display:block;width:${width}px;height:260px;image-rendering:${mode};border-radius:${alpha>=.98?16:0}px}
+    </style><aside><img src="${url}"></aside>`;
+  try {
+    r.setScripting('host');
+    for (const page of [r,reference]) page.resize(330,305,1);
+    await pixels(r,scene(first,.2,18,280,'auto'));
+    for (const [url,alpha,y,width,mode,reuse] of [
+      [first,.3,16,280,'auto',false], [first,.45,16,280,'auto',true],
+      [first,.5,10,280,'auto',true], [first,.55,10,280,'auto',true],
+      [first,.6,10,285,'auto',false], [second,.7,8,285,'auto',false],
+      [second,.75,7,285,'auto',false], [second,.78,7,285,'auto',true], [second,.8,6,285,'pixelated',false],
+      [second,.9,4,285,'auto',false], [second,.95,4,285,'auto',false], [second,.97,4,285,'auto',true],
+      [second,.98,4,285,'auto',false], [second,.99,4,285,'auto',false],
+      [second,1,2,285,'auto',false],
+    ]) {
+      log.length=0;
+      await r.evaluate(`(()=>{
+        const img=document.images[0], pane=img.parentElement;
+        pane.style.opacity='${alpha}';
+        pane.style.top='${y}px';
+        img.style.width='${width}px';
+        img.style.imageRendering='${mode}';
+        img.style.borderRadius='${alpha>=.98?16:0}px';
+        if(img.src!=='${url}') img.src='${url}';
+      })()`);
+      for (let n=0; !await r.evaluate('document.images[0].complete'); n++) {
+        if (n===200) throw new Error('Photo did not load');
+        await Bun.sleep(5);
+      }
+      const actual=(await r.screenshot({format:'rgba'})).pixels.slice();
+      const expected=await pixels(reference,scene(url,alpha,y,width,mode));
+      expect(log.includes('reused scaled image in opacity group')).toBe(reuse);
+      expect(Bun.deepEquals(actual,expected)).toBe(true);
+    }
+  } finally {reference.dispose();r.dispose();}
 },30000);
