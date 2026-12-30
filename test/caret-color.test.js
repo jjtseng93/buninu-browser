@@ -59,6 +59,54 @@ test('caret-color validates paired colors and resolves inherited keywords at the
   } finally { await host.close(); }
 }, 25000);
 
+test('caret-shape inherits, preserves native input advance and paints distinct block and underscore ink', async () => {
+  const {CanvasKit:kit} = await loadGraphics();
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('resize', 200, 75, 1);
+    await host.call('loadDocument', {url:'https://caret.test/', source:`<!doctype html>
+      <style>body{background:white;caret-color:red;caret-shape:block}
+      input{width:160px;border:none;outline:none;background:white;color:black;padding:5px;font:20px monospace}</style>
+      <input value="00">`});
+    await host.call('whenLoaded');
+    const evaluate = expression => host.call('evaluate', `(()=>{const el=document.querySelector('input');${expression}})()`);
+    expect(await evaluate(`el.focus();el.setSelectionRange(0,0);return [getComputedStyle(el).caretShape,
+      CSS.supports('caret-shape','bar'), CSS.supports('caret-shape','box')]`)).toEqual(['block',true,false]);
+    async function ink() {
+      for (let frame=0; frame<9; frame++) {
+        const image=kit.MakeImageFromEncoded(Buffer.from(await host.call('screenshot'),'base64'));
+        try {
+          const pixels=image.readPixels(0,0,{width:image.width(),height:image.height(),
+            colorType:kit.ColorType.RGBA_8888,alphaType:kit.AlphaType.Unpremul,colorSpace:kit.ColorSpace.SRGB});
+          const xs=new Set(), ys=new Set();
+          let last=-1;
+          for(let i=0;i<pixels.length;i+=4) {
+            const x=(i/4)%image.width();
+            if(pixels[i]<80)last=Math.max(last,x);
+            if(pixels[i]>pixels[i+1]+55) { xs.add(x); ys.add(Math.floor(i/4/image.width())); }
+          }
+          if(xs.size)return [xs.size,ys.size,last];
+        } finally { image.delete(); }
+        await Bun.sleep(100);
+      }
+      throw Error('caret did not appear');
+    }
+    const [width,height,right]=await ink();
+    expect(width).toBeGreaterThan(5);
+    expect(height).toBeGreaterThan(10);
+    await evaluate("el.style.caretShape='underscore'");
+    const [lineWidth,lineHeight,end]=await ink();
+    expect(lineWidth).toBeGreaterThan(5);
+    expect(lineHeight).toBeLessThan(4);
+    expect(end).toBe(right);
+    await evaluate("el.style.caretShape='initial'");
+    const [barWidth,barHeight,barEnd]=await ink();
+    expect(barWidth).toBeLessThan(3);
+    expect(barHeight).toBeGreaterThan(10);
+    expect(barEnd).toBe(right);
+  } finally { await host.close(); }
+}, 25000);
+
 test('a focused input paints its caret color through style and animation changes', async () => {
   const {CanvasKit:kit} = await loadGraphics();
   const host = new RendererHost({timeout:20000});

@@ -14,6 +14,41 @@ async function exercise(html,run) {
     await run({evaluate,key,focus});
   }finally{await host.close()}
 }
+test('CSS directional targets follow IDs without altering tab order or overriding native editing',async()=>{
+ await exercise(`<button id="a" style="nav-right:#Dest;nav-left:#disabled;nav-up:#hidden;nav-down:#a">go</button>
+   <button disabled id="disabled">no</button><div id="hidden" hidden>no</div>
+   <div id="Dest" style="nav-left:#a CURRENT">there</div>
+   <input id="field" style="nav-right:#a" value="edit">`,async({evaluate,key,focus})=>{
+   await focus('a');
+   for(const arrow of ['ArrowLeft','ArrowUp','ArrowDown']) expect(await key(arrow)).toBe('a');
+   await evaluate("a.addEventListener('keydown',e=>e.preventDefault(),{once:true})");
+   expect(await key('ArrowRight')).toBe('a');
+   expect(await key('ArrowRight',8)).toBe('a');
+   expect(await key('ArrowRight')).toBe('Dest');
+   expect(await evaluate('document.activeElement.tabIndex')).toBe(-1);
+   expect(await key('ArrowLeft')).toBe('a');
+   await focus('Dest');
+   expect(await key('Tab')).toBe('field');
+   expect(await key('ArrowRight')).toBe('field');
+ });
+},25000);
+
+test('a named local frame can receive directional focus and return it to the root',async()=>{
+ await exercise(`<button id="here" style='nav-down:#there "Panel"'>here</button>
+   <iframe id="child" name="Panel" srcdoc="<button id='there' style='nav-up:#here root'>there</button>"></iframe>`,
+   async({evaluate,key,focus})=>{
+     await evaluate(`new Promise(resolve=>{
+       const panel=document.getElementById('child');
+       if(panel.contentDocument?.getElementById('there'))resolve();
+       else panel.addEventListener('load',()=>resolve(),{once:true});
+     })`);
+     await focus('here');
+     expect(await key('ArrowDown')).toBe('child');
+     expect(await evaluate("document.getElementById('child').contentDocument.activeElement.id")).toBe('there');
+     expect(await key('ArrowUp')).toBe('here');
+   });
+},25000);
+
 test('focus group navigation observes live tokens, logical axes, cancellation, hidden and negative stops',async()=>{
  await exercise(`<div focusgroup="toolbar" id="group" dir="rtl">
    <button id="a">first</button><button disabled>disabled</button>

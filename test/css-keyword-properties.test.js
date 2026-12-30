@@ -25,6 +25,9 @@ test('keyword grammars enforce complete tokens and canonicalize unordered pairs'
     ['font-kerning','n\\6f ne','none'],['text-decoration-skip-spaces','end start','start end'],
     ['scrollbar-gutter','both-edges STABLE','stable both-edges'],['scrollbar-gutter','both-edges',null],
     ['ruby-overhang','none','spaces'],['resize','none auto',null],
+    ['nav-up','#MixedCase ROOT','#MixedCase root'],['nav-down',"#foo 'Here'",'#foo "Here"'],
+    ['nav-left','#42',null],['nav-right','#\\34 2','#\\34 2'],['nav-left','#target extra',null],
+    ['nav-left','#target current root',null],['nav-down','url(#go)',null],
     ['widows','0',null],['column-count','1.2',null],['orphans','+02','2'],
     ['orphans','calc(10px + 1px)',null],['text-combine-upright','var(--pending)','var(--pending)'],
   ]) expect(normalizeKeywordProperty(name,value,true)).toBe(expected);
