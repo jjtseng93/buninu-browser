@@ -98,6 +98,17 @@ try {
   assert.equal(await run('document.body.append(transient);'+read),black);
   assert.equal(await run('transient.remove();'+read),red);
   if(!passes.length || passes.some(count=>count>=50)) throw new Error('transient link restyled unrelated elements: '+passes);
+  await load('.list > :last-child .target, .panel.panel > :last-child > .item', '<aside><div id="host"></div>'+'<i></i>'.repeat(200)+'</aside>'+body);
+  await run(`document.getElementById('host').attachShadow({mode:'open'}).innerHTML='<style>b{color:green}</style><b>shadow</b>';
+    globalThis.overlay=document.createElement('div');overlay.id='feedback';overlay.style.position='fixed'`);
+  await renderer.screenshot();
+  passes=[];
+  assert.equal(await run('document.documentElement.append(overlay);'+read),black);
+  assert.equal(await run('overlay.remove();'+read),black);
+  if(!passes.length || passes.some(count=>count>=50)) throw new Error('overlay restyled unrelated elements: '+passes);
+  assert.equal(await run("document.documentElement.className='list';"+read),red);
+  assert.equal(await run('document.documentElement.append(overlay);'+read),black);
+  assert.equal(await run('overlay.remove();'+read),red);
   // A sibling can respond to hover itself without the cached prefixes that
   // target its descendants observing hover. A prior class edit leaves those
   // prefixes stale until the next relevant change.
@@ -118,6 +129,18 @@ try {
   assert.equal(await run('reviewLeft.removeAttribute("data-valid");'+read),black);
   await load('.peer:hover ~ .group .target',
     '<main><input id="left" type="checkbox" class="peer"><div id="right" class="group"><span class="target" id="target">target</span></div></main>');
+  renderer.move(...center);
+  assert.equal(await run(read),red);
+  renderer.move(280,210);
+  assert.equal(await run(read),black);
+  await load('.peer:hover + .group .target',
+    '<main><input id="left" type="checkbox" class="peer"><div id="right" class="group"><span class="target" id="target">target</span></div></main>');
+  renderer.move(...center);
+  assert.equal(await run(read),red);
+  renderer.move(280,210);
+  assert.equal(await run(read),black);
+  await load('.peer:hover + i + .target',
+    '<main><input id="left" type="checkbox" class="peer"><i></i><span class="target" id="target">target</span></main>');
   renderer.move(...center);
   assert.equal(await run(read),red);
   renderer.move(280,210);
