@@ -89,10 +89,19 @@ try {
   passes=[];
   assert.equal(await run(`reviewLeft.className='a';${read}`),black);
   assert.ok(passes.every(count=>count<10),'one stale comparison must not permanently invalidate a sibling subtree');
+  await load('main:last-child .target','<aside><div id="host"></div>'+'<i></i>'.repeat(200)+'</aside>'+body);
+  await run(`document.getElementById('host').attachShadow({mode:'open'}).innerHTML='<style>b{color:green}</style><b>shadow</b>';
+    globalThis.transient=document.createElement('a');transient.href='#target';transient.hidden=true`);
+  assert.equal(await run(read),red);
+  await renderer.screenshot();
+  passes=[];
+  assert.equal(await run('document.body.append(transient);'+read),black);
+  assert.equal(await run('transient.remove();'+read),red);
+  if(!passes.length || passes.some(count=>count>=50)) throw new Error('transient link restyled unrelated elements: '+passes);
   // A sibling can respond to hover itself without the cached prefixes that
   // target its descendants observing hover. A prior class edit leaves those
   // prefixes stale until the next relevant change.
-  await load('.peer:hover ~ .group { opacity:.5 } .peer:checked ~ .group .target, [data-valid] ~ div .target',
+  await load('.peer:hover ~ .group { opacity:.5 } .other:hover ~ .group .target, * + .else .target, .peer:checked ~ .group .target, [data-valid] ~ div .target',
     '<main><input id="left" type="checkbox" class="peer"><div id="right"><span class="target" id="target">target</span>'+
     '<i>unrelated</i>'.repeat(200)+'</div></main>');
   await run("reviewRight.className='group'; reviewRight.offsetWidth");

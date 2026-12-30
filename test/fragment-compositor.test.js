@@ -115,3 +115,37 @@ test('custom fragments include synchronous popstate positioning without waiting 
     expect(await host.call('evaluate','later')).toBe(false);
   } finally {host.close();}
 });
+
+test('smooth viewport scrolling replaces provisional fragment offsets before painting', async () => {
+  const frames=[];
+  const host=new RendererHost({onFrame:frame=>frames.push(frame.scrollOffset.y)});
+  try {
+    await host.start();
+    await host.call('resize',720,836,1);
+    await host.call('loadDocument',{url:'https://fragment.test/',contentType:'text/html',source:
+      '<style>html{scroll-behavior:smooth}body{margin:0}section{height:2000px;background:linear-gradient(red,blue)}</style><section></section><section id="target"></section>'});
+    await host.call('whenLoaded');
+    const run=source=>host.call('evaluate',source);
+    expect(await run('scrollTo({top:300,behavior:"instant"});scrollY')).toBe(300);
+    frames.length=0;
+    expect(await run(`
+      document.getElementById("target").scrollIntoView();
+      requestAnimationFrame(()=>{
+        scrollTo(0,0);
+        requestAnimationFrame(()=>scrollTo({top:1950}));
+      });
+      scrollY`)).toBe(300);
+    await Bun.sleep(500);
+    expect(await run('scrollY')).toBe(1950);
+    expect(frames.at(-1)).toBe(1950);
+    expect(frames.every((y,i)=>y>=(i ? frames[i-1] : 300) && y<=1950)).toBe(true);
+    expect(await run(`
+      document.documentElement.style.scrollBehavior="auto";
+      scrollBy({top:-500,behavior:"smooth"});
+      scrollY`)).toBe(1950);
+    await host.call('scroll',0,30);
+    await Bun.sleep(300);
+    expect(await run('scrollY')).toBe(1980);
+    expect(await run('try{scrollTo({behavior:"fast"})}catch(e){e instanceof TypeError}')).toBe(true);
+  } finally {host.close();}
+});
