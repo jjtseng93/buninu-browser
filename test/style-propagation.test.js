@@ -235,7 +235,7 @@ test('local pointer-events stop propagation, including equal-value overrides and
     const old = engine.get(get('leaf'));
     get('parent').style.pointerEvents = 'none';
     self(f);
-    expect(engine.restyled).toBe(3);
+    expect(engine.restyled).toBe(1); // only the parent needs to recascade
     expect(engine.get(get('leaf'))).toBe(old);
     expect(engine.get(get('last')).pointerEvents).toBe('none');
     fullOracle(f);
@@ -268,6 +268,39 @@ test('pointer inheritance keeps explicit other dependencies, variables, generate
     get('parent').style.cssText = 'width:100px;pointer-events:auto;color:red;--mouse:none';
     self(f);
     expect(f.engine.get(get('variable')).pointerEvents).toBe('none');
+    fullOracle(f);
+  } finally { f.window.happyDOM.abort(); }
+});
+
+test('pointer and cursor inheritance stay independent through hidden nodes and SVG graphics', () => {
+  const f = fixture(`<div id="parent">
+    <div id="hidden" style="display:none"><span id="label"></span></div>
+    <svg id="art"><g id="layer"><path id="line" d="M0 0L10 10"></path></g></svg>
+    <div id="stop" style="pointer-events:auto"><span id="inside"></span></div>
+  </div>`);
+  try {
+    const {engine,get} = f;
+    const old = engine.get(get('line'));
+    get('parent').style.cssText = 'cursor:pointer;pointer-events:none';
+    self(f);
+    expect(engine.restyled).toBe(1);
+    expect(engine.get(get('line')).pointerEvents).toBe('none');
+    expect(old.pointerEvents).toBe('auto');
+    expect(engine.get(get('inside')).pointerEvents).toBe('auto');
+    expect(engine.get(get('inside')).cursor).toBe('pointer');
+    fullOracle(f);
+    get('layer').setAttribute('pointer-events','none');
+    self(f,get('layer'));
+    get('parent').style.cssText = 'cursor:text;pointer-events:auto';
+    self(f);
+    expect(engine.get(get('line')).pointerEvents).toBe('none');
+    expect(engine.get(get('line')).cursor).toBe('text');
+    fullOracle(f);
+    get('layer').removeAttribute('pointer-events');
+    get('hidden').style.display = 'block';
+    get('parent').style.cursor = 'wait';
+    engine.compute(f.document, f.sheets, {}, new Set(), new Set([get('parent'),get('layer'),get('hidden')]));
+    expect(engine.get(get('label')).cursor).toBe('wait');
     fullOracle(f);
   } finally { f.window.happyDOM.abort(); }
 });
