@@ -13,6 +13,36 @@ test('cursor candidates require a keyword fallback and exactly two unitless hots
   }
 });
 
+test('generated cursor images reuse gradient positions and keep the fallback outside the function', async () => {
+  for(const input of ['linear-gradient(typo, green, red)', 'radial-gradient(bad at right, red, blue)',
+    'linear-gradient(to top bottom, red, blue)', 'linear-gradient(red,,blue)',
+    'conic-gradient(from 10px, red, blue)', 'linear-gradient(red 1deg, blue)'])
+    expect(cursorValue(input+', default')).toBeNull();
+  const host = new RendererHost({timeout:20000});
+  try {
+    await host.call('loadDocument',{url:'https://cursor.test/',source:
+      '<!doctype html><div style="font-size:20px;color:blue"></div>'});
+    const values=await host.call('evaluate',`(()=>{
+      const el=document.querySelector('div'), css=getComputedStyle(el);
+      return [
+        'linear-gradient(.5turn, red, currentColor calc(75% - 2px)), auto',
+        'radial-gradient(farthest-side at calc(5px + 10%), red, blue) 2 3, pointer',
+        'conic-gradient(from .5turn at bottom 10% left 2em, red, blue), crosshair'
+      ].map(value=>{
+        el.style.cursor=value;
+        const result=css.cursor;
+        el.style.cursor='';
+        el.style.cursor=result;
+        return [result,css.cursor];
+      });
+    })()`);
+    const expected=['linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255) calc(75% - 2px)), auto',
+      'radial-gradient(farthest-side at calc(10% + 5px) 50%, rgb(255, 0, 0), rgb(0, 0, 255)) 2 3, pointer',
+      'conic-gradient(from 180deg at 40px 90%, rgb(255, 0, 0), rgb(0, 0, 255)), crosshair'];
+    expect(values).toEqual(expected.map(value=>[value,value]));
+  } finally { await host.close(); }
+},30000);
+
 test('cursor readback inherits resolved hotspots and switches discretely on keyframes', async () => {
   const host = new RendererHost({timeout:20000});
   try {
