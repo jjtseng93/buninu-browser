@@ -13,6 +13,18 @@ try {
     </script>` });
   await renderer.whenLoaded();
   assert.equal(await renderer.evaluate("ctx.font"), "10px sans-serif");
+  assert.deepEqual(await renderer.evaluate(`(()=>{
+    const canvas=document.createElement('canvas'), measure=canvas.getContext('2d');
+    document.documentElement.style.fontSize='17px';
+    measure.font='2Rem serif';
+    const root=measure.font;
+    canvas.style.fontSize='13px';document.body.append(canvas);
+    measure.font='2em serif';
+    const connected=measure.font;
+    canvas.remove();measure.font='2em serif';
+    document.documentElement.style.fontSize='';
+    return [root,connected,measure.font];
+  })()`),['34px serif','26px serif','20px serif']);
   assert.deepEqual(await renderer.evaluate(`[document.createElement('canvas'),new OffscreenCanvas(1,1)].map(canvas=>{
     const other=canvas.getContext('2d');other.font='2em serif';return other.font;
   })`),["20px serif","20px serif"]);

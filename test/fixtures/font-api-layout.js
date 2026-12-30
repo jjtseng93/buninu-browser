@@ -35,5 +35,26 @@ try{
   assert.ok(phases.get('after ready read').layout>phases.get('after collections').layout,'ready flushes pending geometry');
   assert.equal(result.size,2);assert.equal(result.has,true);assert.equal(result.old,2);assert.equal(result.current,3);assert.equal(result.count,3);assert.equal(result.cssom,true);
   assert.ok(result.after>result.before*2,'ready reflects loaded font geometry');
+  // A detached measurement still discovers @font-face changes. Only the
+  // stylesheet collection is needed, even when the rest of the page is dirty.
+  const measured=await renderer.evaluate(`(async()=>{
+    const ctx=document.createElement('canvas').getContext('2d');
+    const style=document.createElement('style');
+    style.textContent='@font-face{font-family:Probe;src:url(/canvas.ttf)}';
+    document.head.append(style);
+    document.getElementById('text').style.paddingLeft='5px';
+    console.log('before detached');
+    ctx.font='30px Probe,sans-serif';
+    const before=ctx.measureText('iiii').width;
+    console.log('after detached');
+    const face=[...document.fonts].find(f=>f.family==='Probe');
+    const status=face.status;
+    await document.fonts.ready;
+    return [status,before,ctx.measureText('iiii').width];
+  })()`);
+  const stages=new Map(messages);
+  assert.deepEqual(stages.get('after detached'),stages.get('before detached'),'detached metrics must not flush pending geometry');
+  assert.equal(measured[0],'loading','canvas text starts loading a newly introduced face');
+  assert.ok(measured[2]>measured[1]*2,'metrics reflect the new face once loaded');
   process.stdout.write('font API collection/layout boundaries passed\n');
 }finally{renderer.dispose();StyleEngine.prototype.compute=compute;LayoutEngine.prototype.layout=layout;}
