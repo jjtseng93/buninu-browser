@@ -10,7 +10,11 @@ test('HTTP WebView navigates, forwards input, reloads/history, scales and dispos
   if(u.pathname==='/event'){received.push(u.searchParams.get('keys'));return new Response('ok');}
   return new Response(`<style>body{margin:0;background:red}a{display:block;width:100px;height:50px}</style><a href="/two">next</a><script>
   let keys='';
-  document.addEventListener('keydown',e=>{keys+=e.key;});
+  document.addEventListener('keydown',e=>{
+    keys+=e.key;
+    e.preventDefault();
+    document.body.style.background=e.key==='z'?'lime':'blue';
+  });
   document.addEventListener('keyup',e=>{
     keys+=e.key.toUpperCase();
     if(e.key==='z')fetch('/event?keys='+keys);
@@ -33,6 +37,7 @@ test('HTTP WebView navigates, forwards input, reloads/history, scales and dispos
   }
   await until(()=>requests.includes('/event'));
   expect(received).toEqual([[...burst].map(key=>key+key.toUpperCase()).join('')]);
+  await until(()=>frames.some(f=>f.pixels.at(-3)===255 && f.pixels.at(-4)===0 && f.pixels.at(-2)===0));
   view.input('button',{x:20,y:20,button:'left',phase:'down'});
   view.input('button',{x:20,y:20,button:'left',phase:'up'});
   await until(()=>events.some(e=>e.url===origin+'/two'));
